@@ -200,6 +200,13 @@ test("splits a plan into rank stages, each with its own shopping list and a runn
   assert.equal(costStillToBuy(stages), 50);
 });
 
+test("numbers the checklist on from one stage to the next", () => {
+  const character = setUp(LINEN_FROM_70_TO_80);
+  const guide = buildGuide("Tailoring", 70, 80, { knownRecipeIds: [], canCraft: ANYONE, ownedTools: [] });
+  const stages = stageRows({ createdAt: 0, guide: guide, doneSteps: [], boughtMaterials: [] }, null, character);
+  assert.deepEqual(stages.map(function numbersOf(stage) { return stage.groups.map(function numberOf(group) { return group.number; }).concat([stage.craftNumber]); }), [[1, 2], [3, 4]]);
+});
+
 test("shows two steps of the same recipe in a row as one, and ticks them together", () => {
   const character = setUp(LINEN_FROM_70_TO_80);
   const guide = buildGuide("Tailoring", 70, 75, { knownRecipeIds: [], canCraft: ANYONE, ownedTools: [] });
