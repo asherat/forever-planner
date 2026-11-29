@@ -2,6 +2,10 @@
 
 All notable changes to Forever Planner. Versions follow `vX.Y.Z` tags on `main`; the live site shows the current version in its header.
 
+## v0.111.4 — 2026-11-29
+
+- Professions: a character's gathering professions (Herbalism, Mining, Skinning) show in the profession list greyed out, so it is clear why it can only plan its own crafts.
+
 ## v0.111.3 — 2026-11-29
 
 - Professions: a Learn row says from which skill the trainer teaches the recipe when that is earlier than the plan needs it ("at 143 · Learn Big Bronze Bomb · learnable from 140").

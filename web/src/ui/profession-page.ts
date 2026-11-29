@@ -301,6 +301,7 @@ export function toggleBought(saved: SavedGuide, key: string): void {
 export interface ProfessionChoice {
   name: string;
   label: string;
+  disabled: boolean;
 }
 
 function isSecondary(name: string): boolean {
@@ -318,7 +319,28 @@ function primaryCount(character: Character | null): number {
 }
 
 function plainChoice(name: string): ProfessionChoice {
-  return { name: name, label: name };
+  return { name: name, label: name, disabled: false };
+}
+
+function gatheringProfessions(character: Character | null): string[] {
+  const snapshot = snapshotOf(character);
+  if (snapshot === null) {
+    return [];
+  }
+  return snapshot.professions.map(function nameOf(entry) {
+    return entry.name;
+  }).filter(function isGathering(name) {
+    return PROFESSIONS.indexOf(name) === -1 && !isSecondary(name);
+  });
+}
+
+export function professionOptions(character: Character | null): ProfessionChoice[] {
+  const options = professionChoices(character);
+  const gathering = gatheringProfessions(character).map(function gatheringOption(name) {
+    return { name: name, label: name + " (gathering)", disabled: true };
+  });
+  options.splice(characterProfessions(character).length, 0, ...gathering);
+  return options;
 }
 
 export function professionChoices(character: Character | null): ProfessionChoice[] {
@@ -330,7 +352,7 @@ export function professionChoices(character: Character | null): ProfessionChoice
     return own.concat(others.filter(isSecondary)).map(plainChoice);
   }
   return own.map(function ownOption(name) {
-    return { name: name, label: name + " (yours)" };
+    return { name: name, label: name + " (yours)", disabled: false };
   }).concat(others.map(plainChoice));
 }
 
