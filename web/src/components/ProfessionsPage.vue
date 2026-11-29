@@ -3,7 +3,7 @@ import { computed } from "vue";
 import "../legacy.ts";
 import { dataStatusText } from "../ui/folder-controls.ts";
 import { selectedCharacter, state } from "../state.ts";
-import { BARTERING_CHOICES, MAX_SKILL, WORKING_OVERTIME_CHOICES, bankTaking, characterBarteringRank, characterSkill, chooseBarteringRank, chooseCharacter, chooseProfession, compareProfessions, comparisonRows, costStillToBuy, discardGuide, guideForm, guideSummary, hasProfessionsToCompare, makeGuide, otherCharacterTaking, professionOptions, savedGuide, shoppingRows, skillLine, skipPattern, skippedPatternRows, stageRows, toggleBought, togglePrep, toggleStageBought, toggleSteps, toggleTask, unskipPattern } from "../ui/profession-page.ts";
+import { BARTERING_CHOICES, MAX_SKILL, WORKING_OVERTIME_CHOICES, bankTaking, characterBarteringRank, characterSkill, chooseBarteringRank, chooseCharacter, chooseProfession, compareProfessions, comparison, comparisonRows, costStillToBuy, discardGuide, guideForm, guideSummary, makeGuide, otherCharacterTaking, professionChoices, savedGuide, shoppingRows, skillLine, skipPattern, skippedPatternRows, stageRows, toggleBought, togglePrep, toggleStageBought, toggleSteps, toggleTask, unskipPattern } from "../ui/profession-page.ts";
 import type { StageRow } from "../ui/profession-page.ts";
 import type { PrepTick } from "../types.ts";
 import ProfessionComparison from "./ProfessionComparison.vue";
@@ -24,8 +24,8 @@ const selectedSlug = computed(function selectedSlugView() {
   return state.settings.selectedCharacterSlug || "";
 });
 
-const professions = computed(function professionList() {
-  return professionOptions(selectedCharacter());
+const professions = computed(function professionOptions() {
+  return professionChoices(selectedCharacter());
 });
 
 const barteringRank = computed(function barteringRankView() {
@@ -46,10 +46,6 @@ const skillText = computed(function skillTextView() {
 
 const saved = computed(function savedPlan() {
   return savedGuide(selectedCharacter(), guideForm.profession);
-});
-
-const canCompare = computed(function severalToCompare() {
-  return hasProfessionsToCompare(selectedCharacter());
 });
 
 const hasNoPrices = computed(function pricesMissing() {
@@ -190,7 +186,7 @@ function discard(): void {
     </label>
     <label>Profession
       <select :value="guideForm.profession" @change="professionChosen">
-        <option v-for="profession in professions" :key="profession.name" :value="profession.name" :disabled="profession.disabled">{{ profession.label }}</option>
+        <option v-for="profession in professions" :key="profession.name" :value="profession.name">{{ profession.label }}</option>
       </select>
     </label>
     <label>From skill <input v-model.number="guideForm.from" type="number" min="1" :max="MAX_SKILL - 1"></label>
@@ -207,11 +203,11 @@ function discard(): void {
       </select>
     </label>
     <button type="button" class="primary" :disabled="hasNoPrices" @click="makeGuide">{{ makeLabel }}</button>
-    <button v-if="canCompare" type="button" :disabled="hasNoPrices" @click="compareProfessions">Compare professions</button>
+    <button type="button" :disabled="hasNoPrices" @click="compareProfessions">Compare professions</button>
     <p class="muted guide-form-note">{{ skillText }}</p>
   </section>
 
-  <ProfessionComparison v-if="hasComparison" :rows="comparedRows" @choose="comparedChosen" />
+  <ProfessionComparison v-if="hasComparison" :rows="comparedRows" :place="comparison.place" @choose="comparedChosen" />
 
   <section v-if="summary" class="crafting-layout">
     <div class="crafting-list-column">

@@ -2,7 +2,7 @@ import { reactive } from "vue";
 import "../legacy.ts";
 import { COMPARED_SKILLS, WORKING_OVERTIME_RANKS, buildGuide, levelingCosts, needsRankTraining, rankTrainingCost, recipeColor, recipeLevels, skillUpChance, skillRankAt, stepName, toolCategory, toolCategoryOfItem, workingOvertimeBonus } from "../profession-guide.ts";
 import type { CraftCheck, Guide, GuideLesson, GuideStep, RecipeLevels, SkillRank } from "../profession-guide.ts";
-import { INVENTORY_PLACES, craftingItem, includedInventoryCharacters } from "../crafting-plan.ts";
+import { INVENTORY_PLACES, craftingItem, currentPriceScope, includedInventoryCharacters } from "../crafting-plan.ts";
 import type { CrafterLookup, PlanNode, Recipe, ShoppingLine, TakingLine } from "../crafting-plan.ts";
 import { isCraftedInThisPlan, madeAboveCount, materialOptions, planStages, prepMaterials, recipeById, skippedRecipesOf, stepMaterials, summedAltCrafts, summedTaking, toggledPrepTicks } from "../profession-plan.ts";
 import type { AltCraft, Cooldowns, CraftCount, CraftRun, CrafterContext, KeptFor, MaterialNode, MaterialOption, PlannedStage, PlannedStep, PrepPart, StepPart } from "../profession-plan.ts";
@@ -301,7 +301,6 @@ export function toggleBought(saved: SavedGuide, key: string): void {
 export interface ProfessionChoice {
   name: string;
   label: string;
-  disabled: boolean;
 }
 
 function isSecondary(name: string): boolean {
@@ -319,28 +318,7 @@ function primaryCount(character: Character | null): number {
 }
 
 function plainChoice(name: string): ProfessionChoice {
-  return { name: name, label: name, disabled: false };
-}
-
-function gatheringProfessions(character: Character | null): string[] {
-  const snapshot = snapshotOf(character);
-  if (snapshot === null) {
-    return [];
-  }
-  return snapshot.professions.map(function nameOf(entry) {
-    return entry.name;
-  }).filter(function isGathering(name) {
-    return PROFESSIONS.indexOf(name) === -1 && !isSecondary(name);
-  });
-}
-
-export function professionOptions(character: Character | null): ProfessionChoice[] {
-  const options = professionChoices(character);
-  const gathering = gatheringProfessions(character).map(function gatheringOption(name) {
-    return { name: name, label: name + " (gathering)", disabled: true };
-  });
-  options.splice(characterProfessions(character).length, 0, ...gathering);
-  return options;
+  return { name: name, label: name };
 }
 
 export function professionChoices(character: Character | null): ProfessionChoice[] {
@@ -352,7 +330,7 @@ export function professionChoices(character: Character | null): ProfessionChoice
     return own.concat(others.filter(isSecondary)).map(plainChoice);
   }
   return own.map(function ownOption(name) {
-    return { name: name, label: name + " (yours)", disabled: false };
+    return { name: name, label: name + " (yours)" };
   }).concat(others.map(plainChoice));
 }
 
@@ -366,22 +344,34 @@ export interface ComparisonRow {
   key: string;
   name: string;
   cells: ComparisonCell[];
+  choosable: boolean;
 }
 
-export const comparison = reactive({ characterSlug: "", rows: [] as ComparisonRow[] });
+export const comparison = reactive({ scope: "", place: "", rows: [] as ComparisonRow[] });
+
+const COMPARED_PROFESSIONS = PROFESSIONS.filter(function isPrimary(name) {
+  return !isSecondary(name);
+});
 
 export const COMPARED_RANGES = COMPARED_SKILLS.map(function rangeOf(skill) {
   return "1 → " + skill;
 });
 
-function comparisonRow(character: Character | null, profession: string): ComparisonRow {
-  const costs = levelingCosts(profession, canCraftFor(character, profession), guideForm.usesCooldowns, guideForm.workingOvertimeRank);
+function ownCraftsOnly(profession: string): CraftCheck {
+  return function canCraft(recipe: Recipe): boolean {
+    return recipe.profession === profession;
+  };
+}
+
+function comparisonRow(profession: string): ComparisonRow {
+  const costs = levelingCosts(profession, ownCraftsOnly(profession), false, 0);
   return {
     key: profession,
     name: profession,
     cells: costs.map(function cellOf(cost, index) {
       return { key: COMPARED_SKILLS[index], copper: cost || 0, hasCost: cost !== null };
-    })
+    }),
+    choosable: false
   };
 }
 
@@ -397,32 +387,31 @@ function compareRowsByCost(first: ComparisonRow, second: ComparisonRow): number 
   return fullCost(first) - fullCost(second);
 }
 
-function primaryChoices(character: Character | null): ProfessionChoice[] {
-  return professionChoices(character).filter(function isPrimary(choice) {
-    return !isSecondary(choice.name);
-  });
-}
-
-export function hasProfessionsToCompare(character: Character | null): boolean {
-  return primaryChoices(character).length > 1;
-}
-
 export function compareProfessions(): void {
-  const character = selectedCharacter();
-  if (character === null) {
+  if (state.tsm === null || state.tsm.scope === null) {
     return;
   }
-  comparison.rows = primaryChoices(character).map(function rowOf(choice) {
-    return comparisonRow(character, choice.name);
-  }).sort(compareRowsByCost);
-  comparison.characterSlug = character.slug;
+  const scope = currentPriceScope();
+  comparison.rows = COMPARED_PROFESSIONS.map(comparisonRow).sort(compareRowsByCost);
+  comparison.scope = state.tsm.scope;
+  comparison.place = scope.ruleset + " · " + scope.faction;
 }
 
 export function comparisonRows(character: Character | null): ComparisonRow[] {
-  if (character === null || comparison.characterSlug !== character.slug) {
+  if (state.tsm === null || state.tsm.scope !== comparison.scope) {
     return [];
   }
-  return comparison.rows;
+  const choices = professionChoices(character);
+  return comparison.rows.map(function withChoice(row) {
+    return {
+      key: row.key,
+      name: row.name,
+      cells: row.cells,
+      choosable: choices.some(function isOffered(choice) {
+        return choice.name === row.name;
+      })
+    };
+  });
 }
 
 export function skillLine(profession: string, skill: number | null): string {
