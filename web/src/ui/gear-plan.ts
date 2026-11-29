@@ -1,7 +1,8 @@
 import "../legacy.ts";
 import { dungeonForArea, isRouteActive, routeLegs } from "../route.ts";
 import { activeSpec, comparisonBaseline, itemScore, itemWithSuffix, slotDefinitionByKey, slotItemTypes, weightsForSpec } from "../scoring.ts";
-import { averageMaterialCost, averagePrice, equippedItemIds, firstCraftSource, isBuyableOnAuctionHouse, itemById, obtainableSources } from "../sources.ts";
+import { averageMaterialCost, equippedItemIds, firstCraftSource, isBuyableOnAuctionHouse, itemById, obtainableSources } from "../sources.ts";
+import { unitCost } from "../prices.ts";
 import { STORAGE_KEYS, readStorage, saveSettings, selectedCharacter, state } from "../state.ts";
 import type { Character, CraftSource, Item, ItemSource, RouteLeg, Snapshot, Weights } from "../types.ts";
 import { routeAvailability } from "../upgrades.ts";
@@ -320,7 +321,7 @@ function placement(item: Item, snapshot: Snapshot, character: Character): Placem
 
 function entryPrice(kind: PlanKind, item: Item, source: ItemSource | null, snapshot: Snapshot): number | null {
   if (kind === "auction") {
-    return averagePrice(item.id);
+    return unitCost(item.id);
   }
   if (kind === "vendor" && source !== null && source.price !== undefined) {
     return source.price as number;

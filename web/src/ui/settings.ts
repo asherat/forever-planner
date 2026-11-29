@@ -184,7 +184,7 @@ export interface SourceStatus {
 export function sourceStatuses(): SourceStatus[] {
   return [
     { key: "questie-status", text: questieStatusText(), found: state.questie !== null },
-    { key: "tsm-status", text: tsmStatusText(), found: state.tsm !== null },
+    { key: "tsm-status", text: tsmStatusText(), found: state.tsm !== null && state.tsm.scope !== null },
     { key: "inventory-status", text: inventoryStatusText(), found: state.inventory !== null }
   ];
 }

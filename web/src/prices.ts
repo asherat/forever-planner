@@ -52,7 +52,7 @@ export function priceFor(itemId: number): PriceInfo | null {
   if (!price) {
     return null;
   }
-  const usual = price.marketValue || price.marketValueRecent || price.regionMarketValue || price.regionSale || 0;
+  const usual = price.marketValue || price.marketValueRecent || 0;
   let buyNow = 0;
   let listed = 0;
   if (price.minBuyout && price.numAuctions) {

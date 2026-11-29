@@ -39,7 +39,6 @@ const LINE_PATTERN = /LoadData\("([A-Z_]+)","([^"]+)",\[\[return (.*)\]\]\)/;
 const FIELDS_PATTERN = /fields=\{([^}]*)\}/;
 const DOWNLOAD_TIME_PATTERN = /downloadTime=(\d+)/;
 const ROW_PATTERN = /\{([^{}]*)\}/g;
-const REGION_SETS = ["AUCTIONDB_REGION_STAT", "AUCTIONDB_REGION_SALE", "AUCTIONDB_REGION_HISTORICAL"];
 const LOCAL_SETS = ["AUCTIONDB_NON_COMMODITY_DATA", "AUCTIONDB_NON_COMMODITY_SCAN_STAT", "AUCTIONDB_NON_COMMODITY_HISTORICAL"];
 const INVENTORY_LINE_PATTERN = /^\s*\["s@(.+?) - (Horde|Alliance) - (.+?)@internalData@(\w+)"\] = (.*)$/;
 const INVENTORY_FIELDS = ["bagQuantity", "bankQuantity", "mailQuantity", "auctionQuantity", "money", "playerProfessions", "classKey"];
@@ -123,9 +122,7 @@ function mergePrices(sets: TsmPriceSet[], localScope: string | null): TsmPrices 
   const prices: Record<string, TsmPriceRow> = {};
   let newestDownload = 0;
   for (const set of sets) {
-    const isRegionSet = REGION_SETS.indexOf(set.setName) !== -1;
-    const isLocalSet = LOCAL_SETS.indexOf(set.setName) !== -1 && set.scope === localScope;
-    if (!isRegionSet && !isLocalSet) {
+    if (LOCAL_SETS.indexOf(set.setName) === -1 || set.scope !== localScope) {
       continue;
     }
     newestDownload = Math.max(newestDownload, set.downloadTime);

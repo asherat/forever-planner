@@ -13,8 +13,8 @@ function loadPlanner(items, characterOverrides) {
   return Object.assign({ context: planner }, resetPlanner(items, characterOverrides));
 }
 
-function tsmPrice(regionMarketValue, minBuyout, numAuctions) {
-  return { regionMarketValue: regionMarketValue, marketValue: regionMarketValue, minBuyout: minBuyout, numAuctions: numAuctions };
+function tsmPrice(marketValue, minBuyout, numAuctions) {
+  return { marketValue: marketValue, minBuyout: minBuyout, numAuctions: numAuctions };
 }
 
 test("weapon damage counts for the slot the weapon goes in", () => {
@@ -71,6 +71,13 @@ test("the gold limit ignores AH prices when nothing is listed", () => {
   state.questie = { items: { 7: { sources: [{ type: "vendor", npc: "Trader", friendlyTo: "AH" }], quests: [], vendorFaction: null } } };
   assert.equal(context.cheapestCost(vendorItem, snapshot), 500000);
   assert.equal(context.isWithinGoldLimit(context.cheapestCost(vendorItem, snapshot)), false);
+});
+
+test("a listed item costs its cheapest listing, not its usual price", () => {
+  const blade = sampleItem({ id: 8 });
+  const { context, snapshot, state } = loadPlanner([blade]);
+  state.tsm = { prices: { 8: tsmPrice(26700, 31000, 4) } };
+  assert.equal(context.cheapestCost(blade, snapshot), 31000);
 });
 
 test("a vendor item without a known price is not a quick option under a gold limit", () => {

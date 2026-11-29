@@ -46,7 +46,7 @@ const canCompare = computed(function severalToCompare() {
 });
 
 const hasNoPrices = computed(function pricesMissing() {
-  return state.tsm === null;
+  return state.tsm === null || state.tsm.scope === null;
 });
 
 const makeLabel = computed(function makeButtonLabel() {
