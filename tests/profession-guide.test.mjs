@@ -4,7 +4,7 @@ import { resetPlanner, run } from "./helpers/realm.mjs";
 import { crafting, defaultCraftingList, indexRecipes } from "../web/src/crafting-plan.ts";
 import { buildGuide, levelingCosts, recipeColor, skillRankAt, skillUpChance } from "../web/src/profession-guide.ts";
 import { exportText } from "../web/src/ui/shopping-export.ts";
-import { compareProfessions, comparisonRows, costStillToBuy, professionChoices, shoppingRows, stageRows, startGuidePage } from "../web/src/ui/profession-page.ts";
+import { buyGroups, compareProfessions, comparisonRows, costStillToBuy, otherCharacterTaking, professionChoices, shoppingRows, stageRows, startGuidePage } from "../web/src/ui/profession-page.ts";
 
 const LINEN = 2589;
 const WOOL = 2592;
@@ -198,6 +198,24 @@ test("uses what your characters have before buying, in stage order", () => {
   assert.deepEqual(stages[1].materials.map(function row(entry) { return [entry.itemId, entry.quantity, entry.cost]; }), [[LINEN, "3×", 30]]);
   assert.equal(stages[1].taking[0].quantity, "2×");
   assert.equal(costStillToBuy(stages), 30);
+});
+
+test("lists what to collect from each other character once, summed over the stages", () => {
+  const character = setUp(Object.assign({ inventory: alt({ [LINEN]: 7 }) }, LINEN_FROM_70_TO_80));
+  const guide = buildGuide("Tailoring", 70, 80, { knownRecipeIds: [], canCraft: ANYONE, ownedTools: [] });
+  const stages = stageRows({ createdAt: 0, guide: guide, doneSteps: [], boughtMaterials: [] }, null, character);
+  const groups = otherCharacterTaking(stages, character);
+  assert.deepEqual(groups.map(function nameOf(group) { return group.character; }), ["Alt"]);
+  assert.deepEqual(groups[0].rows.map(function row(entry) { return [entry.itemId, entry.quantity, entry.places]; }), [[LINEN, "7×", "7 in bags"]]);
+  character.displayName = "Alt";
+  assert.deepEqual(otherCharacterTaking(stages, character), []);
+});
+
+test("groups a buy list by where to buy, and leaves out a place with nothing to buy", () => {
+  const linen = { itemId: LINEN, fromVendor: false };
+  const thread = { itemId: 2320, fromVendor: true };
+  assert.deepEqual(buyGroups([thread, linen]).map(function group(entry) { return [entry.label, entry.rows]; }), [["On the auction house", [linen]], ["From a vendor", [thread]]]);
+  assert.deepEqual(buyGroups([linen]).map(function labelOf(entry) { return entry.label; }), ["On the auction house"]);
 });
 
 const SHIRTS_FROM_BOLTS = {

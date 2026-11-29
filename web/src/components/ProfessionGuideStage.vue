@@ -38,14 +38,17 @@ function allToggled(): void {
           <h3>Buy</h3>
           <button v-if="stage.hasMaterials" type="button" class="link" @click="allToggled">{{ stage.tickAllLabel }}</button>
         </div>
-        <ul class="summary-list">
-          <li v-for="row in stage.materials" :key="row.key" class="guide-material">
-            <input :id="row.inputId" type="checkbox" :checked="row.bought" @change="materialToggled(row.key)">
-            <label :for="row.inputId" class="guide-material-name">{{ row.quantity }} <CraftingItemLabel :item-id="row.itemId" /></label>
-            <span v-if="row.hasPrice" class="summary-value"><MoneyAmount :copper="row.cost" /></span>
-            <span v-else class="summary-value muted">no price</span>
-          </li>
-        </ul>
+        <template v-for="group in stage.materialGroups" :key="group.key">
+          <p class="muted guide-buy-place">{{ group.label }}</p>
+          <ul class="summary-list">
+            <li v-for="row in group.rows" :key="row.key" class="guide-material">
+              <input :id="row.inputId" type="checkbox" :checked="row.bought" @change="materialToggled(row.key)">
+              <label :for="row.inputId" class="guide-material-name">{{ row.quantity }} <CraftingItemLabel :item-id="row.itemId" /></label>
+              <span v-if="row.hasPrice" class="summary-value"><MoneyAmount :copper="row.cost" /></span>
+              <span v-else class="summary-value muted">no price</span>
+            </li>
+          </ul>
+        </template>
         <ShoppingCopyButtons v-if="stage.hasToBuy" :list-name="stage.exportName" :lines="stage.toBuy" />
         <template v-if="stage.hasTaking">
           <h3 class="guide-stage-taking">From your characters</h3>

@@ -2,6 +2,11 @@
 
 All notable changes to Forever Planner. Versions follow `vX.Y.Z` tags on `main`; the live site shows the current version in its header.
 
+## v0.94.0 — 2026-11-29
+
+- Professions: every buy list says where to buy, "On the auction house" or "From a vendor", in each rank and in "Everything still to buy".
+- Professions: a new list on the right, "From your other characters", adds up what the plan takes from each of your other characters and where it is (bags, bank, mailbox), so you can log in to each one and mail it to your crafter.
+
 ## v0.93.1 — 2026-11-29
 
 - Map pins for creatures that roam or have many spawn points now sit in the middle of where they are, instead of on the first point in Questie's list, which could be a stray one far away (Gul'gash was pinned in the south-west of his area, he's in the north-east).
