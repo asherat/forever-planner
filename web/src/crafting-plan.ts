@@ -2,7 +2,7 @@ import { markRaw, reactive } from "vue";
 import "./legacy.ts";
 import type { TsmInventoryCharacter } from "./tsm.ts";
 import { isVendorSoldFor, isVendorSoldInBulk, preferredOffer, unitCost, vendorDiscountRate } from "./prices.ts";
-import { STORAGE_KEYS, readStorage, selectedCharacter, state, writeStorage } from "./state.ts";
+import { selectedCharacter, state } from "./state.ts";
 
 export const MAX_RECIPE_DEPTH = 6;
 export const INVENTORY_PLACES: ("bags" | "bank" | "mail")[] = ["bags", "bank", "mail"];
@@ -99,11 +99,14 @@ function noOtherCrafter(): string | null {
 }
 
 export interface PlanOptions {
+  crafterName: string;
   crafters: CrafterLookup;
   restChoices: Record<string, PlanMode>;
 }
 
-const DEFAULT_PLAN_OPTIONS: PlanOptions = { crafters: noOtherCrafter, restChoices: {} };
+function defaultPlanOptions(crafterName: string): PlanOptions {
+  return { crafterName: crafterName, crafters: noOtherCrafter, restChoices: {} };
+}
 
 export interface Plan {
   entry: CraftingEntry;
@@ -147,19 +150,6 @@ export const crafting: { list: CraftingList; recipesByItem: Map<number, Recipe[]
   recipesByItem: markRaw(new Map<number, Recipe[]>()),
   marketCache: markRaw(new Map<number, MarketCost>())
 }) as { list: CraftingList; recipesByItem: Map<number, Recipe[]>; marketCache: Map<number, MarketCost> };
-
-export function loadCraftingList(): void {
-  crafting.list = Object.assign(defaultCraftingList(), readStorage(STORAGE_KEYS.crafting, {}));
-  crafting.list.entries = [];
-  crafting.list.overrides = {};
-}
-
-export function saveCraftingList(): void {
-  const saved: Partial<CraftingList> = Object.assign({}, crafting.list);
-  delete saved.entries;
-  delete saved.overrides;
-  writeStorage(STORAGE_KEYS.crafting, saved);
-}
 
 export function indexRecipes(): void {
   crafting.recipesByItem.clear();
@@ -417,15 +407,7 @@ function sendersFirst(holdings: Holding[], first: string): Holding[] {
   return holdings.slice().sort(compareSenders);
 }
 
-function crafterName(): string {
-  const crafter = selectedCharacter();
-  if (crafter === null) {
-    return "";
-  }
-  return crafter.displayName;
-}
-
-export function createStockPool(): StockPool {
+export function createStockPool(crafterName: string): StockPool {
   const pool: StockPool = new Map();
   for (const character of includedInventoryCharacters()) {
     for (const place of INVENTORY_PLACES) {
@@ -437,9 +419,8 @@ export function createStockPool(): StockPool {
       }
     }
   }
-  const crafter = crafterName();
   for (const [itemId, holdings] of pool) {
-    pool.set(itemId, sendersFirst(holdings, crafter));
+    pool.set(itemId, sendersFirst(holdings, crafterName));
   }
   return pool;
 }
@@ -612,22 +593,23 @@ function planEntry(entry: CraftingEntry, pool: StockPool, overrides: Record<stri
   return { entry: entry, root: root, readyMadeCost: totalFor(buyOffer(entry.itemId), entry.quantity) };
 }
 
-export function planEntries(entries: CraftingEntry[], pool: StockPool, overrides: Record<string, PlanMode>, options: PlanOptions = DEFAULT_PLAN_OPTIONS): Plan[] {
+export function planEntries(entries: CraftingEntry[], pool: StockPool, overrides: Record<string, PlanMode>, options: PlanOptions): Plan[] {
   return entries.map(function planned(entry) {
     return planEntry(entry, pool, overrides, options);
   });
 }
 
-export function planList(): Plan[] {
+export function planList(crafterName: string): Plan[] {
   crafting.marketCache.clear();
-  const sharedPool = createStockPool();
+  const options = defaultPlanOptions(crafterName);
+  const sharedPool = createStockPool(crafterName);
   const plans: Plan[] = [];
   for (const entry of crafting.list.entries) {
     let pool = sharedPool;
     if (!crafting.list.sharesMaterials) {
-      pool = createStockPool();
+      pool = createStockPool(crafterName);
     }
-    plans.push(planEntry(entry, pool, crafting.list.overrides, DEFAULT_PLAN_OPTIONS));
+    plans.push(planEntry(entry, pool, crafting.list.overrides, options));
   }
   return plans;
 }

@@ -38,7 +38,7 @@ function holding(bags) {
 
 test("crafts when the materials cost less than the finished item", () => {
   setUp({ entries: [{ itemId: ARMOR, quantity: 1 }], prices: { [LEATHER]: auction(50), [ARMOR]: auction(1000) } });
-  const plan = planList()[0];
+  const plan = planList("Test Hero")[0];
   assert.equal(plan.root.mode, "craft");
   assert.equal(plan.root.cost, 4 * 50 + 2 * 10);
   assert.equal(plan.readyMadeCost, 1000);
@@ -48,14 +48,14 @@ test("crafts when the materials cost less than the finished item", () => {
 
 test("buys the finished item when that is cheaper than crafting it", () => {
   setUp({ entries: [{ itemId: ARMOR, quantity: 1 }], prices: { [LEATHER]: auction(500), [ARMOR]: auction(1000) } });
-  const plan = planList()[0];
+  const plan = planList("Test Hero")[0];
   assert.equal(plan.root.mode, "buy");
   assert.equal(plan.root.cost, 1000);
 });
 
 test("never buys a bind-on-pickup item from the auction house", () => {
   setUp({ bindOnPickup: true, entries: [{ itemId: ARMOR, quantity: 1 }], prices: { [LEATHER]: auction(500), [ARMOR]: auction(1000) } });
-  const plan = planList()[0];
+  const plan = planList("Test Hero")[0];
   assert.equal(plan.root.mode, "craft");
   assert.equal(plan.readyMadeCost, null);
 });
@@ -66,7 +66,7 @@ test("uses materials you own first and buys only the rest", () => {
     prices: { [LEATHER]: auction(50) },
     inventory: { characters: { Alt: holding({ [LEATHER]: 3 }) }, modifiedAt: 0, accountCount: 1 }
   });
-  const leather = planList()[0].root.children[0];
+  const leather = planList("Test Hero")[0].root.children[0];
   assert.equal(leather.mode, "own");
   assert.equal(leather.ownUsed, 3);
   assert.equal(leather.buyQuantity, 1);
@@ -76,7 +76,7 @@ test("uses materials you own first and buys only the rest", () => {
 
 test("buys a material a vendor sells without limit from the vendor, even when the auction house is cheaper", () => {
   setUp({ entries: [{ itemId: ARMOR, quantity: 1 }], prices: { [LEATHER]: auction(50), [ARMOR]: auction(1000), [THREAD]: auction(1) } });
-  const thread = planList()[0].root.children[1];
+  const thread = planList("Test Hero")[0].root.children[1];
   assert.equal(thread.buyOffer.where, "vendor");
   assert.equal(thread.cost, 2 * 10);
 });
@@ -84,14 +84,14 @@ test("buys a material a vendor sells without limit from the vendor, even when th
 test("takes materials from the crafter's own bags before another character's", () => {
   const crafter = Object.assign(holding({ [LEATHER]: 3 }), { name: "Test Hero" });
   setUp({ entries: [{ itemId: ARMOR, quantity: 1 }], prices: { [LEATHER]: auction(50) }, inventory: { characters: { Alt: holding({ [LEATHER]: 10 }), "Test Hero": crafter }, modifiedAt: 0, accountCount: 1 } });
-  const leather = planList()[0].root.children[0];
+  const leather = planList("Test Hero")[0].root.children[0];
   assert.deepEqual(leather.taken.map(function taker(entry) { return [entry.character, entry.count]; }), [["Test Hero", 3], ["Alt", 1]]);
 });
 
 test("takes a material from the one character that has enough, so only one of them mails it", () => {
   const big = Object.assign(holding({ [LEATHER]: 6 }), { name: "Big" });
   setUp({ entries: [{ itemId: ARMOR, quantity: 1 }], prices: { [LEATHER]: auction(50) }, inventory: { characters: { Alt: holding({ [LEATHER]: 3 }), Big: big }, modifiedAt: 0, accountCount: 1 } });
-  const leather = planList()[0].root.children[0];
+  const leather = planList("Test Hero")[0].root.children[0];
   assert.deepEqual(leather.taken.map(function taker(entry) { return [entry.character, entry.count]; }), [["Big", 4]]);
 });
 
@@ -100,16 +100,16 @@ test("ignores inventory from another ruleset or faction", () => {
   other.faction = "Alliance";
   setUp({ entries: [{ itemId: ARMOR, quantity: 1 }], prices: { [LEATHER]: auction(50) }, inventory: { characters: { Alt: other }, modifiedAt: 0, accountCount: 1 } });
   crafting.list.scope = "Normal|Horde";
-  assert.equal(planList()[0].root.children[0].ownUsed, 0);
+  assert.equal(planList("Test Hero")[0].root.children[0].ownUsed, 0);
 });
 
 test("a chosen mode wins, and craft falls back when there is no recipe", () => {
   setUp({ entries: [{ itemId: ARMOR, quantity: 1 }], prices: { [LEATHER]: auction(50), [ARMOR]: auction(5000), [THREAD]: auction(5) }, overrides: { [ARMOR]: "ah", [THREAD]: "craft" } });
-  let plan = planList()[0];
+  let plan = planList("Test Hero")[0];
   assert.equal(plan.root.mode, "ah");
   assert.equal(plan.root.cost, 5000);
   crafting.list.overrides = { [THREAD]: "craft" };
-  plan = planList()[0];
+  plan = planList("Test Hero")[0];
   assert.equal(plan.root.children[1].mode, "buy");
 });
 
@@ -121,7 +121,7 @@ test("a recipe cycle doesn't loop forever", () => {
       { id: 3, profession: "Alchemy", itemId: LEATHER, quantity: 1, reagents: [[POTION, 1]] }
     ]
   });
-  const plan = planList()[0];
+  const plan = planList("Test Hero")[0];
   assert.equal(plan.root.mode, "craft");
   assert.equal(plan.root.missingPrice, true);
 });
@@ -135,7 +135,7 @@ test("a price worked out at the top of a recipe cycle doesn't make a deeper step
       { id: 3, profession: "Alchemy", itemId: LEATHER, quantity: 1, reagents: [[POTION, 1]] }
     ]
   });
-  const leather = planList()[0].root;
+  const leather = planList("Test Hero")[0].root;
   assert.equal(leather.mode, "craft");
   assert.equal(leather.cost, 100);
   assert.equal(leather.children[0].buyQuantity, 1);
@@ -147,7 +147,7 @@ test("totals add up shopping, what to take from alts and the professions", () =>
     prices: { [LEATHER]: auction(50) },
     inventory: { characters: { Alt: holding({ [LEATHER]: 5 }) }, modifiedAt: 0, accountCount: 1 }
   });
-  const totals = aggregatePlans(planList());
+  const totals = aggregatePlans(planList("Test Hero"));
   assert.deepEqual(totals.professions, ["Leatherworking"]);
   assert.deepEqual(totals.taking, [{ character: "Alt", itemId: LEATHER, places: { bags: 5 }, count: 5, recipient: "" }]);
   const shopping = totals.shopping.map(function lineOf(line) { return [line.itemId, line.quantity, line.cost]; });
@@ -161,7 +161,7 @@ test("changing the Bartering rank updates the plan without a manual redraw", asy
   const { computed } = await import("vue");
   setUp({ entries: [{ itemId: ARMOR, quantity: 1 }], prices: { [LEATHER]: auction(50), [ARMOR]: auction(5000) } });
   const total = computed(function planTotal() {
-    return aggregatePlans(planList()).total;
+    return aggregatePlans(planList("Test Hero")).total;
   });
   assert.equal(total.value, 4 * 50 + 2 * 10);
   crafting.list.barteringRank = 2;
@@ -173,11 +173,11 @@ test("in list order the first craft takes your materials; switched off, each cra
   setUp({ entries: [{ itemId: ARMOR, quantity: 1 }, { itemId: ARMOR, quantity: 1 }], prices: { [LEATHER]: auction(50), [ARMOR]: auction(5000) }, inventory: inventory });
   crafting.list.entries = [{ itemId: ARMOR, quantity: 1 }, { itemId: 5001, quantity: 1 }];
   crafting.recipesByItem.set(5001, [{ id: 9, profession: "Leatherworking", itemId: 5001, quantity: 1, reagents: [[LEATHER, 4]] }]);
-  let plans = planList();
+  let plans = planList("Test Hero");
   assert.equal(plans[0].root.children[0].ownUsed, 4);
   assert.equal(plans[1].root.children[0].ownUsed, 0);
   crafting.list.sharesMaterials = false;
-  plans = planList();
+  plans = planList("Test Hero");
   assert.equal(plans[0].root.children[0].ownUsed, 4);
   assert.equal(plans[1].root.children[0].ownUsed, 4);
 });
@@ -185,9 +185,9 @@ test("in list order the first craft takes your materials; switched off, each cra
 test("buys a few of something whose recipe makes more than is needed, when the whole batch costs more", () => {
   const options = { recipes: [{ id: 2, profession: "Alchemy", itemId: POTION, quantity: 5, reagents: [[LEATHER, 1]] }], prices: { [LEATHER]: auction(300), [POTION]: auction(100) } };
   setUp(Object.assign({ entries: [{ itemId: POTION, quantity: 1 }] }, options));
-  assert.equal(planList()[0].root.mode, "buy");
-  assert.equal(planList()[0].root.cost, 100);
+  assert.equal(planList("Test Hero")[0].root.mode, "buy");
+  assert.equal(planList("Test Hero")[0].root.cost, 100);
   setUp(Object.assign({ entries: [{ itemId: POTION, quantity: 4 }] }, options));
-  assert.equal(planList()[0].root.mode, "craft");
-  assert.equal(planList()[0].root.cost, 300);
+  assert.equal(planList("Test Hero")[0].root.mode, "craft");
+  assert.equal(planList("Test Hero")[0].root.cost, 300);
 });

@@ -2,6 +2,10 @@
 
 All notable changes to Forever Planner. Versions follow `vX.Y.Z` tags on `main`; the live site shows the current version in its header.
 
+## v0.105.2 — 2026-11-29
+
+- No visible changes: the crafting planner no longer saves its own settings or looks up the selected character itself, and the profession plan adds up what to take from each character across stages. Checked to give the same professions, crafting and gear pages.
+
 ## v0.105.1 — 2026-11-29
 
 - No visible changes: the profession planner's logic moved out of the page code into its own module, checked to give exactly the same pages on six real plans.

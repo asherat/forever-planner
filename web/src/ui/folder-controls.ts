@@ -1,6 +1,7 @@
 import { ref } from "vue";
 import "../legacy.ts";
-import { availableScopes, crafting, currentPriceScope, saveCraftingList, scopeKey } from "../crafting-plan.ts";
+import { availableScopes, crafting, currentPriceScope, scopeKey } from "../crafting-plan.ts";
+import { saveCraftingList } from "./crafting-settings.ts";
 import { inventoryStatusText, questieStatusText, readWowFolder, tsmStatusText } from "../folder-data.ts";
 import { setStatus, state } from "../state.ts";
 import { WOW_FOLDER } from "../wow-folder.ts";
