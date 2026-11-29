@@ -4,6 +4,7 @@ import { resetPlanner, run } from "./helpers/realm.mjs";
 import { buyOffer, buyOneOffer, crafting, defaultCraftingList, indexRecipes, vendorOffer } from "../web/src/crafting-plan.ts";
 import { buildGuide, levelingCosts, recipeColor, skillRankAt, skillUpChance, workingOvertimeBonus } from "../web/src/profession-guide.ts";
 import { exportText } from "../web/src/ui/shopping-export.ts";
+import { madeAboveCount, mergeSameCraftSteps, planSteps, prepMaterials, stepMaterials } from "../web/src/profession-plan.ts";
 import { bankTaking, buyGroups, compareProfessions, comparisonRows, costStillToBuy, guideSummary, otherCharacterTaking, professionChoices, shoppingRows, skipPattern, skippedPatternRows, stageRows, startGuidePage, togglePrep, toggleSteps, unskipPattern } from "../web/src/ui/profession-page.ts";
 
 const LINEN = 2589;
@@ -679,4 +680,52 @@ test("a rank's buy list can be copied for TSM, Auctionator or as text, without w
   assert.equal(exportText("tsm", "Tailoring Journeyman", lines), "i:2589/x5;i:2592/x2");
   assert.equal(exportText("auctionator", "Tailoring Journeyman", lines), "Tailoring Journeyman^\"Linen Cloth\"^\"Wool Cloth\"");
   assert.equal(exportText("text", "Tailoring Journeyman", lines), "5x Linen Cloth\n2x Wool Cloth\n1x Bolt of Linen Cloth");
+});
+
+function nobodyElse() {
+  return null;
+}
+
+function heroContext() {
+  return { name: "Test Hero", skill: null, knownRecipeIds: [], canCraft: ANYONE, crafterElsewhere: nobodyElse };
+}
+
+function prepOf(part) {
+  return [part.itemId, part.count, part.from, part.to, part.ticked];
+}
+
+function materialOf(material) {
+  return [material.node.itemId, material.node.quantity, material.madeAbove];
+}
+
+test("plans the steps left: a component crafted for skill gets its own skill range before its step", () => {
+  setUp(SHIRTS_FROM_OWN_BOLTS);
+  const guide = buildGuide("Tailoring", 1, 11, { knownRecipeIds: [], canCraft: ANYONE, ownedTools: [] });
+  const steps = planSteps({ createdAt: 0, guide: guide, doneSteps: [], boughtMaterials: [] }, heroContext());
+  assert.deepEqual(steps.map(function stepOf(planned) { return [planned.index, planned.from, planned.done, planned.prep.map(prepOf)]; }), [[0, 6, false, [[BOLT, 5, 1, 6, false]]]]);
+  assert.deepEqual(stepMaterials(steps[0]).map(materialOf), [[BOLT, 5, true]]);
+  assert.deepEqual(prepMaterials(steps[0], BOLT).map(materialOf), [[LINEN, 10, false]]);
+});
+
+test("a ticked component is stock for its own step, so it is neither crafted nor bought again", () => {
+  setUp(SHIRTS_FROM_OWN_BOLTS);
+  const guide = buildGuide("Tailoring", 1, 11, { knownRecipeIds: [], canCraft: ANYONE, ownedTools: [] });
+  const saved = { createdAt: 0, guide: guide, doneSteps: [], boughtMaterials: [], donePrep: [{ step: 0, itemId: BOLT, recipeId: 5, count: 5 }] };
+  const steps = planSteps(saved, heroContext());
+  assert.deepEqual(steps[0].prep.map(prepOf), [[BOLT, 5, 1, 6, true]]);
+  const bolt = stepMaterials(steps[0])[0];
+  assert.deepEqual(materialOf(bolt), [BOLT, 5, true]);
+  assert.equal(bolt.node.craftCount, 0);
+  assert.equal(madeAboveCount(bolt.node), 5);
+  assert.deepEqual(prepMaterials(steps[0], BOLT), []);
+});
+
+test("steps of one recipe in a row merge into one, keeping each step's notes apart and its materials together", () => {
+  setUp(LINEN_FROM_70_TO_80);
+  const guide = buildGuide("Tailoring", 70, 75, { knownRecipeIds: [], canCraft: ANYONE, ownedTools: [] });
+  const whole = guide.steps[0];
+  guide.steps = [Object.assign({}, whole, { to: 72, crafts: 2, cost: 20 }), Object.assign({}, whole, { from: 72, crafts: 3, cost: 30 })];
+  const merged = mergeSameCraftSteps(planSteps({ createdAt: 0, guide: guide, doneSteps: [], boughtMaterials: [] }, heroContext()));
+  assert.deepEqual(merged.map(function stepOf(planned) { return [planned.indexes, planned.step.from, planned.step.to, planned.step.crafts, planned.parts.length, planned.plans.length]; }), [[[0, 1], 70, 75, 5, 2, 2]]);
+  assert.deepEqual(stepMaterials(merged[0]).map(materialOf), [[LINEN, 5, false]]);
 });

@@ -2,6 +2,10 @@
 
 All notable changes to Forever Planner. Versions follow `vX.Y.Z` tags on `main`; the live site shows the current version in its header.
 
+## v0.105.1 — 2026-11-29
+
+- No visible changes: the profession planner's logic moved out of the page code into its own module, checked to give exactly the same pages on six real plans.
+
 ## v0.105.0 — 2026-11-29
 
 - Professions: a component you craft for skill first (Copper Tube before Crude Scope) has its own tick box. Ticked, it counts as made: its materials drop off the buy list and the step still shows it as "Made in the step above". Ticking the step itself still ticks both.
