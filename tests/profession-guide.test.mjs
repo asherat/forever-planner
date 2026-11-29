@@ -383,6 +383,26 @@ test("a stage starts with what it needs: what to learn and the tools", () => {
   assert.deepEqual(known.requirements.map(function requirementOf(row) { return [row.text, row.met, row.mark]; }), [["Learn Recipe 1 (1)", true, "✓"]]);
 });
 
+const SHIRTS_FROM_SMELTED_BOLTS = {
+  recipes: [
+    { id: 1, profession: "Tailoring", itemId: 100, quantity: 1, reagents: [[BOLT, 1]] },
+    { id: 6, profession: "Mining", itemId: BOLT, quantity: 2, reagents: [[DUST, 1], [LINEN, 1]] },
+    { id: 7, profession: "Mining", itemId: DUST, quantity: 1, reagents: [[WOOL, 1]] }
+  ],
+  levels: { 1: [1, 100, 120, 140] },
+  prices: { [LINEN]: auction(1), [WOOL]: auction(1), [DUST]: auction(50), [BOLT]: auction(100) }
+};
+
+test("an alt crafting bars says how many bars it makes, makes the parts first and says what they are for", () => {
+  const character = setUp(SHIRTS_FROM_SMELTED_BOLTS);
+  run("state.settings.characters.push({ slug: 'alt-smith', displayName: 'Alt Smith', hiddenItemIds: [] }); state.snapshots['alt-smith'] = { level: 30, className: 'Paladin', factionType: 'HORDE', faction: 'Horde', ruleset: 'Normal', equipment: {}, professions: [{ name: 'Mining', skillPoints: 100, recipeIds: [6, 7] }], reputations: {} };");
+  const guide = buildGuide("Tailoring", 1, 5, { knownRecipeIds: [], canCraft: ANYONE, ownedTools: [] });
+  const stages = stageRows({ createdAt: 0, guide: guide, doneSteps: [], boughtMaterials: [] }, null, character);
+  const alt = stages[0].groups[0];
+  assert.equal(alt.title, "Alt Smith");
+  assert.deepEqual(alt.lines.filter(function isCraft(line) { return line.label === "Craft"; }).map(function lineOf(line) { return [line.items[0].quantity, line.items[0].itemId, line.note]; }), [["2×", DUST, "for the Bolt of Linen Cloth"], ["4×", BOLT, "2 crafts"]]);
+});
+
 function linesOf(lines) {
   return lines.map(function lineOf(line) {
     if (line.detail) {
