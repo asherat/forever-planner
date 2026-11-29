@@ -655,11 +655,18 @@ test("a step's skill bar shows how much of it is each colour, with a sharp chang
 });
 
 test("an odd point after crafting a recipe with its own component takes one more of the cheapest orange craft, not another pair", () => {
-  setUp(SHIRTS_FROM_OWN_BOLTS);
+  const character = setUp(SHIRTS_FROM_OWN_BOLTS);
   const guide = buildGuide("Tailoring", 1, 12, { knownRecipeIds: [], canCraft: ANYONE, ownedTools: [] });
-  assert.deepEqual(stepsOf(guide), [[1, 1, 11, 5], [5, 11, 12, 1]]);
-  assert.deepEqual(guide.steps.map(function costOf(step) { return step.cost; }), [5 * 20, 20]);
+  assert.deepEqual(stepsOf(guide), [[1, 1, 12, 5]]);
+  assert.deepEqual(guide.steps[0].extraCrafts, [[BOLT, 1]]);
   assert.equal(guide.total, 6 * 20);
+  const stages = stageRows({ createdAt: 0, guide: guide, doneSteps: [], boughtMaterials: [] }, null, character);
+  const row = stages[0].steps[0];
+  assert.deepEqual(row.prep.map(function prepOf(prep) { return [prep.range, prep.crafts, prep.itemId]; }), [["1 → 7", "6×", BOLT]]);
+  assert.deepEqual([row.from, row.step.crafts], [7, 5]);
+  assert.deepEqual(describeTree(row.materialTree).map(function itemOf(entry) { return [entry.item, entry.count, entry.fixed]; }), [[BOLT, "5 / 5 ×", "Made in the step above"]]);
+  assert.deepEqual(describeTree(row.prep[0].materialTree).map(function itemOf(entry) { return [entry.item, entry.count]; }), [[LINEN, "0 / 12 ×"]]);
+  assert.deepEqual(stages[0].materials.map(function rowOf(entry) { return [entry.itemId, entry.quantity]; }), [[LINEN, "12×"]]);
 });
 
 test("crafts a component it could buy cheaper when the extra skill makes up for it", () => {

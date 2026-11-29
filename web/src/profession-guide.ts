@@ -32,6 +32,7 @@ export interface GuideStep {
   makes?: number;
   colorTo?: RecipeColor;
   craftedForPoints?: number[];
+  extraCrafts?: [number, number][];
 }
 
 export interface GuideOptions {
@@ -571,6 +572,15 @@ function isOrangeFor(info: RecipeInfo, from: number, points: number): boolean {
   return true;
 }
 
+function isPartOf(info: RecipeInfo, bundle: Bundle | null): boolean {
+  if (bundle === null || info.recipe.itemId === null) {
+    return false;
+  }
+  return bundle.parts.some(function sameRecipe(part) {
+    return part.info.recipe.id === info.recipe.id;
+  });
+}
+
 interface LoneCraft {
   candidate: Candidate;
   bundle: Bundle;
@@ -647,9 +657,16 @@ export function buildGuide(profession: string, from: number, to: number, options
       return [finishStep(finished, expectedCrafts, expectedCost)];
     }
     const whole = Math.floor(expectedCrafts + WHOLE_TOLERANCE);
+    const pairsCost = expectedCost * whole / expectedCrafts;
+    if (isPartOf(lone.candidate.info, lastBundle) && isOrangeFor(lone.candidate.info, finished.from, finished.to - finished.from)) {
+      const folded = finishStep(finished, whole, pairsCost);
+      folded.extraCrafts = [[lone.candidate.info.recipe.itemId as number, leftover]];
+      folded.cost += lone.bundle.cost * leftover;
+      return [folded];
+    }
     const end = finished.to;
     finished.to = end - leftover;
-    const pairs = finishStep(finished, whole, expectedCost * whole / expectedCrafts);
+    const pairs = finishStep(finished, whole, pairsCost);
     const info = lone.candidate.info;
     const single: GuideStep = { recipeId: info.recipe.id, itemId: info.recipe.itemId, from: finished.to, to: end, crafts: 0, unitCost: 0, cost: 0, color: recipeColor(info.levels, finished.to), colorTo: recipeColor(info.levels, end - 1), reagents: info.recipe.reagents, makes: info.recipe.quantity, craftedForPoints: [] };
     return [pairs, finishStep(single, leftover, lone.bundle.cost * leftover)];
@@ -736,7 +753,7 @@ export function levelingCosts(profession: string, canCraft: CraftCheck, usesCool
 }
 
 function stepEntries(step: GuideStep): CraftingEntry[] {
-  const entries = step.reagents.map(function entryOf(reagent) {
+  const entries: CraftingEntry[] = step.reagents.map(function entryOf(reagent) {
     return { itemId: reagent[0], quantity: reagent[1] * step.crafts };
   });
   for (const categoryId of step.tools || []) {
@@ -744,6 +761,9 @@ function stepEntries(step: GuideStep): CraftingEntry[] {
     if (itemId !== null) {
       entries.push({ itemId: itemId, quantity: 1 });
     }
+  }
+  for (const extra of step.extraCrafts || []) {
+    entries.push({ itemId: extra[0], quantity: extra[1], forSkill: true });
   }
   return entries;
 }
@@ -836,7 +856,10 @@ export function planStepMaterials(steps: GuideStep[], canCraft: StepCraftCheck, 
   clearMarketCache();
   const overrides = steps.map(function craftedForPoints(step, position): Record<string, PlanMode> {
     const modes: Record<string, PlanMode> = {};
-    for (const itemId of step.craftedForPoints || []) {
+    const forSkill = (step.craftedForPoints || []).concat((step.extraCrafts || []).map(function itemOf(extra) {
+      return extra[0];
+    }));
+    for (const itemId of forSkill) {
       if (!isMadeForStep(made, position, itemId)) {
         modes[itemId] = "craft";
       }

@@ -21,6 +21,7 @@ export interface Recipe {
 export interface CraftingEntry {
   itemId: number;
   quantity: number;
+  forSkill?: boolean;
 }
 
 export interface CraftingList {
