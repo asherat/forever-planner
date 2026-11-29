@@ -2261,20 +2261,23 @@ legend {
   font-weight: 600;
 }
 
-.owner-line::before {
-  content: "● ";
-  color: var(--muted);
+.class-icon {
+  flex: none;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  vertical-align: middle;
 }
 
-.owner-druid::before { color: #ff7c0a; }
-.owner-hunter::before { color: #aad372; }
-.owner-mage::before { color: #3fc7eb; }
-.owner-paladin::before { color: #f48cba; }
-.owner-priest::before { color: #c8c8c8; }
-.owner-rogue::before { color: #e6d24a; }
-.owner-shaman::before { color: #0070dd; }
-.owner-warlock::before { color: #8788ee; }
-.owner-warrior::before { color: #c69b6d; }
+.owner-line .class-icon {
+  margin-right: 6px;
+}
+
+.guide-group-title,
+.guide-character-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
 
 .guide-step-done .guide-step-body {
   opacity: 0.55;

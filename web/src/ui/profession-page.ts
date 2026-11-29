@@ -8,10 +8,10 @@ import { isCraftedInThisPlan, madeAboveCount, materialOptions, planStages, prepM
 import type { AltCraft, Cooldowns, CraftCount, CrafterContext, KeptFor, MaterialNode, MaterialOption, PlannedStage, PlannedStep, PrepPart, StepPart } from "../profession-plan.ts";
 import { placesText } from "./inventory-text.ts";
 import { readWowFolder } from "../folder-data.ts";
-import { knowsRecipe, professionOf, saveSettings, selectedCharacter, setStatus, snapshotOf, state } from "../state.ts";
+import { classKeyOf, knowsRecipe, professionOf, saveSettings, selectedCharacter, setStatus, snapshotOf, state } from "../state.ts";
 import type { Character, MaterialSource, PrepTick, SavedGuide } from "../types.ts";
 import { recipeSource, trainerSource } from "./recipe-sources.ts";
-import { qualityClass } from "../prices.ts";
+import { classIconUrl, qualityClass } from "../prices.ts";
 import { shortDateTime } from "../dates.ts";
 import type { Tooltip, TooltipLine } from "./upgrade-card.ts";
 import type { RecipeSourceView } from "./recipe-sources.ts";
@@ -527,7 +527,7 @@ function ownersTooltip(itemId: number): Tooltip {
       }
     }
     if (Object.keys(counts).length > 0) {
-      lines.push({ className: "owner-line owner-" + owner.classKey.toLowerCase(), text: owner.name + ": " + placesText(counts) });
+      lines.push({ className: "owner-line", text: owner.name + ": " + placesText(counts), iconUrl: classIconUrl(owner.classKey) });
     }
   }
   if (lines.length === 0) {
@@ -939,6 +939,7 @@ export interface StageRow {
   requirements: RequirementRow[];
   groups: ChecklistGroup[];
   craftNumber: number;
+  craftIcon: string;
   craftTitle: string;
   progress: string;
   materials: MaterialRow[];
@@ -977,6 +978,10 @@ function isFromPattern(lesson: GuideLesson): boolean {
 
 function isFromTrainer(lesson: GuideLesson): boolean {
   return lesson.teachingItemId === null;
+}
+
+function characterClassIcon(name: string): string {
+  return classIconUrl(classKeyOf(name));
 }
 
 function crafterLabel(name: string): string {
@@ -1044,7 +1049,7 @@ function stageRow(saved: SavedGuide, planned: PlannedStage, context: CrafterCont
   const steps = planned.steps.map(function rowOf(step) {
     return stepRow(saved, rank.name, step, context);
   });
-  const groups = checklistGroups(saved, { rankName: rank.name, ownName: context.name, tallies: planned.tallies, materials: materials, patterns: lessons, knownRecipeIds: context.knownRecipeIds });
+  const groups = checklistGroups(saved, { rankName: rank.name, ownName: context.name, tallies: planned.tallies, materials: materials, patterns: lessons, knownRecipeIds: context.knownRecipeIds, classIconOf: characterClassIcon });
   const knowsTrainerLessons = fromTrainer.every(function isKnown(lesson) {
     return context.knownRecipeIds.indexOf(lesson.recipeId) !== -1;
   });
@@ -1062,6 +1067,7 @@ function stageRow(saved: SavedGuide, planned: PlannedStage, context: CrafterCont
     requirements: requirementRows({ profession: guide.profession, from: from, skill: context.skill, training: training, trainers: trainers, trainerLessons: trainerLessons, lessonTrainers: lessonTrainers, knowsTrainerLessons: knowsTrainerLessons, tools: stageTools(guide.profession, planned.steps) }),
     groups: groups,
     craftNumber: groups.length + 1,
+    craftIcon: characterClassIcon(context.name),
     craftTitle: crafterLabel(context.name) + " · craft",
     progress: progressText(groups, steps),
     materials: materials,
@@ -1136,6 +1142,7 @@ export function shoppingRows(stages: StageRow[]): ShoppingRow[] {
 export interface CharacterTaking {
   key: string;
   character: string;
+  classIcon: string;
   rows: TakingRow[];
 }
 
@@ -1213,7 +1220,7 @@ export function otherCharacterTaking(stages: StageRow[], character: Character | 
   }
   const groups: CharacterTaking[] = [];
   byCharacter.forEach(function groupOf(rows, name) {
-    groups.push({ key: name, character: name, rows: Array.from(rows.values()) });
+    groups.push({ key: name, character: name, classIcon: characterClassIcon(name), rows: Array.from(rows.values()) });
   });
   return groups.sort(compareByCharacter);
 }

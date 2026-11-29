@@ -50,6 +50,7 @@ export interface ChecklistLine {
 export interface ChecklistGroup {
   key: string;
   number: number;
+  classIcon: string;
   title: string;
   subtitle: string;
   lines: ChecklistLine[];
@@ -85,6 +86,7 @@ export interface StageChecklist {
   materials: MaterialRow[];
   patterns: LessonRow[];
   knownRecipeIds: number[];
+  classIconOf: (name: string) => string;
 }
 
 export function taskKey(rankName: string, parts: (string | number)[]): string {
@@ -224,6 +226,7 @@ function altGroup(saved: SavedGuide, checklist: StageChecklist, tally: Character
   return {
     key: tally.name,
     number: 0,
+    classIcon: checklist.classIconOf(tally.name),
     title: tally.name,
     subtitle: altSubtitle(collect.length > 0, buys.length > 0, crafts.length > 0, mail.length > 0),
     lines: collect.concat(buys, crafts, mail),
@@ -270,7 +273,7 @@ function shopGroup(saved: SavedGuide, checklist: StageChecklist): ChecklistGroup
   const lines = rows.map(buyLine).concat(checklist.patterns.map(function lineOf(lesson) {
     return patternLine(saved, checklist, lesson);
   }));
-  return { key: "shop", number: 0, title: shopTitle(checklist.ownName, rows, checklist.patterns.length > 0), subtitle: "", lines: lines, bags: [], isShop: true };
+  return { key: "shop", number: 0, classIcon: checklist.classIconOf(checklist.ownName), title: shopTitle(checklist.ownName, rows, checklist.patterns.length > 0), subtitle: "", lines: lines, bags: [], isShop: true };
 }
 
 function sentToCrafter(tallies: CharacterTally[], ownName: string): Map<string, Map<string, CountedItem>> {
@@ -293,7 +296,7 @@ function bankGroup(saved: SavedGuide, checklist: StageChecklist, own: CharacterT
     }
     bags = countedItems(own.bags, "bags|", false);
   }
-  return { key: "bank", number: 0, title: crafterTitle(checklist.ownName) + " · bank and mailbox", subtitle: "", lines: lines, bags: bags, isShop: false };
+  return { key: "bank", number: 0, classIcon: checklist.classIconOf(checklist.ownName), title: crafterTitle(checklist.ownName) + " · bank and mailbox", subtitle: "", lines: lines, bags: bags, isShop: false };
 }
 
 function hasContent(group: ChecklistGroup): boolean {

@@ -2,6 +2,7 @@
 import { computed } from "vue";
 import { buyGroups } from "../ui/profession-page.ts";
 import type { CharacterTaking, ShoppingRow, TakingRow } from "../ui/profession-page.ts";
+import ClassIcon from "./ClassIcon.vue";
 import CraftingItemLabel from "./CraftingItemLabel.vue";
 import MoneyAmount from "./MoneyAmount.vue";
 import ShoppingCopyButtons from "./ShoppingCopyButtons.vue";
@@ -67,7 +68,7 @@ const hasOtherCharacters = computed(function anyOtherCharacters() {
     <details v-if="hasOtherCharacters" class="panel summary-details">
       <summary>{{ otherCharactersLabel }}</summary>
       <template v-for="group in otherCharacters" :key="group.key">
-        <p class="guide-buy-place"><strong>{{ group.character }}</strong></p>
+        <p class="guide-buy-place guide-character-name"><ClassIcon :url="group.classIcon" /><strong>{{ group.character }}</strong></p>
         <ul class="summary-list">
           <li v-for="row in group.rows" :key="row.key" class="guide-collect">
             <span class="guide-material-name">{{ row.quantity }} <CraftingItemLabel :item-id="row.itemId" /></span>
