@@ -108,6 +108,7 @@ export interface ShoppingLine {
   quantity: number;
   cost: number;
   offer: Offer | null;
+  buyer: string;
 }
 
 export interface TakingLine {
@@ -614,7 +615,7 @@ export function collectNodes(node: PlanNode, collected: PlanNode[]): PlanNode[] 
 }
 
 export function aggregatePlans(plans: Plan[]): PlanTotals {
-  const shopping = new Map<number, ShoppingLine>();
+  const shopping = new Map<string, ShoppingLine>();
   const taking = new Map<string, TakingLine>();
   const professions = new Set<string>();
   let total = 0;
@@ -624,10 +625,12 @@ export function aggregatePlans(plans: Plan[]): PlanTotals {
     missing = missing || plan.root.missingPrice;
     for (const node of collectNodes(plan.root, [])) {
       if (node.buyQuantity > 0) {
-        const line = shopping.get(node.itemId) || { itemId: node.itemId, quantity: 0, cost: 0, offer: node.buyOffer };
+        const buyer = node.stockOwner || "";
+        const shoppingKey = node.itemId + "|" + buyer;
+        const line = shopping.get(shoppingKey) || { itemId: node.itemId, quantity: 0, cost: 0, offer: node.buyOffer, buyer: buyer };
         line.quantity += node.buyQuantity;
         line.cost += node.cost;
-        shopping.set(node.itemId, line);
+        shopping.set(shoppingKey, line);
       }
       for (const taken of node.taken) {
         if (taken.character === node.stockOwner) {
