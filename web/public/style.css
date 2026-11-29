@@ -2080,6 +2080,10 @@ legend {
   font-size: var(--text-sm);
 }
 
+.guide-learn-step {
+  border-style: dashed;
+}
+
 .guide-first-craft {
   padding: 8px 14px;
 }
