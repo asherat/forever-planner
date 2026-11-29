@@ -1,6 +1,7 @@
-local ADDON_VERSION = "0.1.1"
+local ADDON_VERSION = "0.1.2"
 local DATA_VERSION = 1
 local REFRESH_DELAY_SECONDS = 5
+local CHANGE_DELAY_SECONDS = 2
 local LEGACY_TREE_ID = 1188
 local SECOND_COLUMN_FROM_X = 4000
 local THIRD_COLUMN_FROM_X = 8000
@@ -17,19 +18,22 @@ local GAME_RULES = {
 local LISTENED_EVENTS = {
   "PLAYER_LOGIN",
   "PLAYER_ENTERING_WORLD",
-  "PLAYER_LOGOUT",
   "PLAYER_EQUIPMENT_CHANGED",
   "PLAYER_MONEY",
   "PLAYER_LEVEL_UP",
   "TRAIT_CONFIG_UPDATED",
   "SKILL_LINES_CHANGED",
   "TRADE_SKILL_LIST_UPDATE",
+  "QUEST_LOG_UPDATE",
+  "UPDATE_FACTION",
   "QUEST_TURNED_IN"
 }
 
 local frame = CreateFrame("Frame")
 local current = nil
 local refreshScheduled = false
+local questLogScheduled = false
+local reputationsScheduled = false
 local rejectedEvents = {}
 
 local function characterKey()
@@ -362,9 +366,30 @@ local function refreshAll()
   update("questLog", questLog)
 end
 
-local function refreshAtLogout()
-  update("reputations", reputations)
+local function runQuestLogUpdate()
+  questLogScheduled = false
   update("questLog", questLog)
+end
+
+local function scheduleQuestLogUpdate()
+  if questLogScheduled then
+    return
+  end
+  questLogScheduled = true
+  C_Timer.After(CHANGE_DELAY_SECONDS, runQuestLogUpdate)
+end
+
+local function runReputationsUpdate()
+  reputationsScheduled = false
+  update("reputations", reputations)
+end
+
+local function scheduleReputationsUpdate()
+  if reputationsScheduled then
+    return
+  end
+  reputationsScheduled = true
+  C_Timer.After(CHANGE_DELAY_SECONDS, runReputationsUpdate)
 end
 
 local function runScheduledRefresh()
@@ -402,10 +427,12 @@ local function onEvent(_, event, ...)
     update("professions", professions)
   elseif event == "TRADE_SKILL_LIST_UPDATE" then
     pcall(recordOpenProfession)
+  elseif event == "QUEST_LOG_UPDATE" then
+    scheduleQuestLogUpdate()
+  elseif event == "UPDATE_FACTION" then
+    scheduleReputationsUpdate()
   elseif event == "QUEST_TURNED_IN" then
     rememberTurnIn(...)
-  elseif event == "PLAYER_LOGOUT" then
-    refreshAtLogout()
   end
 end
 
