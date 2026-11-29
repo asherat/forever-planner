@@ -88,10 +88,6 @@ export interface StageRequirements {
   training: string;
   trainingCost: number;
   trainers: RecipeSourceView | null;
-  trainerLessons: string;
-  trainerLessonsCost: number;
-  lessonTrainers: RecipeSourceView | null;
-  knowsTrainerLessons: boolean;
   tools: { name: string; owned: boolean }[];
 }
 
@@ -431,9 +427,6 @@ export function requirementRows(requirements: StageRequirements): RequirementRow
   const rows: RequirementRow[] = [];
   if (requirements.training) {
     rows.push(requirementRow("training", requirements.training, skill !== null && skill > requirements.from, requirements.trainers, requirements.trainingCost));
-  }
-  if (requirements.trainerLessons) {
-    rows.push(requirementRow("learn", "Learn " + requirements.trainerLessons, requirements.knowsTrainerLessons, requirements.lessonTrainers, requirements.trainerLessonsCost));
   }
   for (const tool of requirements.tools) {
     let text = tool.name;

@@ -210,7 +210,8 @@ test("counts trainer fees: each new trainer recipe, and each rank trained during
   const stages = stageRows({ createdAt: 0, guide: guide, doneSteps: [], boughtMaterials: [] }, null, character);
   assert.deepEqual(stages.map(function costOf(stage) { return stage.cost; }), [5 * 10 + 25, 5 * 10 + 500]);
   assert.deepEqual(stages[1].requirements.map(function rowOf(row) { return [row.key, row.cost]; }), [["training", 500]]);
-  assert.deepEqual(stages[0].requirements.map(function rowOf(row) { return [row.key, row.cost]; }), [["learn", 25]]);
+  assert.deepEqual(stages[0].requirements, []);
+  assert.deepEqual(stages[0].steps[0].learn.map(function rowOf(row) { return [row.range, row.cost, row.done]; }), [["at 70", 25, false]]);
 });
 
 test("numbers the checklist on from one stage to the next", () => {
@@ -375,25 +376,25 @@ test("every line of a stage's checklist can be ticked, and the stage counts what
   const guide = buildGuide("Tailoring", 1, 5, { knownRecipeIds: [], canCraft: ANYONE, ownedTools: [] });
   const saved = { createdAt: 0, guide: guide, doneSteps: [], boughtMaterials: [] };
   let stage = stageRows(saved, null, character)[0];
-  assert.equal(stage.progress, "0 of 5 done");
+  assert.equal(stage.progress, "0 of 6 done");
   toggleTask(saved, stage.groups[0].lines[2].key);
   toggleTask(saved, stage.groups[1].lines[0].key);
   stage = stageRows(saved, null, character)[0];
   assert.deepEqual(stage.groups.map(function doneOf(group) { return group.lines.map(function lineDone(line) { return line.done; }); }), [[false, false, true], [true]]);
-  assert.equal(stage.progress, "2 of 5 done");
+  assert.equal(stage.progress, "2 of 6 done");
   toggleTask(saved, stage.groups[1].lines[0].key);
-  assert.equal(stageRows(saved, null, character)[0].progress, "1 of 5 done");
+  assert.equal(stageRows(saved, null, character)[0].progress, "1 of 6 done");
 });
 
-test("a stage starts with what it needs: what to learn and the tools", () => {
+test("says when to learn each recipe, and ticks it once the recipe is known", () => {
   const character = setUp(SHIRTS_FROM_BOLTS);
   const guide = buildGuide("Tailoring", 1, 5, { knownRecipeIds: [], canCraft: ANYONE, ownedTools: [] });
   const stage = stageRows({ createdAt: 0, guide: guide, doneSteps: [], boughtMaterials: [] }, 1, character)[0];
-  assert.deepEqual(stage.requirements.map(function requirementOf(row) { return [row.text, row.met]; }), [["Learn Recipe 1 (1)", false]]);
-  assert.equal(stage.hasRequirements, true);
+  assert.deepEqual(stage.steps[0].learn.map(function learnOf(row) { return [row.range, row.names, row.done]; }), [["at 1", "Recipe 1", false]]);
+  assert.equal(stage.hasRequirements, false);
   run("state.snapshots['test-hero'].professions = [{ name: 'Tailoring', skillPoints: 1, recipeIds: [1] }]");
   const known = stageRows({ createdAt: 0, guide: guide, doneSteps: [], boughtMaterials: [] }, 1, character)[0];
-  assert.deepEqual(known.requirements.map(function requirementOf(row) { return [row.text, row.met, row.mark]; }), [["Learn Recipe 1 (1)", true, "✓"]]);
+  assert.equal(known.steps[0].learn[0].done, true);
 });
 
 const SHIRTS_FROM_SMELTED_BOLTS = {
@@ -548,9 +549,8 @@ test("says which trainer teaches a recipe and shows its recipe for one craft", (
   run("state.questie = null");
   const guide = buildGuide("Tailoring", 160, 170, { knownRecipeIds: [], canCraft: ANYONE, ownedTools: [] });
   const stages = stageRows({ createdAt: 0, guide: guide, doneSteps: [], boughtMaterials: [] }, null, character);
-  assert.equal(stages[0].trainerLessons, "Recipe 1 (160)");
+  assert.deepEqual(stages[0].steps[0].learn.map(function learnOf(row) { return [row.range, row.names, row.source.text]; }), [["at 160", "Recipe 1", "An Expert Tailor"]]);
   assert.equal(stages[0].lessons.length, 0);
-  assert.equal(stages[0].lessonTrainers.text, "An Expert Tailor");
   assert.deepEqual(stages[0].steps[0].recipe.lines, [{ className: "", text: "3× Linen Cloth" }]);
   assert.equal(stages[0].steps[0].recipe.subtitle, "One craft makes 2 and takes:");
 });

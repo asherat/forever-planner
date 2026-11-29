@@ -2,6 +2,10 @@
 
 All notable changes to Forever Planner. Versions follow `vX.Y.Z` tags on `main`; the live site shows the current version in its header.
 
+## v0.111.1 — 2026-11-29
+
+- Professions: the crafting steps say when to learn each trainer recipe. A "Learn" row ("at 97: Learn Silver Contact · 3s") sits right before the step that needs it, one per trainer visit, and ticks itself once you know the recipes. The Needs list keeps only rank training and tools.
+
 ## v0.111.0 — 2026-11-29
 
 - Professions: trainer fees count. Each recipe from a trainer adds its fee (Crude Scope 2s), and each rank you train during the plan adds its own (Journeyman 5s, Expert 50s, Artisan 5g), in the plan total, the stage cost and the Needs list. Fees come from Wowhead's Forever data. Make a new plan to include them.
