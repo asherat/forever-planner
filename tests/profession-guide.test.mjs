@@ -178,6 +178,23 @@ const LINEN_FROM_70_TO_80 = {
   prices: { [LINEN]: auction(10) }
 };
 
+const BANDAGES = {
+  recipes: [
+    { id: 1, profession: "First Aid", itemId: 100, quantity: 1, reagents: [[LINEN, 1]] },
+    { id: 2, profession: "First Aid", itemId: 101, quantity: 1, reagents: [[LINEN, 2]] }
+  ],
+  levels: { 1: [1, 30, 45, 60], 2: [40, 50, 75, 100] },
+  prices: { [LINEN]: auction(10) },
+  trainingCosts: { recipes: { 2: 300 }, ranks: {} }
+};
+
+test("doesn't hold off a recipe for its fee when the plan learns it anyway", () => {
+  setUp(BANDAGES);
+  const guide = buildGuide("First Aid", 1, 75, { knownRecipeIds: [], canCraft: ANYONE, ownedTools: [] });
+  assert.deepEqual(guide.steps.map(function rangeOf(step) { return [step.recipeId, step.from, step.to]; }), [[1, 1, 47], [2, 47, 75]]);
+  assert.deepEqual(guide.lessons.map(function feeOf(lesson) { return [lesson.recipeId, lesson.cost]; }), [[1, 0], [2, 300]]);
+});
+
 test("starts a new step where a trainer rank ends", () => {
   setUp(LINEN_FROM_70_TO_80);
   const guide = buildGuide("Tailoring", 70, 80, { knownRecipeIds: [], canCraft: ANYONE, ownedTools: [] });

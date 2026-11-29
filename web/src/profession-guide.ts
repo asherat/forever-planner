@@ -103,6 +103,7 @@ interface RecipeInfo {
   levels: RecipeLevels;
   learnCost: number | null;
   isKnown: boolean;
+  isLearnedAnyway: boolean;
   chanceBonus: number;
 }
 
@@ -271,10 +272,10 @@ function learnCostUnlessSkipped(recipe: Recipe, skippedRecipeIds: number[]): num
   return learnCost(recipe);
 }
 
-function recipeInfos(profession: string, knownRecipeIds: number[], chanceBonus: number, skippedRecipeIds: number[]): Map<number, RecipeInfo> {
+function recipeInfos(profession: string, knownRecipeIds: number[], chanceBonus: number, skippedRecipeIds: number[], learnedAnyway: number[]): Map<number, RecipeInfo> {
   const infos = new Map<number, RecipeInfo>();
   for (const recipe of professionRecipes(profession)) {
-    infos.set(recipe.id, { recipe: recipe, levels: recipeLevels(recipe.id) as RecipeLevels, learnCost: learnCostUnlessSkipped(recipe, skippedRecipeIds), isKnown: knownRecipeIds.indexOf(recipe.id) !== -1, chanceBonus: chanceBonus });
+    infos.set(recipe.id, { recipe: recipe, levels: recipeLevels(recipe.id) as RecipeLevels, learnCost: learnCostUnlessSkipped(recipe, skippedRecipeIds), isKnown: knownRecipeIds.indexOf(recipe.id) !== -1, isLearnedAnyway: learnedAnyway.indexOf(recipe.id) !== -1, chanceBonus: chanceBonus });
   }
   return infos;
 }
@@ -511,7 +512,9 @@ function costPerPoint(candidate: Candidate, skill: number, learned: Set<number>,
   const bundle = bundleOf(candidate, skill, made);
   let oneOff = tools;
   for (const info of newLessons(candidate, bundle, learned)) {
-    oneOff += info.learnCost || 0;
+    if (!info.isLearnedAnyway) {
+      oneOff += info.learnCost || 0;
+    }
   }
   return bundle.cost / bundle.points + oneOff / Math.max(1, candidate.info.levels[2] - skill);
 }
@@ -665,9 +668,30 @@ function useBundle(candidate: Candidate, bundle: Bundle, made: Map<number, numbe
   }
 }
 
+function lessonRecipeId(lesson: GuideLesson): number {
+  return lesson.recipeId;
+}
+
+function hasCost(lesson: GuideLesson): boolean {
+  return lesson.cost > 0;
+}
+
 export function buildGuide(profession: string, from: number, to: number, options: GuideOptions): Guide {
+  const first = planGuide(profession, from, to, options, []);
+  const paidLessons = first.lessons.filter(hasCost);
+  if (paidLessons.length === 0) {
+    return first;
+  }
+  const second = planGuide(profession, from, to, options, paidLessons.map(lessonRecipeId));
+  if (second.total <= first.total) {
+    return second;
+  }
+  return first;
+}
+
+function planGuide(profession: string, from: number, to: number, options: GuideOptions, learnedAnyway: number[]): Guide {
   clearMarketCache();
-  const pricing: Pricing = { profession: profession, canCraft: options.canCraft, usesCooldowns: Boolean(options.usesCooldowns), infos: recipeInfos(profession, options.knownRecipeIds, workingOvertimeBonus(options.workingOvertimeRank), options.skippedRecipeIds || []), cache: new Map() };
+  const pricing: Pricing = { profession: profession, canCraft: options.canCraft, usesCooldowns: Boolean(options.usesCooldowns), infos: recipeInfos(profession, options.knownRecipeIds, workingOvertimeBonus(options.workingOvertimeRank), options.skippedRecipeIds || [], learnedAnyway), cache: new Map() };
   const candidates = candidatesFor(pricing, from);
   const learned = new Set<number>();
   const obtained = options.ownedTools.slice();
@@ -798,7 +822,7 @@ function stepEntries(step: GuideStep): CraftingEntry[] {
 }
 
 export function stepCraftCheck(profession: string, knownRecipeIds: number[], canCraft: CraftCheck, usesCooldowns: boolean, skippedRecipeIds: number[]): StepCraftCheck {
-  const pricing: Pricing = { profession: profession, canCraft: canCraft, usesCooldowns: usesCooldowns, infos: recipeInfos(profession, knownRecipeIds, 0, skippedRecipeIds), cache: new Map() };
+  const pricing: Pricing = { profession: profession, canCraft: canCraft, usesCooldowns: usesCooldowns, infos: recipeInfos(profession, knownRecipeIds, 0, skippedRecipeIds, []), cache: new Map() };
   return function canCraftInStep(recipe: Recipe, step: GuideStep): boolean {
     return canCraftAt(pricing, recipe, step.from);
   };

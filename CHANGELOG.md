@@ -2,6 +2,10 @@
 
 All notable changes to Forever Planner. Versions follow `vX.Y.Z` tags on `main`; the live site shows the current version in its header.
 
+## v0.112.1 — 2026-11-29
+
+- Professions: a trainer fee or pattern price no longer holds off a switch to a recipe the plan learns anyway, since you pay it either way. First Aid now switches from Linen Bandage to Heavy Linen at 47 instead of 53 (later with Working Overtime), and some plans get a little cheaper.
+
 ## v0.112.0 — 2026-11-29
 
 - Professions: "Compare professions" is for everyone now, not per character: it compares every primary crafting profession as a new character would level it (only that profession's own crafts, no Legacy perks), with today's prices on your auction house, so you can tell others which one is cheapest.
