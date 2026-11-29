@@ -370,6 +370,14 @@ export function toolCategory(categoryId: number): ToolCategory {
   return window.FOREVER_TOOLS.categories[categoryId];
 }
 
+export function toolCategoryOfItem(itemId: number): number | undefined {
+  return window.FOREVER_TOOLS.items[itemId];
+}
+
+export function isToolItem(itemId: number): boolean {
+  return toolCategoryOfItem(itemId) !== undefined;
+}
+
 function toolCovers(have: number, need: number): boolean {
   const owned = toolCategory(have);
   const wanted = toolCategory(need);
