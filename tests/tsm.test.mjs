@@ -13,13 +13,18 @@ const appData = [
   'select(2, ...).LoadData("APP_INFO","Global",[[return {version="1.0.15"}]]) --<x>'
 ].join("\r\n");
 
-test("reads base-32 prices for the character's ruleset and faction plus region data", () => {
+test("reads base-32 prices for the character's ruleset and faction", () => {
   const result = tsm.readPrices(appData, "PvP", "Horde");
   assert.equal(result.scope, "PvP-Horde");
   assert.equal(result.prices[4304].minBuyout, 4000);
   assert.equal(result.prices[4304].numAuctions, 40);
-  assert.equal(result.prices[4304].regionMarketValue, 4500);
-  assert.equal(result.prices[4291].regionMarketValue, 300);
+  assert.equal(result.prices[4304].marketValueRecent, 4200);
+});
+
+test("leaves out region averages, which mix every ruleset and faction", () => {
+  const result = tsm.readPrices(appData, "PvP", "Horde");
+  assert.equal(result.prices[4304].regionMarketValue, undefined);
+  assert.equal(result.prices[4291], undefined);
 });
 
 test("ignores another faction's auction house", () => {
@@ -27,10 +32,10 @@ test("ignores another faction's auction house", () => {
   assert.notEqual(result.prices[4304].minBuyout, 99999);
 });
 
-test("falls back to region prices when the ruleset has no local data", () => {
+test("has no prices when the ruleset and faction have no auction house data", () => {
   const result = tsm.readPrices(appData, "Normal", "Orcs");
   assert.equal(result.scope, null);
-  assert.equal(result.prices[4304].regionMarketValue, 4500);
+  assert.deepEqual(result.prices, {});
 });
 
 test("rejects a file without TSM price data", () => {
@@ -106,7 +111,7 @@ test("does not borrow another ruleset's auction house for the same faction", () 
 test("skips item-level variants and short rows instead of inventing prices", () => {
   assert.equal(tsmItemId("i:285282::i1"), null);
   assert.equal(tsmItemId("i:4304"), 4304);
-  const shortRow = 'select(2, ...).LoadData("AUCTIONDB_REGION_STAT","Forever-EU",[[return {downloadTime=1,fields={"itemString","regionMarketValue","regionSale"},data={{4304,' + (4500).toString(32) + '}}}]]) --<x>';
+  const shortRow = 'select(2, ...).LoadData("AUCTIONDB_NON_COMMODITY_DATA","PvP-Horde",[[return {downloadTime=1,fields={"itemString","minBuyout","numAuctions"},data={{4304,' + (4500).toString(32) + '}}}]]) --<x>';
   const result = tsm.readPrices(shortRow, "PvP", "Horde");
-  assert.deepEqual(Object.keys(result.prices[4304]), ["regionMarketValue"]);
+  assert.deepEqual(Object.keys(result.prices[4304]), ["minBuyout"]);
 });

@@ -158,9 +158,9 @@ export function tsmStatusText(): string {
   if (state.tsm === null) {
     return "TSM prices: not found. Install the TSM desktop app for auction prices." + folderErrorText("tsm");
   }
-  let scopeText = "region prices only";
-  if (state.tsm.scope !== null) {
-    scopeText = state.tsm.scope + " auction house and region prices";
+  if (state.tsm.scope === null) {
+    const wanted = pageScope.currentPriceScope();
+    return "TSM prices: none for the " + wanted.ruleset + " " + wanted.faction + " auction house. Add it in the TSM desktop app.";
   }
-  return "TSM prices: " + scopeText + ", from " + shortDateTime(state.tsm.downloadedAt) + ".";
+  return "TSM prices: " + state.tsm.scope + " auction house, from " + shortDateTime(state.tsm.downloadedAt) + ".";
 }

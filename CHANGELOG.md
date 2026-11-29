@@ -2,6 +2,11 @@
 
 All notable changes to Forever Planner. Versions follow `vX.Y.Z` tags on `main`; the live site shows the current version in its header.
 
+## v0.93.0 — 2026-11-29
+
+- Every price now comes from your character's own auction house: the cheapest listing at the last TSM sync, or its 14-day value when nothing is listed. The region average is gone everywhere, including the gear cards and the gold limit, because it mixes every ruleset and faction and can be far off what you'd pay.
+- A character whose auction house TSM has no prices for gets no prices at all instead of region averages, and the status line says to add that auction house in the TSM desktop app.
+
 ## v0.92.0 — 2026-11-27
 
 - Professions: a tick box chooses what to do about recipes with a cooldown (transmutes, Mooncloth). Off, as before: the plan never crafts them and buys what they make. On: it crafts them itself, and every step that has such crafts says how many and about how long the waiting adds up to ("Cooldowns: 49 crafts here have one, about 190 days of waiting in all"). "Compare professions" follows the same choice.
