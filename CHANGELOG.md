@@ -2,6 +2,10 @@
 
 All notable changes to Forever Planner. Versions follow `vX.Y.Z` tags on `main`; the live site shows the current version in its header.
 
+## v0.98.0 — 2026-11-29
+
+- Experimental: characters can come from the new Forever Planner addon instead of Battle.net. With the addon installed and your WoW folder connected, **Settings → Characters → Character data from** offers "Forever Planner addon"; every character that logged in with it appears by itself, with gear, both talent specs, professions and known recipes, reputations and completed quests as of your last session. Battle.net stays the default, and your plans are kept when you switch back and forth.
+
 ## v0.97.0 — 2026-11-29
 
 - Profession and crafting plans no longer buy materials from vendors that only have a few in stock (Coarse Blasting Powder, Copper Tube, Bronze Tube and the like in every profession). Those come from the auction house or get crafted. Which vendors are limited comes from Wowhead. Patterns from a limited vendor still count, since you only need one.
