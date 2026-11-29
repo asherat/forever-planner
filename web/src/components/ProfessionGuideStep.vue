@@ -46,6 +46,9 @@ const range = computed(function skillRange() {
 });
 
 const crafts = computed(function craftCount() {
+  if (props.craftFirst) {
+    return "Then craft " + props.step.crafts + "×";
+  }
   return "Craft " + props.step.crafts + "×";
 });
 
@@ -64,6 +67,7 @@ function toggled(): void {
   <li :class="rowClasses">
     <label class="guide-step-check"><input type="checkbox" :checked="done" @change="toggled"><span class="guide-step-range">{{ range }}</span></label>
     <div class="guide-step-body">
+      <p v-if="craftFirst" class="guide-step-craft-first">{{ craftFirst }}</p>
       <div class="guide-step-title">
         <span :class="colorClasses">{{ colorText }}</span>
         <span>{{ crafts }}</span>
@@ -78,7 +82,6 @@ function toggled(): void {
       <p v-if="tools" class="muted guide-step-reagents">{{ tools }}</p>
       <p v-if="cooldown" class="guide-step-reagents verdict-bad">{{ cooldown }}</p>
       <p v-if="uses" class="muted guide-step-reagents">{{ uses }}</p>
-      <p v-if="craftFirst" class="guide-step-craft-first">{{ craftFirst }}</p>
       <p v-if="keep" class="guide-step-craft-first">{{ keep }}</p>
     </div>
   </li>

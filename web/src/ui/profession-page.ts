@@ -1,6 +1,6 @@
 import { reactive } from "vue";
 import "../legacy.ts";
-import { COMPARED_SKILLS, MADE_EARLIER, SKILL_RANKS, buildGuide, levelingCosts, planStepMaterials, professionRecipes, skillRankAt, stepCraftCheck, stepName, toolCategory } from "../profession-guide.ts";
+import { COMPARED_SKILLS, MADE_EARLIER, SKILL_RANKS, WORKING_OVERTIME_RANKS, buildGuide, levelingCosts, planStepMaterials, professionRecipes, skillRankAt, stepCraftCheck, stepName, toolCategory, workingOvertimeBonus } from "../profession-guide.ts";
 import type { CraftCheck, Guide, GuideLesson, GuideStep, SkillRank } from "../profession-guide.ts";
 import { INVENTORY_PLACES, aggregatePlans, collectNodes, craftingItem, includedInventoryCharacters } from "../crafting-plan.ts";
 import type { Plan, Recipe, ShoppingLine, TakingLine } from "../crafting-plan.ts";
@@ -20,7 +20,7 @@ export const MAX_SKILL = 300;
 const SECONDARY_PROFESSIONS = ["Cooking", "First Aid", "Fishing"];
 const PRIMARY_PROFESSION_LIMIT = 2;
 
-export const guideForm = reactive({ profession: "", from: 1, to: MAX_SKILL, usesCooldowns: false });
+export const guideForm = reactive({ profession: "", from: 1, to: MAX_SKILL, usesCooldowns: false, workingOvertimeRank: 0 });
 
 export function characterSkill(character: Character | null, profession: string): number | null {
   const entry = professionOf(snapshotOf(character), profession);
@@ -57,11 +57,31 @@ export function savedGuide(character: Character | null, profession: string): Sav
   return character.professionGuides[profession] || null;
 }
 
+function savedWorkingOvertimeRank(character: Character | null): number {
+  if (character === null) {
+    return 0;
+  }
+  return character.workingOvertimeRank || 0;
+}
+
+export interface WorkingOvertimeChoice {
+  rank: number;
+  label: string;
+}
+
+export const WORKING_OVERTIME_CHOICES: WorkingOvertimeChoice[] = WORKING_OVERTIME_RANKS.map(function choiceOf(rank) {
+  if (rank === 0) {
+    return { rank: rank, label: "None" };
+  }
+  return { rank: rank, label: "Rank " + rank + " (+" + Math.round(workingOvertimeBonus(rank) * 100) + "%)" };
+});
+
 export function chooseProfession(profession: string): void {
   guideForm.profession = profession;
   const skill = characterSkill(selectedCharacter(), profession);
   guideForm.from = Math.max(1, skill || 1);
   guideForm.to = MAX_SKILL;
+  guideForm.workingOvertimeRank = savedWorkingOvertimeRank(selectedCharacter());
 }
 
 function boughtKey(rank: SkillRank, itemId: number): string {
@@ -135,7 +155,8 @@ export function makeGuide(): void {
   }
   const from = Math.max(1, Math.min(MAX_SKILL - 1, Math.floor(guideForm.from)));
   const to = Math.max(from + 1, Math.min(MAX_SKILL, Math.floor(guideForm.to)));
-  const guide = buildGuide(guideForm.profession, from, to, { knownRecipeIds: knownRecipeIds(character, guideForm.profession), canCraft: canCraftFor(character, guideForm.profession), ownedTools: ownedToolCategories(), usesCooldowns: guideForm.usesCooldowns });
+  const guide = buildGuide(guideForm.profession, from, to, { knownRecipeIds: knownRecipeIds(character, guideForm.profession), canCraft: canCraftFor(character, guideForm.profession), ownedTools: ownedToolCategories(), usesCooldowns: guideForm.usesCooldowns, workingOvertimeRank: guideForm.workingOvertimeRank });
+  character.workingOvertimeRank = guideForm.workingOvertimeRank;
   if (!character.professionGuides) {
     character.professionGuides = {};
   }
@@ -242,7 +263,7 @@ export const COMPARED_RANGES = COMPARED_SKILLS.map(function rangeOf(skill) {
 });
 
 function comparisonRow(character: Character | null, profession: string): ComparisonRow {
-  const costs = levelingCosts(profession, canCraftFor(character, profession), guideForm.usesCooldowns);
+  const costs = levelingCosts(profession, canCraftFor(character, profession), guideForm.usesCooldowns, guideForm.workingOvertimeRank);
   return {
     key: profession,
     name: profession,
@@ -404,9 +425,9 @@ function craftFirstText(plans: Plan[], profession: string): string {
     return "";
   }
   if (givesSkill) {
-    return "Craft first, for skill too: " + parts.join(", ");
+    return "First craft " + parts.join(", ") + " (gives skill too)";
   }
-  return "Craft first: " + parts.join(", ");
+  return "First craft " + parts.join(", ");
 }
 
 function canCraftFor(character: Character | null, profession: string): CraftCheck {
