@@ -182,8 +182,19 @@ function toggled<Value>(list: Value[], value: Value): Value[] {
   });
 }
 
-export function toggleStep(saved: SavedGuide, index: number): void {
-  saved.doneSteps = toggled(saved.doneSteps, index);
+export function toggleSteps(saved: SavedGuide, indexes: number[]): void {
+  function isTicked(index: number): boolean {
+    return saved.doneSteps.indexOf(index) !== -1;
+  }
+  function isNotOneOfThem(index: number): boolean {
+    return indexes.indexOf(index) === -1;
+  }
+  const others = saved.doneSteps.filter(isNotOneOfThem);
+  if (indexes.every(isTicked)) {
+    saved.doneSteps = others;
+  } else {
+    saved.doneSteps = others.concat(indexes);
+  }
   saveSettings();
 }
 
@@ -334,6 +345,7 @@ export interface PrepRow {
 export interface StepRow {
   key: string;
   index: number;
+  indexes: number[];
   step: GuideStep;
   from: number;
   prep: PrepRow[];
@@ -554,7 +566,7 @@ function addKeptProducts(rowsLeft: StepRow[], consumer: StepRow, plans: Plan[]):
 
 function plannedStepRows(saved: SavedGuide, skill: number | null, character: Character | null): { rows: StepRow[]; plans: Map<number, Plan[]> } {
   const rows: StepRow[] = saved.guide.steps.map(function rowOf(step, index) {
-    return { key: index + ":" + step.recipeId, index: index, step: step, from: step.from, prep: [], colorClasses: colorChipClasses(step.color), colorText: stepColorText(step), done: isStepDone(saved, step, index, skill), craftFirst: "", keep: "", uses: "", cooldown: cooldownText(saved.guide.profession, step, []), recipe: recipeTooltip(saved.guide.profession, step), tools: toolsText(saved.guide.profession, step) };
+    return { key: index + ":" + step.recipeId, index: index, indexes: [index], step: step, from: step.from, prep: [], colorClasses: colorChipClasses(step.color), colorText: stepColorText(step), done: isStepDone(saved, step, index, skill), craftFirst: "", keep: "", uses: "", cooldown: cooldownText(saved.guide.profession, step, []), recipe: recipeTooltip(saved.guide.profession, step), tools: toolsText(saved.guide.profession, step) };
   });
   const rowsLeft = rows.filter(function isLeft(row) {
     return !row.done;
@@ -570,6 +582,40 @@ function plannedStepRows(saved: SavedGuide, skill: number | null, character: Cha
     plans.set(row.index, planned[position]);
   });
   return { rows: rows, plans: plans };
+}
+
+function continuesSameCraft(row: StepRow, next: StepRow): boolean {
+  return row.step.recipeId === next.step.recipeId && row.done === next.done && next.prep.length === 0 && next.craftFirst === "";
+}
+
+function joinedNotes(first: string, second: string): string {
+  if (first === "" || second === "") {
+    return first + second;
+  }
+  return first + ". " + second;
+}
+
+function mergedRow(row: StepRow, next: StepRow): StepRow {
+  const step = Object.assign({}, row.step, { to: next.step.to, crafts: row.step.crafts + next.step.crafts, cost: row.step.cost + next.step.cost });
+  const merged = Object.assign({}, row, { step: step, indexes: row.indexes.concat(next.indexes), keep: joinedNotes(row.keep, next.keep), uses: joinedNotes(row.uses, next.uses), cooldown: joinedNotes(row.cooldown, next.cooldown) });
+  const levels = recipeLevels(step.recipeId);
+  if (levels !== null) {
+    merged.colorText = colorRangeText(levels, row.from, step.to);
+  }
+  return merged;
+}
+
+function mergeSameCraftRows(rows: StepRow[]): StepRow[] {
+  const merged: StepRow[] = [];
+  for (const row of rows) {
+    const last = merged[merged.length - 1];
+    if (last !== undefined && continuesSameCraft(last, row)) {
+      merged[merged.length - 1] = mergedRow(last, row);
+    } else {
+      merged.push(row);
+    }
+  }
+  return merged;
 }
 
 export interface LessonRow {
@@ -786,7 +832,7 @@ export function stageRows(saved: SavedGuide, skill: number | null, character: Ch
       trainers: trainers,
       cost: cost,
       runningTotal: runningTotal,
-      steps: stageSteps,
+      steps: mergeSameCraftRows(stageSteps),
       lessons: stageLessons.filter(isFromPattern).map(function rowOf(lesson) {
         return lessonRow(guide.profession, lesson);
       }),
@@ -925,10 +971,15 @@ export interface GuideSummary {
   stuck: string;
 }
 
+function addDoneSteps(total: number, row: StepRow): number {
+  if (!row.done) {
+    return total;
+  }
+  return total + row.indexes.length;
+}
+
 function countDoneSteps(total: number, stage: StageRow): number {
-  return total + stage.steps.filter(function isDone(row) {
-    return row.done;
-  }).length;
+  return stage.steps.reduce(addDoneSteps, total);
 }
 
 export function guideSummary(saved: SavedGuide, stages: StageRow[]): GuideSummary {

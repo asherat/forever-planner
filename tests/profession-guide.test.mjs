@@ -4,7 +4,7 @@ import { resetPlanner, run } from "./helpers/realm.mjs";
 import { crafting, defaultCraftingList, indexRecipes } from "../web/src/crafting-plan.ts";
 import { buildGuide, levelingCosts, recipeColor, skillRankAt, skillUpChance, workingOvertimeBonus } from "../web/src/profession-guide.ts";
 import { exportText } from "../web/src/ui/shopping-export.ts";
-import { buyGroups, compareProfessions, comparisonRows, costStillToBuy, otherCharacterTaking, professionChoices, shoppingRows, stageRows, startGuidePage } from "../web/src/ui/profession-page.ts";
+import { buyGroups, compareProfessions, comparisonRows, costStillToBuy, guideSummary, otherCharacterTaking, professionChoices, shoppingRows, stageRows, startGuidePage, toggleSteps } from "../web/src/ui/profession-page.ts";
 
 const LINEN = 2589;
 const WOOL = 2592;
@@ -197,6 +197,21 @@ test("splits a plan into rank stages, each with its own shopping list and a runn
   assert.equal(stages[1].materials[0].bought, false);
   assert.deepEqual(shoppingRows(stages).map(function row(entry) { return [entry.itemId, entry.quantity, entry.cost]; }), [[LINEN, "5×", 50]]);
   assert.equal(costStillToBuy(stages), 50);
+});
+
+test("shows two steps of the same recipe in a row as one, and ticks them together", () => {
+  const character = setUp(LINEN_FROM_70_TO_80);
+  const guide = buildGuide("Tailoring", 70, 75, { knownRecipeIds: [], canCraft: ANYONE, ownedTools: [] });
+  const whole = guide.steps[0];
+  guide.steps = [Object.assign({}, whole, { to: 72, crafts: 2, cost: 20 }), Object.assign({}, whole, { from: 72, crafts: 3, cost: 30 })];
+  const saved = { createdAt: 0, guide: guide, doneSteps: [], boughtMaterials: [] };
+  const rows = stageRows(saved, null, character)[0].steps;
+  assert.deepEqual(rows.map(function row(entry) { return [entry.step.from, entry.step.to, entry.step.crafts, entry.step.cost, entry.indexes]; }), [[70, 75, 5, 50, [0, 1]]]);
+  toggleSteps(saved, rows[0].indexes);
+  assert.deepEqual(saved.doneSteps, [0, 1]);
+  assert.equal(guideSummary(saved, stageRows(saved, null, character)).progress, "2 of 2 steps done");
+  toggleSteps(saved, rows[0].indexes);
+  assert.deepEqual(saved.doneSteps, []);
 });
 
 test("moves materials ticked before stages existed into the stages that use them", () => {
