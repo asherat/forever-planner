@@ -2041,6 +2041,11 @@ legend {
   gap: 4px;
 }
 
+.guide-check-stacked .guide-check-item,
+.guide-check-stacked .guide-check-note {
+  flex-basis: 100%;
+}
+
 .guide-check-detail {
   font-size: var(--text-sm);
 }

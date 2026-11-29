@@ -394,14 +394,17 @@ const SHIRTS_FROM_SMELTED_BOLTS = {
   prices: { [LINEN]: auction(1), [WOOL]: auction(1), [DUST]: auction(50), [BOLT]: auction(100) }
 };
 
-test("an alt crafting bars says how many bars it makes, makes the parts first and says what they are for", () => {
+test("an alt crafting bars says how many crafts and how many bars they make, makes the parts first and says what they are for", () => {
   const character = setUp(SHIRTS_FROM_SMELTED_BOLTS);
   run("state.settings.characters.push({ slug: 'alt-smith', displayName: 'Alt Smith', hiddenItemIds: [] }); state.snapshots['alt-smith'] = { level: 30, className: 'Paladin', factionType: 'HORDE', faction: 'Horde', ruleset: 'Normal', equipment: {}, professions: [{ name: 'Mining', skillPoints: 100, recipeIds: [6, 7] }], reputations: {} };");
   const guide = buildGuide("Tailoring", 1, 5, { knownRecipeIds: [], canCraft: ANYONE, ownedTools: [] });
   const stages = stageRows({ createdAt: 0, guide: guide, doneSteps: [], boughtMaterials: [] }, null, character);
   const alt = stages[0].groups[0];
   assert.equal(alt.title, "Alt Smith");
-  assert.deepEqual(alt.lines.filter(function isCraft(line) { return line.label === "Craft"; }).map(function lineOf(line) { return [line.items[0].quantity, line.items[0].itemId, line.note]; }), [["2×", DUST, "for the Bolt of Linen Cloth"], ["4×", BOLT, "2 crafts"]]);
+  assert.deepEqual(alt.lines.filter(function isCraft(line) { return line.label === "Craft"; }).map(function lineOf(line) { return [line.items[0].quantity, line.items[0].itemId, line.note]; }), [["2×", DUST, "for the Bolt of Linen Cloth"], ["2×", BOLT, "makes 4, 2 per craft"]]);
+  const mail = alt.lines.find(function isMail(line) { return line.label.startsWith("Mail to"); });
+  assert.deepEqual([mail.labelStart, mail.person, mail.personClass, mail.labelEnd], ["Mail to ", "Test Hero", "class-name class-name-druid", " (your crafter)"]);
+  assert.equal(otherCharacterTaking(stages, character)[0].rows.find(function isBolt(row) { return row.itemId === BOLT; }).note, "craft 2× Bolt of Linen Cloth (makes 4, 2 per craft), buy 2× Linen Cloth");
 });
 
 function linesOf(lines) {
