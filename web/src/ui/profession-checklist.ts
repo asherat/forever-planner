@@ -75,7 +75,6 @@ export interface RequirementRow {
 }
 
 export interface StageRequirements {
-  profession: string;
   from: number;
   skill: number | null;
   training: string;
@@ -350,7 +349,7 @@ function requirementRow(key: string, text: string, met: boolean, source: RecipeS
 
 export function requirementRows(requirements: StageRequirements): RequirementRow[] {
   const skill = requirements.skill;
-  const rows = [requirementRow("skill", requirements.profession + " " + requirements.from, skill !== null && skill >= requirements.from, null)];
+  const rows: RequirementRow[] = [];
   if (requirements.training) {
     rows.push(requirementRow("training", requirements.training, skill !== null && skill > requirements.from, requirements.trainers));
   }

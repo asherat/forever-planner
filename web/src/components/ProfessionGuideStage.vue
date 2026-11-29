@@ -44,7 +44,7 @@ function patternSkipped(recipeId: number): void {
       <span class="muted guide-stage-progress">{{ stage.progress }}</span>
       <span class="guide-stage-cost">{{ "Cost " }}<MoneyAmount :copper="stage.cost" /><span class="muted">{{ " · running total " }}<MoneyAmount :copper="stage.runningTotal" /></span></span>
     </header>
-    <div class="guide-requirements">
+    <div v-if="stage.hasRequirements" class="guide-requirements">
       <p class="guide-requirements-label">Needs</p>
       <ul>
         <li v-for="requirement in stage.requirements" :key="requirement.key" :class="requirement.classes"><span class="guide-requirement-mark" aria-hidden="true">{{ requirement.mark }}</span><span class="guide-requirement-text">{{ requirement.text }}<RecipeSourceLines v-if="requirement.source" :source="requirement.source" /></span></li>

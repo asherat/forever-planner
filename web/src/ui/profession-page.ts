@@ -937,6 +937,7 @@ export interface StageRow {
   trainerLessons: string;
   lessonTrainers: RecipeSourceView | null;
   requirements: RequirementRow[];
+  hasRequirements: boolean;
   groups: ChecklistGroup[];
   craftNumber: number;
   craftLook: CharacterLook;
@@ -1062,6 +1063,7 @@ function stageRow(saved: SavedGuide, planned: PlannedStage, context: CrafterCont
   const knowsTrainerLessons = fromTrainer.every(function isKnown(lesson) {
     return context.knownRecipeIds.indexOf(lesson.recipeId) !== -1;
   });
+  const requirements = requirementRows({ from: from, skill: context.skill, training: training, trainers: trainers, trainerLessons: trainerLessons, lessonTrainers: lessonTrainers, knowsTrainerLessons: knowsTrainerLessons, tools: stageTools(guide.profession, planned.steps) });
   return {
     key: rank.name,
     title: rank.name + " " + from + " → " + Math.min(rank.to, guide.to),
@@ -1073,7 +1075,8 @@ function stageRow(saved: SavedGuide, planned: PlannedStage, context: CrafterCont
     lessons: lessons,
     trainerLessons: trainerLessons,
     lessonTrainers: lessonTrainers,
-    requirements: requirementRows({ profession: guide.profession, from: from, skill: context.skill, training: training, trainers: trainers, trainerLessons: trainerLessons, lessonTrainers: lessonTrainers, knowsTrainerLessons: knowsTrainerLessons, tools: stageTools(guide.profession, planned.steps) }),
+    requirements: requirements,
+    hasRequirements: requirements.length > 0,
     groups: groups,
     craftNumber: groups.length + 1,
     craftLook: characterLook(context.name),
