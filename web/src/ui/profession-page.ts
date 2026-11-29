@@ -76,11 +76,18 @@ export const WORKING_OVERTIME_CHOICES: WorkingOvertimeChoice[] = WORKING_OVERTIM
   return { rank: rank, label: "Rank " + rank + " (+" + Math.round(workingOvertimeBonus(rank) * 100) + "%)" };
 });
 
+function targetSkill(saved: SavedGuide | null, from: number): number {
+  if (saved !== null && saved.guide.to > from) {
+    return saved.guide.to;
+  }
+  return MAX_SKILL;
+}
+
 export function chooseProfession(profession: string): void {
   guideForm.profession = profession;
   const skill = characterSkill(selectedCharacter(), profession);
   guideForm.from = Math.max(1, skill || 1);
-  guideForm.to = MAX_SKILL;
+  guideForm.to = targetSkill(savedGuide(selectedCharacter(), profession), guideForm.from);
   guideForm.workingOvertimeRank = savedWorkingOvertimeRank(selectedCharacter());
 }
 
@@ -131,6 +138,17 @@ export function chooseCharacter(slug: string): void {
 export function startGuidePage(): void {
   moveBoughtItemsToStages();
   chooseProfession(professionChoices(selectedCharacter())[0].name);
+}
+
+export function refreshGuideForm(): void {
+  const choices = professionChoices(selectedCharacter());
+  let profession = choices[0].name;
+  for (const choice of choices) {
+    if (choice.name === guideForm.profession) {
+      profession = choice.name;
+    }
+  }
+  chooseProfession(profession);
 }
 
 function ownedToolCategories(): number[] {

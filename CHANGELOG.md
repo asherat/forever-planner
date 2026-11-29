@@ -2,6 +2,11 @@
 
 All notable changes to Forever Planner. Versions follow `vX.Y.Z` tags on `main`; the live site shows the current version in its header.
 
+## v0.98.1 — 2026-11-29
+
+- Professions: "To skill" keeps your saved plan's target (150 stays 150) instead of going back to 300 every time you open the page.
+- Professions: with characters from the addon, the form now starts at your own profession and skill instead of the first profession at skill 1.
+
 ## v0.98.0 — 2026-11-29
 
 - Experimental: characters can come from the new Forever Planner addon instead of Battle.net. With the addon installed and your WoW folder connected, **Settings → Characters → Character data from** offers "Forever Planner addon"; every character that logged in with it appears by itself, with gear, both talent specs, professions and known recipes, reputations and completed quests as of your last session. Battle.net stays the default, and your plans are kept when you switch back and forth.
