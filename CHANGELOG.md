@@ -2,6 +2,10 @@
 
 All notable changes to Forever Planner. Versions follow `vX.Y.Z` tags on `main`; the live site shows the current version in its header.
 
+## v0.96.1 — 2026-11-29
+
+- Professions: two steps in a row that craft the same thing are shown as one ("91 → 100 Craft 19× Coarse Dynamite" instead of 91 → 93 and 93 → 100), with one tick box for both.
+
 ## v0.96.0 — 2026-11-29
 
 - Professions: something you make first for skill is now its own step, before the step that uses it: "75 → 91 Craft 18× Coarse Blasting Powder, keep them for the Coarse Dynamite", then "91 → 93 Craft 6× Coarse Dynamite". Components that give no skill stay as a "First craft" line on the step.
