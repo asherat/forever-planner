@@ -13,6 +13,7 @@ const CREATURE_RANKS: Record<string, string> = { 1: "elite", 2: "rare elite", 3:
 export interface TooltipLine {
   className: string;
   text: string;
+  iconUrl?: string;
 }
 
 export interface Tooltip {

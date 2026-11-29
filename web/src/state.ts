@@ -155,6 +155,24 @@ export function selectedCharacter(): Character | null {
   return findCharacter(state.settings.selectedCharacterSlug);
 }
 
+export function classKeyOf(name: string): string {
+  for (const character of state.settings.characters) {
+    const snapshot = state.snapshots[character.slug];
+    if (character.displayName === name && snapshot && snapshot.className) {
+      return snapshot.className.toLowerCase();
+    }
+  }
+  const inventory = state.inventory as Inventory | null;
+  if (inventory !== null) {
+    for (const known of Object.values(inventory.characters)) {
+      if (known.name === name && known.classKey) {
+        return known.classKey.toLowerCase();
+      }
+    }
+  }
+  return "";
+}
+
 export type SnapshotProfession = Snapshot["professions"][number];
 
 export function snapshotOf(character: Character | null): Snapshot | null {

@@ -2,6 +2,7 @@
 import { computed } from "vue";
 import type { ChecklistGroup, ChecklistLine } from "../ui/profession-checklist.ts";
 import type { ExportLine } from "../ui/shopping-export.ts";
+import ClassIcon from "./ClassIcon.vue";
 import CraftingItemLabel from "./CraftingItemLabel.vue";
 import ProfessionGuideChecklistLine from "./ProfessionGuideChecklistLine.vue";
 import ShoppingCopyButtons from "./ShoppingCopyButtons.vue";
@@ -42,7 +43,7 @@ function patternSkipped(recipeId: number): void {
   <section class="panel guide-group">
     <div class="guide-group-head">
       <span class="guide-group-number">{{ group.number }}</span>
-      <h3>{{ group.title }}</h3>
+      <h3 class="guide-group-title"><ClassIcon :url="group.classIcon" />{{ group.title }}</h3>
       <span v-if="group.subtitle" class="muted guide-group-subtitle">{{ group.subtitle }}</span>
       <button v-if="showsTickAll" type="button" class="link guide-group-action" @click="allToggled">{{ tickAllLabel }}</button>
     </div>

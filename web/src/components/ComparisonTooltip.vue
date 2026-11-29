@@ -18,11 +18,11 @@ function lineClass(className: string): string {
 
 const lines = computed(function tooltipLines() {
   return props.tooltip.lines.map(function withClass(line, index) {
-    return { key: index, classes: lineClass(line.className), text: line.text };
+    return { key: index, classes: lineClass(line.className), text: line.text, iconUrl: line.iconUrl || "" };
   });
 });
 </script>
 
 <template>
-  <span :class="classes"><span :class="titleClasses">{{ tooltip.title }}</span><span class="tooltip-subtitle">{{ tooltip.subtitle }}</span><span v-for="line in lines" :key="line.key" :class="line.classes">{{ line.text }}</span></span>
+  <span :class="classes"><span :class="titleClasses">{{ tooltip.title }}</span><span class="tooltip-subtitle">{{ tooltip.subtitle }}</span><span v-for="line in lines" :key="line.key" :class="line.classes"><img v-if="line.iconUrl" class="class-icon" :src="line.iconUrl" alt="" width="16" height="16" loading="lazy">{{ line.text }}</span></span>
 </template>

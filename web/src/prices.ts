@@ -23,6 +23,17 @@ export function qualityClass(quality: string | undefined): string {
   return "quality-" + String(quality || "COMMON").toLowerCase();
 }
 
+function blizzardIconUrl(name: string | number): string {
+  return "https://render.worldofwarcraft.com/forever-" + state.settings.region + "/icons/56/" + name + ".jpg";
+}
+
+export function classIconUrl(classKey: string): string {
+  if (classKey === "") {
+    return "";
+  }
+  return blizzardIconUrl("classicon_" + classKey.toLowerCase());
+}
+
 export function iconUrlForItem(item: IconSource): string {
   if (item.iconUrl) {
     return item.iconUrl;
@@ -34,7 +45,7 @@ export function iconUrlForItem(item: IconSource): string {
   if (item.icon) {
     iconId = item.icon;
   }
-  return "https://render.worldofwarcraft.com/forever-" + state.settings.region + "/icons/56/" + iconId + ".jpg";
+  return blizzardIconUrl(iconId);
 }
 
 export function wowheadUrl(item: Pick<Item, "id" | "suffix">): string {
