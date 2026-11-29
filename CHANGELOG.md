@@ -2,6 +2,10 @@
 
 All notable changes to Forever Planner. Versions follow `vX.Y.Z` tags on `main`; the live site shows the current version in its header.
 
+## v0.101.0 — 2026-11-29
+
+- Professions: each stage starts with one card per character, in the order you play it. First anyone who has to mail something to another character, then each character that crafts for you (what to get or buy first, what to craft, what to send to whom), and last your crafter: what to buy, what's in your bank and what's in your bags. Log in once with each character, and you have everything for that stage.
+
 ## v0.100.1 — 2026-11-29
 
 - Professions: each stage's "From your characters" is grouped by character, the characters that mail something to another one first, then the ones that craft for you ("12× Copper Bar, craft 3 more"), then "In your bank". The steps no longer say "Have … craft … and mail them": that's all done before you start the stage.

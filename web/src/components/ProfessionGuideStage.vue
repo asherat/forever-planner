@@ -1,13 +1,17 @@
 <script setup lang="ts">
+import { computed } from "vue";
 import type { StageRow } from "../ui/profession-page.ts";
-import CraftingItemLabel from "./CraftingItemLabel.vue";
 import MoneyAmount from "./MoneyAmount.vue";
+import ProfessionGuideCharacterCard from "./ProfessionGuideCharacterCard.vue";
 import ProfessionGuidePrepStep from "./ProfessionGuidePrepStep.vue";
 import ProfessionGuideStep from "./ProfessionGuideStep.vue";
 import RecipeSourceLines from "./RecipeSourceLines.vue";
-import ShoppingCopyButtons from "./ShoppingCopyButtons.vue";
 
-defineProps<{ stage: StageRow }>();
+const props = defineProps<{ stage: StageRow }>();
+
+const hasPreparation = computed(function preparationShown() {
+  return props.stage.hasLessons || props.stage.cards.length > 0;
+});
 const emit = defineEmits<{ toggleStep: [indexes: number[]]; toggleBought: [key: string]; toggleAll: []; skipPattern: [recipeId: number] }>();
 
 function stepToggled(indexes: number[]): void {
@@ -37,47 +41,8 @@ function patternSkipped(recipeId: number): void {
       <p>{{ stage.training }}</p>
       <RecipeSourceLines v-if="stage.trainers" :source="stage.trainers" />
     </div>
-    <div v-if="stage.hasLessons || stage.hasMaterials || stage.hasTaking" class="guide-stage-prep">
-      <section v-if="stage.hasMaterials || stage.hasTaking" class="panel">
-        <div class="guide-stage-prep-heading">
-          <h3>Buy</h3>
-          <button v-if="stage.hasMaterials" type="button" class="link" @click="allToggled">{{ stage.tickAllLabel }}</button>
-        </div>
-        <template v-for="group in stage.materialGroups" :key="group.key">
-          <p class="muted guide-buy-place">{{ group.label }}</p>
-          <ul class="summary-list">
-            <li v-for="row in group.rows" :key="row.key" class="guide-material">
-              <input :id="row.inputId" type="checkbox" :checked="row.bought" @change="materialToggled(row.key)">
-              <label :for="row.inputId" class="guide-material-name">{{ row.quantity }} <CraftingItemLabel :item-id="row.itemId" /></label>
-              <span v-if="row.hasPrice" class="summary-value"><MoneyAmount :copper="row.cost" /></span>
-              <span v-else class="summary-value muted">no price</span>
-            </li>
-          </ul>
-        </template>
-        <ShoppingCopyButtons v-if="stage.hasToBuy" :list-name="stage.exportName" :lines="stage.toBuy" />
-        <template v-if="stage.hasTaking">
-          <h3 class="guide-stage-taking">From your characters</h3>
-          <template v-for="group in stage.characterGroups" :key="group.key">
-            <p class="guide-buy-place"><strong>{{ group.character }}</strong></p>
-            <ul class="summary-list">
-              <li v-for="row in group.rows" :key="row.key" class="guide-collect">
-                <span class="guide-material-name">{{ row.quantity }} <CraftingItemLabel :item-id="row.itemId" /></span>
-                <span class="muted guide-collect-places">{{ row.places }}</span>
-                <span v-if="row.note" class="guide-collect-note">{{ row.note }}</span>
-              </li>
-            </ul>
-          </template>
-          <template v-if="stage.hasBank">
-            <p class="guide-buy-place"><strong>In your bank</strong></p>
-            <ul class="summary-list">
-              <li v-for="row in stage.bank" :key="row.key" class="guide-collect">
-                <span class="guide-material-name">{{ row.quantity }} <CraftingItemLabel :item-id="row.itemId" /></span>
-                <span class="muted guide-collect-places">{{ row.places }}</span>
-              </li>
-            </ul>
-          </template>
-        </template>
-      </section>
+    <div v-if="hasPreparation" class="guide-stage-prep">
+      <ProfessionGuideCharacterCard v-for="card in stage.cards" :key="card.key" :card="card" :tick-all-label="stage.tickAllLabel" :export-name="stage.exportName" :to-buy="stage.toBuy" :has-to-buy="stage.hasToBuy" @toggle-bought="materialToggled" @toggle-all="allToggled" />
       <section v-if="stage.hasLessons" class="panel">
         <h3>Learn</h3>
         <ul class="summary-list">

@@ -3,7 +3,7 @@ import "../legacy.ts";
 import { COMPARED_SKILLS, MADE_EARLIER, SKILL_RANKS, WORKING_OVERTIME_RANKS, buildGuide, levelingCosts, planStepMaterials, professionRecipes, recipeColor, recipeLevels, skillAfterCrafts, skillRankAt, stepCraftCheck, stepName, toolCategory, workingOvertimeBonus } from "../profession-guide.ts";
 import type { CraftCheck, Guide, GuideLesson, GuideStep, RecipeLevels, SkillRank } from "../profession-guide.ts";
 import { INVENTORY_PLACES, aggregatePlans, collectNodes, craftingItem, includedInventoryCharacters } from "../crafting-plan.ts";
-import type { CrafterLookup, Plan, Recipe, ShoppingLine, TakingLine } from "../crafting-plan.ts";
+import type { CrafterLookup, Plan, PlanNode, Recipe, ShoppingLine, TakingLine } from "../crafting-plan.ts";
 import { placesText, takingPlaces } from "./inventory-text.ts";
 import { readWowFolder } from "../folder-data.ts";
 import { knowsRecipe, professionOf, saveSettings, selectedCharacter, setStatus, snapshotOf, state } from "../state.ts";
@@ -769,11 +769,19 @@ export interface MaterialRow {
   hasPrice: boolean;
   fromVendor: boolean;
   bought: boolean;
+  buyer: string;
+}
+
+function buyerSuffix(buyer: string): string {
+  if (buyer === "") {
+    return "";
+  }
+  return ":" + buyer;
 }
 
 function materialRow(saved: SavedGuide, rank: SkillRank, line: ShoppingLine): MaterialRow {
-  const key = boughtKey(rank, line.itemId);
-  return { key: key, itemId: line.itemId, inputId: "material-" + rank.name + "-" + line.itemId, count: line.quantity, quantity: line.quantity + "×", cost: line.cost, hasPrice: line.offer !== null, fromVendor: line.offer !== null && line.offer.where === "vendor", bought: saved.boughtMaterials.indexOf(key) !== -1 };
+  const key = boughtKey(rank, line.itemId) + buyerSuffix(line.buyer);
+  return { key: key, itemId: line.itemId, inputId: "material-" + rank.name + "-" + line.itemId + buyerSuffix(line.buyer).replace(/\W/g, "-"), count: line.quantity, quantity: line.quantity + "×", cost: line.cost, hasPrice: line.offer !== null, fromVendor: line.offer !== null && line.offer.where === "vendor", bought: saved.boughtMaterials.indexOf(key) !== -1, buyer: line.buyer };
 }
 
 export interface BuyGroup<Row> {
@@ -829,6 +837,223 @@ function recipientText(recipient: string): string {
 
 function takingRow(line: TakingLine): TakingRow {
   return { key: line.character + "|" + line.itemId + "|" + line.recipient, itemId: line.itemId, character: line.character, recipient: line.recipient, count: line.count, placeCounts: line.places, quantity: line.count + "×", places: takingPlaces(line) + recipientText(line.recipient), note: "" };
+}
+
+export interface CardLine {
+  key: string;
+  itemId: number;
+  quantity: string;
+  detail: string;
+}
+
+export interface SendGroup {
+  key: string;
+  label: string;
+  lines: CardLine[];
+}
+
+export interface CharacterCard {
+  key: string;
+  title: string;
+  isYou: boolean;
+  receives: CardLine[];
+  buys: MaterialRow[];
+  buyGroups: BuyGroup<MaterialRow>[];
+  crafts: CardLine[];
+  sends: SendGroup[];
+  bank: CardLine[];
+  bags: CardLine[];
+}
+
+interface CountedItem {
+  count: number;
+  parts: Record<string, number>;
+}
+
+interface CardTally {
+  name: string;
+  receives: Map<string, CountedItem>;
+  crafts: Map<string, CountedItem>;
+  sends: Map<string, Map<string, CountedItem>>;
+  bank: Map<string, CountedItem>;
+  bags: Map<string, CountedItem>;
+}
+
+function addCounted(items: Map<string, CountedItem>, key: string, count: number, part: string): void {
+  const item = items.get(key) || { count: 0, parts: {} };
+  item.count += count;
+  item.parts[part] = (item.parts[part] || 0) + count;
+  items.set(key, item);
+}
+
+function tallyOf(tallies: Map<string, CardTally>, name: string): CardTally {
+  const known = tallies.get(name);
+  if (known !== undefined) {
+    return known;
+  }
+  const tally: CardTally = { name: name, receives: new Map(), crafts: new Map(), sends: new Map(), bank: new Map(), bags: new Map() };
+  tallies.set(name, tally);
+  return tally;
+}
+
+function addSend(tallies: Map<string, CardTally>, sender: string, recipient: string, itemId: number, count: number, part: string): void {
+  const tally = tallyOf(tallies, sender);
+  const items = tally.sends.get(recipient) || new Map<string, CountedItem>();
+  addCounted(items, String(itemId), count, part);
+  tally.sends.set(recipient, items);
+}
+
+function tallyTaken(tallies: Map<string, CardTally>, node: PlanNode, ownName: string): void {
+  const consumer = node.stockOwner || ownName;
+  for (const holding of node.taken) {
+    if (holding.character === MADE_EARLIER) {
+      continue;
+    }
+    if (holding.character !== consumer) {
+      addSend(tallies, holding.character, consumer, node.itemId, holding.count, holding.place);
+      if (consumer !== ownName) {
+        addCounted(tallyOf(tallies, consumer).receives, holding.character + "|" + node.itemId, holding.count, holding.character);
+      }
+    } else if (consumer === ownName && holding.place === "bags") {
+      addCounted(tallyOf(tallies, ownName).bags, String(node.itemId), holding.count, holding.place);
+    } else if (consumer === ownName) {
+      addCounted(tallyOf(tallies, ownName).bank, String(node.itemId), holding.count, holding.place);
+    }
+  }
+}
+
+function tallyCraft(tallies: Map<string, CardTally>, node: PlanNode, ownName: string): void {
+  if (node.crafter === null || node.crafter === ownName || node.craftCount === 0) {
+    return;
+  }
+  addCounted(tallyOf(tallies, node.crafter).crafts, String(node.itemId), node.craftCount, "crafts");
+  const consumer = node.stockOwner || ownName;
+  if (consumer !== node.crafter) {
+    addSend(tallies, node.crafter, consumer, node.itemId, node.quantity - node.ownUsed, "crafted");
+  }
+}
+
+function partsText(parts: Record<string, number>): string {
+  const texts: string[] = [];
+  const places: Record<string, number> = {};
+  for (const part of Object.keys(parts)) {
+    if (part === "crafted") {
+      texts.push(parts[part] + " crafted");
+    } else {
+      places[part] = parts[part];
+    }
+  }
+  if (Object.keys(places).length > 0) {
+    texts.unshift(placesText(places));
+  }
+  return texts.join(", ");
+}
+
+function cardLines(items: Map<string, CountedItem>, keyPrefix: string): CardLine[] {
+  const lines: CardLine[] = [];
+  for (const [key, item] of items) {
+    lines.push({ key: keyPrefix + key, itemId: Number(key), quantity: item.count + "×", detail: partsText(item.parts) });
+  }
+  return lines;
+}
+
+function receivedLines(items: Map<string, CountedItem>): CardLine[] {
+  const lines: CardLine[] = [];
+  for (const [key, item] of items) {
+    const separator = key.lastIndexOf("|");
+    lines.push({ key: "receive|" + key, itemId: Number(key.slice(separator + 1)), quantity: item.count + "×", detail: "from " + key.slice(0, separator) });
+  }
+  return lines;
+}
+
+function craftLines(items: Map<string, CountedItem>): CardLine[] {
+  const lines: CardLine[] = [];
+  for (const [key, item] of items) {
+    lines.push({ key: "craft|" + key, itemId: Number(key), quantity: item.count + "×", detail: "" });
+  }
+  return lines;
+}
+
+function sendGroups(tally: CardTally, ownName: string): SendGroup[] {
+  const groups: SendGroup[] = [];
+  for (const [recipient, items] of tally.sends) {
+    let label = "Send to " + recipient;
+    if (recipient === ownName) {
+      label = "Send to " + recipient + " (your crafter)";
+    }
+    groups.push({ key: recipient, label: label, lines: cardLines(items, "send|" + recipient + "|") });
+  }
+  return groups;
+}
+
+function isBoughtBy(buyer: string): (row: MaterialRow) => boolean {
+  return function boughtByBuyer(row: MaterialRow): boolean {
+    return row.buyer === buyer;
+  };
+}
+
+function cardOf(tally: CardTally, ownName: string, materials: MaterialRow[]): CharacterCard {
+  const isYou = tally.name === ownName;
+  let buyer = tally.name;
+  if (isYou) {
+    buyer = "";
+  }
+  const buys = materials.filter(isBoughtBy(buyer));
+  return {
+    key: tally.name,
+    title: tally.name,
+    isYou: isYou,
+    receives: receivedLines(tally.receives),
+    buys: buys,
+    buyGroups: buyGroups(buys),
+    crafts: craftLines(tally.crafts),
+    sends: sendGroups(tally, ownName),
+    bank: cardLines(tally.bank, "bank|"),
+    bags: cardLines(tally.bags, "bags|")
+  };
+}
+
+function cardOrder(card: CharacterCard, ownName: string): number {
+  if (card.isYou) {
+    return 3;
+  }
+  for (const group of card.sends) {
+    if (group.key !== ownName) {
+      return 0;
+    }
+  }
+  if (card.crafts.length > 0) {
+    return 1;
+  }
+  return 2;
+}
+
+function characterCards(plans: Plan[], ownName: string, materials: MaterialRow[]): CharacterCard[] {
+  const tallies = new Map<string, CardTally>();
+  tallyOf(tallies, ownName);
+  for (const plan of plans) {
+    for (const node of collectNodes(plan.root, [])) {
+      tallyTaken(tallies, node, ownName);
+      tallyCraft(tallies, node, ownName);
+    }
+  }
+  for (const material of materials) {
+    if (material.buyer !== "") {
+      tallyOf(tallies, material.buyer);
+    }
+  }
+  const cards: CharacterCard[] = [];
+  for (const tally of tallies.values()) {
+    cards.push(cardOf(tally, ownName, materials));
+  }
+  function compareCards(first: CharacterCard, second: CharacterCard): number {
+    return cardOrder(first, ownName) - cardOrder(second, ownName) || first.title.localeCompare(second.title);
+  }
+  return cards.filter(hasCardContent).sort(compareCards);
+}
+
+function hasCardContent(card: CharacterCard): boolean {
+  return card.receives.length + card.buys.length + card.crafts.length + card.sends.length + card.bank.length + card.bags.length > 0;
 }
 
 function altCraftsOf(plans: Plan[], ownName: string): AltCraft[] {
@@ -897,9 +1122,7 @@ export interface StageRow {
   taking: TakingRow[];
   hasTaking: boolean;
   altCrafts: AltCraft[];
-  characterGroups: CharacterTaking[];
-  bank: TakingRow[];
-  hasBank: boolean;
+  cards: CharacterCard[];
   allBought: boolean;
   tickAllLabel: string;
   stillToBuy: number;
@@ -1001,11 +1224,9 @@ export function stageRows(saved: SavedGuide, skill: number | null, character: Ch
       materialGroups: buyGroups(materials),
       hasMaterials: materials.length > 0,
       taking: taking,
-      hasTaking: false,
+      hasTaking: taking.length > 0,
       altCrafts: altCraftsOf(stagePlans, nameOf(character)),
-      characterGroups: [],
-      bank: [],
-      hasBank: false,
+      cards: characterCards(stagePlans, nameOf(character), materials),
       allBought: allBought,
       tickAllLabel: tickAllLabel(allBought),
       stillToBuy: materials.reduce(addUnboughtCost, 0),
@@ -1013,10 +1234,6 @@ export function stageRows(saved: SavedGuide, skill: number | null, character: Ch
       toBuy: materials.filter(isNotBoughtRow).map(exportLine),
       hasToBuy: !allBought && materials.length > 0
     };
-    stage.characterGroups = otherCharacterTaking([stage], character);
-    stage.bank = bankTaking([stage], character);
-    stage.hasBank = stage.bank.length > 0;
-    stage.hasTaking = stage.characterGroups.length > 0 || stage.hasBank;
     stages.push(stage);
   }
   return stages;
