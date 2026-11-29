@@ -376,7 +376,10 @@ test("counts the skill from crafting a recipe's own components", () => {
   assert.equal(guide.total, 5 * 20);
   assert.deepEqual(guide.lessons.map(function lessonOf(lesson) { return lesson.recipeId; }), [1, 5]);
   const stages = stageRows({ createdAt: 0, guide: guide, doneSteps: [], boughtMaterials: [] }, null, character);
-  assert.equal(stages[0].steps[0].craftFirst, "First craft 5× Bolt of Linen Cloth (gives skill too)");
+  const row = stages[0].steps[0];
+  assert.deepEqual(row.prep.map(function prepOf(prep) { return [prep.range, prep.crafts, prep.itemId, prep.reagents, prep.keep]; }), [["1 → 6", "Craft 5×", BOLT, "10× Linen Cloth", "Keep them for the Recipe 1"]]);
+  assert.equal(row.from, 6);
+  assert.equal(row.craftFirst, "");
   assert.deepEqual(stages[0].materials.map(function row(entry) { return [entry.itemId, entry.quantity]; }), [[LINEN, "10×"]]);
 });
 

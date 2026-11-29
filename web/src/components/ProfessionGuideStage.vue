@@ -2,6 +2,7 @@
 import type { StageRow } from "../ui/profession-page.ts";
 import CraftingItemLabel from "./CraftingItemLabel.vue";
 import MoneyAmount from "./MoneyAmount.vue";
+import ProfessionGuidePrepStep from "./ProfessionGuidePrepStep.vue";
 import ProfessionGuideStep from "./ProfessionGuideStep.vue";
 import RecipeSourceLines from "./RecipeSourceLines.vue";
 import ShoppingCopyButtons from "./ShoppingCopyButtons.vue";
@@ -75,7 +76,10 @@ function allToggled(): void {
       </section>
     </div>
     <ol class="crafting-list guide-steps">
-      <ProfessionGuideStep v-for="row in stage.steps" :key="row.key" :step="row.step" :done="row.done" :craft-first="row.craftFirst" :keep="row.keep" :uses="row.uses" :cooldown="row.cooldown" :recipe="row.recipe" :tools="row.tools" @toggle="stepToggled(row.index)" />
+      <template v-for="row in stage.steps" :key="row.key">
+        <ProfessionGuidePrepStep v-for="prep in row.prep" :key="prep.key" :prep="prep" />
+        <ProfessionGuideStep :step="row.step" :from="row.from" :color-classes="row.colorClasses" :color-text="row.colorText" :done="row.done" :craft-first="row.craftFirst" :keep="row.keep" :uses="row.uses" :cooldown="row.cooldown" :recipe="row.recipe" :tools="row.tools" @toggle="stepToggled(row.index)" />
+      </template>
     </ol>
   </section>
 </template>
