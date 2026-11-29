@@ -74,6 +74,13 @@ test("uses materials you own first and buys only the rest", () => {
   assert.deepEqual(leather.taken, [{ character: "Alt", place: "bags", count: 3 }]);
 });
 
+test("takes materials from the crafter's own bags before another character's", () => {
+  const crafter = Object.assign(holding({ [LEATHER]: 3 }), { name: "Test Hero" });
+  setUp({ entries: [{ itemId: ARMOR, quantity: 1 }], prices: { [LEATHER]: auction(50) }, inventory: { characters: { Alt: holding({ [LEATHER]: 10 }), "Test Hero": crafter }, modifiedAt: 0, accountCount: 1 } });
+  const leather = planList()[0].root.children[0];
+  assert.deepEqual(leather.taken.map(function taker(entry) { return [entry.character, entry.count]; }), [["Test Hero", 3], ["Alt", 1]]);
+});
+
 test("ignores inventory from another ruleset or faction", () => {
   const other = holding({ [LEATHER]: 10 });
   other.faction = "Alliance";
