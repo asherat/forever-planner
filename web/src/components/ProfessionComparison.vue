@@ -3,7 +3,7 @@ import { COMPARED_RANGES } from "../ui/profession-page.ts";
 import type { ComparisonRow } from "../ui/profession-page.ts";
 import MoneyAmount from "./MoneyAmount.vue";
 
-defineProps<{ rows: ComparisonRow[] }>();
+defineProps<{ rows: ComparisonRow[]; place: string }>();
 const emit = defineEmits<{ choose: [profession: string] }>();
 
 function chosen(profession: string): void {
@@ -14,7 +14,7 @@ function chosen(profession: string): void {
 <template>
   <section class="panel guide-comparison">
     <h2>What each primary profession costs to level</h2>
-    <p class="muted">From scratch, with today's prices and what this character can craft. Cheapest to 300 first. Cooking and First Aid aren't listed: they give no legacy points.</p>
+    <p class="muted">For a new character: from scratch, crafting only in that profession, no Legacy perks. Today's prices on the {{ place }} auction house, cheapest to 300 first. Cooking and First Aid aren't listed: they give no legacy points.</p>
     <div class="guide-comparison-scroll">
       <table>
         <thead>
@@ -25,7 +25,10 @@ function chosen(profession: string): void {
         </thead>
         <tbody>
           <tr v-for="row in rows" :key="row.key">
-            <th scope="row"><button type="button" class="link" @click="chosen(row.name)">{{ row.name }}</button></th>
+            <th scope="row">
+              <button v-if="row.choosable" type="button" class="link" @click="chosen(row.name)">{{ row.name }}</button>
+              <span v-else>{{ row.name }}</span>
+            </th>
             <td v-for="cell in row.cells" :key="cell.key">
               <MoneyAmount v-if="cell.hasCost" :copper="cell.copper" />
               <span v-else class="muted">no prices</span>
