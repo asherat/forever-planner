@@ -10,6 +10,7 @@ import ComparisonTooltip from "./ComparisonTooltip.vue";
 import CraftingItemLabel from "./CraftingItemLabel.vue";
 import MoneyAmount from "./MoneyAmount.vue";
 import ProfessionGuideMaterialTree from "./ProfessionGuideMaterialTree.vue";
+import ProfessionGuideSkillBar from "./ProfessionGuideSkillBar.vue";
 
 const props = defineProps<{ step: GuideStep; from: number; craftsText: string; craftsHint: string; bar: SkillBar; done: boolean; keep: string; uses: string; cooldown: string; recipe: Tooltip; materialTree: MaterialTreeRow[] }>();
 const emit = defineEmits<{ toggle: [] }>();
@@ -40,10 +41,6 @@ const range = computed(function skillRange() {
   return props.from + " → " + props.step.to;
 });
 
-const barStyle = computed(function barBackground() {
-  return { background: props.bar.background };
-});
-
 const reagents = computed(function reagentText() {
   return props.step.reagents.map(function reagentLine(reagent) {
     return reagent[1] * props.step.crafts + "× " + craftingItem(reagent[0]).name;
@@ -60,7 +57,7 @@ function toggled(): void {
     <label class="guide-step-check"><input type="checkbox" :checked="done" @change="toggled"><span class="guide-step-range">{{ range }}</span></label>
     <div class="guide-step-body">
       <div class="guide-step-title">
-        <span class="skill-bar" :style="barStyle" :title="bar.title" role="img" :aria-label="bar.title"></span>
+        <ProfessionGuideSkillBar :bar="bar" />
         <span :title="craftsHint">{{ craftsText }}</span>
         <span class="recipe-hover">
           <CraftingItemLabel v-if="knownItemId" :item-id="knownItemId" />
