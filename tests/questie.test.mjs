@@ -172,6 +172,18 @@ test("reads spawns of creatures in zone 1, which are packed as a plain list", ()
   assert.equal(source.y, 51);
 });
 
+test("pins a creature with many spawn points at the most central one, not a stray first one", () => {
+  const toc = buildToc([
+    tocLine("Item-400-S", encodeBase64({ 1: "Roamer's Hammer" })),
+    tocLine("Item-400-2", encodeBase64([77])),
+    tocLine("Npc-77-S", encodeBase64({ 1: "Roamer", 4: 49, 5: 49, 6: 2, 9: 440 })),
+    tocLine("Npc-77-7", encodeBase64({ 440: [[76, 52], [85, 30], [86, 32], [87, 34], [88, 31]] }))
+  ]);
+  const drop = questie.buildDetails(toc, [400], zones, []).items[400].sources[0];
+  assert.equal(drop.x, 86);
+  assert.equal(drop.y, 32);
+});
+
 test("reads an entity whose fields are packed as a plain list", () => {
   const toc = buildToc([
     tocLine("Item-300-S", encodeBase64({ 1: "Zum'rah's Vexing Cane" })),
