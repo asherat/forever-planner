@@ -503,11 +503,10 @@ function craftLabel(character: Character | null, profession: string, recipe: Rec
 
 function sourceCandidates(node: PlanNode, character: Character | null, profession: string): SourceCandidate[] {
   const candidates: SourceCandidate[] = [];
-  if (node.auctionTotal !== null) {
-    candidates.push({ source: "ah", label: "AH", total: node.auctionTotal });
-  }
   if (node.vendorTotal !== null) {
     candidates.push({ source: "vendor", label: "Vendor", total: node.vendorTotal });
+  } else if (node.auctionTotal !== null) {
+    candidates.push({ source: "ah", label: "AH", total: node.auctionTotal });
   }
   const recipe = node.recipe || cheapestRecipeFor(node.itemId);
   if (recipe !== null && recipe.profession !== profession && node.craftTotal !== null && canCraftFor(character, profession)(recipe)) {
