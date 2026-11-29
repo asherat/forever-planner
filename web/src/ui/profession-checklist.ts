@@ -93,6 +93,7 @@ export interface StageChecklist {
   patterns: LessonRow[];
   knownRecipeIds: number[];
   lookOf: (name: string) => CharacterLook;
+  firstNumber: number;
 }
 
 export function taskKey(rankName: string, parts: (string | number)[]): string {
@@ -336,7 +337,7 @@ export function checklistGroups(saved: SavedGuide, checklist: StageChecklist): C
   groups.push(shopGroup(saved, checklist));
   groups.push(bankGroup(saved, checklist, checklist.tallies.find(isOwnTally(ownName))));
   return groups.filter(hasContent).map(function numbered(group, index) {
-    return Object.assign(group, { number: index + 1 });
+    return Object.assign(group, { number: checklist.firstNumber + index });
   });
 }
 

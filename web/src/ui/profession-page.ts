@@ -1037,7 +1037,7 @@ function tickAllLabel(allBought: boolean): string {
   return "Tick all";
 }
 
-function stageRow(saved: SavedGuide, planned: PlannedStage, context: CrafterContext): StageRow {
+function stageRow(saved: SavedGuide, planned: PlannedStage, context: CrafterContext, firstNumber: number): StageRow {
   const guide = saved.guide;
   const rank = planned.rank;
   const fromTrainer = planned.lessons.filter(isFromTrainer);
@@ -1059,7 +1059,7 @@ function stageRow(saved: SavedGuide, planned: PlannedStage, context: CrafterCont
   const steps = planned.steps.map(function rowOf(step) {
     return stepRow(saved, rank.name, step, context);
   });
-  const groups = checklistGroups(saved, { rankName: rank.name, ownName: context.name, tallies: planned.tallies, materials: materials, patterns: lessons, knownRecipeIds: context.knownRecipeIds, lookOf: characterLook });
+  const groups = checklistGroups(saved, { rankName: rank.name, ownName: context.name, tallies: planned.tallies, materials: materials, patterns: lessons, knownRecipeIds: context.knownRecipeIds, lookOf: characterLook, firstNumber: firstNumber });
   const knowsTrainerLessons = fromTrainer.every(function isKnown(lesson) {
     return context.knownRecipeIds.indexOf(lesson.recipeId) !== -1;
   });
@@ -1078,7 +1078,7 @@ function stageRow(saved: SavedGuide, planned: PlannedStage, context: CrafterCont
     requirements: requirements,
     hasRequirements: requirements.length > 0,
     groups: groups,
-    craftNumber: groups.length + 1,
+    craftNumber: firstNumber + groups.length,
     craftLook: characterLook(context.name),
     craftName: crafterLabel(context.name),
     craftTitle: crafterLabel(context.name) + " · craft",
@@ -1098,9 +1098,14 @@ function stageRow(saved: SavedGuide, planned: PlannedStage, context: CrafterCont
 
 export function stageRows(saved: SavedGuide, skill: number | null, character: Character | null): StageRow[] {
   const context = crafterContext(character, saved.guide.profession, skill);
-  return planStages(saved, context).map(function rowOf(planned) {
-    return stageRow(saved, planned, context);
-  });
+  const rows: StageRow[] = [];
+  let nextNumber = 1;
+  for (const planned of planStages(saved, context)) {
+    const row = stageRow(saved, planned, context, nextNumber);
+    nextNumber = row.craftNumber + 1;
+    rows.push(row);
+  }
+  return rows;
 }
 
 function keyOfRow(row: MaterialRow): string {
