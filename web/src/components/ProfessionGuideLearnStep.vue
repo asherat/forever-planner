@@ -28,6 +28,7 @@ function toggled(): void {
         <strong>Learn</strong>
         <span v-for="item in learn.items" :key="item.key" class="guide-check-item"><CraftingItemLabel :item-id="item.itemId" /></span>
         <span v-if="learn.names">{{ learn.names }}</span>
+        <span v-if="learn.learnable" class="muted guide-check-detail">{{ learn.learnable }}</span>
         <span v-if="learn.cost > 0" class="guide-step-cost"><MoneyAmount :copper="learn.cost" /></span>
       </div>
       <p v-if="learn.source" class="muted guide-step-reagents"><RecipeSourceLines :source="learn.source" /></p>

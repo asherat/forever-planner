@@ -212,6 +212,7 @@ test("counts trainer fees: each new trainer recipe, and each rank trained during
   assert.deepEqual(stages[1].requirements.map(function rowOf(row) { return [row.key, row.cost]; }), [["training", 500]]);
   assert.deepEqual(stages[0].requirements, []);
   assert.deepEqual(stages[0].steps[0].learn.map(function rowOf(row) { return [row.range, row.cost, row.done]; }), [["at 70", 25, false]]);
+  assert.equal(stages[0].steps[0].learn[0].learnable, "learnable from 1");
 });
 
 test("numbers the checklist on from one stage to the next", () => {

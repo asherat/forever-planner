@@ -479,6 +479,7 @@ export interface LearnRow {
   key: string;
   tickKey: string;
   range: string;
+  learnable: string;
   items: ChecklistItem[];
   names: string;
   cost: number;
@@ -898,6 +899,20 @@ function isNotCraftingItem(lesson: GuideLesson): boolean {
   return !isCraftingItem(lesson);
 }
 
+function learnableText(lessons: GuideLesson[], at: number): string {
+  let earliest = at;
+  for (const lesson of lessons) {
+    const levels = recipeLevels(lesson.recipeId);
+    if (levels !== null) {
+      earliest = Math.min(earliest, levels[0]);
+    }
+  }
+  if (earliest >= at) {
+    return "";
+  }
+  return "learnable from " + earliest;
+}
+
 function learnRow(saved: SavedGuide, rank: SkillRank, at: number, lessons: GuideLesson[], knownRecipeIds: number[]): LearnRow {
   const tickKey = taskKey(rank.name, ["learn", at]);
   const isKnown = lessons.every(function known(lesson) {
@@ -907,6 +922,7 @@ function learnRow(saved: SavedGuide, rank: SkillRank, at: number, lessons: Guide
     key: "learn:" + at,
     tickKey: tickKey,
     range: "at " + at,
+    learnable: learnableText(lessons, at),
     items: lessons.filter(isCraftingItem).map(function itemOf(lesson) {
       return { key: "learn|" + lesson.recipeId, itemId: lesson.itemId as number, quantity: "", detail: "" };
     }),

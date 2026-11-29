@@ -2,6 +2,10 @@
 
 All notable changes to Forever Planner. Versions follow `vX.Y.Z` tags on `main`; the live site shows the current version in its header.
 
+## v0.111.3 — 2026-11-29
+
+- Professions: a Learn row says from which skill the trainer teaches the recipe when that is earlier than the plan needs it ("at 143 · Learn Big Bronze Bomb · learnable from 140").
+
 ## v0.111.2 — 2026-11-29
 
 - Professions: a step with yellow or green crafts says "about 26×": it is an average, so craft until you reach the end of its range. Steps that are all orange, and components made for the next step (like the Copper Tubes for the scopes), stay exact.
