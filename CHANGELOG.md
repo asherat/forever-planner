@@ -2,6 +2,12 @@
 
 All notable changes to Forever Planner. Versions follow `vX.Y.Z` tags on `main`; the live site shows the current version in its header.
 
+## v0.104.0 — 2026-11-29
+
+- Professions: each step has a coloured bar showing how much of it is orange, yellow, green or grey (hover it for the skill levels), and no longer says "Craft".
+- Professions: a step's materials are always shown as a tree with lines, like gw2.app; the round button on the line opens what a material is made from. A component you craft for skill first (Heavy Blasting Powder, Thick Leather) shows its own materials on its own row, and on the step as "Made in the step above".
+- Professions: a row made of several steps of the same recipe lists each material once.
+
 ## v0.103.0 — 2026-11-29
 
 - Professions: click a step's materials line to open its material tree, and the round arrows to open each branch. Hovering a material's count or name shows who has it. The chosen way to get a material is a filled button, the recommended one has a green border.

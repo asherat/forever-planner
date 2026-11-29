@@ -37,7 +37,6 @@ function chosen(option: SourceOption): void {
   <li :class="row.status">
     <div class="material-line">
       <button v-if="row.hasChildren" type="button" class="material-expand" :aria-expanded="isOpen" :aria-label="expandLabel" @click="toggled"><span :class="chevronClasses" aria-hidden="true">›</span></button>
-      <span v-else class="material-expand-space" aria-hidden="true"></span>
       <span class="recipe-hover material-hover" tabindex="0"><span class="material-count">{{ row.count }}</span><CraftingItemLabel :item-id="row.itemId" /><ComparisonTooltip :tooltip="row.owners" extra-class="tooltip-recipe" /></span>
       <span v-if="row.fixedSource" class="muted material-fixed">{{ row.fixedSource }}</span>
       <button v-for="option in row.options" :key="option.key" type="button" :class="option.classes" @click="chosen(option)">{{ option.label + " " }}<MoneyAmount :copper="option.cost" /></button>
