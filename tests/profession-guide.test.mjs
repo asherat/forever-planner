@@ -325,6 +325,28 @@ test("buys a material made by a profession the character doesn't have", () => {
   assert.deepEqual(stages[0].materials.map(function row(entry) { return [entry.itemId, entry.quantity, entry.cost]; }), [[BOLT, "4×", 400]]);
 });
 
+function addMiner(faction) {
+  run("state.settings.characters.push({ slug: 'alt-smith', displayName: 'Alt Smith', hiddenItemIds: [] }); state.snapshots['alt-smith'] = { level: 30, className: 'Paladin', factionType: 'HORDE', faction: '" + faction + "', ruleset: 'Normal', equipment: {}, professions: [{ name: 'Mining', skillPoints: 100, recipeIds: [5] }], reputations: {} };");
+}
+
+test("lets another of your characters craft a material it knows, and says who", () => {
+  const character = setUp(SHIRTS_FROM_BOLTS);
+  addMiner("Horde");
+  const guide = buildGuide("Tailoring", 1, 5, { knownRecipeIds: [], canCraft: ANYONE, ownedTools: [] });
+  const stages = stageRows({ createdAt: 0, guide: guide, doneSteps: [], boughtMaterials: [] }, null, character);
+  assert.equal(stages[0].steps[0].craftFirst, "Have Alt Smith craft 4× Bolt of Linen Cloth and mail them");
+  assert.deepEqual(stages[0].materials.map(function row(entry) { return [entry.itemId, entry.quantity]; }), [[LINEN, "8×"]]);
+});
+
+test("a character of the other faction can't craft for you", () => {
+  const character = setUp(SHIRTS_FROM_BOLTS);
+  addMiner("Alliance");
+  const guide = buildGuide("Tailoring", 1, 5, { knownRecipeIds: [], canCraft: ANYONE, ownedTools: [] });
+  const stages = stageRows({ createdAt: 0, guide: guide, doneSteps: [], boughtMaterials: [] }, null, character);
+  assert.equal(stages[0].steps[0].craftFirst, "");
+  assert.deepEqual(stages[0].materials.map(function row(entry) { return [entry.itemId, entry.quantity]; }), [[BOLT, "4×"]]);
+});
+
 test("adds up what a profession costs up to each trainer rank, and none past where it gets stuck", () => {
   setUp({
     recipes: [{ id: 1, profession: "Tailoring", itemId: 100, quantity: 1, reagents: [[LINEN, 1]] }],

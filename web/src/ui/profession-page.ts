@@ -6,7 +6,7 @@ import { INVENTORY_PLACES, aggregatePlans, collectNodes, craftingItem, includedI
 import type { Plan, Recipe, ShoppingLine, TakingLine } from "../crafting-plan.ts";
 import { placesText, takingPlaces } from "./inventory-text.ts";
 import { readWowFolder } from "../folder-data.ts";
-import { professionOf, saveSettings, selectedCharacter, setStatus, snapshotOf, state } from "../state.ts";
+import { knowsRecipe, professionOf, saveSettings, selectedCharacter, setStatus, snapshotOf, state } from "../state.ts";
 import type { Character, SavedGuide } from "../types.ts";
 import { recipeSource, trainerSource } from "./recipe-sources.ts";
 import { qualityClass } from "../prices.ts";
@@ -580,16 +580,34 @@ function skillAfterComponent(component: CraftedComponent, from: number, step: Gu
   return Math.min(step.to - 1, Math.round(skillAfterCrafts(levels, from, component.count, chanceBonus)));
 }
 
-function splitIntoCraftRows(row: StepRow, components: CraftedComponent[], chanceBonus: number): void {
+function craftFirstText(ownCrafts: string[], craftsByOthers: Map<string, string[]>): string {
+  const parts: string[] = [];
+  if (ownCrafts.length > 0) {
+    parts.push("First craft " + ownCrafts.join(", "));
+  }
+  for (const [crafterName, crafts] of craftsByOthers) {
+    parts.push("Have " + crafterName + " craft " + crafts.join(", ") + " and mail them");
+  }
+  return parts.join(". ");
+}
+
+function splitIntoCraftRows(row: StepRow, components: CraftedComponent[], chanceBonus: number, character: Character | null, profession: string): void {
   const withoutSkill: string[] = [];
+  const craftsByOthers = new Map<string, string[]>();
   let skill = row.step.from;
   for (const component of components) {
     const reached = skillAfterComponent(component, skill, row.step, chanceBonus);
     if (reached > skill) {
       row.prep.push(prepRow(component, recipeLevels(component.recipe.id) as RecipeLevels, skill, reached, row.step));
       skill = reached;
+      continue;
+    }
+    const craft = component.count + "× " + craftingItem(component.itemId).name;
+    const crafter = crafterElsewhere(character, profession, component.recipe);
+    if (crafter === null) {
+      withoutSkill.push(craft);
     } else {
-      withoutSkill.push(component.count + "× " + craftingItem(component.itemId).name);
+      craftsByOthers.set(crafter.displayName, (craftsByOthers.get(crafter.displayName) || []).concat([craft]));
     }
   }
   const levels = recipeLevels(row.step.recipeId);
@@ -598,15 +616,37 @@ function splitIntoCraftRows(row: StepRow, components: CraftedComponent[], chance
     row.colorText = colorRangeText(levels, skill, row.step.to);
   }
   row.from = skill;
-  if (withoutSkill.length > 0) {
-    row.craftFirst = "First craft " + withoutSkill.join(", ");
+  row.craftFirst = craftFirstText(withoutSkill, craftsByOthers);
+}
+
+function craftsItself(character: Character | null, profession: string, recipe: Recipe): boolean {
+  return recipe.profession === profession || professionOf(snapshotOf(character), recipe.profession) !== null;
+}
+
+function otherCrafter(character: Character | null, recipe: Recipe): Character | null {
+  const snapshot = snapshotOf(character);
+  if (character === null || snapshot === null) {
+    return null;
   }
+  for (const other of state.settings.characters) {
+    const otherSnapshot = snapshotOf(other);
+    if (other.slug !== character.slug && otherSnapshot !== null && otherSnapshot.ruleset === snapshot.ruleset && otherSnapshot.faction === snapshot.faction && knowsRecipe(otherSnapshot, recipe.profession, recipe.id)) {
+      return other;
+    }
+  }
+  return null;
+}
+
+function crafterElsewhere(character: Character | null, profession: string, recipe: Recipe): Character | null {
+  if (craftsItself(character, profession, recipe)) {
+    return null;
+  }
+  return otherCrafter(character, recipe);
 }
 
 function canCraftFor(character: Character | null, profession: string): CraftCheck {
-  const snapshot = snapshotOf(character);
   return function canCraft(recipe: Recipe): boolean {
-    return recipe.profession === profession || professionOf(snapshot, recipe.profession) !== null;
+    return craftsItself(character, profession, recipe) || otherCrafter(character, recipe) !== null;
   };
 }
 
@@ -657,7 +697,7 @@ function plannedStepRows(saved: SavedGuide, skill: number | null, character: Cha
   }), stepCraftCheck(saved.guide.profession, knownRecipeIds(character, saved.guide.profession), canCraftFor(character, saved.guide.profession), Boolean(saved.guide.usesCooldowns), skippedRecipesOf(saved)));
   const plans = new Map<number, Plan[]>();
   rowsLeft.forEach(function attach(row, position) {
-    splitIntoCraftRows(row, craftedComponents(planned[position], saved.guide.profession), workingOvertimeBonus(saved.guide.workingOvertimeRank));
+    splitIntoCraftRows(row, craftedComponents(planned[position], saved.guide.profession), workingOvertimeBonus(saved.guide.workingOvertimeRank), character, saved.guide.profession);
     row.cooldown = cooldownText(saved.guide.profession, row.step, planned[position]);
     addKeptProducts(rowsLeft, row, planned[position]);
     plans.set(row.index, planned[position]);
