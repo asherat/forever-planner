@@ -336,10 +336,33 @@ test("lets another of your characters craft a material it knows, and says who", 
   const stages = stageRows({ createdAt: 0, guide: guide, doneSteps: [], boughtMaterials: [] }, null, character);
   assert.equal(stages[0].steps[0].craftFirst, "");
   assert.deepEqual(stages[0].materials.map(function row(entry) { return [entry.itemId, entry.quantity]; }), [[LINEN, "8×"]]);
-  assert.deepEqual(stages[0].characterGroups.map(function groupOf(group) {
-    return [group.character, group.rows.map(function rowOf(row) { return [row.quantity, row.itemId, row.note]; })];
-  }), [["Alt Smith", [["", BOLT, "craft 4× Bolt of Linen Cloth, buy 8× Linen Cloth"]]]]);
+  assert.deepEqual(describeCards(stages[0].cards), [
+    { title: "Alt Smith", receives: [], buys: [["8×", LINEN]], crafts: [["4×", BOLT]], sends: [["Send to Test Hero (your crafter)", [["4×", BOLT, "4 crafted"]]]], bank: [], bags: [] }
+  ]);
 });
+
+function linesOf(lines) {
+  return lines.map(function lineOf(line) {
+    if (line.detail) {
+      return [line.quantity, line.itemId, line.detail];
+    }
+    return [line.quantity, line.itemId];
+  });
+}
+
+function describeCards(cards) {
+  return cards.map(function cardOf(card) {
+    return {
+      title: card.title,
+      receives: linesOf(card.receives),
+      buys: card.buys.map(function buyOf(row) { return [row.quantity, row.itemId]; }),
+      crafts: linesOf(card.crafts),
+      sends: card.sends.map(function sendOf(group) { return [group.label, linesOf(group.lines)]; }),
+      bank: linesOf(card.bank),
+      bags: linesOf(card.bags)
+    };
+  });
+}
 
 function inventoryOf(characters) {
   const all = {};
@@ -366,9 +389,12 @@ test("an alt crafts with its own stock, another alt mails it the rest, the rest 
     ["Alt Smith", [["2×", BOLT, "2 in bank", "craft 1 more, buy 1× Linen Cloth"]]]
   ];
   assert.deepEqual(describe(otherCharacterTaking(stages, character)), expected);
-  assert.deepEqual(describe(stages[0].characterGroups), expected);
   assert.deepEqual(bankTaking(stages, character).map(function rowOf(row) { return [row.quantity, row.itemId, row.places]; }), [["1×", BOLT, "1 in bank"]]);
-  assert.deepEqual(stages[0].bank.map(function rowOf(row) { return [row.quantity, row.itemId]; }), [["1×", BOLT]]);
+  assert.deepEqual(describeCards(stages[0].cards), [
+    { title: "Other", receives: [], buys: [], crafts: [], sends: [["Send to Alt Smith", [["1×", LINEN, "1 in bags"]]]], bank: [], bags: [] },
+    { title: "Alt Smith", receives: [["1×", LINEN, "from Other"]], buys: [["1×", LINEN]], crafts: [["1×", BOLT]], sends: [["Send to Test Hero (your crafter)", [["3×", BOLT, "2 in bank, 1 crafted"]]]], bank: [], bags: [] },
+    { title: "Test Hero", receives: [], buys: [], crafts: [], sends: [], bank: [["1×", BOLT, "1 in bank"]], bags: [] }
+  ]);
 });
 
 test("a character of the other faction can't craft for you", () => {
