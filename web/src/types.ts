@@ -94,6 +94,7 @@ export interface Character {
   route?: SavedRoute;
   professionGuides?: Record<string, SavedGuide>;
   workingOvertimeRank?: number;
+  barteringRank?: number;
   [field: string]: unknown;
 }
 

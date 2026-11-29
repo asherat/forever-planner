@@ -68,6 +68,28 @@ function savedWorkingOvertimeRank(character: Character | null): number {
   return character.workingOvertimeRank || 0;
 }
 
+export const BARTERING_CHOICES: WorkingOvertimeChoice[] = [
+  { rank: 0, label: "None" },
+  { rank: 1, label: "Rank 1 (5% off)" },
+  { rank: 2, label: "Rank 2 (10% off)" }
+];
+
+export function characterBarteringRank(character: Character | null): number {
+  if (character === null) {
+    return 0;
+  }
+  return character.barteringRank || 0;
+}
+
+export function chooseBarteringRank(rank: number): void {
+  const character = selectedCharacter();
+  if (character === null) {
+    return;
+  }
+  character.barteringRank = rank;
+  saveSettings();
+}
+
 export interface WorkingOvertimeChoice {
   rank: number;
   label: string;

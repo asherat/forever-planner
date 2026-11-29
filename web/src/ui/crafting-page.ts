@@ -1,6 +1,7 @@
 import "../legacy.ts";
 import { collectNodes, crafting, craftingItem, inventory, isBindOnPickup, isInScope, planList } from "../crafting-plan.ts";
 import { saveCraftingList } from "./crafting-settings.ts";
+import { savedBarteringRank, vendorDiscountRate } from "../prices.ts";
 import type { CraftingEntry, Plan, PlanMode, PlanNode, Recipe, ShoppingLine } from "../crafting-plan.ts";
 import { knowsRecipe, professionOf, selectedCharacter, setStatus, state } from "../state.ts";
 import { characterPlan, slotPicks } from "./gear-plan.ts";
@@ -368,9 +369,12 @@ export function shareMaterials(isShared: boolean): void {
   saveCraftingList();
 }
 
-export function chooseBartering(value: string): void {
-  crafting.list.barteringRank = Number(value) || 0;
-  saveCraftingList();
+export function barteringText(): string {
+  const rank = savedBarteringRank();
+  if (rank === 0) {
+    return "Bartering (Legacy perk): none. Set it on the Professions page.";
+  }
+  return "Bartering (Legacy perk): rank " + rank + ", " + Math.round(vendorDiscountRate(rank) * 100) + "% off vendor prices. Set it on the Professions page.";
 }
 
 export function useInventory(isUsed: boolean): void {

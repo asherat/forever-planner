@@ -1,4 +1,4 @@
-import { STORAGE_KEYS, readStorage, state } from "./state.ts";
+import { selectedCharacter, state } from "./state.ts";
 import type { Item } from "./types.ts";
 
 const BARTERING_DISCOUNT_PER_RANK = 0.05;
@@ -110,7 +110,11 @@ export function isVendorSoldInBulk(itemId: number, factionLetter: string): boole
 }
 
 export function savedBarteringRank(): number {
-  return Number(readStorage<{ barteringRank?: number }>(STORAGE_KEYS.crafting, {}).barteringRank) || 0;
+  const character = selectedCharacter();
+  if (character === null) {
+    return 0;
+  }
+  return character.barteringRank || 0;
 }
 
 export function vendorDiscountRate(barteringRank: number): number {

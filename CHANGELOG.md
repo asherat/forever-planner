@@ -2,6 +2,10 @@
 
 All notable changes to Forever Planner. Versions follow `vX.Y.Z` tags on `main`; the live site shows the current version in its header.
 
+## v0.109.0 — 2026-11-29
+
+- Professions: pick your Bartering rank next to Working Overtime. It is remembered per character and lowers vendor prices right away, on the Professions page and everywhere else for that character. The Crafting page now just shows it.
+
 ## v0.108.3 — 2026-11-29
 
 - Professions: what another character crafts for you is counted in items, not crafts. Smelting bronze makes 2 bars at a time, so it now says "Craft 76× Bronze Bar · 38 crafts" instead of "38× Bronze Bar". The parts come first (copper and tin before bronze), each saying what it is for ("38 for the Bronze Bar, 6 to mail"), in the checklist and in "From your other characters".

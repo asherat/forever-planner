@@ -164,7 +164,7 @@ test("changing the Bartering rank updates the plan without a manual redraw", asy
     return aggregatePlans(planList("Test Hero")).total;
   });
   assert.equal(total.value, 4 * 50 + 2 * 10);
-  crafting.list.barteringRank = 2;
+  run("state.settings.characters[0].barteringRank = 2");
   assert.equal(total.value, 4 * 50 + 2 * 9);
 });
 
