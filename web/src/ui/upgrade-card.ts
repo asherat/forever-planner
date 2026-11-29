@@ -14,6 +14,8 @@ export interface TooltipLine {
   className: string;
   text: string;
   iconUrl?: string;
+  name?: string;
+  nameClass?: string;
 }
 
 export interface Tooltip {

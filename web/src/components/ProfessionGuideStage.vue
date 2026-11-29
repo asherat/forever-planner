@@ -53,7 +53,7 @@ function patternSkipped(recipeId: number): void {
     <ProfessionGuideChecklistGroup v-for="group in stage.groups" :key="group.key" :group="group" :tick-all-label="stage.tickAllLabel" :has-materials="stage.hasMaterials" :export-name="stage.exportName" :to-buy="stage.toBuy" :has-to-buy="stage.hasToBuy" @toggle-bought="materialToggled" @toggle-task="taskToggled" @toggle-all="allToggled" @skip-pattern="patternSkipped" />
     <div class="guide-group-head guide-craft-head">
       <span class="guide-group-number">{{ stage.craftNumber }}</span>
-      <h3 class="guide-group-title"><ClassIcon :url="stage.craftIcon" />{{ stage.craftTitle }}</h3>
+      <h3 class="guide-group-title"><ClassIcon :url="stage.craftLook.icon" /><span :class="stage.craftLook.nameClass">{{ stage.craftName }}</span><span>· craft</span></h3>
     </div>
     <ol class="crafting-list guide-steps">
       <template v-for="row in stage.steps" :key="row.key">

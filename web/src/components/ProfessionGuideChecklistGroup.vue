@@ -43,7 +43,7 @@ function patternSkipped(recipeId: number): void {
   <section class="panel guide-group">
     <div class="guide-group-head">
       <span class="guide-group-number">{{ group.number }}</span>
-      <h3 class="guide-group-title"><ClassIcon :url="group.classIcon" />{{ group.title }}</h3>
+      <h3 class="guide-group-title"><ClassIcon :url="group.look.icon" /><span :class="group.look.nameClass">{{ group.name }}</span><span v-if="group.place">{{ group.place }}</span></h3>
       <span v-if="group.subtitle" class="muted guide-group-subtitle">{{ group.subtitle }}</span>
       <button v-if="showsTickAll" type="button" class="link guide-group-action" @click="allToggled">{{ tickAllLabel }}</button>
     </div>
