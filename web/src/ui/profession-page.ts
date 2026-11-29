@@ -4,7 +4,7 @@ import { COMPARED_SKILLS, MADE_EARLIER, SKILL_RANKS, buildGuide, levelingCosts, 
 import type { CraftCheck, Guide, GuideLesson, GuideStep, SkillRank } from "../profession-guide.ts";
 import { INVENTORY_PLACES, aggregatePlans, collectNodes, craftingItem, includedInventoryCharacters } from "../crafting-plan.ts";
 import type { Plan, Recipe, ShoppingLine, TakingLine } from "../crafting-plan.ts";
-import { takingPlaces } from "./inventory-text.ts";
+import { placesText, takingPlaces } from "./inventory-text.ts";
 import { readWowFolder } from "../folder-data.ts";
 import { professionOf, saveSettings, selectedCharacter, setStatus, snapshotOf, state } from "../state.ts";
 import type { Character, SavedGuide } from "../types.ts";
@@ -512,15 +512,43 @@ function materialRow(saved: SavedGuide, rank: SkillRank, line: ShoppingLine): Ma
   return { key: key, itemId: line.itemId, inputId: "material-" + rank.name + "-" + line.itemId, count: line.quantity, quantity: line.quantity + "×", cost: line.cost, hasPrice: line.offer !== null, fromVendor: line.offer !== null && line.offer.where === "vendor", bought: saved.boughtMaterials.indexOf(key) !== -1 };
 }
 
+export interface BuyGroup<Row> {
+  key: string;
+  label: string;
+  rows: Row[];
+}
+
+function isVendorBuy(row: { fromVendor: boolean }): boolean {
+  return row.fromVendor;
+}
+
+function isAuctionBuy(row: { fromVendor: boolean }): boolean {
+  return !row.fromVendor;
+}
+
+function hasRows(group: BuyGroup<unknown>): boolean {
+  return group.rows.length > 0;
+}
+
+export function buyGroups<Row extends { fromVendor: boolean }>(rows: Row[]): BuyGroup<Row>[] {
+  return [
+    { key: "auction", label: "On the auction house", rows: rows.filter(isAuctionBuy) },
+    { key: "vendor", label: "From a vendor", rows: rows.filter(isVendorBuy) }
+  ].filter(hasRows);
+}
+
 export interface TakingRow {
   key: string;
   itemId: number;
+  character: string;
+  count: number;
+  placeCounts: Record<string, number>;
   quantity: string;
   places: string;
 }
 
 function takingRow(line: TakingLine): TakingRow {
-  return { key: line.character + "|" + line.itemId, itemId: line.itemId, quantity: line.count + "×", places: takingPlaces(line) };
+  return { key: line.character + "|" + line.itemId, itemId: line.itemId, character: line.character, count: line.count, placeCounts: line.places, quantity: line.count + "×", places: takingPlaces(line) };
 }
 
 function isFromACharacter(line: TakingLine): boolean {
@@ -563,6 +591,7 @@ export interface StageRow {
   lessonTrainers: RecipeSourceView | null;
   hasLessons: boolean;
   materials: MaterialRow[];
+  materialGroups: BuyGroup<MaterialRow>[];
   hasMaterials: boolean;
   taking: TakingRow[];
   hasTaking: boolean;
@@ -664,6 +693,7 @@ export function stageRows(saved: SavedGuide, skill: number | null, character: Ch
       lessonTrainers: lessonTrainers,
       hasLessons: stageLessons.length > 0,
       materials: materials,
+      materialGroups: buyGroups(materials),
       hasMaterials: materials.length > 0,
       taking: taking,
       hasTaking: taking.length > 0,
@@ -725,6 +755,57 @@ export function shoppingRows(stages: StageRow[]): ShoppingRow[] {
     }
   }
   return Array.from(rows.values()).sort(compareShoppingRows);
+}
+
+export interface CharacterTaking {
+  key: string;
+  character: string;
+  rows: TakingRow[];
+}
+
+function addPlaceCounts(total: Record<string, number>, added: Record<string, number>): Record<string, number> {
+  const summed = Object.assign({}, total);
+  for (const place of Object.keys(added)) {
+    summed[place] = (summed[place] || 0) + added[place];
+  }
+  return summed;
+}
+
+function summedTakingRow(known: TakingRow | undefined, row: TakingRow): TakingRow {
+  let count = row.count;
+  let placeCounts = row.placeCounts;
+  if (known !== undefined) {
+    count += known.count;
+    placeCounts = addPlaceCounts(known.placeCounts, row.placeCounts);
+  }
+  return { key: row.key, itemId: row.itemId, character: row.character, count: count, placeCounts: placeCounts, quantity: count + "×", places: placesText(placeCounts) };
+}
+
+function compareByCharacter(first: CharacterTaking, second: CharacterTaking): number {
+  return first.character.localeCompare(second.character);
+}
+
+export function otherCharacterTaking(stages: StageRow[], character: Character | null): CharacterTaking[] {
+  let ownName = "";
+  if (character !== null) {
+    ownName = character.displayName;
+  }
+  const byCharacter = new Map<string, Map<number, TakingRow>>();
+  for (const stage of stages) {
+    for (const row of stage.taking) {
+      if (row.character === ownName) {
+        continue;
+      }
+      const items = byCharacter.get(row.character) || new Map<number, TakingRow>();
+      items.set(row.itemId, summedTakingRow(items.get(row.itemId), row));
+      byCharacter.set(row.character, items);
+    }
+  }
+  const groups: CharacterTaking[] = [];
+  byCharacter.forEach(function groupOf(items, name) {
+    groups.push({ key: name, character: name, rows: Array.from(items.values()) });
+  });
+  return groups.sort(compareByCharacter);
 }
 
 function addStageStillToBuy(total: number, stage: StageRow): number {

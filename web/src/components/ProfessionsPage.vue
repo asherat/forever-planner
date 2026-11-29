@@ -3,13 +3,11 @@ import { computed } from "vue";
 import "../legacy.ts";
 import { dataStatusText } from "../ui/folder-controls.ts";
 import { selectedCharacter, state } from "../state.ts";
-import { MAX_SKILL, characterSkill, chooseCharacter, chooseProfession, compareProfessions, comparisonRows, costStillToBuy, discardGuide, guideForm, guideSummary, hasProfessionsToCompare, makeGuide, professionChoices, savedGuide, shoppingRows, skillLine, stageRows, toggleBought, toggleStageBought, toggleStep } from "../ui/profession-page.ts";
+import { MAX_SKILL, characterSkill, chooseCharacter, chooseProfession, compareProfessions, comparisonRows, costStillToBuy, discardGuide, guideForm, guideSummary, hasProfessionsToCompare, makeGuide, otherCharacterTaking, professionChoices, savedGuide, shoppingRows, skillLine, stageRows, toggleBought, toggleStageBought, toggleStep } from "../ui/profession-page.ts";
 import type { StageRow } from "../ui/profession-page.ts";
-import CraftingItemLabel from "./CraftingItemLabel.vue";
-import MoneyAmount from "./MoneyAmount.vue";
 import ProfessionComparison from "./ProfessionComparison.vue";
+import ProfessionGuideSidebar from "./ProfessionGuideSidebar.vue";
 import ProfessionGuideStage from "./ProfessionGuideStage.vue";
-import ShoppingCopyButtons from "./ShoppingCopyButtons.vue";
 
 const status = computed(function dataStatus() {
   return { text: dataStatusText(), isConnected: state.wowFolderConnected };
@@ -82,18 +80,8 @@ const shopping = computed(function shoppingView() {
   return shoppingRows(stages.value);
 });
 
-const shoppingExport = computed(function linesToCopy() {
-  return shopping.value.map(function lineOf(row) {
-    return { itemId: row.itemId, quantity: row.count, fromVendor: row.fromVendor };
-  });
-});
-
-const shoppingLabel = computed(function shoppingSummary() {
-  return "Everything still to buy (" + shopping.value.length + ")";
-});
-
-const hasShopping = computed(function anyShopping() {
-  return shopping.value.length > 0;
+const otherCharacters = computed(function otherCharactersView() {
+  return otherCharacterTaking(stages.value, selectedCharacter());
 });
 
 const materialsCost = computed(function costLeft() {
@@ -175,23 +163,6 @@ function discard(): void {
       <ProfessionGuideStage v-for="stage in stages" :key="stage.key" :stage="stage" @toggle-step="stepToggled" @toggle-bought="materialToggled" @toggle-all="stageToggled(stage)" />
       <div><button type="button" class="link" @click="discard">Remove this plan</button></div>
     </div>
-    <aside class="crafting-summary">
-      <section class="panel">
-        <h2>Total</h2>
-        <div>{{ "Whole plan: " }}<MoneyAmount :copper="summary.total" /></div>
-        <div>{{ "Still to buy: " }}<MoneyAmount :copper="materialsCost" /></div>
-      </section>
-      <details v-if="hasShopping" class="panel summary-details">
-        <summary>{{ shoppingLabel }}</summary>
-        <ul class="summary-list">
-          <li v-for="row in shopping" :key="row.key" class="guide-shopping">
-            <span class="guide-material-name">{{ row.quantity }} <CraftingItemLabel :item-id="row.itemId" /></span>
-            <span v-if="row.hasPrice" class="summary-value"><MoneyAmount :copper="row.cost" /></span>
-            <span v-else class="summary-value muted">no price</span>
-          </li>
-        </ul>
-        <ShoppingCopyButtons :list-name="summary.title" :lines="shoppingExport" />
-      </details>
-    </aside>
+    <ProfessionGuideSidebar :title="summary.title" :total="summary.total" :still-to-buy="materialsCost" :shopping="shopping" :other-characters="otherCharacters" />
   </section>
 </template>

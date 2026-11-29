@@ -1956,6 +1956,19 @@ legend {
   margin-top: 10px;
 }
 
+.guide-buy-place {
+  margin: 4px 0 0;
+  font-size: var(--text-sm);
+}
+
+.guide-collect {
+  display: grid;
+}
+
+.guide-collect-places {
+  font-size: var(--text-sm);
+}
+
 .guide-step-done .guide-step-body {
   opacity: 0.55;
 }
