@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
 import "../legacy.ts";
-import { aggregatePlans, planList } from "../crafting-plan.ts";
+import { aggregatePlans } from "../crafting-plan.ts";
 import { crafting } from "../crafting-plan.ts";
 import type { Plan } from "../crafting-plan.ts";
-import { addByName, searchNames, shareMaterials } from "../ui/crafting-page.ts";
+import { addByName, plannedList, searchNames, shareMaterials } from "../ui/crafting-page.ts";
 import { dataStatusText } from "../ui/folder-controls.ts";
 import CraftingEntry from "./CraftingEntry.vue";
 import CraftingSummary from "./CraftingSummary.vue";
@@ -27,7 +27,7 @@ function isBoughtReadyMade(plan: Plan): boolean {
 }
 
 const plans = computed(function currentPlans(): PlanRow[] {
-  return planList().map(function entryOf(plan, index) {
+  return plannedList().map(function entryOf(plan, index) {
     return { key: index + ":" + plan.entry.itemId, index: index, plan: plan, moveUp: null, moveDown: null };
   });
 });

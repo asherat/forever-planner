@@ -286,7 +286,7 @@ export function planSteps(saved: SavedGuide, context: CrafterContext): PlannedSt
   const craftCheck = stepCraftCheck(profession, context.knownRecipeIds, context.canCraft, Boolean(saved.guide.usesCooldowns), skippedRecipesOf(saved));
   const planned = planStepMaterials(stepsLeft.map(function guideStepOf(entry) {
     return entry.step;
-  }), craftCheck, { crafters: context.crafterElsewhere, restChoices: saved.materialChoices || {} }, madeForSteps(saved, stepsLeft));
+  }), craftCheck, { crafterName: context.name, crafters: context.crafterElsewhere, restChoices: saved.materialChoices || {} }, madeForSteps(saved, stepsLeft));
   const chanceBonus = workingOvertimeBonus(saved.guide.workingOvertimeRank);
   stepsLeft.forEach(function attach(entry, position) {
     splitOffComponents(entry, tickedComponents(saved, entry.index).concat(craftedComponents(planned[position], profession)), chanceBonus, context);
@@ -611,6 +611,30 @@ export function summedAltCrafts(lists: AltCraft[][]): AltCraft[] {
         known.buys[itemId] = (known.buys[itemId] || 0) + craft.buys[itemId];
       }
       summed.set(key, known);
+    }
+  }
+  return Array.from(summed.values());
+}
+
+function addPlaceCounts(total: Record<string, number>, added: Record<string, number>): Record<string, number> {
+  const summed = Object.assign({}, total);
+  for (const place of Object.keys(added)) {
+    summed[place] = (summed[place] || 0) + added[place];
+  }
+  return summed;
+}
+
+export function summedTaking(lists: TakingLine[][]): TakingLine[] {
+  const summed = new Map<string, TakingLine>();
+  for (const list of lists) {
+    for (const line of list) {
+      const key = line.character + "|" + line.itemId + "|" + line.recipient;
+      const known = summed.get(key);
+      if (known === undefined) {
+        summed.set(key, line);
+      } else {
+        summed.set(key, { character: line.character, itemId: line.itemId, places: addPlaceCounts(known.places, line.places), count: known.count + line.count, recipient: line.recipient });
+      }
     }
   }
   return Array.from(summed.values());

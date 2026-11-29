@@ -1,5 +1,6 @@
 import "../legacy.ts";
-import { collectNodes, crafting, craftingItem, inventory, isBindOnPickup, isInScope, saveCraftingList } from "../crafting-plan.ts";
+import { collectNodes, crafting, craftingItem, inventory, isBindOnPickup, isInScope, planList } from "../crafting-plan.ts";
+import { saveCraftingList } from "./crafting-settings.ts";
 import type { CraftingEntry, Plan, PlanMode, PlanNode, Recipe, ShoppingLine } from "../crafting-plan.ts";
 import { knowsRecipe, professionOf, selectedCharacter, setStatus, state } from "../state.ts";
 import { characterPlan, slotPicks } from "./gear-plan.ts";
@@ -423,3 +424,15 @@ export function addFromLocationHash(): void {
   setStatus("Loaded " + entries.length + " items from your gear plan.", "success");
 }
 
+
+function crafterNameOf(): string {
+  const character = selectedCharacter();
+  if (character === null) {
+    return "";
+  }
+  return character.displayName;
+}
+
+export function plannedList(): Plan[] {
+  return planList(crafterNameOf());
+}

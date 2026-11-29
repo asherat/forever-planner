@@ -234,9 +234,9 @@ test("uses what your characters have before buying, in stage order", () => {
   const guide = buildGuide("Tailoring", 70, 80, { knownRecipeIds: [], canCraft: ANYONE, ownedTools: [] });
   const stages = stageRows({ createdAt: 0, guide: guide, doneSteps: [], boughtMaterials: [] }, null, character);
   assert.equal(stages[0].hasMaterials, false);
-  assert.deepEqual(stages[0].taking.map(function row(entry) { return [entry.quantity, entry.places]; }), [["5×", "Alt: 5 in bags"]]);
+  assert.deepEqual(stages[0].taking.map(function row(entry) { return [entry.character, entry.count, entry.places]; }), [["Alt", 5, { bags: 5 }]]);
   assert.deepEqual(stages[1].materials.map(function row(entry) { return [entry.itemId, entry.quantity, entry.cost]; }), [[LINEN, "3×", 30]]);
-  assert.equal(stages[1].taking[0].quantity, "2×");
+  assert.equal(stages[1].taking[0].count, 2);
   assert.equal(costStillToBuy(stages), 30);
 });
 
@@ -637,7 +637,7 @@ test("uses what an earlier step made, and says on that step to keep it", () => {
   const stages = stageRows({ createdAt: 0, guide: guide, doneSteps: [], boughtMaterials: [] }, null, character);
   assert.equal(stages[0].steps[0].keep, "Keep 4 for Recipe 1 (5 → 7)");
   assert.equal(stages[0].steps[1].uses, "Uses 4× Bolt of Linen Cloth you made earlier");
-  assert.equal(stages[0].hasTaking, false);
+  assert.deepEqual(stages[0].taking, []);
   assert.deepEqual(stages[0].materials.map(function row(entry) { return [entry.itemId, entry.quantity]; }), [[LINEN, "8×"], [WOOL, "2×"]]);
 });
 

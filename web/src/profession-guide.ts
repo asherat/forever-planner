@@ -743,8 +743,8 @@ export function tickedPrepCount(node: PlanNode): number {
   return count;
 }
 
-function planSteps(steps: GuideStep[], overrides: Record<string, PlanMode>[], options: PlanOptions | undefined, made: MadeForStep[]): Plan[][] {
-  const pool = createStockPool();
+function planSteps(steps: GuideStep[], overrides: Record<string, PlanMode>[], options: PlanOptions, made: MadeForStep[]): Plan[][] {
+  const pool = createStockPool(options.crafterName);
   return steps.map(function planned(step, position) {
     addMadeForStep(pool, made, position);
     const plans = planEntries(stepEntries(step), pool, overrides[position], options);
@@ -769,7 +769,7 @@ function buyInstead(planned: Plan[][], steps: GuideStep[], canCraft: StepCraftCh
   return hasChanged;
 }
 
-export function planStepMaterials(steps: GuideStep[], canCraft: StepCraftCheck, options?: PlanOptions, made: MadeForStep[] = []): Plan[][] {
+export function planStepMaterials(steps: GuideStep[], canCraft: StepCraftCheck, options: PlanOptions, made: MadeForStep[]): Plan[][] {
   clearMarketCache();
   const overrides = steps.map(function craftedForPoints(step, position): Record<string, PlanMode> {
     const modes: Record<string, PlanMode> = {};
