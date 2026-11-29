@@ -41,6 +41,7 @@ const DOWNLOAD_TIME_PATTERN = /downloadTime=(\d+)/;
 const ROW_PATTERN = /\{([^{}]*)\}/g;
 const LOCAL_SETS = ["AUCTIONDB_NON_COMMODITY_DATA", "AUCTIONDB_NON_COMMODITY_SCAN_STAT", "AUCTIONDB_NON_COMMODITY_HISTORICAL"];
 const INVENTORY_LINE_PATTERN = /^\s*\["s@(.+?) - (Horde|Alliance) - (.+?)@internalData@(\w+)"\] = (.*)$/;
+const PENDING_MAIL_PATTERN = /^\s*\["f@(Horde|Alliance) - (.+?)@internalData@pendingMail"\] = (.*)$/;
 const INVENTORY_FIELDS = ["bagQuantity", "bankQuantity", "mailQuantity", "auctionQuantity", "money", "playerProfessions", "classKey"];
 
 function decodeValue(rawValue: string): number {
@@ -208,30 +209,82 @@ function storeField(character: TsmInventoryCharacter, fieldName: string, value: 
   }
 }
 
+interface PendingMail {
+  faction: string;
+  ruleset: string;
+  value: LuaValue;
+}
+
+interface TableText {
+  text: string;
+  end: number;
+}
+
+function tableText(lines: string[], start: number, firstValue: string): TableText {
+  let index = start;
+  let valueText = firstValue;
+  let balance = braceBalance(valueText);
+  while (balance > 0 && index + 1 < lines.length) {
+    index += 1;
+    valueText += "\n" + lines[index];
+    balance += braceBalance(lines[index]);
+  }
+  return { text: valueText.replace(/,\s*$/, ""), end: index };
+}
+
+function addPendingMail(characters: Record<string, TsmInventoryCharacter>, pending: PendingMail): void {
+  if (!isLuaTable(pending.value)) {
+    return;
+  }
+  for (const name of Object.keys(pending.value)) {
+    const sent = itemCounts(pending.value[name]);
+    if (Object.keys(sent).length === 0) {
+      continue;
+    }
+    if (!characters[name]) {
+      characters[name] = emptyCharacter(name, pending.faction, pending.ruleset);
+    }
+    const mail = characters[name].mail;
+    for (const itemId of Object.keys(sent)) {
+      mail[itemId] = (mail[itemId] || 0) + sent[itemId];
+    }
+  }
+}
+
 export function parseTsmInventory(text: string): Record<string, TsmInventoryCharacter> {
   const characters: Record<string, TsmInventoryCharacter> = {};
+  const pendingMails: PendingMail[] = [];
   const lines = text.split(/\r?\n/);
   for (let index = 0; index < lines.length; index += 1) {
+    const pending = PENDING_MAIL_PATTERN.exec(lines[index]);
+    if (pending !== null) {
+      const table = tableText(lines, index, pending[3]);
+      index = table.end;
+      try {
+        pendingMails.push({ faction: pending[1], ruleset: pending[2], value: parseLuaValue(table.text) });
+      } catch {
+        continue;
+      }
+      continue;
+    }
     const match = INVENTORY_LINE_PATTERN.exec(lines[index]);
     if (match === null || INVENTORY_FIELDS.indexOf(match[4]) === -1) {
       continue;
     }
-    let valueText = match[5];
-    let balance = braceBalance(valueText);
-    while (balance > 0 && index + 1 < lines.length) {
-      index += 1;
-      valueText += "\n" + lines[index];
-      balance += braceBalance(lines[index]);
-    }
+    const table = tableText(lines, index, match[5]);
+    index = table.end;
     const name = match[1];
     if (!characters[name]) {
       characters[name] = emptyCharacter(name, match[2], match[3]);
     }
     try {
-      storeField(characters[name], match[4], parseLuaValue(valueText.replace(/,\s*$/, "")));
+      storeField(characters[name], match[4], parseLuaValue(table.text));
     } catch {
       continue;
     }
+  }
+  for (const pending of pendingMails) {
+    addPendingMail(characters, pending);
   }
   return characters;
 }

@@ -2,6 +2,10 @@
 
 All notable changes to Forever Planner. Versions follow `vX.Y.Z` tags on `main`; the live site shows the current version in its header.
 
+## v0.110.4 — 2026-11-29
+
+- Professions and crafting: mail you sent to another character counts as soon as the sender reloads or logs out, as if it were already in the other character's mailbox. Before, it only counted once that character had opened the mailbox and reloaded.
+
 ## v0.110.3 — 2026-11-29
 
 - Professions: craft lines count crafts again and say what you get: "Craft 17× Bronze Bar · makes 34, 2 per craft". A mail with several items lists them one per row, and the character in "Mail to …" and "Collect the mail from …" is in their class colour.
