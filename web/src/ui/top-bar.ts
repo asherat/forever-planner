@@ -1,5 +1,7 @@
 import { ref } from "vue";
 import "../legacy.ts";
+import { addonCharacterFor } from "../addon.ts";
+import { shortDateTime } from "../dates.ts";
 import { routeEditor } from "../route.ts";
 import { pruneNotInterested } from "./not-interested.ts";
 import { pruneGearPlan } from "./gear-plan.ts";
@@ -51,8 +53,14 @@ export async function refreshSelectedCharacter(): Promise<void> {
   }
   isRefreshing.value = true;
   try {
-    await refreshCharacter(character);
+    if (addonCharacterFor(character.slug) === null) {
+      await refreshCharacter(character);
+    }
     await readWowFolder(true);
+    const fromAddon = addonCharacterFor(character.slug);
+    if (fromAddon !== null) {
+      setStatus("Updated from the Forever Planner addon (saved " + shortDateTime(fromAddon.savedAt) + ").", "success");
+    }
     const snapshot = state.snapshots[character.slug];
     const removedNames = pruneGearPlan(character, snapshot);
     const message = refreshMessage(removedNames, pruneNotInterested(character, snapshot));

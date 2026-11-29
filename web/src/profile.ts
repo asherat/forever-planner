@@ -1,4 +1,5 @@
 import { markRaw } from "vue";
+import { applyCharacterSource } from "./addon.ts";
 import { shortDateTime } from "./dates.ts";
 import { fetchFromBattleNet, mediaAsset } from "./battle-net.ts";
 import { detectTalentSpecs } from "./scoring.ts";
@@ -212,7 +213,7 @@ export async function refreshCharacter(character: Character): Promise<void> {
     rulesetName = profile.ruleset.name;
   }
   const media = results[2] as { assets?: { key: string; value: string }[] } | null;
-  state.snapshots[character.slug] = markRaw({
+  state.battleNetSnapshots[character.slug] = markRaw({
     fetchedAt: new Date().toISOString(),
     lastLogout: profile.last_login_timestamp,
     level: profile.level,
@@ -230,5 +231,6 @@ export async function refreshCharacter(character: Character): Promise<void> {
     completedQuestIds: compactCompletedQuests(results[5] as { quests?: { id: number }[] } | null)
   });
   saveSnapshots();
+  applyCharacterSource();
   setStatus("Updated from your last logout (" + shortDateTime(profile.last_login_timestamp) + ").", "success");
 }

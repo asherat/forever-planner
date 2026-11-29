@@ -1,8 +1,12 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import "../legacy.ts";
-import { addCharacterFromForm, addCharacterNamed, characterRows, foundCharacters, removeCharacter, settingsForm } from "../ui/settings.ts";
+import { addCharacterFromForm, addCharacterNamed, characterRows, foundCharacters, removeCharacter, settingsForm, showsCharacterSource } from "../ui/settings.ts";
 import type { FoundCharacter } from "../ui/settings.ts";
+
+const showsSource = computed(function sourceChoiceShown() {
+  return showsCharacterSource();
+});
 
 const rows = computed(function rowsView() {
   return characterRows();
@@ -22,6 +26,13 @@ function addFound(character: FoundCharacter): void {
 </script>
 
 <template>
+  <div v-if="showsSource" class="settings-row">
+    <label for="character-source-select">Character data from</label>
+    <select id="character-source-select" v-model="settingsForm.characterSource">
+      <option value="battlenet">Battle.net</option>
+      <option value="addon">Forever Planner addon (experimental)</option>
+    </select>
+  </div>
   <div id="character-list" class="character-list">
     <div v-for="row in rows" :key="row.slug" class="character-row"><span class="character-row-name">{{ row.name }}</span><span class="muted">{{ row.summary }}</span><button class="character-remove" type="button" :aria-label="row.removeLabel" @click="removeCharacter(row.slug)">×</button></div>
   </div>
