@@ -66,6 +66,7 @@ A static site built with Vite from `web/` and served by GitHub Pages. There is n
 | `data/build.py` | Crawls the Battle.net Forever API, wago.tools and the wowsims item database and writes `web/public/data/*.js` |
 | `tools/build-recipe-levels.js` | Writes `web/public/data/recipe-levels.js`: Battle.net recipe ID → `[orange, yellow, green, grey]` skill levels (learn level from Wowhead, the rest from the game files) |
 | `tools/build-vendor-stock.js` | Writes `web/public/data/vendor-stock.js`: `FOREVER_VENDOR_LIMITS`, item ID → faction letter → the largest stock of a limited vendor, for items where every vendor that faction can use has a limited supply (Wowhead's `stock`, -1 is unlimited; `react` [Alliance, Horde], 1 can buy) |
+| `addons/ForeverPlannerProbe/` | Dev-only WoW addon (Interface 16001), never published with the site: on login it records which game functions the Forever client offers (character and GUID, gear, talents, completed quests, quest log, reputations, skills, known legacy spells), and on the profession, quest, loot and nameplate events what they return; saved to `ForeverPlannerProbeDB` at logout. Step one of a possible companion addon that would replace the Battle.net key |
 | `tools/wago.js` | Shared wago.tools download, latest build and table reader for the Node builders |
 | `tools/build-maps.js` | Stitches the game's map tiles plus all explored-area overlays (wago.tools CASC; BLP2 in DXT1, DXT1 with 1-bit alpha, and DXT5) into 560 px JPEGs |
 
