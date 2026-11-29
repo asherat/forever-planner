@@ -5,7 +5,6 @@ local EQUIPMENT_SLOTS_LAST = 19
 local CHECKED_QUEST_ID = 793
 
 local results = { rejectedEvents = {}, loadedAt = time() }
-ForeverPlannerProbeDB = results
 local frame = CreateFrame("Frame")
 
 local function packed(...)
@@ -244,6 +243,7 @@ end
 
 local function onEvent(_, event, ...)
   if event == "PLAYER_LOGIN" then
+    ForeverPlannerProbeDB = results
     snapshotAtLogin()
     print("|cff33ff99Forever Planner probe:|r data collected. Open a profession window, talk to a quest giver, loot something, then log out or /reload so it gets saved.")
   elseif event == "TRADE_SKILL_SHOW" or event == "TRADE_SKILL_UPDATE" then
