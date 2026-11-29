@@ -4,7 +4,8 @@ local LEGACY_SPELL_RANGE_LAST = 1225520
 local EQUIPMENT_SLOTS_LAST = 19
 local CHECKED_QUEST_ID = 793
 
-local results = {}
+local results = { rejectedEvents = {}, loadedAt = time() }
+ForeverPlannerProbeDB = results
 local frame = CreateFrame("Frame")
 
 local function packed(...)
@@ -260,12 +261,19 @@ local function onEvent(_, event, ...)
   elseif event == "PLAYER_LOGOUT" then
     record("questLogAtLogout", questLog)
     record("skillsAtLogout", skills)
+    results.savedAt = time()
     ForeverPlannerProbeDB = results
   end
 end
 
-frame:SetScript("OnEvent", onEvent)
-for _, event in ipairs({ "PLAYER_LOGIN", "TRADE_SKILL_SHOW", "TRADE_SKILL_UPDATE", "QUEST_DETAIL", "QUEST_COMPLETE", "LOOT_OPENED", "PLAYER_LOGOUT" }) do
-  frame:RegisterEvent(event)
+local function listenTo(event)
+  local succeeded, problem = pcall(frame.RegisterEvent, frame, event)
+  if not succeeded then
+    results.rejectedEvents[event] = tostring(problem)
+  end
 end
-pcall(frame.RegisterEvent, frame, "NAME_PLATE_UNIT_ADDED")
+
+frame:SetScript("OnEvent", onEvent)
+for _, event in ipairs({ "PLAYER_LOGOUT", "PLAYER_LOGIN", "TRADE_SKILL_SHOW", "TRADE_SKILL_UPDATE", "QUEST_DETAIL", "QUEST_COMPLETE", "LOOT_OPENED", "NAME_PLATE_UNIT_ADDED" }) do
+  listenTo(event)
+end
