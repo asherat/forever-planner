@@ -378,9 +378,22 @@ export function includedInventoryCharacters(): InventoryCharacter[] {
   return characters;
 }
 
+function crafterFirst(characters: InventoryCharacter[]): InventoryCharacter[] {
+  const crafter = selectedCharacter();
+  const ordered: InventoryCharacter[] = [];
+  for (const character of characters) {
+    if (crafter !== null && character.name === crafter.displayName) {
+      ordered.unshift(character);
+    } else {
+      ordered.push(character);
+    }
+  }
+  return ordered;
+}
+
 export function createStockPool(): StockPool {
   const pool: StockPool = new Map();
-  for (const character of includedInventoryCharacters()) {
+  for (const character of crafterFirst(includedInventoryCharacters())) {
     for (const place of INVENTORY_PLACES) {
       for (const itemId of Object.keys(character[place])) {
         const numericId = Number(itemId);
