@@ -413,15 +413,67 @@ export function skillLine(profession: string, skill: number | null): string {
   return "Battle.net says " + profession + " " + skill + ". Steps up to it are ticked for you.";
 }
 
+export interface SkillBar {
+  background: string;
+  title: string;
+}
+
 export interface PrepRow {
   key: string;
   itemId: number;
   range: string;
   crafts: string;
-  colorClasses: string;
-  colorText: string;
+  bar: SkillBar;
   reagents: string;
   keep: string;
+  materialTree: MaterialTreeRow[];
+}
+
+interface ColorRun {
+  color: string;
+  from: number;
+  to: number;
+}
+
+function colorRuns(levels: RecipeLevels | null, from: number, to: number, fallbackColor: string): ColorRun[] {
+  if (levels === null) {
+    return [{ color: fallbackColor, from: from, to: to }];
+  }
+  const runs: ColorRun[] = [];
+  for (let skill = from; skill < to; skill += 1) {
+    const color = recipeColor(levels, skill);
+    const last = runs[runs.length - 1];
+    if (last !== undefined && last.color === color) {
+      last.to = skill + 1;
+    } else {
+      runs.push({ color: color, from: skill, to: skill + 1 });
+    }
+  }
+  if (runs.length === 0) {
+    runs.push({ color: fallbackColor, from: from, to: to });
+  }
+  return runs;
+}
+
+const BAR_BLEND_PERCENT = 3;
+
+function skillBar(levels: RecipeLevels | null, from: number, to: number, fallbackColor: string): SkillBar {
+  const runs = colorRuns(levels, from, to, fallbackColor);
+  const total = Math.max(1, to - from);
+  const stops: string[] = [];
+  const titles: string[] = [];
+  runs.forEach(function addRun(run, index) {
+    const start = ((run.from - from) / total) * 100;
+    const end = ((run.to - from) / total) * 100;
+    let blend = 0;
+    if (index > 0) {
+      blend = BAR_BLEND_PERCENT;
+    }
+    stops.push("var(--bar-" + run.color + ") " + Math.min(end, start + blend).toFixed(1) + "%");
+    stops.push("var(--bar-" + run.color + ") " + end.toFixed(1) + "%");
+    titles.push(run.color + " " + run.from + "–" + run.to);
+  });
+  return { background: "linear-gradient(90deg, " + stops.join(", ") + ")", title: titles.join(", ") };
 }
 
 export interface StepRow {
@@ -431,8 +483,7 @@ export interface StepRow {
   step: GuideStep;
   from: number;
   prep: PrepRow[];
-  colorClasses: string;
-  colorText: string;
+  bar: SkillBar;
   done: boolean;
   craftFirst: string;
   keep: string;
@@ -595,12 +646,110 @@ function fixedSourceText(node: PlanNode, options: SourceOption[], profession: st
   return "No price";
 }
 
-function materialTreeRow(node: PlanNode, character: Character | null, profession: string, key: string): MaterialTreeRow {
+function madeInStepAbove(node: PlanNode, key: string): MaterialTreeRow {
+  const have = node.ownUsed + node.craftCount;
+  let fixedSource = "Made in the step above";
+  if (node.ownUsed > 0) {
+    fixedSource = node.craftCount + " made in the step above";
+  }
+  return {
+    key: key,
+    itemId: node.itemId,
+    count: have + " / " + node.quantity + " ×",
+    status: materialStatus(have, node.quantity),
+    fixedSource: fixedSource,
+    options: [],
+    owners: ownersTooltip(node.itemId),
+    children: [],
+    hasChildren: false
+  };
+}
+
+function summedTotal(first: number | null, second: number | null): number | null {
+  if (first === null || second === null) {
+    return null;
+  }
+  return first + second;
+}
+
+function combinedNode(first: PlanNode, second: PlanNode): PlanNode {
+  return {
+    itemId: first.itemId,
+    quantity: first.quantity + second.quantity,
+    available: first.available,
+    mode: first.mode,
+    taken: first.taken.concat(second.taken),
+    ownUsed: first.ownUsed + second.ownUsed,
+    buyQuantity: first.buyQuantity + second.buyQuantity,
+    buyOffer: first.buyOffer || second.buyOffer,
+    craftCount: first.craftCount + second.craftCount,
+    recipe: first.recipe || second.recipe,
+    children: combinedNodes(first.children.concat(second.children), []),
+    cost: first.cost + second.cost,
+    missingPrice: first.missingPrice || second.missingPrice,
+    canCraft: first.canCraft || second.canCraft,
+    vendorTotal: summedTotal(first.vendorTotal, second.vendorTotal),
+    auctionTotal: summedTotal(first.auctionTotal, second.auctionTotal),
+    craftTotal: summedTotal(first.craftTotal, second.craftTotal),
+    crafter: first.crafter || second.crafter,
+    recommended: first.recommended,
+    stockOwner: first.stockOwner || second.stockOwner
+  };
+}
+
+function isMadeAbove(node: PlanNode, madeAbove: number[]): boolean {
+  return node.craftCount > 0 && madeAbove.indexOf(node.itemId) !== -1;
+}
+
+function nodeGroup(node: PlanNode, madeAbove: number[]): string {
+  if (isMadeAbove(node, madeAbove)) {
+    return node.itemId + ":above";
+  }
+  return String(node.itemId);
+}
+
+function lastWithItem(nodes: PlanNode[], itemId: number): number {
+  let last = -1;
+  nodes.forEach(function checkItem(node, index) {
+    if (node.itemId === itemId) {
+      last = index;
+    }
+  });
+  return last;
+}
+
+function combinedNodes(nodes: PlanNode[], madeAbove: number[]): PlanNode[] {
+  const groups: string[] = [];
+  const combined: PlanNode[] = [];
+  for (const node of nodes) {
+    const group = nodeGroup(node, madeAbove);
+    const position = groups.indexOf(group);
+    if (position === -1) {
+      const after = lastWithItem(combined, node.itemId) + 1 || combined.length;
+      groups.splice(after, 0, group);
+      combined.splice(after, 0, node);
+    } else {
+      combined[position] = combinedNode(combined[position], node);
+    }
+  }
+  return combined;
+}
+
+function rootNodes(plans: Plan[]): PlanNode[] {
+  return plans.map(function rootOf(plan) {
+    return plan.root;
+  });
+}
+
+function materialTreeRow(node: PlanNode, character: Character | null, profession: string, key: string, madeAbove: number[]): MaterialTreeRow {
+  if (isMadeAbove(node, madeAbove)) {
+    return madeInStepAbove(node, key);
+  }
   const options = sourceOptions(node, character, profession);
   const children: MaterialTreeRow[] = [];
   if (node.craftCount > 0) {
     node.children.forEach(function childRow(child, index) {
-      children.push(materialTreeRow(child, character, profession, key + "." + index));
+      children.push(materialTreeRow(child, character, profession, key + "." + index, []));
     });
   }
   return {
@@ -616,10 +765,39 @@ function materialTreeRow(node: PlanNode, character: Character | null, profession
   };
 }
 
-function materialTreeRows(plans: Plan[], character: Character | null, profession: string): MaterialTreeRow[] {
-  return plans.map(function rootRow(plan, index) {
-    return materialTreeRow(plan.root, character, profession, String(index) + ":" + plan.root.itemId);
+function materialTreeRows(nodes: PlanNode[], character: Character | null, profession: string, keyPrefix: string, madeAbove: number[]): MaterialTreeRow[] {
+  return combinedNodes(nodes, madeAbove).map(function rowOf(node) {
+    return materialTreeRow(node, character, profession, keyPrefix + nodeGroup(node, madeAbove), madeAbove);
   });
+}
+
+function componentNodes(plans: Plan[], itemId: number): PlanNode[] {
+  const children: PlanNode[] = [];
+  for (const plan of plans) {
+    for (const node of collectNodes(plan.root, [])) {
+      if (node.itemId === itemId && node.craftCount > 0) {
+        children.push(...node.children);
+      }
+    }
+  }
+  return children;
+}
+
+function plansOfRow(row: StepRow, plans: Map<number, Plan[]>): Plan[] {
+  const rowPlans: Plan[] = [];
+  for (const index of row.indexes) {
+    rowPlans.push(...(plans.get(index) || []));
+  }
+  return rowPlans;
+}
+
+function attachMaterialTrees(row: StepRow, plans: Plan[], character: Character | null, profession: string): void {
+  const madeAbove: number[] = [];
+  for (const prep of row.prep) {
+    madeAbove.push(prep.itemId);
+    prep.materialTree = materialTreeRows(componentNodes(plans, prep.itemId), character, profession, "prep:" + prep.itemId + ":", []);
+  }
+  row.materialTree = materialTreeRows(rootNodes(plans), character, profession, "step:", madeAbove);
 }
 
 export function chooseMaterialSource(itemId: number, source: MaterialSource): void {
@@ -730,38 +908,18 @@ function craftedComponents(plans: Plan[], profession: string): CraftedComponent[
   return Array.from(components.values());
 }
 
-function colorChipClasses(color: string): string {
-  return "tier-badge skill-chip tier-" + color;
-}
-
-function stepColorText(step: GuideStep): string {
-  if (step.colorTo === undefined || step.colorTo === step.color) {
-    return step.color;
-  }
-  return step.color + " → " + step.colorTo;
-}
-
-function colorRangeText(levels: RecipeLevels, from: number, to: number): string {
-  const first = recipeColor(levels, from);
-  const last = recipeColor(levels, to - 1);
-  if (first === last) {
-    return first;
-  }
-  return first + " → " + last;
-}
-
 function prepRow(component: CraftedComponent, levels: RecipeLevels, from: number, to: number, step: GuideStep): PrepRow {
   return {
     key: "prep:" + component.itemId,
     itemId: component.itemId,
     range: from + " → " + to,
-    crafts: "Craft " + component.count + "×",
-    colorClasses: colorChipClasses(recipeColor(levels, from)),
-    colorText: colorRangeText(levels, from, to),
+    crafts: component.count + "×",
+    bar: skillBar(levels, from, to, recipeColor(levels, from)),
     reagents: component.recipe.reagents.map(function reagentLine(reagent) {
       return reagent[1] * component.count + "× " + craftingItem(reagent[0]).name;
     }).join(", "),
-    keep: "Keep them for the " + stepName(step.recipeId, step.itemId)
+    keep: "Keep them for the " + stepName(step.recipeId, step.itemId),
+    materialTree: []
   };
 }
 
@@ -789,8 +947,7 @@ function splitIntoCraftRows(row: StepRow, components: CraftedComponent[], chance
   }
   const levels = recipeLevels(row.step.recipeId);
   if (skill > row.step.from && levels !== null) {
-    row.colorClasses = colorChipClasses(recipeColor(levels, skill));
-    row.colorText = colorRangeText(levels, skill, row.step.to);
+    row.bar = skillBar(levels, skill, row.step.to, row.step.color);
   }
   row.from = skill;
   if (withoutSkill.length > 0) {
@@ -876,7 +1033,7 @@ function addKeptProducts(rowsLeft: StepRow[], consumer: StepRow, plans: Plan[]):
 
 function plannedStepRows(saved: SavedGuide, skill: number | null, character: Character | null): { rows: StepRow[]; plans: Map<number, Plan[]> } {
   const rows: StepRow[] = saved.guide.steps.map(function rowOf(step, index) {
-    return { key: index + ":" + step.recipeId, index: index, indexes: [index], step: step, from: step.from, prep: [], colorClasses: colorChipClasses(step.color), colorText: stepColorText(step), done: isStepDone(saved, step, index, skill), craftFirst: "", keep: "", uses: "", cooldown: cooldownText(saved.guide.profession, step, []), recipe: recipeTooltip(saved.guide.profession, step), tools: toolsText(saved.guide.profession, step), materialTree: [] };
+    return { key: index + ":" + step.recipeId, index: index, indexes: [index], step: step, from: step.from, prep: [], bar: skillBar(recipeLevels(step.recipeId), step.from, step.to, step.color), done: isStepDone(saved, step, index, skill), craftFirst: "", keep: "", uses: "", cooldown: cooldownText(saved.guide.profession, step, []), recipe: recipeTooltip(saved.guide.profession, step), tools: toolsText(saved.guide.profession, step), materialTree: [] };
   });
   const rowsLeft = rows.filter(function isLeft(row) {
     return !row.done;
@@ -887,7 +1044,6 @@ function plannedStepRows(saved: SavedGuide, skill: number | null, character: Cha
   const plans = new Map<number, Plan[]>();
   rowsLeft.forEach(function attach(row, position) {
     splitIntoCraftRows(row, craftedComponents(planned[position], saved.guide.profession), workingOvertimeBonus(saved.guide.workingOvertimeRank), character, saved.guide.profession);
-    row.materialTree = materialTreeRows(planned[position], character, saved.guide.profession);
     row.cooldown = cooldownText(saved.guide.profession, row.step, planned[position]);
     addKeptProducts(rowsLeft, row, planned[position]);
     plans.set(row.index, planned[position]);
@@ -908,10 +1064,10 @@ function joinedNotes(first: string, second: string): string {
 
 function mergedRow(row: StepRow, next: StepRow): StepRow {
   const step = Object.assign({}, row.step, { to: next.step.to, crafts: row.step.crafts + next.step.crafts, cost: row.step.cost + next.step.cost });
-  const merged = Object.assign({}, row, { step: step, indexes: row.indexes.concat(next.indexes), keep: joinedNotes(row.keep, next.keep), uses: joinedNotes(row.uses, next.uses), cooldown: joinedNotes(row.cooldown, next.cooldown), materialTree: row.materialTree.concat(next.materialTree) });
+  const merged = Object.assign({}, row, { step: step, indexes: row.indexes.concat(next.indexes), keep: joinedNotes(row.keep, next.keep), uses: joinedNotes(row.uses, next.uses), cooldown: joinedNotes(row.cooldown, next.cooldown) });
   const levels = recipeLevels(step.recipeId);
   if (levels !== null) {
-    merged.colorText = colorRangeText(levels, row.from, step.to);
+    merged.bar = skillBar(levels, row.from, step.to, row.step.color);
   }
   return merged;
 }
@@ -1392,7 +1548,11 @@ export function stageRows(saved: SavedGuide, skill: number | null, character: Ch
     runningTotal += cost;
     const stagePlans: Plan[] = [];
     for (const row of stageSteps) {
-      stagePlans.push(...(planned.plans.get(row.index) || []));
+      stagePlans.push(...plansOfRow(row, planned.plans));
+    }
+    const shownSteps = mergeSameCraftRows(stageSteps);
+    for (const row of shownSteps) {
+      attachMaterialTrees(row, plansOfRow(row, planned.plans), character, guide.profession);
     }
     const totals = aggregatePlans(stagePlans);
     const materials = totals.shopping.map(function rowOf(line) {
@@ -1407,7 +1567,7 @@ export function stageRows(saved: SavedGuide, skill: number | null, character: Ch
       trainers: trainers,
       cost: cost,
       runningTotal: runningTotal,
-      steps: mergeSameCraftRows(stageSteps),
+      steps: shownSteps,
       lessons: stageLessons.filter(isFromPattern).map(function rowOf(lesson) {
         return lessonRow(guide.profession, lesson);
       }),

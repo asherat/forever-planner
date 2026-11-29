@@ -1,42 +1,22 @@
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed } from "vue";
 import "../legacy.ts";
 import { craftingItem } from "../crafting-plan.ts";
 import { stepName } from "../profession-guide.ts";
 import type { GuideStep } from "../profession-guide.ts";
-import type { MaterialTreeRow } from "../ui/profession-page.ts";
+import type { MaterialTreeRow, SkillBar } from "../ui/profession-page.ts";
 import type { Tooltip } from "../ui/upgrade-card.ts";
 import ComparisonTooltip from "./ComparisonTooltip.vue";
 import CraftingItemLabel from "./CraftingItemLabel.vue";
 import MoneyAmount from "./MoneyAmount.vue";
 import ProfessionGuideMaterialTree from "./ProfessionGuideMaterialTree.vue";
 
-const props = defineProps<{ step: GuideStep; from: number; colorClasses: string; colorText: string; done: boolean; craftFirst: string; keep: string; uses: string; cooldown: string; recipe: Tooltip; tools: string; materialTree: MaterialTreeRow[] }>();
+const props = defineProps<{ step: GuideStep; from: number; bar: SkillBar; done: boolean; craftFirst: string; keep: string; uses: string; cooldown: string; recipe: Tooltip; tools: string; materialTree: MaterialTreeRow[] }>();
+const emit = defineEmits<{ toggle: [] }>();
 
 const hasMaterialTree = computed(function materialTreeShown() {
   return props.materialTree.length > 0;
 });
-
-const materialsOpen = ref(false);
-
-const materialsChevron = computed(function materialsChevronState() {
-  if (materialsOpen.value) {
-    return "material-chevron material-chevron-open";
-  }
-  return "material-chevron";
-});
-
-const materialsTitle = computed(function materialsHint() {
-  if (materialsOpen.value) {
-    return "Hide where the materials come from";
-  }
-  return "Show where the materials come from";
-});
-
-function materialsToggled(): void {
-  materialsOpen.value = !materialsOpen.value;
-}
-const emit = defineEmits<{ toggle: [] }>();
 
 const knownItemId = computed(function knownItem() {
   if (props.step.itemId === null || !window.FOREVER_CRAFTING_ITEMS[props.step.itemId]) {
@@ -61,10 +41,11 @@ const range = computed(function skillRange() {
 });
 
 const crafts = computed(function craftCount() {
-  if (props.craftFirst) {
-    return "Then craft " + props.step.crafts + "×";
-  }
-  return "Craft " + props.step.crafts + "×";
+  return props.step.crafts + "×";
+});
+
+const barStyle = computed(function barBackground() {
+  return { background: props.bar.background };
 });
 
 const reagents = computed(function reagentText() {
@@ -82,9 +63,8 @@ function toggled(): void {
   <li :class="rowClasses">
     <label class="guide-step-check"><input type="checkbox" :checked="done" @change="toggled"><span class="guide-step-range">{{ range }}</span></label>
     <div class="guide-step-body">
-      <p v-if="craftFirst" class="guide-step-craft-first">{{ craftFirst }}</p>
       <div class="guide-step-title">
-        <span :class="colorClasses">{{ colorText }}</span>
+        <span class="skill-bar" :style="barStyle" :title="bar.title" role="img" :aria-label="bar.title"></span>
         <span>{{ crafts }}</span>
         <span class="recipe-hover">
           <CraftingItemLabel v-if="knownItemId" :item-id="knownItemId" />
@@ -93,9 +73,11 @@ function toggled(): void {
         </span>
         <span class="guide-step-cost"><MoneyAmount :copper="step.cost" /></span>
       </div>
-      <button v-if="hasMaterialTree" type="button" class="guide-step-reagents material-toggle" :aria-expanded="materialsOpen" :title="materialsTitle" @click="materialsToggled"><span :class="materialsChevron" aria-hidden="true">›</span>{{ reagents }}</button>
-      <p v-else class="muted guide-step-reagents">{{ reagents }}</p>
-      <ProfessionGuideMaterialTree v-if="materialsOpen" :rows="materialTree" />
+      <ProfessionGuideMaterialTree v-if="hasMaterialTree" :rows="materialTree" />
+      <template v-else>
+        <p v-if="craftFirst" class="guide-step-craft-first">{{ craftFirst }}</p>
+        <p class="muted guide-step-reagents">{{ reagents }}</p>
+      </template>
       <p v-if="tools" class="muted guide-step-reagents">{{ tools }}</p>
       <p v-if="cooldown" class="guide-step-reagents verdict-bad">{{ cooldown }}</p>
       <p v-if="uses" class="muted guide-step-reagents">{{ uses }}</p>
