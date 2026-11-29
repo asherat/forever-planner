@@ -456,7 +456,7 @@ export function isBuyableOnAuctionHouse(item: Item): boolean {
   if (item.suffix) {
     return false;
   }
-  return isListedOnAuctionHouse(item) && isWithinGoldLimit(averagePrice(item.id));
+  return isListedOnAuctionHouse(item) && isWithinGoldLimit(unitCost(item.id));
 }
 
 function isCraftSource(source: ItemSource): source is CraftSource {
@@ -483,7 +483,7 @@ function sourceCost(source: ItemSource, snapshot: Snapshot): number | null {
 export function cheapestCost(item: Item, snapshot: Snapshot): number | null {
   let cheapest: number | null = null;
   if (!item.suffix && isListedOnAuctionHouse(item)) {
-    cheapest = averagePrice(item.id);
+    cheapest = unitCost(item.id);
   }
   for (const source of obtainableSources(item, snapshot)) {
     const cost = sourceCost(source, snapshot);
@@ -584,14 +584,6 @@ export function equippedItemIds(snapshot: Snapshot): Set<number> {
     }
   }
   return itemIds;
-}
-
-export function averagePrice(itemId: number): number | null {
-  if (state.tsm === null || !state.tsm.prices[itemId]) {
-    return null;
-  }
-  const price = state.tsm.prices[itemId];
-  return price.regionMarketValue || price.marketValue || price.marketValueRecent || price.regionSale || null;
 }
 
 function materialUnitPrice(itemId: number, snapshot: Snapshot): number | null {

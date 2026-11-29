@@ -1,11 +1,11 @@
 import "../legacy.ts";
 import { guideZone } from "../route.ts";
 import { activeSpec, characterWeights, gearShare, isTwoHanded, specPreset, weaponDamageWeight } from "../scoring.ts";
-import { averageMaterialCost, averagePrice, isBuyableOnAuctionHouse, isLevelEstimated, itemUsableLevel, obtainableSources } from "../sources.ts";
+import { averageMaterialCost, isBuyableOnAuctionHouse, isLevelEstimated, itemUsableLevel, obtainableSources } from "../sources.ts";
 import type { Candidate, Character, CraftSource, Item, ItemSource, SlotDefinition, Snapshot, Stats } from "../types.ts";
 import { tierColor } from "./tiers.ts";
 import { placeForSource } from "../map-popover.ts";
-import { priceFor, qualityClass } from "../prices.ts";
+import { priceFor, qualityClass, unitCost } from "../prices.ts";
 import { state } from "../state.ts";
 
 const CREATURE_RANKS: Record<string, string> = { 1: "elite", 2: "rare elite", 3: "boss", 4: "rare" };
@@ -285,7 +285,7 @@ export function priceParts(item: Item, craftSource: CraftSource | null, snapshot
   if (state.tsm === null) {
     return parts;
   }
-  const auctionPrice = averagePrice(item.id);
+  const auctionPrice = unitCost(item.id);
   if (auctionPrice !== null) {
     parts.push(textPart("AH "), moneyPart(auctionPrice));
     if (item.suffix) {
