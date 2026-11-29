@@ -425,8 +425,12 @@ function prepItemIds(planned: PlannedStep): number[] {
   });
 }
 
+function isForTheRecipe(plan: Plan): boolean {
+  return !plan.entry.forSkill;
+}
+
 export function stepMaterials(planned: PlannedStep): MaterialNode[] {
-  return materialNodes(planned.plans.map(function rootOf(plan) {
+  return materialNodes(planned.plans.filter(isForTheRecipe).map(function rootOf(plan) {
     return plan.root;
   }), prepItemIds(planned));
 }
