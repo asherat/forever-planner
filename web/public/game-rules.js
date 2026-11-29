@@ -103,6 +103,20 @@ window.GAME_RULES = {
     "Warlock": ["warlock-affliction", "warlock-demonology", "warlock-destruction"]
   },
 
+  talentTreeOrder: {
+    Druid: ["Balance", "Feral Combat", "Restoration"],
+    Hunter: ["Beast Mastery", "Marksmanship", "Survival"],
+    Mage: ["Arcane", "Fire", "Frost"],
+    Paladin: ["Holy", "Protection", "Retribution"],
+    Priest: ["Discipline", "Holy", "Shadow"],
+    Rogue: ["Assassination", "Combat", "Subtlety"],
+    Shaman: ["Elemental", "Enhancement", "Restoration"],
+    Warlock: ["Affliction", "Demonology", "Destruction"],
+    Warrior: ["Arms", "Fury", "Protection"]
+  },
+
+  normalRuleset: "Normal",
+
   specs: {
     "druid-feral-cat": { label: "Feral (cat)", preset: "feral-cat", talentTree: "Feral Combat", bestArmorOnly: true },
     "druid-feral-bear": { label: "Feral (bear)", preset: "feral-bear", bestArmorOnly: true },

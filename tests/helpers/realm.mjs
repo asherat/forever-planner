@@ -41,6 +41,7 @@ Object.assign(globalThis, await import("../../web/src/settings.ts"));
 Object.assign(globalThis, await import("../../web/src/gear.ts"));
 Object.assign(globalThis, await import("../../web/src/profile.ts"));
 Object.assign(globalThis, await import("../../web/src/tooltip-checks.ts"));
+Object.assign(globalThis, await import("../../web/src/addon.ts"));
 
 export const planner = globalThis;
 
@@ -53,7 +54,7 @@ export function resetPlanner(items, characterOverrides) {
   globalThis.FOREVER_VENDOR_LIMITS = {};
   globalThis.FOREVER_ELITE_QUEST_IDS = [];
   resetSourceCaches();
-  run("state.settings = defaultSettings(); state.snapshots = {}; state.tsm = null; state.questie = null; state.inventory = null; state.tooltipRequirements = {};");
+  run("state.settings = defaultSettings(); state.snapshots = {}; state.battleNetSnapshots = {}; state.addonCharacters = null; state.tsm = null; state.questie = null; state.inventory = null; state.tooltipRequirements = {};");
   const state = run("state");
   const character = Object.assign({ slug: "test-hero", displayName: "Test Hero", hiddenItemIds: [] }, characterOverrides);
   state.settings.characters.push(character);
@@ -63,5 +64,6 @@ export function resetPlanner(items, characterOverrides) {
     talentSpecs: ["druid-feral-cat"], equipment: {}, completedQuestIds: [], professions: [], reputations: {}
   };
   state.snapshots[character.slug] = snapshot;
+  state.battleNetSnapshots[character.slug] = snapshot;
   return { character: character, snapshot: snapshot, state: state };
 }

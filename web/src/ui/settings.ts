@@ -2,7 +2,9 @@ import { reactive } from "vue";
 import "../legacy.ts";
 import { characterSpecs, specLabel } from "../scoring.ts";
 import { clampedLookahead, validatedSettings } from "../settings.ts";
-import { inventoryStatusText, questieStatusText, readWowFolder, tsmStatusText } from "../folder-data.ts";
+import { applyCharacterSource, usesAddon } from "../addon.ts";
+import { addonStatusText, forgetAddonCharacters, inventoryStatusText, questieStatusText, readWowFolder, tsmStatusText } from "../folder-data.ts";
+import type { CharacterSource } from "../types.ts";
 import { STORAGE_KEYS, characterSlug, findCharacter, saveSettings, saveSnapshots, setStatus, state, writeStorage } from "../state.ts";
 import { WOW_FOLDER } from "../wow-folder.ts";
 import { render } from "../gear.ts";
@@ -20,9 +22,14 @@ export const settingsForm = reactive({
   clientSecret: "",
   region: "eu",
   lookahead: "",
+  characterSource: "battlenet" as CharacterSource,
   newName: "",
   newSurname: ""
 });
+
+export function showsCharacterSource(): boolean {
+  return state.addonCharacters !== null || state.settings.characterSource === "addon";
+}
 
 interface Credentials {
   clientId: string;
@@ -46,8 +53,9 @@ export function openSettings(): void {
   settingsForm.clientSecret = credentials().clientSecret;
   settingsForm.region = state.settings.region;
   settingsForm.lookahead = String(state.settings.lookaheadLevels);
+  settingsForm.characterSource = state.settings.characterSource;
   let firstTab = "characters";
-  if (!credentials().clientId || !credentials().clientSecret) {
+  if (state.settings.characterSource === "battlenet" && (!credentials().clientId || !credentials().clientSecret)) {
     firstTab = "battlenet";
   }
   showSettingsTab(firstTab);
@@ -64,8 +72,23 @@ export function closeSettings(): void {
   writeStorage(STORAGE_KEYS.credentials, state.credentials);
   state.settings.region = settingsForm.region;
   state.settings.lookaheadLevels = clampedLookahead(settingsForm.lookahead);
+  const sourceChanged = settingsForm.characterSource !== state.settings.characterSource;
+  if (sourceChanged) {
+    state.settings.characterSource = settingsForm.characterSource;
+    applyCharacterSource();
+  }
   saveSettings();
   render();
+  if (sourceChanged) {
+    setStatus(characterSourceText(), "success");
+  }
+}
+
+function characterSourceText(): string {
+  if (usesAddon()) {
+    return "Characters now come from the Forever Planner addon.";
+  }
+  return "Characters now come from Battle.net.";
 }
 
 export interface CharacterRow {
@@ -97,6 +120,7 @@ export function removeCharacter(slug: string): void {
     return character.slug !== slug;
   });
   state.settings.characters = remaining;
+  delete state.battleNetSnapshots[slug];
   delete state.snapshots[slug];
   if (state.settings.selectedCharacterSlug === slug) {
     state.settings.selectedCharacterSlug = null;
@@ -182,11 +206,15 @@ export interface SourceStatus {
 }
 
 export function sourceStatuses(): SourceStatus[] {
-  return [
+  const statuses = [
     { key: "questie-status", text: questieStatusText(), found: state.questie !== null },
     { key: "tsm-status", text: tsmStatusText(), found: state.tsm !== null && state.tsm.scope !== null },
     { key: "inventory-status", text: inventoryStatusText(), found: state.inventory !== null }
   ];
+  if (showsCharacterSource()) {
+    statuses.push({ key: "addon-status", text: addonStatusText(), found: state.addonCharacters !== null });
+  }
+  return statuses;
 }
 
 export async function connectWowFolder(): Promise<void> {
@@ -220,6 +248,7 @@ export async function disconnectWowFolder(): Promise<void> {
   state.questie = null;
   state.inventory = null;
   state.wowFolderConnected = false;
+  forgetAddonCharacters();
   render();
 }
 

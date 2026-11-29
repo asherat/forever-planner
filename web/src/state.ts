@@ -1,4 +1,5 @@
 import { markRaw, reactive, shallowRef } from "vue";
+import type { AddonCharacter } from "./addon.ts";
 import type { Inventory } from "./crafting-plan.ts";
 import type { QuestieDetails } from "./questie.ts";
 import type { TsmPrices } from "./tsm.ts";
@@ -32,6 +33,8 @@ export interface PlannerState {
   credentials: Credentials;
   settings: Settings;
   snapshots: Record<string, Snapshot>;
+  battleNetSnapshots: Record<string, Snapshot>;
+  addonCharacters: AddonCharacter[] | null;
   accessToken: string | null;
   accessTokenExpiresAt: number;
   tsm: TsmPrices | null;
@@ -50,6 +53,7 @@ export function defaultSettings(): Settings {
     characters: [],
     selectedCharacterSlug: null,
     lookaheadLevels: DEFAULT_LOOKAHEAD_LEVELS,
+    characterSource: "battlenet",
     hiddenItemIds: []
   };
 }
@@ -58,6 +62,8 @@ export const state: PlannerState = reactive({
   credentials: { clientId: "", clientSecret: "" },
   settings: defaultSettings(),
   snapshots: {},
+  battleNetSnapshots: {},
+  addonCharacters: shallowRef(null),
   accessToken: null,
   accessTokenExpiresAt: 0,
   tsm: shallowRef(null),
@@ -101,7 +107,7 @@ export function saveSettings(): void {
 }
 
 export function saveSnapshots(): void {
-  writeStorage(STORAGE_KEYS.snapshots, state.snapshots);
+  writeStorage(STORAGE_KEYS.snapshots, state.battleNetSnapshots);
 }
 
 function moveSharedHiddenItemsToCharacters(): void {
@@ -126,7 +132,8 @@ function rawSnapshots(snapshots: Record<string, Snapshot>): Record<string, Snaps
 export function loadState(): void {
   state.credentials = readStorage(STORAGE_KEYS.credentials, { clientId: "", clientSecret: "" });
   state.settings = Object.assign(defaultSettings(), readStorage(STORAGE_KEYS.settings, {}));
-  state.snapshots = rawSnapshots(readStorage(STORAGE_KEYS.snapshots, {}));
+  state.battleNetSnapshots = rawSnapshots(readStorage(STORAGE_KEYS.snapshots, {}));
+  state.snapshots = Object.assign({}, state.battleNetSnapshots);
   state.tooltipRequirements = readStorage(STORAGE_KEYS.tooltipRequirements, {});
   moveSharedHiddenItemsToCharacters();
 }

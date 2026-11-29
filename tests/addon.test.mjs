@@ -1,0 +1,133 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { resetPlanner, run } from "./helpers/realm.mjs";
+import { addonSnapshot, applyCharacterSource, parseAddonSave, parseItemLink } from "../web/src/addon.ts";
+
+const SUFFIX_BOOTS_LINK = "|cnIQ2:|Hitem:100:8204:::::::28:1482::1:1:12720:1:28:5249:::::|h[Buccaneer's Boots]|h|r";
+
+function savedFile(characters) {
+  const lines = ["", "ForeverPlannerDB = {", "[\"characters\"] = {"];
+  for (const character of characters) {
+    lines.push(...character);
+  }
+  lines.push("},", "[\"dataVersion\"] = 1,", "[\"addonVersion\"] = \"0.1.2\",", "}", "");
+  return lines.join("\r\n");
+}
+
+function heroRecord(name, pvp) {
+  return [
+    "[\"" + name + "-Hero\"] = {",
+    "[\"savedAt\"] = 1795956253,",
+    "[\"level\"] = 44,",
+    "[\"character\"] = {",
+    "[\"name\"] = \"" + name + "\",",
+    "[\"surname\"] = \"Hero\",",
+    "[\"className\"] = \"Druid\",",
+    "[\"classFile\"] = \"DRUID\",",
+    "[\"raceName\"] = \"Tauren\",",
+    "[\"factionGroup\"] = \"Horde\",",
+    "[\"factionName\"] = \"Horde\",",
+    "},",
+    "[\"gameRules\"] = {",
+    "[\"pvp\"] = " + pvp + ",",
+    "},",
+    "[\"equipment\"] = {",
+    "[\"FEET\"] = \"" + SUFFIX_BOOTS_LINK + "\",",
+    "[\"BACK\"] = \"|cnIQ2:|Hitem:200::::::::44:1484::1::1:28:5245:::::|h[Hawk Cloak]|h|r\",",
+    "[\"SHIRT\"] = \"|cnIQ1:|Hitem:300::::::::44:1484::75:::::::|h[]|h|r\",",
+    "},",
+    "[\"equipmentIcons\"] = {",
+    "[\"FEET\"] = 132539,",
+    "},",
+    "[\"talents\"] = {",
+    "[\"activeGroup\"] = 1,",
+    "[\"groups\"] = {",
+    "{", "[\"points\"] = {", "4,", "31,", "0,", "},", "},",
+    "{", "[\"points\"] = {", "0,", "0,", "33,", "},", "},",
+    "},",
+    "},",
+    "[\"professions\"] = {",
+    "{", "[\"name\"] = \"Leatherworking\",", "[\"skillPoints\"] = 165,", "[\"recipeIds\"] = {", "2149,", "2152,", "},", "},",
+    "},",
+    "[\"reputations\"] = {",
+    "[76] = {", "[\"reaction\"] = 6,", "[\"standing\"] = 11645,", "},",
+    "},",
+    "[\"completedQuestIds\"] = {", "2,", "25,", "},",
+    "[\"questLog\"] = {",
+    "{", "[\"questId\"] = 624,", "[\"complete\"] = true,", "},",
+    "{", "[\"questId\"] = 609,", "[\"complete\"] = false,", "},",
+    "},",
+    "},"
+  ];
+}
+
+const CATALOG = [
+  { id: 100, name: "Buccaneer's Boots", quality: "UNCOMMON", slot: "FEET", armor: 50, stats: {}, randomSuffixes: [{ bonusId: 12720, name: "of the Owl", stats: { INTELLECT: 4, SPIRIT: 4 } }] }
+];
+
+test("reads item links with their random suffix bonus IDs and quality", () => {
+  assert.deepEqual(parseItemLink(SUFFIX_BOOTS_LINK), { itemId: 100, bonusIds: [12720], name: "Buccaneer's Boots", quality: "UNCOMMON" });
+  assert.deepEqual(parseItemLink("|cnIQ1:|Hitem:300::::::::44:1484::75:::::::|h[]|h|r"), { itemId: 300, bonusIds: [], name: "", quality: "COMMON" });
+  assert.equal(parseItemLink("not a link"), null);
+});
+
+test("reads the characters of a CRLF saved variables file", () => {
+  const characters = parseAddonSave(savedFile([heroRecord("Test", "true")]));
+  assert.equal(characters.length, 1);
+  assert.equal(characters[0].slug, "test-hero");
+  assert.equal(characters[0].displayName, "Test Hero");
+  assert.equal(characters[0].savedAt, 1795956253000);
+});
+
+test("turns an addon save into a planner snapshot", () => {
+  resetPlanner(CATALOG);
+  const battleNet = { equipment: { BACK: { id: 200, name: "Hawk Cloak", stats: { AGILITY: 5 }, iconUrl: "https://render.example/cloak.jpg" } }, render: "https://render.example/hero.png" };
+  const character = parseAddonSave(savedFile([heroRecord("Test", "true")]))[0];
+  const snapshot = addonSnapshot(character, battleNet);
+  assert.equal(snapshot.source, "addon");
+  assert.equal(snapshot.level, 44);
+  assert.equal(snapshot.className, "Druid");
+  assert.equal(snapshot.faction, "Horde");
+  assert.equal(snapshot.factionType, "HORDE");
+  assert.equal(snapshot.ruleset, "PvP");
+  assert.equal(snapshot.lastLogout, 1795956253000);
+  assert.equal(snapshot.render, "https://render.example/hero.png");
+  assert.deepEqual(snapshot.equipment.FEET.stats, { INTELLECT: 4, SPIRIT: 4 });
+  assert.equal(snapshot.equipment.FEET.name, "Buccaneer's Boots of the Owl");
+  assert.equal(snapshot.equipment.FEET.icon, 132539);
+  assert.deepEqual(snapshot.equipment.BACK.stats, { AGILITY: 5 });
+  assert.equal(snapshot.equipment.BACK.iconUrl, "https://render.example/cloak.jpg");
+  assert.equal(battleNet.equipment.BACK.icon, undefined);
+  assert.equal(snapshot.equipment.SHIRT.id, 300);
+  assert.deepEqual(snapshot.equipment.SHIRT.stats, {});
+  assert.deepEqual(snapshot.talentSpecs, ["druid-feral-cat", "druid-restoration"]);
+  assert.deepEqual(snapshot.professions, [{ name: "Leatherworking", skillPoints: 165, recipeIds: [2149, 2152] }]);
+  assert.deepEqual(snapshot.reputations, { 76: 5 });
+  assert.deepEqual(snapshot.completedQuestIds, [2, 25]);
+  assert.deepEqual(snapshot.questLog, [{ questId: 624, complete: true }, { questId: 609, complete: false }]);
+  assert.equal(CATALOG[0].name, "Buccaneer's Boots");
+});
+
+test("a character without the PvP rule gets the normal ruleset", () => {
+  resetPlanner(CATALOG);
+  const character = parseAddonSave(savedFile([heroRecord("Test", "false")]))[0];
+  assert.equal(addonSnapshot(character, null).ruleset, "Normal");
+});
+
+test("the addon setting lays addon saves over Battle.net and adds the characters it finds", () => {
+  const { state } = resetPlanner(CATALOG);
+  state.addonCharacters = parseAddonSave(savedFile([heroRecord("Test", "true"), heroRecord("Other", "false")]));
+  applyCharacterSource();
+  assert.equal(state.snapshots["test-hero"].source, undefined);
+  assert.equal(state.settings.characters.length, 1);
+  state.settings.characterSource = "addon";
+  applyCharacterSource();
+  assert.equal(state.snapshots["test-hero"].source, "addon");
+  assert.equal(state.snapshots["other-hero"].ruleset, "Normal");
+  assert.deepEqual(state.settings.characters.map((character) => character.displayName), ["Test Hero", "Other Hero"]);
+  assert.equal(state.battleNetSnapshots["test-hero"].ruleset, "Normal");
+  state.settings.characterSource = "battlenet";
+  applyCharacterSource();
+  assert.equal(state.snapshots["test-hero"].source, undefined);
+  assert.equal(run("state.snapshots['other-hero']"), undefined);
+});
