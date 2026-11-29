@@ -1978,21 +1978,47 @@ legend {
   color: var(--accent);
 }
 
-.guide-step-materials {
-  margin-top: 6px;
-  font-size: var(--text-sm);
+.material-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 6px 2px 0;
+  border: none;
+  border-radius: var(--radius);
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
 }
 
-.guide-step-materials > summary {
-  cursor: pointer;
+.material-toggle:hover,
+.material-toggle[aria-expanded="true"] {
+  color: var(--fg);
+}
+
+.material-chevron {
+  display: inline-block;
+  width: 1em;
+  text-align: center;
   color: var(--accent);
+  transition: transform 0.15s ease;
+}
+
+.material-chevron-open {
+  transform: rotate(90deg);
 }
 
 .material-tree {
   list-style: none;
-  margin: 4px 0 0;
-  padding-left: 14px;
+  margin: 2px 0 0 9px;
+  padding-left: 12px;
   border-left: 2px solid var(--border);
+  font-size: var(--text-sm);
+}
+
+.material-tree-root {
+  margin-top: 6px;
 }
 
 .material-line {
@@ -2000,30 +2026,51 @@ legend {
   flex-wrap: wrap;
   align-items: center;
   gap: 6px;
-  padding: 2px 0;
+  padding: 3px 0;
 }
 
-.material-branch > summary {
+.material-expand,
+.material-expand-space {
+  flex: none;
+  width: 20px;
+  height: 20px;
+}
+
+.material-expand {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: var(--surface);
   cursor: pointer;
+}
+
+.material-expand:hover {
+  border-color: var(--accent);
+}
+
+.material-hover {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: help;
 }
 
 .material-count {
   font-variant-numeric: tabular-nums;
-  cursor: help;
 }
 
-.material-complete > .material-line,
-.material-complete > details > summary {
+.material-complete > .material-line {
   opacity: 0.6;
 }
 
-.material-complete > .material-line .material-count,
-.material-complete > details > summary .material-count {
+.material-complete > .material-line .material-count {
   color: var(--success);
 }
 
-.material-partial > .material-line .material-count,
-.material-partial > details > summary .material-count {
+.material-partial > .material-line .material-count {
   color: var(--tier-orange);
 }
 
@@ -2042,7 +2089,8 @@ legend {
 }
 
 .material-source-chosen {
-  background: var(--surface-raised);
+  background: var(--accent);
+  color: var(--accent-fg);
   font-weight: 600;
 }
 

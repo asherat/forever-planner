@@ -2,6 +2,11 @@
 
 All notable changes to Forever Planner. Versions follow `vX.Y.Z` tags on `main`; the live site shows the current version in its header.
 
+## v0.103.0 — 2026-11-29
+
+- Professions: click a step's materials line to open its material tree, and the round arrows to open each branch. Hovering a material's count or name shows who has it. The chosen way to get a material is a filled button, the recommended one has a green border.
+- Professions and crafting: a material a vendor sells without a stock limit (Weak Flux, thread, vials and the like) is always bought from the vendor, and the auction house isn't offered for it.
+
 ## v0.102.0 — 2026-11-29
 
 - Professions: every step has "Where the materials come from", a tree in the style of gw2.app's crafting calculator. Each material shows how many your characters have of how many you need (green when you have them all, orange when you have some), and how to get the rest: on the auction house, from a vendor, or crafted by one of your characters, with the price of each. The recommended way has a green border; click another and it's used for that material in the whole plan. Hover the count to see which of your characters has them, and where.
