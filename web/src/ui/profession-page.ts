@@ -798,7 +798,7 @@ function partCooldownText(part: StepPart): string {
 function firstCraftLines(saved: SavedGuide, rankName: string, planned: PlannedStep): ChecklistLine[] {
   return planned.firstCrafts.map(function lineOf(craft: CraftRun) {
     const note = [craftsNote(craft.crafts, craft.made), "no skill"].filter(Boolean).join(", ");
-    return taskLine(saved, taskKey(rankName, ["first", planned.index, craft.itemId]), "First craft", note, [{ key: "first|" + craft.itemId, itemId: craft.itemId, quantity: craft.made + "×", detail: "" }]);
+    return taskLine(saved, taskKey(rankName, ["first", planned.index, craft.itemId]), "First craft", note, [{ key: "first|" + craft.itemId, itemId: craft.itemId, quantity: craft.crafts + "×", detail: "" }]);
   });
 }
 
@@ -1215,11 +1215,15 @@ function altCraftsOfStage(stage: StageRow): AltCraft[] {
 }
 
 function altCraftNote(craft: AltCraft, hasStock: boolean): string {
-  let note = "craft " + craft.made;
+  let note = "craft " + craft.crafts;
   if (hasStock) {
     note += " more";
   } else {
     note += "× " + craftingItem(craft.itemId).name;
+  }
+  const makes = craftsNote(craft.crafts, craft.made);
+  if (makes) {
+    note += " (" + makes + ")";
   }
   for (const itemId of Object.keys(craft.buys)) {
     note += ", buy " + craft.buys[itemId] + "× " + craftingItem(Number(itemId)).name;
