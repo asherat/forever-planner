@@ -4,7 +4,7 @@ import { resetPlanner, run } from "./helpers/realm.mjs";
 import { buyOffer, buyOneOffer, crafting, defaultCraftingList, indexRecipes, vendorOffer } from "../web/src/crafting-plan.ts";
 import { buildGuide, levelingCosts, recipeColor, skillRankAt, skillUpChance, workingOvertimeBonus } from "../web/src/profession-guide.ts";
 import { exportText } from "../web/src/ui/shopping-export.ts";
-import { bankTaking, buyGroups, compareProfessions, comparisonRows, costStillToBuy, guideSummary, otherCharacterTaking, professionChoices, shoppingRows, skipPattern, skippedPatternRows, stageRows, startGuidePage, toggleSteps, unskipPattern } from "../web/src/ui/profession-page.ts";
+import { bankTaking, buyGroups, compareProfessions, comparisonRows, costStillToBuy, guideSummary, otherCharacterTaking, professionChoices, shoppingRows, skipPattern, skippedPatternRows, stageRows, startGuidePage, togglePrep, toggleSteps, unskipPattern } from "../web/src/ui/profession-page.ts";
 
 const LINEN = 2589;
 const WOOL = 2592;
@@ -560,6 +560,28 @@ test("counts the skill from crafting a recipe's own components", () => {
   assert.deepEqual(stages[0].materials.map(function row(entry) { return [entry.itemId, entry.quantity]; }), [[LINEN, "10×"]]);
 });
 
+test("a component crafted for skill can be ticked on its own, and then counts as made for its step", () => {
+  const character = setUp(SHIRTS_FROM_OWN_BOLTS);
+  const guide = buildGuide("Tailoring", 1, 11, { knownRecipeIds: [], canCraft: ANYONE, ownedTools: [] });
+  const saved = { createdAt: 0, guide: guide, doneSteps: [], boughtMaterials: [] };
+  const before = stageRows(saved, null, character)[0].steps[0];
+  assert.equal(before.prep[0].done, false);
+  togglePrep(saved, before.prep[0].tick);
+  assert.deepEqual(saved.donePrep, [{ step: 0, itemId: BOLT, recipeId: 5, count: 5 }]);
+  const stages = stageRows(saved, null, character);
+  const row = stages[0].steps[0];
+  assert.deepEqual(row.prep.map(function prepOf(prep) { return [prep.range, prep.crafts, prep.itemId, prep.done]; }), [["1 → 6", "5×", BOLT, true]]);
+  assert.equal(row.from, 6);
+  assert.equal(row.done, false);
+  assert.equal(row.craftFirst, "");
+  assert.equal(row.uses, "");
+  assert.deepEqual(describeTree(row.materialTree).map(function itemOf(entry) { return [entry.item, entry.count, entry.fixed]; }), [[BOLT, "5 / 5 ×", "Made in the step above"]]);
+  assert.deepEqual(stages[0].materials, []);
+  togglePrep(saved, row.prep[0].tick);
+  assert.deepEqual(saved.donePrep, []);
+  assert.deepEqual(stageRows(saved, null, character)[0].materials.map(function row(entry) { return [entry.itemId, entry.quantity]; }), [[LINEN, "10×"]]);
+});
+
 test("a step's skill bar shows how much of it is each colour, with a sharp change between them", () => {
   const character = setUp({
     recipes: [{ id: 1, profession: "Tailoring", itemId: 100, quantity: 1, reagents: [[LINEN, 1]] }],
@@ -573,10 +595,15 @@ test("a step's skill bar shows how much of it is each colour, with a sharp chang
 });
 
 test("crafts a component it could buy cheaper when the extra skill makes up for it", () => {
-  setUp(Object.assign({}, SHIRTS_FROM_OWN_BOLTS, { prices: { [LINEN]: auction(10), [BOLT]: auction(15) } }));
+  const character = setUp(Object.assign({}, SHIRTS_FROM_OWN_BOLTS, { prices: { [LINEN]: auction(10), [BOLT]: auction(15) } }));
   const guide = buildGuide("Tailoring", 1, 11, { knownRecipeIds: [], canCraft: ANYONE, ownedTools: [] });
   assert.deepEqual(stepsOf(guide), [[1, 1, 11, 5]]);
   assert.deepEqual(guide.steps[0].craftedForPoints, [BOLT]);
+  const saved = { createdAt: 0, guide: guide, doneSteps: [], boughtMaterials: [] };
+  togglePrep(saved, stageRows(saved, null, character)[0].steps[0].prep[0].tick);
+  const stages = stageRows(saved, null, character);
+  assert.deepEqual(stages[0].steps[0].prep.map(function prepOf(prep) { return [prep.itemId, prep.done]; }), [[BOLT, true]]);
+  assert.deepEqual(stages[0].materials, []);
 });
 
 test("buys a component whose recipe is learned later than the recipe that needs it", () => {

@@ -1,5 +1,5 @@
 import "./legacy.ts";
-import type { CraftingEntry, Plan, PlanMode, PlanOptions, Recipe, StockPool } from "./crafting-plan.ts";
+import type { CraftingEntry, Holding, Plan, PlanMode, PlanNode, PlanOptions, Recipe, StockPool } from "./crafting-plan.ts";
 import { MAX_RECIPE_DEPTH, buyOffer, buyOneOffer, cheapestRecipeFor, clearMarketCache, collectNodes, createStockPool, isCheaperToCraft, marketCost, planEntries } from "./crafting-plan.ts";
 
 export type RecipeLevels = [number, number, number, number];
@@ -89,6 +89,13 @@ export const SKILL_RANKS: SkillRank[] = [
 
 const SWITCH_SAVING = 0.1;
 export const MADE_EARLIER = "made earlier";
+export const TICKED_PREP = "ticked";
+
+export interface MadeForStep {
+  position: number;
+  itemId: number;
+  count: number;
+}
 
 interface RecipeInfo {
   recipe: Recipe;
@@ -686,10 +693,54 @@ function keepProducts(pool: StockPool, step: GuideStep, position: number): void 
   pool.set(step.itemId, holdings);
 }
 
-function planSteps(steps: GuideStep[], overrides: Record<string, PlanMode>[], options: PlanOptions | undefined): Plan[][] {
+function addMadeForStep(pool: StockPool, made: MadeForStep[], position: number): void {
+  for (const entry of made) {
+    if (entry.position === position) {
+      const holdings = pool.get(entry.itemId) || [];
+      holdings.push({ character: MADE_EARLIER, place: TICKED_PREP, count: entry.count });
+      pool.set(entry.itemId, holdings);
+    }
+  }
+}
+
+function isMadeForStep(made: MadeForStep[], position: number, itemId: number): boolean {
+  return made.some(function matches(entry) {
+    return entry.position === position && entry.itemId === itemId;
+  });
+}
+
+function isTickedPrep(holding: Holding): boolean {
+  return holding.place === TICKED_PREP && holding.character === MADE_EARLIER;
+}
+
+function isNotTickedPrep(holding: Holding): boolean {
+  return !isTickedPrep(holding);
+}
+
+function dropMadeForStep(pool: StockPool, made: MadeForStep[], position: number): void {
+  for (const entry of made) {
+    if (entry.position === position) {
+      pool.set(entry.itemId, (pool.get(entry.itemId) || []).filter(isNotTickedPrep));
+    }
+  }
+}
+
+export function tickedPrepCount(node: PlanNode): number {
+  let count = 0;
+  for (const holding of node.taken) {
+    if (isTickedPrep(holding)) {
+      count += holding.count;
+    }
+  }
+  return count;
+}
+
+function planSteps(steps: GuideStep[], overrides: Record<string, PlanMode>[], options: PlanOptions | undefined, made: MadeForStep[]): Plan[][] {
   const pool = createStockPool();
   return steps.map(function planned(step, position) {
+    addMadeForStep(pool, made, position);
     const plans = planEntries(stepEntries(step), pool, overrides[position], options);
+    dropMadeForStep(pool, made, position);
     keepProducts(pool, step, position);
     return plans;
   });
@@ -710,21 +761,23 @@ function buyInstead(planned: Plan[][], steps: GuideStep[], canCraft: StepCraftCh
   return hasChanged;
 }
 
-export function planStepMaterials(steps: GuideStep[], canCraft: StepCraftCheck, options?: PlanOptions): Plan[][] {
+export function planStepMaterials(steps: GuideStep[], canCraft: StepCraftCheck, options?: PlanOptions, made: MadeForStep[] = []): Plan[][] {
   clearMarketCache();
-  const overrides = steps.map(function craftedForPoints(step): Record<string, PlanMode> {
+  const overrides = steps.map(function craftedForPoints(step, position): Record<string, PlanMode> {
     const modes: Record<string, PlanMode> = {};
     for (const itemId of step.craftedForPoints || []) {
-      modes[itemId] = "craft";
+      if (!isMadeForStep(made, position, itemId)) {
+        modes[itemId] = "craft";
+      }
     }
     return modes;
   });
-  let planned = planSteps(steps, overrides, options);
+  let planned = planSteps(steps, overrides, options, made);
   for (let round = 0; round < MAX_RECIPE_DEPTH; round += 1) {
     if (!buyInstead(planned, steps, canCraft, overrides)) {
       break;
     }
-    planned = planSteps(steps, overrides, options);
+    planned = planSteps(steps, overrides, options, made);
   }
   return planned;
 }
