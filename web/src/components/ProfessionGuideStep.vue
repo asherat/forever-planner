@@ -9,7 +9,7 @@ import ComparisonTooltip from "./ComparisonTooltip.vue";
 import CraftingItemLabel from "./CraftingItemLabel.vue";
 import MoneyAmount from "./MoneyAmount.vue";
 
-const props = defineProps<{ step: GuideStep; done: boolean; craftFirst: string; keep: string; uses: string; cooldown: string; recipe: Tooltip; tools: string }>();
+const props = defineProps<{ step: GuideStep; from: number; colorClasses: string; colorText: string; done: boolean; craftFirst: string; keep: string; uses: string; cooldown: string; recipe: Tooltip; tools: string }>();
 const emit = defineEmits<{ toggle: [] }>();
 
 const knownItemId = computed(function knownItem() {
@@ -30,19 +30,8 @@ const rowClasses = computed(function stepClasses() {
   return "guide-step panel";
 });
 
-const colorClasses = computed(function chipClasses() {
-  return "tier-badge skill-chip tier-" + props.step.color;
-});
-
-const colorText = computed(function chipText() {
-  if (props.step.colorTo === undefined || props.step.colorTo === props.step.color) {
-    return props.step.color;
-  }
-  return props.step.color + " → " + props.step.colorTo;
-});
-
 const range = computed(function skillRange() {
-  return props.step.from + " → " + props.step.to;
+  return props.from + " → " + props.step.to;
 });
 
 const crafts = computed(function craftCount() {
