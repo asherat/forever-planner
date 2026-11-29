@@ -547,6 +547,53 @@ function finishStep(step: GuideStep, expectedCrafts: number, expectedCost: numbe
   return step;
 }
 
+const WHOLE_TOLERANCE = 0.0001;
+
+function leftoverPoints(expectedCrafts: number, bundle: Bundle | null): number {
+  if (bundle === null || bundle.points < 2 - WHOLE_TOLERANCE) {
+    return 0;
+  }
+  const whole = Math.floor(expectedCrafts + WHOLE_TOLERANCE);
+  const points = (expectedCrafts - whole) * bundle.points;
+  const rounded = Math.round(points);
+  if (whole < 1 || rounded < 1 || Math.abs(points - rounded) > WHOLE_TOLERANCE || Math.abs(bundle.points - Math.round(bundle.points)) > WHOLE_TOLERANCE) {
+    return 0;
+  }
+  return rounded;
+}
+
+function isOrangeFor(info: RecipeInfo, from: number, points: number): boolean {
+  for (let skill = from; skill < from + points; skill += 1) {
+    if (chanceOf(info, skill) < 1) {
+      return false;
+    }
+  }
+  return true;
+}
+
+interface LoneCraft {
+  candidate: Candidate;
+  bundle: Bundle;
+}
+
+function cheapestLoneCraft(candidates: Candidate[], skill: number, points: number, learned: Set<number>, obtained: number[], made: Map<number, number>): LoneCraft | null {
+  let best: LoneCraft | null = null;
+  for (const candidate of candidates) {
+    const info = candidate.info;
+    if (isNew(info, learned) || missingTools(info.recipe, obtained).length > 0 || !isOrangeFor(info, skill, points)) {
+      continue;
+    }
+    const bundle = bundleOf(candidate, skill, made);
+    if (bundle.points !== 1 || bundle.craftedForPoints.length > 0) {
+      continue;
+    }
+    if (best === null || bundle.cost < best.bundle.cost) {
+      best = { candidate: candidate, bundle: bundle };
+    }
+  }
+  return best;
+}
+
 function lessonFor(info: RecipeInfo, skill: number): GuideLesson {
   return { recipeId: info.recipe.id, itemId: info.recipe.itemId, learnAt: Math.max(skill, info.levels[0]), teachingItemId: info.recipe.teachingItemId || null, cost: info.learnCost || 0 };
 }
@@ -590,8 +637,23 @@ export function buildGuide(profession: string, from: number, to: number, options
   const guide: Guide = { profession: profession, from: from, to: to, steps: [], lessons: [], materials: [], total: 0, stuckAt: null, usesCooldowns: Boolean(options.usesCooldowns), workingOvertimeRank: Number(options.workingOvertimeRank) || 0, skippedRecipeIds: (options.skippedRecipeIds || []).slice() };
   let step: GuideStep | null = null;
   let current: Candidate | null = null;
+  let lastBundle: Bundle | null = null;
   let expectedCrafts = 0;
   let expectedCost = 0;
+  function finishedSteps(finished: GuideStep): GuideStep[] {
+    const leftover = leftoverPoints(expectedCrafts, lastBundle);
+    const lone = cheapestLoneCraft(candidates, finished.to - leftover, leftover, learned, obtained, made);
+    if (leftover === 0 || lone === null) {
+      return [finishStep(finished, expectedCrafts, expectedCost)];
+    }
+    const whole = Math.floor(expectedCrafts + WHOLE_TOLERANCE);
+    const end = finished.to;
+    finished.to = end - leftover;
+    const pairs = finishStep(finished, whole, expectedCost * whole / expectedCrafts);
+    const info = lone.candidate.info;
+    const single: GuideStep = { recipeId: info.recipe.id, itemId: info.recipe.itemId, from: finished.to, to: end, crafts: 0, unitCost: 0, cost: 0, color: recipeColor(info.levels, finished.to), colorTo: recipeColor(info.levels, end - 1), reagents: info.recipe.reagents, makes: info.recipe.quantity, craftedForPoints: [] };
+    return [pairs, finishStep(single, leftover, lone.bundle.cost * leftover)];
+  }
   for (let skill = from; skill < to; skill += 1) {
     const candidate = bestCandidate(candidates, skill, learned, obtained, made, current);
     current = candidate;
@@ -608,7 +670,7 @@ export function buildGuide(profession: string, from: number, to: number, options
     const newTools = missingTools(recipe, obtained);
     if (step === null || startsNewStep(step, recipe.id, skill, bundle.craftedForPoints) || newTools.length > 0) {
       if (step !== null) {
-        guide.steps.push(finishStep(step, expectedCrafts, expectedCost));
+        guide.steps.push(...finishedSteps(step));
       }
       step = { recipeId: recipe.id, itemId: recipe.itemId, from: skill, to: skill, crafts: 0, unitCost: 0, cost: 0, color: recipeColor(candidate.info.levels, skill), reagents: recipe.reagents, makes: recipe.quantity, craftedForPoints: bundle.craftedForPoints };
       expectedCrafts = 0;
@@ -628,12 +690,13 @@ export function buildGuide(profession: string, from: number, to: number, options
     }
     expectedCrafts += 1 / bundle.points;
     expectedCost += bundle.cost / bundle.points;
+    lastBundle = bundle;
     useBundle(candidate, bundle, made);
     step.colorTo = recipeColor(candidate.info.levels, skill);
     step.to = skill + 1;
   }
   if (step !== null) {
-    guide.steps.push(finishStep(step, expectedCrafts, expectedCost));
+    guide.steps.push(...finishedSteps(step));
   }
   for (const finished of guide.steps) {
     guide.total += finished.cost;

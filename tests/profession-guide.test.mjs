@@ -654,6 +654,14 @@ test("a step's skill bar shows how much of it is each colour, with a sharp chang
   assert.equal(row.bar.background, "linear-gradient(90deg, var(--bar-yellow) 0.0%, var(--bar-yellow) 30.0%, var(--bar-green) 33.0%, var(--bar-green) 100.0%)");
 });
 
+test("an odd point after crafting a recipe with its own component takes one more of the cheapest orange craft, not another pair", () => {
+  setUp(SHIRTS_FROM_OWN_BOLTS);
+  const guide = buildGuide("Tailoring", 1, 12, { knownRecipeIds: [], canCraft: ANYONE, ownedTools: [] });
+  assert.deepEqual(stepsOf(guide), [[1, 1, 11, 5], [5, 11, 12, 1]]);
+  assert.deepEqual(guide.steps.map(function costOf(step) { return step.cost; }), [5 * 20, 20]);
+  assert.equal(guide.total, 6 * 20);
+});
+
 test("crafts a component it could buy cheaper when the extra skill makes up for it", () => {
   const character = setUp(Object.assign({}, SHIRTS_FROM_OWN_BOLTS, { prices: { [LINEN]: auction(10), [BOLT]: auction(15) } }));
   const guide = buildGuide("Tailoring", 1, 11, { knownRecipeIds: [], canCraft: ANYONE, ownedTools: [] });
