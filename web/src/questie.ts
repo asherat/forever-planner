@@ -376,7 +376,39 @@ function vendorFaction(vendors: NpcInfo[]): string | null {
   return null;
 }
 
-function firstSpawn(rawSpawns: CborValue | null, preferredZoneId: CborValue | undefined, zones: Zones): { zone: string; x: number | null; y: number | null } | null {
+function mappedPoints(rawPoints: CborValue | undefined): number[][] {
+  const points: number[][] = [];
+  for (const rawPoint of asList(rawPoints)) {
+    const point = asNumbers(rawPoint);
+    if (point.length >= 2 && point[0] >= 0) {
+      points.push(point);
+    }
+  }
+  return points;
+}
+
+function distanceToAll(point: number[], points: number[][]): number {
+  let total = 0;
+  for (const other of points) {
+    total += Math.hypot(point[0] - other[0], point[1] - other[1]);
+  }
+  return total;
+}
+
+function mostCentralPoint(points: number[][]): number[] | null {
+  let central: number[] | null = null;
+  let shortest = Infinity;
+  for (const point of points) {
+    const distance = distanceToAll(point, points);
+    if (distance < shortest) {
+      central = point;
+      shortest = distance;
+    }
+  }
+  return central;
+}
+
+function centralSpawn(rawSpawns: CborValue | null, preferredZoneId: CborValue | undefined, zones: Zones): { zone: string; x: number | null; y: number | null } | null {
   const spawns = asKeyedTable(rawSpawns);
   if (spawns === null) {
     return null;
@@ -389,11 +421,11 @@ function firstSpawn(rawSpawns: CborValue | null, preferredZoneId: CborValue | un
   if (typeof preferredZoneId === "number" && spawns[preferredZoneId] !== undefined) {
     zoneId = String(preferredZoneId);
   }
-  const coordinates = asNumbers(asList(spawns[zoneId])[0]);
-  if (coordinates.length < 2 || coordinates[0] < 0) {
+  const central = mostCentralPoint(mappedPoints(spawns[zoneId]));
+  if (central === null) {
     return { zone: zoneName(zones, Number(zoneId)), x: null, y: null };
   }
-  return { zone: zoneName(zones, Number(zoneId)), x: coordinates[0], y: coordinates[1] };
+  return { zone: zoneName(zones, Number(zoneId)), x: central[0], y: central[1] };
 }
 
 function placeAt(kind: string, name: string, title: string, spawn: { zone: string; x: number | null; y: number | null } | null, fallbackZone: string): Place {
@@ -408,13 +440,13 @@ function placeAt(kind: string, name: string, title: string, spawn: { zone: strin
 
 function npcLocation(reader: QuestieReader, zones: Zones, npcId: number): Place {
   const row = entityScalars(reader, "Npc", npcId);
-  const spawn = firstSpawn(decodedTocValue(reader, "Npc-" + npcId + "-" + NPC_FIELDS.spawns), row[NPC_FIELDS.zone], zones);
+  const spawn = centralSpawn(decodedTocValue(reader, "Npc-" + npcId + "-" + NPC_FIELDS.spawns), row[NPC_FIELDS.zone], zones);
   return placeAt("npc", asText(row[NPC_FIELDS.name], "Unknown creature"), asText(row[NPC_FIELDS.title], ""), spawn, zoneName(zones, row[NPC_FIELDS.zone]));
 }
 
 function objectLocation(reader: QuestieReader, zones: Zones, objectId: number): Place {
   const row = entityScalars(reader, "Object", objectId);
-  const spawn = firstSpawn(decodedTocValue(reader, "Object-" + objectId + "-" + OBJECT_FIELDS.spawns), row[OBJECT_FIELDS.zone], zones);
+  const spawn = centralSpawn(decodedTocValue(reader, "Object-" + objectId + "-" + OBJECT_FIELDS.spawns), row[OBJECT_FIELDS.zone], zones);
   return placeAt("object", asText(row[OBJECT_FIELDS.name], "Object"), "", spawn, zoneName(zones, row[OBJECT_FIELDS.zone]));
 }
 
