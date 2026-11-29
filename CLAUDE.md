@@ -66,7 +66,7 @@ A static site built with Vite from `web/` and served by GitHub Pages. There is n
 | `data/build.py` | Crawls the Battle.net Forever API, wago.tools and the wowsims item database and writes `web/public/data/*.js` |
 | `tools/build-recipe-levels.js` | Writes `web/public/data/recipe-levels.js`: Battle.net recipe ID → `[orange, yellow, green, grey]` skill levels (learn level from Wowhead, the rest from the game files) |
 | `tools/build-vendor-stock.js` | Writes `web/public/data/vendor-stock.js`: `FOREVER_VENDOR_LIMITS`, item ID → faction letter → the largest stock of a limited vendor, for items where every vendor that faction can use has a limited supply (Wowhead's `stock`, -1 is unlimited; `react` [Alliance, Horde], 1 can buy) |
-| `addons/ForeverPlannerProbe/` | Dev-only WoW addon (Interface 16001), never published with the site: at login and again at logout it records which game functions the Forever client offers and what they return (character with surname and GUID, ruleset hints, gear, talent trees, completed quests, quest log, reputations, professions, known legacy perks, the `C_` namespaces), and on the profession, skill-up, quest, loot, nameplate and tooltip events; saved to `ForeverPlannerProbeDB`. Step one of a possible companion addon that would replace the Battle.net key |
+| `addons/ForeverPlannerProbe/` | Dev-only WoW addon (Interface 16001), never published with the site: checks what the Forever client lets addons read for the questions still open (see "Companion addon" below). At login, a few seconds later and at logout it records the talent and legacy trait trees, the ruleset game rules, professions and completed quests; it also records every recipe of each profession window opened, skill-up messages, quest dialog events and the first item tooltip. Saved per character in `ForeverPlannerProbeDB`. Step one of a possible companion addon that would replace the Battle.net key |
 | `tools/wago.js` | Shared wago.tools download, latest build and table reader for the Node builders |
 | `tools/build-maps.js` | Stitches the game's map tiles plus all explored-area overlays (wago.tools CASC; BLP2 in DXT1, DXT1 with 1-bit alpha, and DXT5) into 560 px JPEGs |
 
@@ -85,10 +85,14 @@ Battle.net Forever namespaces are `static-forever-{region}`, `profile-forever-{r
 
 ### Companion addon
 
-What the Forever client lets addons read, checked in game with the probe (0.1.2, 2026-11-29):
+What the Forever client lets addons read, checked in game with the probe (0.1.2 and 0.2.0, 2026-11-29):
 
-- It has the modern API, not the Classic one. `C_QuestLog` (`GetAllCompletedQuestIDs` included), `C_Map`, nameplates, `TooltipDataProcessor`, `GetQuestID`, `GetQuestItemLink` and `GetLootSlotLink` work; `GetNumQuestLogEntries`, `GetNumFactions`, `GetNumSkillLines`, `GetTradeSkillLine`, `GetSpellInfo`, `GetNumTalentTabs` and the `TRADE_SKILL_UPDATE` event don't exist. Equipment links at login carry item IDs, enchants and bonus IDs, but often no name yet.
-- `UnitName("player")` returns the surname as its second value. `GetRealmName()` is empty, so the realm and ruleset can't come from it.
+- It has the modern API, not the Classic one. `C_QuestLog` (`GetInfo`, `GetAllCompletedQuestIDs`), `C_Reputation` (`GetFactionDataByIndex`, `GetFactionDataByID`), `C_TradeSkillUI`, `C_Spell.GetSpellName`, `C_Map`, nameplates, `TooltipDataProcessor`, `GetQuestID`, `GetQuestItemLink` and `GetLootSlotLink` work; `GetNumQuestLogEntries`, `GetNumFactions`, `GetNumSkillLines`, `GetTradeSkillLine`, `GetSpellInfo`, `GetNumTalentTabs`, `GetTalentInfo` and the `TRADE_SKILL_UPDATE` event don't exist. Equipment links at login carry item IDs, enchants and bonus IDs, but often no name yet.
+- `UnitName("player")` returns the surname as its second value (`GetUnitName("player")` gives "first surname"). `GetRealmName()` is empty on most characters and an internal realm name on some, so the ruleset can't come from it.
+- Completed quests must be read at login: `C_QuestLog.GetAllCompletedQuestIDs()` returns all of them at login and an empty list at logout.
+- Talents and legacy perks are trait trees (`C_Traits`), with ranks per character. Talents are the class tree of `C_ClassTalents.GetActiveConfigID()` (tree 1089 for druids); every class has a single specialization named after the class, so a spec can only be told from its talents. Legacy perks are tree 1188 (`C_Traits.GetConfigIDByTreeID(1188)`; Well Rested is node 110301, as read by AsheRest).
+- `C_TradeSkillUI.GetRecipeInfo` gives each recipe's colour (`relativeDifficulty`: 0 orange, 1 yellow, 2 green, 3 grey), its `skillLineAbilityID` (the planner's recipe ID) and `maxTrivialLevel` (where it turns grey), learned or not. `GetProfessions()` returns nothing at login or logout.
+- `TooltipDataProcessor` also reports Forever's own hidden scanning tooltips; only `GameTooltip` is the one the player sees.
 - DataStore (Altoholic) is not a data source: it packs 64 completed quests into one Lua number and the saved file rounds such numbers, so about half of them can't be read back, and on Forever it saves no talent points. Its source is still a good guide to which functions work on Forever (its `AddonFactory.isForever` branches).
 
 ## Settled decisions (don't reopen without a reason)
