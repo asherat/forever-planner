@@ -2,6 +2,14 @@
 
 All notable changes to Forever Planner. Versions follow `vX.Y.Z` tags on `main`; the live site shows the current version in its header.
 
+## v0.97.0 — 2026-11-29
+
+- Profession and crafting plans no longer buy materials from vendors that only have a few in stock (Coarse Blasting Powder, Copper Tube, Bronze Tube and the like in every profession). Those come from the auction house or get crafted. Which vendors are limited comes from Wowhead. Patterns from a limited vendor still count, since you only need one.
+- Gear: an empty gear plan has a button, "Add the best upgrade for every slot", that picks each card's best upgrade (both rings and both trinkets too). A plan with picks has "Empty the plan", which empties it straight away and shows an Undo.
+- Gear: an elite (group) quest counts from the level you can pick it up at, not its quest level, and its card says "Elite quest: … (level 50, bring a group)". Which quests are elite comes from Battle.net. Normal quests still count from their quest level.
+- Gear: a quest reward with no level requirement counts from the level you can pick up the quest, instead of a guess from its item level. Together, Blazewind Breastplate ("Broken Alliances", Badlands) now shows on a path through the Badlands.
+- Professions: every pattern under Learn has "Skip this pattern". The plan is made again without it, and the skipped patterns are listed under the plan title with an Undo.
+
 ## v0.96.1 — 2026-11-29
 
 - Professions: two steps in a row that craft the same thing are shown as one ("91 → 100 Craft 19× Coarse Dynamite" instead of 91 → 93 and 93 → 100), with one tick box for both.

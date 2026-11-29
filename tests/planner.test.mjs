@@ -133,6 +133,31 @@ test("on a route, a quest reward counts from the quest's level", () => {
   assert.equal(availability.leg.zone, "Tanaris");
 });
 
+test("an elite quest counts from its required level, since you can group up for it", () => {
+  const chest = sampleItem({ id: 42, slot: "CHEST", usableLevel: 40, sources: [{ type: "quest", questId: 793, quest: "Broken Alliances", zone: "Badlands" }] });
+  const { context, character, snapshot, state } = loadPlanner([chest]);
+  state.questie = { items: { 42: { sources: [], quests: [{ id: 793, name: "Broken Alliances", requiredLevel: 40, questLevel: 50, zone: "Badlands", faction: "HORDE", classes: 0 }], vendorFaction: null } } };
+  character.route = { startLevel: 38, legs: [{ zone: "Badlands", toLevel: 45 }] };
+  assert.equal(context.routeAvailability(chest, snapshot, character), null);
+  globalThis.FOREVER_ELITE_QUEST_IDS = [793];
+  context.resetSourceCaches();
+  const availability = context.routeAvailability(chest, snapshot, character);
+  assert.equal(availability.level, 40);
+  assert.equal(availability.leg.zone, "Badlands");
+  const source = context.obtainableSources(chest, snapshot)[0];
+  assert.equal(source.elite, true);
+  assert.equal(source.questLevel, 50);
+});
+
+test("a quest reward with no level requirement is usable from the level the quest can be picked up", () => {
+  const chest = sampleItem({ id: 43, slot: "CHEST", itemLevel: 57, usableLevel: 52, levelEstimated: true });
+  const { context, snapshot, state } = loadPlanner([chest]);
+  state.questie = { items: { 43: { sources: [], quests: [{ id: 794, name: "Hard Quest", requiredLevel: 40, questLevel: 50, zone: "Badlands", faction: null, classes: 0 }], vendorFaction: null } } };
+  context.resetSourceCaches();
+  assert.equal(context.itemUsableLevel(chest, snapshot), 40);
+  assert.equal(context.earliestSourceLevel(chest, snapshot), 50);
+});
+
 test("a zone visited twice counts on its later visit too", () => {
   const item = sampleItem({ id: 41, usableLevel: 50, sources: [{ type: "quest", questId: 501, quest: "Return", zone: "Tanaris" }] });
   const { context, character, snapshot } = loadPlanner([item]);

@@ -4,7 +4,7 @@ import "../legacy.ts";
 import type { ItemSource } from "../types.ts";
 import { hasMap, mapTargetAttributes } from "../ui/map-target.ts";
 import type { MapAttributes } from "../ui/map-target.ts";
-import { creatureLevelText, creatureRankText, describeSource, joinDetails, sourcePlace } from "../ui/upgrade-card.ts";
+import { creatureLevelText, creatureRankText, describeSource, joinDetails, questLevelText, questPrefix, sourcePlace } from "../ui/upgrade-card.ts";
 import { WOWHEAD_URL } from "../prices.ts";
 
 const props = defineProps<{ source: ItemSource }>();
@@ -12,11 +12,7 @@ const props = defineProps<{ source: ItemSource }>();
 const linked = computed(function linkedSource() {
   const source = props.source;
   if (source.type === "quest") {
-    let levelPart = "";
-    if (source.level) {
-      levelPart = "level " + source.level;
-    }
-    return { prefix: "Quest: ", url: WOWHEAD_URL + "quest=" + source.questId, name: String(source.quest), suffix: joinDetails([levelPart, source.zone]) };
+    return { prefix: questPrefix(source), url: WOWHEAD_URL + "quest=" + source.questId, name: String(source.quest), suffix: joinDetails([questLevelText(source), source.zone]) };
   }
   if (source.type === "vendor") {
     let title = "";

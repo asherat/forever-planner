@@ -54,6 +54,26 @@ export function creatureLevelText(source: ItemSource): string {
   return "level " + minimum;
 }
 
+export function questPrefix(source: ItemSource): string {
+  if (source.elite) {
+    return "Elite quest: ";
+  }
+  return "Quest: ";
+}
+
+export function questLevelText(source: ItemSource): string {
+  if (source.elite && source.questLevel) {
+    return "level " + source.questLevel + ", bring a group";
+  }
+  if (source.elite) {
+    return "bring a group";
+  }
+  if (source.level) {
+    return "level " + source.level;
+  }
+  return "";
+}
+
 export function creatureRankText(rank: unknown): string {
   return CREATURE_RANKS[String(rank)] || "";
 }

@@ -89,6 +89,15 @@ export function isVendorSoldFor(itemId: number, factionLetter: string): boolean 
   return false;
 }
 
+export function hasLimitedVendorStock(itemId: number, factionLetter: string): boolean {
+  const limits = window.FOREVER_VENDOR_LIMITS[itemId];
+  return limits !== undefined && limits[factionLetter] !== undefined;
+}
+
+export function isVendorSoldInBulk(itemId: number, factionLetter: string): boolean {
+  return isVendorSoldFor(itemId, factionLetter) && !hasLimitedVendorStock(itemId, factionLetter);
+}
+
 export function savedBarteringRank(): number {
   return Number(readStorage<{ barteringRank?: number }>(STORAGE_KEYS.crafting, {}).barteringRank) || 0;
 }

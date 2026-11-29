@@ -3,7 +3,7 @@ import { computed } from "vue";
 import "../legacy.ts";
 import { dataStatusText } from "../ui/folder-controls.ts";
 import { selectedCharacter, state } from "../state.ts";
-import { MAX_SKILL, WORKING_OVERTIME_CHOICES, characterSkill, chooseCharacter, chooseProfession, compareProfessions, comparisonRows, costStillToBuy, discardGuide, guideForm, guideSummary, hasProfessionsToCompare, makeGuide, otherCharacterTaking, professionChoices, savedGuide, shoppingRows, skillLine, stageRows, toggleBought, toggleStageBought, toggleSteps } from "../ui/profession-page.ts";
+import { MAX_SKILL, WORKING_OVERTIME_CHOICES, characterSkill, chooseCharacter, chooseProfession, compareProfessions, comparisonRows, costStillToBuy, discardGuide, guideForm, guideSummary, hasProfessionsToCompare, makeGuide, otherCharacterTaking, professionChoices, savedGuide, shoppingRows, skillLine, skipPattern, skippedPatternRows, stageRows, toggleBought, toggleStageBought, toggleSteps, unskipPattern } from "../ui/profession-page.ts";
 import type { StageRow } from "../ui/profession-page.ts";
 import ProfessionComparison from "./ProfessionComparison.vue";
 import ProfessionGuideSidebar from "./ProfessionGuideSidebar.vue";
@@ -118,6 +118,29 @@ function comparedChosen(profession: string): void {
   chooseProfession(profession);
 }
 
+function patternSkipped(recipeId: number): void {
+  if (saved.value !== null) {
+    skipPattern(saved.value, recipeId);
+  }
+}
+
+function patternUnskipped(recipeId: number): void {
+  if (saved.value !== null) {
+    unskipPattern(saved.value, recipeId);
+  }
+}
+
+const skippedPatterns = computed(function skippedPatternsView() {
+  if (saved.value === null) {
+    return [];
+  }
+  return skippedPatternRows(saved.value);
+});
+
+const hasSkippedPatterns = computed(function anySkippedPatterns() {
+  return skippedPatterns.value.length > 0;
+});
+
 function discard(): void {
   discardGuide(guideForm.profession);
 }
@@ -165,7 +188,8 @@ function discard(): void {
       <h2>{{ summary.title }}</h2>
       <p class="muted">{{ summary.made }} · {{ summary.progress }}</p>
       <p v-if="summary.stuck" class="verdict-bad">{{ summary.stuck }}</p>
-      <ProfessionGuideStage v-for="stage in stages" :key="stage.key" :stage="stage" @toggle-step="stepToggled" @toggle-bought="materialToggled" @toggle-all="stageToggled(stage)" />
+      <p v-if="hasSkippedPatterns" class="muted">{{ "Skipped patterns: " }}<template v-for="pattern in skippedPatterns" :key="pattern.recipeId">{{ pattern.separator }}{{ pattern.name }} <button type="button" class="link" @click="patternUnskipped(pattern.recipeId)">Undo</button></template></p>
+      <ProfessionGuideStage v-for="stage in stages" :key="stage.key" :stage="stage" @toggle-step="stepToggled" @toggle-bought="materialToggled" @toggle-all="stageToggled(stage)" @skip-pattern="patternSkipped" />
       <div><button type="button" class="link" @click="discard">Remove this plan</button></div>
     </div>
     <ProfessionGuideSidebar :title="summary.title" :total="summary.total" :still-to-buy="materialsCost" :shopping="shopping" :other-characters="otherCharacters" />

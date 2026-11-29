@@ -65,6 +65,14 @@ class FilterTest(unittest.TestCase):
 
 
 class QuestTest(unittest.TestCase):
+    def test_lists_only_elite_quests(self):
+        quests = {
+            793: {"title": "Broken Alliances", "type": {"name": "Elite", "id": 1}},
+            717: {"title": "Tremors of the Earth"},
+            2341: {"title": "Necklace Recovery, Take 3", "type": {"name": "Dungeon", "id": 81}},
+        }
+        self.assertEqual(build.elite_quest_ids(quests), [793])
+
     def test_collects_reward_items_at_any_depth(self):
         rewards = {"items": {"items": [{"item": {"id": 5}}]}, "choice_of_items": [{"item": {"id": 7}}]}
         self.assertEqual(sorted(build.collect_reward_item_ids(rewards)), [5, 7])

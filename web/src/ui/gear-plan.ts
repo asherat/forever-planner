@@ -1,10 +1,11 @@
+import { ref } from "vue";
 import "../legacy.ts";
 import { dungeonForArea, isRouteActive, routeLegs } from "../route.ts";
 import { activeSpec, comparisonBaseline, itemScore, itemWithSuffix, slotDefinitionByKey, slotItemTypes, weightsForSpec } from "../scoring.ts";
 import { averageMaterialCost, equippedItemIds, firstCraftSource, isBuyableOnAuctionHouse, itemById, obtainableSources } from "../sources.ts";
 import { unitCost } from "../prices.ts";
 import { STORAGE_KEYS, readStorage, saveSettings, selectedCharacter, state } from "../state.ts";
-import type { Character, CraftSource, Item, ItemSource, RouteLeg, Snapshot, Weights } from "../types.ts";
+import type { Character, CraftSource, Item, ItemSource, PairedUpgradeOptions, RouteLeg, Snapshot, UpgradeOptions, Weights } from "../types.ts";
 import { routeAvailability } from "../upgrades.ts";
 
 export interface PlanPick {
@@ -132,11 +133,66 @@ function withoutItem(picks: PlanPick[], item: Item): PlanPick[] {
   });
 }
 
+export const emptiedPlan = ref<Record<string, PlanPick[]> | null>(null);
+
+function isPaired(options: UpgradeOptions | PairedUpgradeOptions): options is PairedUpgradeOptions {
+  return "group" in options;
+}
+
+function optionParts(options: UpgradeOptions | PairedUpgradeOptions): UpgradeOptions[] {
+  if (isPaired(options)) {
+    return options.parts;
+  }
+  return [options];
+}
+
+export function addBestUpgrades(): void {
+  const character = selectedCharacter();
+  if (character === null) {
+    return;
+  }
+  const plan = editablePlan(character);
+  for (const options of state.upgradeOptions) {
+    for (const part of optionParts(options)) {
+      const slotKey = part.slotDefinition.key;
+      if (!isPicked(character, slotKey, part.best.item)) {
+        setSlotPicks(plan, slotKey, slotPicks(plan, slotKey).concat([pickOf(part.best.item)]));
+      }
+    }
+  }
+  emptiedPlan.value = null;
+  saveSettings();
+}
+
+export function emptyPlan(): void {
+  const character = selectedCharacter();
+  if (character === null) {
+    return;
+  }
+  const plan = editablePlan(character);
+  emptiedPlan.value = Object.assign({}, plan);
+  for (const slotKey of Object.keys(plan)) {
+    delete plan[slotKey];
+  }
+  saveSettings();
+}
+
+export function undoEmptyPlan(): void {
+  const character = selectedCharacter();
+  if (character === null || emptiedPlan.value === null) {
+    return;
+  }
+  Object.assign(editablePlan(character), emptiedPlan.value);
+  emptiedPlan.value = null;
+  saveSettings();
+}
+
 export function togglePick(slotKey: string, item: Item): void {
   const character = selectedCharacter();
   if (character === null) {
     return;
   }
+  emptiedPlan.value = null;
   const plan = editablePlan(character);
   const picks = slotPicks(plan, slotKey);
   if (isPicked(character, slotKey, item)) {
