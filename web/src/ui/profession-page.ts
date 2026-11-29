@@ -4,9 +4,9 @@ import { COMPARED_SKILLS, SKILL_RANKS, WORKING_OVERTIME_RANKS, buildGuide, level
 import type { CraftCheck, Guide, GuideLesson, GuideStep, RecipeLevels, SkillRank } from "../profession-guide.ts";
 import { INVENTORY_PLACES, craftingItem, includedInventoryCharacters } from "../crafting-plan.ts";
 import type { CrafterLookup, PlanNode, Recipe, ShoppingLine, TakingLine } from "../crafting-plan.ts";
-import { isCraftedInThisPlan, madeAboveCount, materialOptions, planStages, prepMaterials, recipeById, skippedRecipesOf, stepMaterials, summedAltCrafts, toggledPrepTicks } from "../profession-plan.ts";
+import { isCraftedInThisPlan, madeAboveCount, materialOptions, planStages, prepMaterials, recipeById, skippedRecipesOf, stepMaterials, summedAltCrafts, summedTaking, toggledPrepTicks } from "../profession-plan.ts";
 import type { AltCraft, Cooldowns, CraftCount, CrafterContext, CharacterTally, CountedItem, KeptFor, MaterialNode, MaterialOption, PlannedStage, PlannedStep, PrepPart, StepPart } from "../profession-plan.ts";
-import { placesText, takingPlaces } from "./inventory-text.ts";
+import { placesText } from "./inventory-text.ts";
 import { readWowFolder } from "../folder-data.ts";
 import { knowsRecipe, professionOf, saveSettings, selectedCharacter, setStatus, snapshotOf, state } from "../state.ts";
 import type { Character, MaterialSource, PrepTick, SavedGuide } from "../types.ts";
@@ -906,7 +906,15 @@ function recipientText(recipient: string): string {
 }
 
 function takingRow(line: TakingLine): TakingRow {
-  return { key: line.character + "|" + line.itemId + "|" + line.recipient, itemId: line.itemId, character: line.character, recipient: line.recipient, count: line.count, placeCounts: line.places, quantity: line.count + "×", places: takingPlaces(line) + recipientText(line.recipient), note: "" };
+  return { key: line.character + "|" + line.itemId + "|" + line.recipient, itemId: line.itemId, character: line.character, recipient: line.recipient, count: line.count, placeCounts: line.places, quantity: line.count + "×", places: placesText(line.places) + recipientText(line.recipient), note: "" };
+}
+
+function stageTaking(stage: StageRow): TakingLine[] {
+  return stage.taking;
+}
+
+function summedTakingRows(stages: StageRow[]): TakingRow[] {
+  return summedTaking(stages.map(stageTaking)).map(takingRow);
 }
 
 export interface CardLine {
@@ -1082,8 +1090,7 @@ export interface StageRow {
   materials: MaterialRow[];
   materialGroups: BuyGroup<MaterialRow>[];
   hasMaterials: boolean;
-  taking: TakingRow[];
-  hasTaking: boolean;
+  taking: TakingLine[];
   altCrafts: AltCraft[];
   cards: CharacterCard[];
   allBought: boolean;
@@ -1139,7 +1146,6 @@ function stageRow(saved: SavedGuide, planned: PlannedStage, context: CrafterCont
   const materials = planned.shopping.map(function rowOf(line) {
     return materialRow(saved, rank, line);
   }).sort(compareByCost);
-  const taking = planned.taking.map(takingRow);
   const allBought = materials.length > 0 && materials.every(isBoughtRow);
   return {
     key: rank.name,
@@ -1160,8 +1166,7 @@ function stageRow(saved: SavedGuide, planned: PlannedStage, context: CrafterCont
     materials: materials,
     materialGroups: buyGroups(materials),
     hasMaterials: materials.length > 0,
-    taking: taking,
-    hasTaking: taking.length > 0,
+    taking: planned.taking,
     altCrafts: planned.altCrafts,
     cards: characterCards(planned.tallies, context.name, materials),
     allBought: allBought,
@@ -1235,24 +1240,6 @@ export interface CharacterTaking {
   rows: TakingRow[];
 }
 
-function addPlaceCounts(total: Record<string, number>, added: Record<string, number>): Record<string, number> {
-  const summed = Object.assign({}, total);
-  for (const place of Object.keys(added)) {
-    summed[place] = (summed[place] || 0) + added[place];
-  }
-  return summed;
-}
-
-function summedTakingRow(known: TakingRow | undefined, row: TakingRow): TakingRow {
-  let count = row.count;
-  let placeCounts = row.placeCounts;
-  if (known !== undefined) {
-    count += known.count;
-    placeCounts = addPlaceCounts(known.placeCounts, row.placeCounts);
-  }
-  return { key: row.key, itemId: row.itemId, character: row.character, recipient: row.recipient, count: count, placeCounts: placeCounts, quantity: count + "×", places: placesText(placeCounts) + recipientText(row.recipient), note: row.note };
-}
-
 function sendsToAnAlt(row: TakingRow): boolean {
   return row.recipient !== "";
 }
@@ -1312,15 +1299,13 @@ function addAltCraft(rows: Map<string, TakingRow>, craft: AltCraft): void {
 export function otherCharacterTaking(stages: StageRow[], character: Character | null): CharacterTaking[] {
   const ownName = nameOf(character);
   const byCharacter = new Map<string, Map<string, TakingRow>>();
-  for (const stage of stages) {
-    for (const row of stage.taking) {
-      if (row.character === ownName && row.recipient === "") {
-        continue;
-      }
-      const rows = byCharacter.get(row.character) || new Map<string, TakingRow>();
-      rows.set(row.key, summedTakingRow(rows.get(row.key), row));
-      byCharacter.set(row.character, rows);
+  for (const row of summedTakingRows(stages)) {
+    if (row.character === ownName && row.recipient === "") {
+      continue;
     }
+    const rows = byCharacter.get(row.character) || new Map<string, TakingRow>();
+    rows.set(row.key, row);
+    byCharacter.set(row.character, rows);
   }
   for (const craft of summedAltCrafts(stages.map(altCraftsOfStage))) {
     const rows = byCharacter.get(craft.crafter) || new Map<string, TakingRow>();
@@ -1336,16 +1321,11 @@ export function otherCharacterTaking(stages: StageRow[], character: Character | 
 
 export function bankTaking(stages: StageRow[], character: Character | null): TakingRow[] {
   const ownName = nameOf(character);
-  const rows = new Map<string, TakingRow>();
-  for (const stage of stages) {
-    for (const row of stage.taking) {
-      if (row.character === ownName && row.recipient === "") {
-        rows.set(row.key, summedTakingRow(rows.get(row.key), row));
-      }
-    }
-  }
   const inBank: TakingRow[] = [];
-  for (const row of rows.values()) {
+  for (const row of summedTakingRows(stages)) {
+    if (row.character !== ownName || row.recipient !== "") {
+      continue;
+    }
     const placeCounts: Record<string, number> = {};
     for (const place of ["bank", "mail"]) {
       if (row.placeCounts[place]) {

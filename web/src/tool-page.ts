@@ -1,7 +1,8 @@
 import { createApp } from "vue";
 import type { Component } from "vue";
 import FolderTopControls from "./components/FolderTopControls.vue";
-import { currentPriceScope, indexRecipes, loadCraftingList } from "./crafting-plan.ts";
+import { currentPriceScope, indexRecipes } from "./crafting-plan.ts";
+import { loadCraftingList } from "./ui/crafting-settings.ts";
 import { exposeForDebugging } from "./legacy.ts";
 import { QUESTIE } from "./questie.ts";
 import { TSM } from "./tsm.ts";
