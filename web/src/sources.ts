@@ -1,7 +1,7 @@
 import "./legacy.ts";
 import { dungeonForArea, guideZone } from "./route.ts";
 import type { CraftSource, Item, ItemSource, QuestieItemDetail, QuestieQuest, ReputationRequirement, Snapshot } from "./types.ts";
-import { isVendorSoldFor, preferredOffer, priceFor, savedBarteringRank, unitCost, vendorDiscountRate } from "./prices.ts";
+import { isVendorSoldInBulk, preferredOffer, priceFor, savedBarteringRank, unitCost, vendorDiscountRate } from "./prices.ts";
 import { knowsRecipe, professionOf, selectedCharacter, state } from "./state.ts";
 
 export const CLASS_BITS: Record<string, number> = { Warrior: 1, Paladin: 2, Hunter: 4, Rogue: 8, Priest: 16, Shaman: 64, Mage: 128, Warlock: 256, Druid: 1024 };
@@ -175,6 +175,13 @@ export function itemUsableLevel(item: Item, snapshot: Snapshot): number {
   return level;
 }
 
+function questPickUpLevel(quest: QuestieQuest): number {
+  if (quest.requiredLevel > 0) {
+    return quest.requiredLevel;
+  }
+  return quest.questLevel;
+}
+
 function itemRequiredLevel(item: Item, snapshot: Snapshot): number {
   const usableLevel = item.usableLevel || 1;
   if (!item.levelEstimated) {
@@ -186,8 +193,9 @@ function itemRequiredLevel(item: Item, snapshot: Snapshot): number {
   }
   let lowestQuestLevel = 0;
   for (const quest of questieQuestsForCharacter(detail, snapshot)) {
-    if (quest.questLevel > 0 && (lowestQuestLevel === 0 || quest.questLevel < lowestQuestLevel)) {
-      lowestQuestLevel = quest.questLevel;
+    const pickUpLevel = questPickUpLevel(quest);
+    if (pickUpLevel > 0 && (lowestQuestLevel === 0 || pickUpLevel < lowestQuestLevel)) {
+      lowestQuestLevel = pickUpLevel;
     }
   }
   if (lowestQuestLevel > 0) {
@@ -292,14 +300,28 @@ function questContext(detail: QuestieItemDetail | null, snapshot: Snapshot): Que
   return context;
 }
 
+function isEliteQuest(questId: number): boolean {
+  return window.FOREVER_ELITE_QUEST_IDS.indexOf(questId) !== -1;
+}
+
+function questLevelFields(questId: number, quest: { questLevel: number; requiredLevel: number }): Partial<ItemSource> {
+  if (isEliteQuest(questId) && quest.requiredLevel > 0) {
+    return { level: quest.requiredLevel, questLevel: quest.questLevel, elite: true };
+  }
+  return { level: quest.questLevel };
+}
+
 function withQuestLevel(source: ItemSource, questId: number, context: QuestContext): ItemSource {
   const characterQuest = context.questieQuests.get(questId);
   if (characterQuest !== undefined) {
-    return Object.assign({}, source, { level: characterQuest.questLevel });
+    return Object.assign({}, source, questLevelFields(questId, characterQuest));
   }
   const knownQuest = questieQuest(questId);
   if (!source.level && knownQuest !== null) {
-    return Object.assign({}, source, { level: knownQuest.questLevel });
+    return Object.assign({}, source, questLevelFields(questId, knownQuest));
+  }
+  if (isEliteQuest(questId)) {
+    return Object.assign({}, source, { elite: true });
   }
   return source;
 }
@@ -327,7 +349,7 @@ function unlistedQuestieQuests(context: QuestContext, listedQuestIds: Set<number
   const sources: ItemSource[] = [];
   for (const quest of context.questieQuests.values()) {
     if (!listedQuestIds.has(quest.id)) {
-      sources.push({ type: "quest", questId: quest.id, quest: quest.name, zone: quest.zone, level: quest.questLevel });
+      sources.push(Object.assign({ type: "quest", questId: quest.id, quest: quest.name, zone: quest.zone }, questLevelFields(quest.id, quest)));
     }
   }
   return sources;
@@ -589,7 +611,7 @@ export function equippedItemIds(snapshot: Snapshot): Set<number> {
 function materialUnitPrice(itemId: number, snapshot: Snapshot): number | null {
   let vendor: { price: number } | null = null;
   const known = window.FOREVER_CRAFTING_ITEMS[itemId];
-  if (known && known.vendorPrice && known.vendorPrice > 0 && isVendorSoldFor(itemId, factionLetter(snapshot.factionType))) {
+  if (known && known.vendorPrice && known.vendorPrice > 0 && isVendorSoldInBulk(itemId, factionLetter(snapshot.factionType))) {
     vendor = { price: known.vendorPrice * (1 - vendorDiscountRate(savedBarteringRank())) };
   }
   let auction: { price: number } | null = null;

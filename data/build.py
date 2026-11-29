@@ -403,7 +403,7 @@ def quest_faction(quest, factions_by_race):
     return None
 
 
-def build_quest_sources():
+def battle_net_quests():
     area_index = cached_get("quest-area-index", "/data/wow/quest/area/index")
     category_index = cached_get("quest-category-index", "/data/wow/quest/category/index")
     containers = []
@@ -421,6 +421,14 @@ def build_quest_sources():
             quest_zone.setdefault(quest["id"], container_name)
 
     quests = fetch_many("quest", "/data/wow/quest/{}", quest_zone.keys(), "quests")
+    return quests, quest_zone
+
+
+def elite_quest_ids(quests):
+    return sorted(quest_id for quest_id, quest in quests.items() if (quest.get("type") or {}).get("name") == "Elite")
+
+
+def build_quest_sources(quests, quest_zone):
     factions_by_race = race_factions(quests)
     sources = {}
     for quest_id, quest in quests.items():
@@ -1023,7 +1031,8 @@ def write_javascript_global(file_name, global_name, payload):
 
 
 def main():
-    quest_sources = build_quest_sources()
+    quests, quest_zone = battle_net_quests()
+    quest_sources = build_quest_sources(quests, quest_zone)
     crafting_sources = build_crafting_sources()
     sources = merge_sources(quest_sources, crafting_sources)
 
@@ -1079,6 +1088,7 @@ def main():
         ("recipes.js", "FOREVER_RECIPES", recipes),
         ("crafting-items.js", "FOREVER_CRAFTING_ITEMS", build_crafting_items(recipes, tool_item_ids(tools))),
         ("tools.js", "FOREVER_TOOLS", tools),
+        ("quests.js", "FOREVER_ELITE_QUEST_IDS", elite_quest_ids(quests)),
     ]
     for file_name, global_name, payload in outputs:
         write_javascript_global(file_name, global_name, payload)

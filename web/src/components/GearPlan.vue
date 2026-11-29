@@ -2,7 +2,7 @@
 import { computed } from "vue";
 import "../legacy.ts";
 import { selectedCharacter, state } from "../state.ts";
-import { craftAllHref, craftedPlanItemIds, planGroups } from "../ui/gear-plan.ts";
+import { addBestUpgrades, craftAllHref, craftedPlanItemIds, emptiedPlan, emptyPlan, planGroups, undoEmptyPlan } from "../ui/gear-plan.ts";
 import PlanEntry from "./PlanEntry.vue";
 
 const view = computed(function planView() {
@@ -16,16 +16,26 @@ const view = computed(function planView() {
   return {
     snapshot: snapshot,
     isEmpty: groups.length === 0,
+    hasPicks: groups.length > 0,
+    hasUpgrades: state.upgradeOptions.length > 0,
     groups: groups.map(function withCraftLink(group) {
       return { key: group.key, title: group.title, entries: group.entries, showsCraftAll: group.key === "craft", craftAll: craftAll };
     })
   };
 });
+
+const canUndoEmpty = computed(function emptiedRecently() {
+  return emptiedPlan.value !== null;
+});
 </script>
 
 <template>
   <template v-if="view">
-    <p v-if="view.isEmpty" class="muted">Click the upgrades you want on the left. They show up here, grouped by where to get them along your leveling path.</p>
+    <p v-if="canUndoEmpty" class="undo-notice" role="status">Emptied your gear plan. <button type="button" class="link" @click="undoEmptyPlan">Undo</button></p>
+    <template v-if="view.isEmpty">
+      <p class="muted">Click the upgrades you want on the left. They show up here, grouped by where to get them along your leveling path.</p>
+      <button v-if="view.hasUpgrades" type="button" class="primary" @click="addBestUpgrades">Add the best upgrade for every slot</button>
+    </template>
     <section v-for="group in view.groups" :key="group.key" class="plan-group">
       <h3 class="plan-group-title">{{ group.title }}</h3>
       <ol class="plan-entries">
@@ -33,5 +43,6 @@ const view = computed(function planView() {
       </ol>
       <a v-if="group.showsCraftAll" class="button-link primary" :href="group.craftAll">Craft all</a>
     </section>
+    <div v-if="view.hasPicks"><button type="button" class="link" @click="emptyPlan">Empty the plan</button></div>
   </template>
 </template>

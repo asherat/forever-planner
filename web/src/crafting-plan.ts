@@ -1,7 +1,7 @@
 import { markRaw, reactive } from "vue";
 import "./legacy.ts";
 import type { TsmInventoryCharacter } from "./tsm.ts";
-import { isVendorSoldFor, preferredOffer, unitCost, vendorDiscountRate } from "./prices.ts";
+import { isVendorSoldFor, isVendorSoldInBulk, preferredOffer, unitCost, vendorDiscountRate } from "./prices.ts";
 import { STORAGE_KEYS, readStorage, selectedCharacter, state, writeStorage } from "./state.ts";
 
 export const MAX_RECIPE_DEPTH = 6;
@@ -234,10 +234,20 @@ export function isInScope(ruleset: string, faction: string): boolean {
   return ruleset === scope.ruleset && faction === scope.faction;
 }
 
+function discountedVendorOffer(itemId: number): Offer {
+  return { price: craftingItem(itemId).vendorPrice * (1 - vendorDiscountRate(crafting.list.barteringRank)), where: "vendor" };
+}
+
 export function vendorOffer(itemId: number): Offer | null {
-  const item = craftingItem(itemId);
-  if (item.vendorPrice > 0 && isVendorSoldFor(itemId, ownFactionLetter())) {
-    return { price: item.vendorPrice * (1 - vendorDiscountRate(crafting.list.barteringRank)), where: "vendor" };
+  if (craftingItem(itemId).vendorPrice > 0 && isVendorSoldInBulk(itemId, ownFactionLetter())) {
+    return discountedVendorOffer(itemId);
+  }
+  return null;
+}
+
+function singleVendorOffer(itemId: number): Offer | null {
+  if (craftingItem(itemId).vendorPrice > 0 && isVendorSoldFor(itemId, ownFactionLetter())) {
+    return discountedVendorOffer(itemId);
   }
   return null;
 }
@@ -252,6 +262,10 @@ export function auctionOffer(itemId: number): Offer | null {
 
 export function buyOffer(itemId: number): Offer | null {
   return preferredOffer(vendorOffer(itemId), auctionOffer(itemId));
+}
+
+export function buyOneOffer(itemId: number): Offer | null {
+  return preferredOffer(singleVendorOffer(itemId), auctionOffer(itemId));
 }
 
 function offerForMode(itemId: number, mode: PlanMode): Offer | null {

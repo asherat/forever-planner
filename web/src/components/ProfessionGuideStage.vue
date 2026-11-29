@@ -8,7 +8,7 @@ import RecipeSourceLines from "./RecipeSourceLines.vue";
 import ShoppingCopyButtons from "./ShoppingCopyButtons.vue";
 
 defineProps<{ stage: StageRow }>();
-const emit = defineEmits<{ toggleStep: [indexes: number[]]; toggleBought: [key: string]; toggleAll: [] }>();
+const emit = defineEmits<{ toggleStep: [indexes: number[]]; toggleBought: [key: string]; toggleAll: []; skipPattern: [recipeId: number] }>();
 
 function stepToggled(indexes: number[]): void {
   emit("toggleStep", indexes);
@@ -20,6 +20,10 @@ function materialToggled(key: string): void {
 
 function allToggled(): void {
   emit("toggleAll");
+}
+
+function patternSkipped(recipeId: number): void {
+  emit("skipPattern", recipeId);
 }
 </script>
 
@@ -71,6 +75,7 @@ function allToggled(): void {
           <li v-for="lesson in stage.lessons" :key="lesson.key" class="summary-row">
             <span><strong>{{ lesson.name }}</strong><span class="muted">{{ " · " + lesson.where }}<template v-if="lesson.hasCost">{{ " · about " }}<MoneyAmount :copper="lesson.cost" /></template></span></span>
             <RecipeSourceLines :source="lesson.source" />
+            <span><button type="button" class="link" @click="patternSkipped(lesson.key)">Skip this pattern</button></span>
           </li>
         </ul>
       </section>

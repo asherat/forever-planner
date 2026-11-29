@@ -1,6 +1,6 @@
 import "./legacy.ts";
 import type { CraftingEntry, Plan, PlanMode, Recipe, StockPool } from "./crafting-plan.ts";
-import { MAX_RECIPE_DEPTH, buyOffer, cheapestRecipeFor, clearMarketCache, collectNodes, createStockPool, isCheaperToCraft, marketCost, planEntries } from "./crafting-plan.ts";
+import { MAX_RECIPE_DEPTH, buyOffer, buyOneOffer, cheapestRecipeFor, clearMarketCache, collectNodes, createStockPool, isCheaperToCraft, marketCost, planEntries } from "./crafting-plan.ts";
 
 export type RecipeLevels = [number, number, number, number];
 export type RecipeColor = "orange" | "yellow" | "green" | "grey";
@@ -40,6 +40,7 @@ export interface GuideOptions {
   ownedTools: number[];
   usesCooldowns?: boolean;
   workingOvertimeRank?: number;
+  skippedRecipeIds?: number[];
 }
 
 export interface GuideLesson {
@@ -68,6 +69,7 @@ export interface Guide {
   stuckAt: number | null;
   usesCooldowns?: boolean;
   workingOvertimeRank?: number;
+  skippedRecipeIds?: number[];
 }
 
 export interface SkillRank {
@@ -219,17 +221,24 @@ function learnCost(recipe: Recipe): number | null {
   if (!recipe.teachingItemId) {
     return 0;
   }
-  const offer = buyOffer(recipe.teachingItemId);
+  const offer = buyOneOffer(recipe.teachingItemId);
   if (offer === null) {
     return null;
   }
   return offer.price;
 }
 
-function recipeInfos(profession: string, knownRecipeIds: number[], chanceBonus: number): Map<number, RecipeInfo> {
+function learnCostUnlessSkipped(recipe: Recipe, skippedRecipeIds: number[]): number | null {
+  if (skippedRecipeIds.indexOf(recipe.id) !== -1) {
+    return null;
+  }
+  return learnCost(recipe);
+}
+
+function recipeInfos(profession: string, knownRecipeIds: number[], chanceBonus: number, skippedRecipeIds: number[]): Map<number, RecipeInfo> {
   const infos = new Map<number, RecipeInfo>();
   for (const recipe of professionRecipes(profession)) {
-    infos.set(recipe.id, { recipe: recipe, levels: recipeLevels(recipe.id) as RecipeLevels, learnCost: learnCost(recipe), isKnown: knownRecipeIds.indexOf(recipe.id) !== -1, chanceBonus: chanceBonus });
+    infos.set(recipe.id, { recipe: recipe, levels: recipeLevels(recipe.id) as RecipeLevels, learnCost: learnCostUnlessSkipped(recipe, skippedRecipeIds), isKnown: knownRecipeIds.indexOf(recipe.id) !== -1, chanceBonus: chanceBonus });
   }
   return infos;
 }
@@ -558,12 +567,12 @@ function useBundle(candidate: Candidate, bundle: Bundle, made: Map<number, numbe
 
 export function buildGuide(profession: string, from: number, to: number, options: GuideOptions): Guide {
   clearMarketCache();
-  const pricing: Pricing = { profession: profession, canCraft: options.canCraft, usesCooldowns: Boolean(options.usesCooldowns), infos: recipeInfos(profession, options.knownRecipeIds, workingOvertimeBonus(options.workingOvertimeRank)), cache: new Map() };
+  const pricing: Pricing = { profession: profession, canCraft: options.canCraft, usesCooldowns: Boolean(options.usesCooldowns), infos: recipeInfos(profession, options.knownRecipeIds, workingOvertimeBonus(options.workingOvertimeRank), options.skippedRecipeIds || []), cache: new Map() };
   const candidates = candidatesFor(pricing, from);
   const learned = new Set<number>();
   const obtained = options.ownedTools.slice();
   const made = new Map<number, number>();
-  const guide: Guide = { profession: profession, from: from, to: to, steps: [], lessons: [], materials: [], total: 0, stuckAt: null, usesCooldowns: Boolean(options.usesCooldowns), workingOvertimeRank: Number(options.workingOvertimeRank) || 0 };
+  const guide: Guide = { profession: profession, from: from, to: to, steps: [], lessons: [], materials: [], total: 0, stuckAt: null, usesCooldowns: Boolean(options.usesCooldowns), workingOvertimeRank: Number(options.workingOvertimeRank) || 0, skippedRecipeIds: (options.skippedRecipeIds || []).slice() };
   let step: GuideStep | null = null;
   let current: Candidate | null = null;
   let expectedCrafts = 0;
@@ -661,8 +670,8 @@ function stepEntries(step: GuideStep): CraftingEntry[] {
   return entries;
 }
 
-export function stepCraftCheck(profession: string, knownRecipeIds: number[], canCraft: CraftCheck, usesCooldowns: boolean): StepCraftCheck {
-  const pricing: Pricing = { profession: profession, canCraft: canCraft, usesCooldowns: usesCooldowns, infos: recipeInfos(profession, knownRecipeIds, 0), cache: new Map() };
+export function stepCraftCheck(profession: string, knownRecipeIds: number[], canCraft: CraftCheck, usesCooldowns: boolean, skippedRecipeIds: number[]): StepCraftCheck {
+  const pricing: Pricing = { profession: profession, canCraft: canCraft, usesCooldowns: usesCooldowns, infos: recipeInfos(profession, knownRecipeIds, 0, skippedRecipeIds), cache: new Map() };
   return function canCraftInStep(recipe: Recipe, step: GuideStep): boolean {
     return canCraftAt(pricing, recipe, step.from);
   };

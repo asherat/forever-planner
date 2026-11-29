@@ -16,6 +16,8 @@ declare global {
     FOREVER_RECIPE_LEVELS: Record<string, [number, number, number, number]>;
     FOREVER_RECIPE_NAMES: Record<string, string>;
     FOREVER_TOOLS: Tools;
+    FOREVER_ELITE_QUEST_IDS: number[];
+    FOREVER_VENDOR_LIMITS: Record<string, Record<string, number>>;
     FOREVER_DUNGEONS: GuideDungeon[];
     ZONE_GUIDE: ZoneGuide;
     FOREVER_MAPS: { zones: Record<string, MapZone>; continents: Record<string, { uiMapId: number }> };

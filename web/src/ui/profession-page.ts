@@ -148,6 +148,31 @@ function ownedToolCategories(): number[] {
   return categories;
 }
 
+interface GuideRequest {
+  profession: string;
+  from: number;
+  to: number;
+  usesCooldowns: boolean;
+  workingOvertimeRank: number;
+  skippedRecipeIds: number[];
+}
+
+function saveNewGuide(character: Character, request: GuideRequest): void {
+  const guide = buildGuide(request.profession, request.from, request.to, { knownRecipeIds: knownRecipeIds(character, request.profession), canCraft: canCraftFor(character, request.profession), ownedTools: ownedToolCategories(), usesCooldowns: request.usesCooldowns, workingOvertimeRank: request.workingOvertimeRank, skippedRecipeIds: request.skippedRecipeIds });
+  if (!character.professionGuides) {
+    character.professionGuides = {};
+  }
+  character.professionGuides[request.profession] = { createdAt: Date.now(), guide: guide, doneSteps: [], boughtMaterials: [] };
+  saveSettings();
+}
+
+function skippedRecipesOf(saved: SavedGuide | null): number[] {
+  if (saved === null || !saved.guide.skippedRecipeIds) {
+    return [];
+  }
+  return saved.guide.skippedRecipeIds;
+}
+
 export function makeGuide(): void {
   const character = selectedCharacter();
   if (character === null) {
@@ -155,13 +180,51 @@ export function makeGuide(): void {
   }
   const from = Math.max(1, Math.min(MAX_SKILL - 1, Math.floor(guideForm.from)));
   const to = Math.max(from + 1, Math.min(MAX_SKILL, Math.floor(guideForm.to)));
-  const guide = buildGuide(guideForm.profession, from, to, { knownRecipeIds: knownRecipeIds(character, guideForm.profession), canCraft: canCraftFor(character, guideForm.profession), ownedTools: ownedToolCategories(), usesCooldowns: guideForm.usesCooldowns, workingOvertimeRank: guideForm.workingOvertimeRank });
   character.workingOvertimeRank = guideForm.workingOvertimeRank;
-  if (!character.professionGuides) {
-    character.professionGuides = {};
+  saveNewGuide(character, { profession: guideForm.profession, from: from, to: to, usesCooldowns: guideForm.usesCooldowns, workingOvertimeRank: guideForm.workingOvertimeRank, skippedRecipeIds: skippedRecipesOf(savedGuide(character, guideForm.profession)) });
+}
+
+function remakeWithSkipped(saved: SavedGuide, skippedRecipeIds: number[]): void {
+  const character = selectedCharacter();
+  if (character === null) {
+    return;
   }
-  character.professionGuides[guideForm.profession] = { createdAt: Date.now(), guide: guide, doneSteps: [], boughtMaterials: [] };
-  saveSettings();
+  const guide = saved.guide;
+  saveNewGuide(character, { profession: guide.profession, from: guide.from, to: guide.to, usesCooldowns: Boolean(guide.usesCooldowns), workingOvertimeRank: guide.workingOvertimeRank || 0, skippedRecipeIds: skippedRecipeIds });
+}
+
+export function skipPattern(saved: SavedGuide, recipeId: number): void {
+  remakeWithSkipped(saved, skippedRecipesOf(saved).concat([recipeId]));
+}
+
+export function unskipPattern(saved: SavedGuide, recipeId: number): void {
+  remakeWithSkipped(saved, skippedRecipesOf(saved).filter(function isOther(skippedId) {
+    return skippedId !== recipeId;
+  }));
+}
+
+export interface SkippedPatternRow {
+  recipeId: number;
+  name: string;
+  separator: string;
+}
+
+function listSeparator(position: number): string {
+  if (position === 0) {
+    return "";
+  }
+  return " · ";
+}
+
+export function skippedPatternRows(saved: SavedGuide): SkippedPatternRow[] {
+  return skippedRecipesOf(saved).map(function rowOf(recipeId, position) {
+    const recipe = recipeById(saved.guide.profession, recipeId);
+    let itemId: number | null = null;
+    if (recipe !== null) {
+      itemId = recipe.itemId;
+    }
+    return { recipeId: recipeId, name: stepName(recipeId, itemId), separator: listSeparator(position) };
+  });
 }
 
 export function discardGuide(profession: string): void {
@@ -573,7 +636,7 @@ function plannedStepRows(saved: SavedGuide, skill: number | null, character: Cha
   });
   const planned = planStepMaterials(rowsLeft.map(function stepOf(row) {
     return row.step;
-  }), stepCraftCheck(saved.guide.profession, knownRecipeIds(character, saved.guide.profession), canCraftFor(character, saved.guide.profession), Boolean(saved.guide.usesCooldowns)));
+  }), stepCraftCheck(saved.guide.profession, knownRecipeIds(character, saved.guide.profession), canCraftFor(character, saved.guide.profession), Boolean(saved.guide.usesCooldowns), skippedRecipesOf(saved)));
   const plans = new Map<number, Plan[]>();
   rowsLeft.forEach(function attach(row, position) {
     splitIntoCraftRows(row, craftedComponents(planned[position], saved.guide.profession), workingOvertimeBonus(saved.guide.workingOvertimeRank));

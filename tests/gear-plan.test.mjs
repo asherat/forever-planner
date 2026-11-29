@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { planner, resetPlanner } from "./helpers/realm.mjs";
-import { characterPlan, isPicked, moveOldListsIntoPlans, planGroups, pruneGearPlan, removePick, togglePick } from "../web/src/ui/gear-plan.ts";
+import { addBestUpgrades, characterPlan, emptiedPlan, emptyPlan, isPicked, moveOldListsIntoPlans, planGroups, pruneGearPlan, removePick, togglePick, undoEmptyPlan } from "../web/src/ui/gear-plan.ts";
 
 function sampleItem(overrides) {
   return Object.assign({
@@ -119,4 +119,33 @@ test("the old quest list and crafting list become picks once", () => {
   assert.equal(Object.keys(plan).length, 2);
   localStorage.clear();
   assert.equal(state.settings.characters.length, 1);
+});
+
+test("adds the best upgrade of every slot, pairs included, and empties the plan with an undo", () => {
+  const helm = sampleItem({ id: 61, name: "Best Helm" });
+  const quickHelm = sampleItem({ id: 62, name: "Quick Helm" });
+  const ringA = sampleItem({ id: 63, name: "Ring A", slot: "FINGER" });
+  const ringB = sampleItem({ id: 64, name: "Ring B", slot: "FINGER" });
+  const { character, state } = resetPlanner([helm, quickHelm, ringA, ringB]);
+  const headSlot = { key: "HEAD", label: "Head" };
+  state.upgradeOptions = [
+    { slotDefinition: headSlot, best: { item: helm }, quicker: { item: quickHelm }, onTheWay: null, priority: 1 },
+    { group: true, slotDefinition: { key: "FINGER_1" }, parts: [
+      { slotDefinition: { key: "FINGER_1" }, best: { item: ringA }, quicker: null, onTheWay: null, priority: 1 },
+      { slotDefinition: { key: "FINGER_2" }, best: { item: ringB }, quicker: null, onTheWay: null, priority: 1 }
+    ], priority: 1 }
+  ];
+  addBestUpgrades();
+  assert.equal(isPicked(character, "HEAD", helm), true);
+  assert.equal(isPicked(character, "HEAD", quickHelm), false);
+  assert.equal(isPicked(character, "FINGER_1", ringA), true);
+  assert.equal(isPicked(character, "FINGER_2", ringB), true);
+  addBestUpgrades();
+  assert.equal(characterPlan(character).HEAD.length, 1);
+  emptyPlan();
+  assert.deepEqual(Object.keys(characterPlan(character)), []);
+  assert.notEqual(emptiedPlan.value, null);
+  undoEmptyPlan();
+  assert.deepEqual(Object.keys(characterPlan(character)).sort(), ["FINGER_1", "FINGER_2", "HEAD"]);
+  assert.equal(emptiedPlan.value, null);
 });
