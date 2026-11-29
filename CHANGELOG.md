@@ -2,6 +2,10 @@
 
 All notable changes to Forever Planner. Versions follow `vX.Y.Z` tags on `main`; the live site shows the current version in its header.
 
+## v0.108.0 — 2026-11-29
+
+- Professions: character names are in their class colour, next to their class icon. The dark theme uses the game's colours; the light theme uses darker shades of them so every class stays readable.
+
 ## v0.107.0 — 2026-11-29
 
 - Professions: character names show their class icon in the stage checklist, in "From your other characters" and in the "who has it" hover on materials.

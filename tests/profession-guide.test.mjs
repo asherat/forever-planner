@@ -344,7 +344,9 @@ test("lets another of your characters craft a material it knows, and says who", 
   ]);
   assert.equal(stages[0].craftNumber, 3);
   assert.equal(stages[0].craftTitle, "Test Hero · craft");
-  assert.equal(stages[0].groups[0].classIcon.replace(/forever-[a-z]+/, "forever-xx"), "https://render.worldofwarcraft.com/forever-xx/icons/56/classicon_paladin.jpg");
+  assert.equal(stages[0].groups[0].look.icon.replace(/forever-[a-z]+/, "forever-xx"), "https://render.worldofwarcraft.com/forever-xx/icons/56/classicon_paladin.jpg");
+  assert.equal(stages[0].groups[0].look.nameClass, "class-name class-name-paladin");
+  assert.deepEqual([stages[0].groups[1].name, stages[0].groups[1].place], ["Test Hero", "· bank and mailbox"]);
 });
 
 test("every line of a stage's checklist can be ticked, and the stage counts what's done", () => {

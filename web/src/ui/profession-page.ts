@@ -17,7 +17,7 @@ import type { Tooltip, TooltipLine } from "./upgrade-card.ts";
 import type { RecipeSourceView } from "./recipe-sources.ts";
 import type { ExportLine } from "./shopping-export.ts";
 import { checklistDone, checklistGroups, requirementRows, taskKey, taskLine } from "./profession-checklist.ts";
-import type { ChecklistGroup, ChecklistLine, LessonRow, MaterialRow, RequirementRow } from "./profession-checklist.ts";
+import type { CharacterLook, ChecklistGroup, ChecklistLine, LessonRow, MaterialRow, RequirementRow } from "./profession-checklist.ts";
 
 export const PROFESSIONS = ["Alchemy", "Blacksmithing", "Cooking", "Enchanting", "Engineering", "First Aid", "Leatherworking", "Tailoring"];
 export const MAX_SKILL = 300;
@@ -527,7 +527,7 @@ function ownersTooltip(itemId: number): Tooltip {
       }
     }
     if (Object.keys(counts).length > 0) {
-      lines.push({ className: "owner-line", text: owner.name + ": " + placesText(counts), iconUrl: classIconUrl(owner.classKey) });
+      lines.push({ className: "owner-line", iconUrl: classIconUrl(owner.classKey), name: owner.name, nameClass: nameClassOf(owner.classKey), text: ": " + placesText(counts) });
     }
   }
   if (lines.length === 0) {
@@ -939,7 +939,8 @@ export interface StageRow {
   requirements: RequirementRow[];
   groups: ChecklistGroup[];
   craftNumber: number;
-  craftIcon: string;
+  craftLook: CharacterLook;
+  craftName: string;
   craftTitle: string;
   progress: string;
   materials: MaterialRow[];
@@ -980,8 +981,16 @@ function isFromTrainer(lesson: GuideLesson): boolean {
   return lesson.teachingItemId === null;
 }
 
-function characterClassIcon(name: string): string {
-  return classIconUrl(classKeyOf(name));
+function nameClassOf(classKey: string): string {
+  if (classKey === "") {
+    return "class-name";
+  }
+  return "class-name class-name-" + classKey.toLowerCase();
+}
+
+function characterLook(name: string): CharacterLook {
+  const classKey = classKeyOf(name);
+  return { icon: classIconUrl(classKey), nameClass: nameClassOf(classKey) };
 }
 
 function crafterLabel(name: string): string {
@@ -1049,7 +1058,7 @@ function stageRow(saved: SavedGuide, planned: PlannedStage, context: CrafterCont
   const steps = planned.steps.map(function rowOf(step) {
     return stepRow(saved, rank.name, step, context);
   });
-  const groups = checklistGroups(saved, { rankName: rank.name, ownName: context.name, tallies: planned.tallies, materials: materials, patterns: lessons, knownRecipeIds: context.knownRecipeIds, classIconOf: characterClassIcon });
+  const groups = checklistGroups(saved, { rankName: rank.name, ownName: context.name, tallies: planned.tallies, materials: materials, patterns: lessons, knownRecipeIds: context.knownRecipeIds, lookOf: characterLook });
   const knowsTrainerLessons = fromTrainer.every(function isKnown(lesson) {
     return context.knownRecipeIds.indexOf(lesson.recipeId) !== -1;
   });
@@ -1067,7 +1076,8 @@ function stageRow(saved: SavedGuide, planned: PlannedStage, context: CrafterCont
     requirements: requirementRows({ profession: guide.profession, from: from, skill: context.skill, training: training, trainers: trainers, trainerLessons: trainerLessons, lessonTrainers: lessonTrainers, knowsTrainerLessons: knowsTrainerLessons, tools: stageTools(guide.profession, planned.steps) }),
     groups: groups,
     craftNumber: groups.length + 1,
-    craftIcon: characterClassIcon(context.name),
+    craftLook: characterLook(context.name),
+    craftName: crafterLabel(context.name),
     craftTitle: crafterLabel(context.name) + " · craft",
     progress: progressText(groups, steps),
     materials: materials,
@@ -1142,7 +1152,7 @@ export function shoppingRows(stages: StageRow[]): ShoppingRow[] {
 export interface CharacterTaking {
   key: string;
   character: string;
-  classIcon: string;
+  look: CharacterLook;
   rows: TakingRow[];
 }
 
@@ -1220,7 +1230,7 @@ export function otherCharacterTaking(stages: StageRow[], character: Character | 
   }
   const groups: CharacterTaking[] = [];
   byCharacter.forEach(function groupOf(rows, name) {
-    groups.push({ key: name, character: name, classIcon: characterClassIcon(name), rows: Array.from(rows.values()) });
+    groups.push({ key: name, character: name, look: characterLook(name), rows: Array.from(rows.values()) });
   });
   return groups.sort(compareByCharacter);
 }

@@ -35,6 +35,15 @@
   --bar-green: #5cbf5c;
   --bar-grey: #a8a8a8;
   --tree-line: #cfc6b6;
+  --class-druid: #b85600;
+  --class-hunter: #4f7a1f;
+  --class-mage: #147fa3;
+  --class-paladin: #b8437a;
+  --class-priest: #6b6b6b;
+  --class-rogue: #857400;
+  --class-shaman: #0058b0;
+  --class-warlock: #5557c2;
+  --class-warrior: #87643a;
   --map-pin: #b3261e;
   --scene-top: #2b241b;
   --scene-bottom: #120f0b;
@@ -64,6 +73,15 @@
     --tier-green: #4fd14f;
     --tier-grey: #9d9d9d;
     --tree-line: #5a5246;
+    --class-druid: #ff7c0a;
+    --class-hunter: #aad372;
+    --class-mage: #3fc7eb;
+    --class-paladin: #f48cba;
+    --class-priest: #ffffff;
+    --class-rogue: #fff468;
+    --class-shaman: #0070dd;
+    --class-warlock: #8788ee;
+    --class-warrior: #c69b6d;
     --quality-poor: #9d9d9d;
     --quality-common: #ece6da;
     --quality-uncommon: #3ee03e;
@@ -2267,6 +2285,16 @@ legend {
   border-radius: 4px;
   vertical-align: middle;
 }
+
+.class-name-druid { color: var(--class-druid); }
+.class-name-hunter { color: var(--class-hunter); }
+.class-name-mage { color: var(--class-mage); }
+.class-name-paladin { color: var(--class-paladin); }
+.class-name-priest { color: var(--class-priest); }
+.class-name-rogue { color: var(--class-rogue); }
+.class-name-shaman { color: var(--class-shaman); }
+.class-name-warlock { color: var(--class-warlock); }
+.class-name-warrior { color: var(--class-warrior); }
 
 .owner-line .class-icon {
   margin-right: 6px;

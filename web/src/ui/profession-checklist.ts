@@ -47,10 +47,17 @@ export interface ChecklistLine {
   pattern: LessonRow | null;
 }
 
+export interface CharacterLook {
+  icon: string;
+  nameClass: string;
+}
+
 export interface ChecklistGroup {
   key: string;
   number: number;
-  classIcon: string;
+  look: CharacterLook;
+  name: string;
+  place: string;
   title: string;
   subtitle: string;
   lines: ChecklistLine[];
@@ -86,7 +93,7 @@ export interface StageChecklist {
   materials: MaterialRow[];
   patterns: LessonRow[];
   knownRecipeIds: number[];
-  classIconOf: (name: string) => string;
+  lookOf: (name: string) => CharacterLook;
 }
 
 export function taskKey(rankName: string, parts: (string | number)[]): string {
@@ -226,7 +233,9 @@ function altGroup(saved: SavedGuide, checklist: StageChecklist, tally: Character
   return {
     key: tally.name,
     number: 0,
-    classIcon: checklist.classIconOf(tally.name),
+    look: checklist.lookOf(tally.name),
+    name: tally.name,
+    place: "",
     title: tally.name,
     subtitle: altSubtitle(collect.length > 0, buys.length > 0, crafts.length > 0, mail.length > 0),
     lines: collect.concat(buys, crafts, mail),
@@ -254,7 +263,7 @@ function crafterTitle(ownName: string): string {
   return ownName;
 }
 
-function shopTitle(ownName: string, rows: MaterialRow[], hasPatterns: boolean): string {
+function shopPlace(rows: MaterialRow[], hasPatterns: boolean): string {
   const places: string[] = [];
   if (rows.some(isAuctionRow)) {
     places.push("auction house");
@@ -265,7 +274,12 @@ function shopTitle(ownName: string, rows: MaterialRow[], hasPatterns: boolean): 
   if (places.length === 0 && hasPatterns) {
     places.push("patterns");
   }
-  return crafterTitle(ownName) + " · " + places.join(" and ");
+  return "· " + places.join(" and ");
+}
+
+function crafterGroup(checklist: StageChecklist, key: string, place: string): ChecklistGroup {
+  const name = crafterTitle(checklist.ownName);
+  return { key: key, number: 0, look: checklist.lookOf(checklist.ownName), name: name, place: place, title: name + " " + place, subtitle: "", lines: [], bags: [], isShop: false };
 }
 
 function shopGroup(saved: SavedGuide, checklist: StageChecklist): ChecklistGroup {
@@ -273,7 +287,7 @@ function shopGroup(saved: SavedGuide, checklist: StageChecklist): ChecklistGroup
   const lines = rows.map(buyLine).concat(checklist.patterns.map(function lineOf(lesson) {
     return patternLine(saved, checklist, lesson);
   }));
-  return { key: "shop", number: 0, classIcon: checklist.classIconOf(checklist.ownName), title: shopTitle(checklist.ownName, rows, checklist.patterns.length > 0), subtitle: "", lines: lines, bags: [], isShop: true };
+  return Object.assign(crafterGroup(checklist, "shop", shopPlace(rows, checklist.patterns.length > 0)), { lines: lines, isShop: true });
 }
 
 function sentToCrafter(tallies: CharacterTally[], ownName: string): Map<string, Map<string, CountedItem>> {
@@ -296,7 +310,7 @@ function bankGroup(saved: SavedGuide, checklist: StageChecklist, own: CharacterT
     }
     bags = countedItems(own.bags, "bags|", false);
   }
-  return { key: "bank", number: 0, classIcon: checklist.classIconOf(checklist.ownName), title: crafterTitle(checklist.ownName) + " · bank and mailbox", subtitle: "", lines: lines, bags: bags, isShop: false };
+  return Object.assign(crafterGroup(checklist, "bank", "· bank and mailbox"), { lines: lines, bags: bags });
 }
 
 function hasContent(group: ChecklistGroup): boolean {
