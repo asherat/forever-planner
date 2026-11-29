@@ -3,6 +3,7 @@ import { computed } from "vue";
 import type { PrepRow } from "../ui/profession-page.ts";
 import CraftingItemLabel from "./CraftingItemLabel.vue";
 import ProfessionGuideMaterialTree from "./ProfessionGuideMaterialTree.vue";
+import ProfessionGuideSkillBar from "./ProfessionGuideSkillBar.vue";
 
 const props = defineProps<{ prep: PrepRow }>();
 const emit = defineEmits<{ toggle: [] }>();
@@ -18,10 +19,6 @@ const rowClasses = computed(function prepClasses() {
   return "guide-step panel";
 });
 
-const barStyle = computed(function barBackground() {
-  return { background: props.prep.bar.background };
-});
-
 function toggled(): void {
   emit("toggle");
 }
@@ -32,7 +29,7 @@ function toggled(): void {
     <label class="guide-step-check"><input type="checkbox" :checked="prep.done" @change="toggled"><span class="guide-step-range">{{ prep.range }}</span></label>
     <div class="guide-step-body">
       <div class="guide-step-title">
-        <span class="skill-bar" :style="barStyle" :title="prep.bar.title" role="img" :aria-label="prep.bar.title"></span>
+        <ProfessionGuideSkillBar :bar="prep.bar" />
         <span>{{ prep.crafts }}</span>
         <CraftingItemLabel :item-id="prep.itemId" />
       </div>

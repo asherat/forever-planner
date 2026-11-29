@@ -2,6 +2,10 @@
 
 All notable changes to Forever Planner. Versions follow `vX.Y.Z` tags on `main`; the live site shows the current version in its header.
 
+## v0.113.0 — 2026-11-29
+
+- Professions: hovering a step's colour bar shows at which skill the recipe turns yellow, green and grey, and up to which skill every craft is a sure point (with your Working Overtime).
+
 ## v0.112.2 — 2026-11-29
 
 - Professions: Working Overtime now multiplies the skill-up chance (×1.2 at rank 5) instead of adding 20 points, which matches real crafting results much better. Plans with the perk count a few more crafts in yellow and green and switch recipes a little earlier. A plan you already made keeps its counts until you make a new one.

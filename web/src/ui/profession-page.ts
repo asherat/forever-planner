@@ -1,7 +1,7 @@
 import { reactive } from "vue";
 import "../legacy.ts";
 import { COMPARED_SKILLS, WORKING_OVERTIME_RANKS, buildGuide, levelingCosts, needsRankTraining, rankTrainingCost, recipeColor, recipeLevels, skillUpChance, skillRankAt, stepName, toolCategory, toolCategoryOfItem, workingOvertimeBonus } from "../profession-guide.ts";
-import type { CraftCheck, Guide, GuideLesson, GuideStep, RecipeLevels, SkillRank } from "../profession-guide.ts";
+import type { CraftCheck, Guide, GuideLesson, GuideStep, RecipeColor, RecipeLevels, SkillRank } from "../profession-guide.ts";
 import { INVENTORY_PLACES, craftingItem, currentPriceScope, includedInventoryCharacters } from "../crafting-plan.ts";
 import type { CrafterLookup, PlanNode, Recipe, ShoppingLine, TakingLine } from "../crafting-plan.ts";
 import { isCraftedInThisPlan, madeAboveCount, materialOptions, planStages, prepMaterials, recipeById, skippedRecipesOf, stepMaterials, summedAltCrafts, summedTaking, toggledPrepTicks } from "../profession-plan.ts";
@@ -421,9 +421,20 @@ export function skillLine(profession: string, skill: number | null): string {
   return "Battle.net says " + profession + " " + skill + ". Steps up to it are ticked for you.";
 }
 
+export interface SkillRange {
+  key: string;
+  name: string;
+  range: string;
+  classes: string;
+  dotClasses: string;
+}
+
 export interface SkillBar {
   background: string;
   title: string;
+  name: string;
+  ranges: SkillRange[];
+  sureText: string;
 }
 
 export interface PrepRow {
@@ -467,7 +478,61 @@ function colorRuns(levels: RecipeLevels | null, from: number, to: number, fallba
 
 const BAR_BLEND_PERCENT = 3;
 
-function skillBar(levels: RecipeLevels | null, from: number, to: number, fallbackColor: string): SkillBar {
+const COLOR_NAMES: Record<RecipeColor, string> = { orange: "Orange", yellow: "Yellow", green: "Green", grey: "Grey" };
+
+function skillRange(color: RecipeColor, start: number, end: number | null, from: number, to: number): SkillRange {
+  let range = "from " + start;
+  let isInStep = start < to;
+  if (end !== null) {
+    range = start + " – " + end;
+    isInStep = start < to && end >= from;
+  }
+  let classes = "tooltip-line skill-range";
+  if (!isInStep) {
+    classes += " tooltip-irrelevant";
+  }
+  return { key: color, name: COLOR_NAMES[color], range: range, classes: classes, dotClasses: "skill-dot skill-dot-" + color };
+}
+
+function skillRanges(levels: RecipeLevels | null, from: number, to: number): SkillRange[] {
+  if (levels === null) {
+    return [];
+  }
+  const ranges: SkillRange[] = [];
+  const colors: RecipeColor[] = ["orange", "yellow", "green"];
+  colors.forEach(function addRange(color, index) {
+    const start = levels[index];
+    const next = levels[index + 1];
+    if (next > start) {
+      ranges.push(skillRange(color, start, next - 1, from, to));
+    }
+  });
+  ranges.push(skillRange("grey", levels[3], null, from, to));
+  return ranges;
+}
+
+function sureText(levels: RecipeLevels | null, chanceBonus: number): string {
+  if (levels === null) {
+    return "";
+  }
+  let end = levels[0] - 1;
+  while (end + 1 < levels[3] && skillUpChance(levels, end + 1, chanceBonus) >= 1) {
+    end += 1;
+  }
+  if (end < levels[0]) {
+    return "";
+  }
+  let text = "Every craft gives a point from " + levels[0] + " to " + end;
+  if (end === levels[0]) {
+    text = "Every craft gives a point at " + end;
+  }
+  if (end > levels[1]) {
+    text += " (with Working Overtime)";
+  }
+  return text;
+}
+
+function skillBar(levels: RecipeLevels | null, from: number, to: number, fallbackColor: string, name: string, chanceBonus: number): SkillBar {
   const runs = colorRuns(levels, from, to, fallbackColor);
   const total = Math.max(1, to - from);
   const stops: string[] = [];
@@ -483,7 +548,7 @@ function skillBar(levels: RecipeLevels | null, from: number, to: number, fallbac
     stops.push("var(--bar-" + run.color + ") " + end.toFixed(1) + "%");
     titles.push(run.color + " " + run.from + "–" + run.to);
   });
-  return { background: "linear-gradient(90deg, " + stops.join(", ") + ")", title: titles.join(", ") };
+  return { background: "linear-gradient(90deg, " + stops.join(", ") + ")", title: titles.join(", "), name: name, ranges: skillRanges(levels, from, to), sureText: sureText(levels, chanceBonus) };
 }
 
 export interface LearnRow {
@@ -779,14 +844,14 @@ function countsText(counts: CraftCount[]): string {
   }).join(", ");
 }
 
-function prepRow(part: PrepPart, planned: PlannedStep, context: CrafterContext, profession: string): PrepRow {
+function prepRow(part: PrepPart, planned: PlannedStep, context: CrafterContext, profession: string, chanceBonus: number): PrepRow {
   const levels = recipeLevels(part.recipe.id) as RecipeLevels;
   return {
     key: "prep:" + part.itemId + ":" + part.ticked,
     itemId: part.itemId,
     range: part.from + " → " + part.to,
     crafts: part.count + "×",
-    bar: skillBar(levels, part.from, part.to, recipeColor(levels, part.from)),
+    bar: skillBar(levels, part.from, part.to, recipeColor(levels, part.from), stepName(part.recipe.id, part.itemId), chanceBonus),
     reagents: part.recipe.reagents.map(function reagentLine(reagent) {
       return reagent[1] * part.count + "× " + craftingItem(reagent[0]).name;
     }).join(", "),
@@ -870,6 +935,7 @@ function craftsHint(saved: SavedGuide, planned: PlannedStep): string {
 function stepRow(saved: SavedGuide, rankName: string, planned: PlannedStep, context: CrafterContext): StepRow {
   const profession = saved.guide.profession;
   const step = planned.step;
+  const chanceBonus = workingOvertimeBonus(saved.guide.workingOvertimeRank);
   return {
     key: planned.index + ":" + step.recipeId,
     index: planned.index,
@@ -880,9 +946,9 @@ function stepRow(saved: SavedGuide, rankName: string, planned: PlannedStep, cont
     craftsHint: craftsHint(saved, planned),
     learn: [],
     prep: planned.prep.map(function rowOf(part) {
-      return prepRow(part, planned, context, profession);
+      return prepRow(part, planned, context, profession, chanceBonus);
     }),
-    bar: skillBar(recipeLevels(step.recipeId), planned.from, step.to, step.color),
+    bar: skillBar(recipeLevels(step.recipeId), planned.from, step.to, step.color, stepName(step.recipeId, step.itemId), chanceBonus),
     done: planned.done,
     firstCrafts: firstCraftLines(saved, rankName, planned),
     keep: joinedPartNotes(planned.parts, keptText),
