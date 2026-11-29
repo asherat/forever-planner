@@ -2,6 +2,10 @@
 
 All notable changes to Forever Planner. Versions follow `vX.Y.Z` tags on `main`; the live site shows the current version in its header.
 
+## v0.98.2 — 2026-11-29
+
+- Professions and crafting: materials come from the crafting character's own bags, bank and mail first, and only then from your other characters. Plans used to take them in whatever order TSM lists your characters, so they could send you to an alt for Linen Cloth you already had.
+
 ## v0.98.1 — 2026-11-29
 
 - Professions: "To skill" keeps your saved plan's target (150 stays 150) instead of going back to 300 every time you open the page.
