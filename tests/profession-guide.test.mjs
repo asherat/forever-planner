@@ -1,10 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { resetPlanner, run } from "./helpers/realm.mjs";
-import { crafting, defaultCraftingList, indexRecipes } from "../web/src/crafting-plan.ts";
+import { buyOffer, buyOneOffer, crafting, defaultCraftingList, indexRecipes, vendorOffer } from "../web/src/crafting-plan.ts";
 import { buildGuide, levelingCosts, recipeColor, skillRankAt, skillUpChance, workingOvertimeBonus } from "../web/src/profession-guide.ts";
 import { exportText } from "../web/src/ui/shopping-export.ts";
-import { buyGroups, compareProfessions, comparisonRows, costStillToBuy, guideSummary, otherCharacterTaking, professionChoices, shoppingRows, stageRows, startGuidePage, toggleSteps } from "../web/src/ui/profession-page.ts";
+import { buyGroups, compareProfessions, comparisonRows, costStillToBuy, guideSummary, otherCharacterTaking, professionChoices, shoppingRows, skipPattern, skippedPatternRows, stageRows, startGuidePage, toggleSteps, unskipPattern } from "../web/src/ui/profession-page.ts";
 
 const LINEN = 2589;
 const WOOL = 2592;
@@ -254,6 +254,48 @@ test("groups a buy list by where to buy, and leaves out a place with nothing to 
   const thread = { itemId: 2320, fromVendor: true };
   assert.deepEqual(buyGroups([thread, linen]).map(function group(entry) { return [entry.label, entry.rows]; }), [["On the auction house", [linen]], ["From a vendor", [thread]]]);
   assert.deepEqual(buyGroups([linen]).map(function labelOf(entry) { return entry.label; }), ["On the auction house"]);
+});
+
+test("a vendor with limited stock isn't a source of materials, but still sells a pattern", () => {
+  const options = {
+    recipes: [
+      { id: 1, profession: "Tailoring", itemId: 100, quantity: 1, reagents: [[BOLT, 1]] },
+      { id: 2, profession: "Tailoring", itemId: 101, quantity: 1, reagents: [[LINEN, 1]], teachingItemId: PATTERN }
+    ],
+    levels: { 1: [1, 10, 15, 20], 2: [1, 10, 15, 20] },
+    prices: { [LINEN]: auction(10), [BOLT]: auction(100) }
+  };
+  setUp(options);
+  globalThis.FOREVER_CRAFTING_ITEMS[BOLT].vendorPrice = 5;
+  globalThis.FOREVER_CRAFTING_ITEMS[PATTERN].vendorPrice = 300;
+  run("state").questie = { items: { [BOLT]: { sources: [{ type: "vendor", friendlyTo: "AH" }] }, [PATTERN]: { sources: [{ type: "vendor", friendlyTo: "AH" }] } } };
+  globalThis.FOREVER_VENDOR_LIMITS = { [BOLT]: { H: 4 }, [PATTERN]: { H: 1 } };
+  assert.equal(vendorOffer(BOLT), null);
+  assert.equal(buyOffer(BOLT).where, "auction house");
+  assert.equal(buyOneOffer(PATTERN).where, "vendor");
+  globalThis.FOREVER_VENDOR_LIMITS = { [BOLT]: { A: 4 } };
+  assert.equal(vendorOffer(BOLT).where, "vendor");
+});
+
+test("skipping a pattern makes a new plan without it, and Undo brings it back", () => {
+  const character = setUp({
+    recipes: [
+      { id: 1, profession: "Tailoring", itemId: 100, quantity: 1, reagents: [[WOOL, 1]] },
+      { id: 2, profession: "Tailoring", itemId: 101, quantity: 1, reagents: [[LINEN, 1]], teachingItemId: PATTERN }
+    ],
+    levels: { 1: [1, 30, 40, 50], 2: [1, 30, 40, 50] },
+    prices: { [LINEN]: auction(10), [WOOL]: auction(30), [PATTERN]: auction(50) }
+  });
+  character.professionGuides = { Tailoring: { createdAt: 0, guide: buildGuide("Tailoring", 1, 20, { knownRecipeIds: [], canCraft: ANYONE, ownedTools: [] }), doneSteps: [], boughtMaterials: [] } };
+  assert.deepEqual(character.professionGuides.Tailoring.guide.steps.map(function idOf(step) { return step.recipeId; }), [2]);
+  skipPattern(character.professionGuides.Tailoring, 2);
+  const skipped = character.professionGuides.Tailoring;
+  assert.deepEqual(skipped.guide.steps.map(function idOf(step) { return step.recipeId; }), [1]);
+  assert.deepEqual(skipped.guide.lessons.map(function idOf(lesson) { return lesson.recipeId; }), [1]);
+  assert.deepEqual(skippedPatternRows(skipped).map(function idOf(row) { return row.recipeId; }), [2]);
+  unskipPattern(skipped, 2);
+  assert.deepEqual(character.professionGuides.Tailoring.guide.steps.map(function idOf(step) { return step.recipeId; }), [2]);
+  assert.deepEqual(character.professionGuides.Tailoring.guide.skippedRecipeIds, []);
 });
 
 const SHIRTS_FROM_BOLTS = {

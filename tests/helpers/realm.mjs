@@ -50,6 +50,8 @@ export function run(expression) {
 
 export function resetPlanner(items, characterOverrides) {
   globalThis.FOREVER_ITEMS = items || [];
+  globalThis.FOREVER_VENDOR_LIMITS = {};
+  globalThis.FOREVER_ELITE_QUEST_IDS = [];
   resetSourceCaches();
   run("state.settings = defaultSettings(); state.snapshots = {}; state.tsm = null; state.questie = null; state.inventory = null; state.tooltipRequirements = {};");
   const state = run("state");

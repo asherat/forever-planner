@@ -24,6 +24,8 @@ export interface ItemSource {
   questId?: number;
   quest?: string;
   level?: number;
+  questLevel?: number;
+  elite?: boolean;
   faction?: string;
   price?: number;
   count?: number;
