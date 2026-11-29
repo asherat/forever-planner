@@ -4,7 +4,7 @@ import { resetPlanner, run } from "./helpers/realm.mjs";
 import { buyOffer, buyOneOffer, crafting, defaultCraftingList, indexRecipes, vendorOffer } from "../web/src/crafting-plan.ts";
 import { buildGuide, levelingCosts, recipeColor, skillRankAt, skillUpChance, workingOvertimeBonus } from "../web/src/profession-guide.ts";
 import { exportText } from "../web/src/ui/shopping-export.ts";
-import { buyGroups, compareProfessions, comparisonRows, costStillToBuy, guideSummary, otherCharacterTaking, professionChoices, shoppingRows, skipPattern, skippedPatternRows, stageRows, startGuidePage, toggleSteps, unskipPattern } from "../web/src/ui/profession-page.ts";
+import { bankTaking, buyGroups, compareProfessions, comparisonRows, costStillToBuy, guideSummary, otherCharacterTaking, professionChoices, shoppingRows, skipPattern, skippedPatternRows, stageRows, startGuidePage, toggleSteps, unskipPattern } from "../web/src/ui/profession-page.ts";
 
 const LINEN = 2589;
 const WOOL = 2592;
@@ -336,6 +336,31 @@ test("lets another of your characters craft a material it knows, and says who", 
   const stages = stageRows({ createdAt: 0, guide: guide, doneSteps: [], boughtMaterials: [] }, null, character);
   assert.equal(stages[0].steps[0].craftFirst, "Have Alt Smith craft 4× Bolt of Linen Cloth and mail them");
   assert.deepEqual(stages[0].materials.map(function row(entry) { return [entry.itemId, entry.quantity]; }), [[LINEN, "8×"]]);
+});
+
+function inventoryOf(characters) {
+  const all = {};
+  for (const name of Object.keys(characters)) {
+    all[name] = { name: name, faction: "Horde", ruleset: "Normal", bags: characters[name].bags || {}, bank: characters[name].bank || {}, mail: {}, auctions: {}, money: 0, professions: [], classKey: "" };
+  }
+  return { characters: all, modifiedAt: 0, accountCount: 1 };
+}
+
+test("an alt crafts with its own stock, another alt mails it the rest, the rest is bought, and the lists say who does what", () => {
+  const inventory = inventoryOf({ "Test Hero": { bank: { [BOLT]: 1 } }, "Alt Smith": { bank: { [BOLT]: 2 } }, Other: { bags: { [LINEN]: 1 } } });
+  const character = setUp(Object.assign({ inventory: inventory }, SHIRTS_FROM_BOLTS));
+  addMiner("Horde");
+  const guide = buildGuide("Tailoring", 1, 5, { knownRecipeIds: [], canCraft: ANYONE, ownedTools: [] });
+  const stages = stageRows({ createdAt: 0, guide: guide, doneSteps: [], boughtMaterials: [] }, null, character);
+  assert.equal(stages[0].steps[0].craftFirst, "Have Alt Smith craft 1× Bolt of Linen Cloth and mail them");
+  const groups = otherCharacterTaking(stages, character).map(function groupOf(group) {
+    return [group.character, group.rows.map(function rowOf(row) { return [row.quantity, row.itemId, row.places, row.note]; })];
+  });
+  assert.deepEqual(groups, [
+    ["Alt Smith", [["2×", BOLT, "2 in bank", "craft 1 more, buy 1× Linen Cloth"]]],
+    ["Other", [["1×", LINEN, "1 in bags, to Alt Smith", ""]]]
+  ]);
+  assert.deepEqual(bankTaking(stages, character).map(function rowOf(row) { return [row.quantity, row.itemId, row.places]; }), [["1×", BOLT, "1 in bank"]]);
 });
 
 test("a character of the other faction can't craft for you", () => {

@@ -87,6 +87,14 @@ export interface PlanNode {
   vendorTotal: number | null;
   auctionTotal: number | null;
   craftTotal: number | null;
+  crafter: string | null;
+  stockOwner: string | null;
+}
+
+export type CrafterLookup = (recipe: Recipe) => string | null;
+
+function noOtherCrafter(): string | null {
+  return null;
 }
 
 export interface Plan {
@@ -107,6 +115,7 @@ export interface TakingLine {
   itemId: number;
   places: Record<string, number>;
   count: number;
+  recipient: string;
 }
 
 export interface PlanTotals {
@@ -378,22 +387,34 @@ export function includedInventoryCharacters(): InventoryCharacter[] {
   return characters;
 }
 
-function crafterFirst(characters: InventoryCharacter[]): InventoryCharacter[] {
-  const crafter = selectedCharacter();
-  const ordered: InventoryCharacter[] = [];
-  for (const character of characters) {
-    if (crafter !== null && character.name === crafter.displayName) {
-      ordered.unshift(character);
-    } else {
-      ordered.push(character);
-    }
+function sendersFirst(holdings: Holding[], first: string): Holding[] {
+  const totals = new Map<string, number>();
+  for (const holding of holdings) {
+    totals.set(holding.character, (totals.get(holding.character) || 0) + holding.count);
   }
-  return ordered;
+  function senderRank(holding: Holding): number {
+    if (holding.character === first) {
+      return Number.MAX_SAFE_INTEGER;
+    }
+    return totals.get(holding.character) || 0;
+  }
+  function compareSenders(one: Holding, other: Holding): number {
+    return senderRank(other) - senderRank(one);
+  }
+  return holdings.slice().sort(compareSenders);
+}
+
+function crafterName(): string {
+  const crafter = selectedCharacter();
+  if (crafter === null) {
+    return "";
+  }
+  return crafter.displayName;
 }
 
 export function createStockPool(): StockPool {
   const pool: StockPool = new Map();
-  for (const character of crafterFirst(includedInventoryCharacters())) {
+  for (const character of includedInventoryCharacters()) {
     for (const place of INVENTORY_PLACES) {
       for (const itemId of Object.keys(character[place])) {
         const numericId = Number(itemId);
@@ -402,6 +423,10 @@ export function createStockPool(): StockPool {
         pool.set(numericId, holdings);
       }
     }
+  }
+  const crafter = crafterName();
+  for (const [itemId, holdings] of pool) {
+    pool.set(itemId, sendersFirst(holdings, crafter));
   }
   return pool;
 }
@@ -414,10 +439,14 @@ function stockAvailable(pool: StockPool, itemId: number): number {
   return total;
 }
 
-function takeFromStock(pool: StockPool, itemId: number, quantity: number): Holding[] {
+function takeFromStock(pool: StockPool, itemId: number, quantity: number, owner: string | null): Holding[] {
   const taken: Holding[] = [];
   let remaining = quantity;
-  for (const holding of pool.get(itemId) || []) {
+  let holdings = pool.get(itemId) || [];
+  if (owner !== null) {
+    holdings = sendersFirst(holdings, owner);
+  }
+  for (const holding of holdings) {
     if (remaining === 0) {
       break;
     }
@@ -474,17 +503,20 @@ function emptyNode(itemId: number, quantity: number, available: number, mode: Pl
     canCraft: canCraft,
     vendorTotal: null,
     auctionTotal: null,
-    craftTotal: null
+    craftTotal: null,
+    crafter: null,
+    stockOwner: null
   };
 }
 
-function craftRemainder(node: PlanNode, remaining: number, pool: StockPool, overrides: Record<string, PlanMode>, depth: number, path: number[]): void {
+function craftRemainder(node: PlanNode, remaining: number, pool: StockPool, overrides: Record<string, PlanMode>, depth: number, path: number[], crafters: CrafterLookup): void {
   const recipe = anyRecipe(node.itemId, depth, path) as Recipe;
   node.recipe = recipe;
   node.craftCount = Math.ceil(remaining / recipe.quantity);
+  node.crafter = crafters(recipe) || node.stockOwner;
   const nextPath = path.concat([node.itemId]);
   for (const reagent of recipe.reagents) {
-    const child = planNode(reagent[0], reagent[1] * node.craftCount, pool, overrides, depth + 1, nextPath);
+    const child = planNode(reagent[0], reagent[1] * node.craftCount, pool, overrides, depth + 1, nextPath, crafters, node.crafter);
     node.children.push(child);
     node.cost += child.cost;
     node.missingPrice = node.missingPrice || child.missingPrice;
@@ -501,13 +533,14 @@ function isWholeBatchDearerThanBuying(itemId: number, quantity: number, depth: n
   return offer.price * quantity < cheapest.unitCost * cheapest.recipe.quantity * batches;
 }
 
-function planNode(itemId: number, quantity: number, pool: StockPool, overrides: Record<string, PlanMode>, depth: number, path: number[]): PlanNode {
+function planNode(itemId: number, quantity: number, pool: StockPool, overrides: Record<string, PlanMode>, depth: number, path: number[], crafters: CrafterLookup, owner: string | null): PlanNode {
   const available = stockAvailable(pool, itemId);
   let mode = overrides[itemId] || defaultMode(itemId, available, depth, path);
   if (mode === "craft" && anyRecipe(itemId, depth, path) === null) {
     mode = defaultMode(itemId, available, depth, path);
   }
   const node = emptyNode(itemId, quantity, available, mode, anyRecipe(itemId, depth, path) !== null);
+  node.stockOwner = owner;
   node.vendorTotal = totalFor(vendorOffer(itemId), quantity);
   node.auctionTotal = totalFor(auctionOffer(itemId), quantity);
   const cheapest = cheapestRecipe(itemId, depth, path);
@@ -518,7 +551,7 @@ function planNode(itemId: number, quantity: number, pool: StockPool, overrides: 
   let howToGetRest = mode;
   if (mode === "own" || mode === "buy") {
     node.ownUsed = Math.min(available, quantity);
-    node.taken = takeFromStock(pool, itemId, node.ownUsed);
+    node.taken = takeFromStock(pool, itemId, node.ownUsed, owner);
     remaining = quantity - node.ownUsed;
   }
   if (mode === "own") {
@@ -534,7 +567,7 @@ function planNode(itemId: number, quantity: number, pool: StockPool, overrides: 
     }
   }
   if (howToGetRest === "craft") {
-    craftRemainder(node, remaining, pool, overrides, depth, path);
+    craftRemainder(node, remaining, pool, overrides, depth, path, crafters);
     return node;
   }
   node.buyQuantity = remaining;
@@ -547,14 +580,14 @@ function planNode(itemId: number, quantity: number, pool: StockPool, overrides: 
   return node;
 }
 
-function planEntry(entry: CraftingEntry, pool: StockPool, overrides: Record<string, PlanMode>): Plan {
-  const root = planNode(entry.itemId, entry.quantity, pool, overrides, 0, []);
+function planEntry(entry: CraftingEntry, pool: StockPool, overrides: Record<string, PlanMode>, crafters: CrafterLookup): Plan {
+  const root = planNode(entry.itemId, entry.quantity, pool, overrides, 0, [], crafters, null);
   return { entry: entry, root: root, readyMadeCost: totalFor(buyOffer(entry.itemId), entry.quantity) };
 }
 
-export function planEntries(entries: CraftingEntry[], pool: StockPool, overrides: Record<string, PlanMode>): Plan[] {
+export function planEntries(entries: CraftingEntry[], pool: StockPool, overrides: Record<string, PlanMode>, crafters: CrafterLookup = noOtherCrafter): Plan[] {
   return entries.map(function planned(entry) {
-    return planEntry(entry, pool, overrides);
+    return planEntry(entry, pool, overrides, crafters);
   });
 }
 
@@ -567,7 +600,7 @@ export function planList(): Plan[] {
     if (!crafting.list.sharesMaterials) {
       pool = createStockPool();
     }
-    plans.push(planEntry(entry, pool, crafting.list.overrides));
+    plans.push(planEntry(entry, pool, crafting.list.overrides, noOtherCrafter));
   }
   return plans;
 }
@@ -597,8 +630,12 @@ export function aggregatePlans(plans: Plan[]): PlanTotals {
         shopping.set(node.itemId, line);
       }
       for (const taken of node.taken) {
-        const key = taken.character + "|" + node.itemId;
-        const line = taking.get(key) || { character: taken.character, itemId: node.itemId, places: {}, count: 0 };
+        if (taken.character === node.stockOwner) {
+          continue;
+        }
+        const recipient = node.stockOwner || "";
+        const key = taken.character + "|" + node.itemId + "|" + recipient;
+        const line = taking.get(key) || { character: taken.character, itemId: node.itemId, places: {}, count: 0, recipient: recipient };
         line.count += taken.count;
         line.places[taken.place] = (line.places[taken.place] || 0) + taken.count;
         taking.set(key, line);

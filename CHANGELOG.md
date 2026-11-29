@@ -2,6 +2,12 @@
 
 All notable changes to Forever Planner. Versions follow `vX.Y.Z` tags on `main`; the live site shows the current version in its header.
 
+## v0.100.0 — 2026-11-29
+
+- Professions: the list on the right follows how you play it. "From your other characters" says per character what to mail and what to craft first ("12× Copper Bar, craft 3 more, buy 1× Copper Ore"), and "In your bank" lists what to take out of your crafter's bank and mailbox.
+- Professions: a character that crafts for you uses its own materials first; another character mails it the rest ("1× Copper Ore, to Asherat Oathbreaker"), and only then is it bought.
+- Professions and crafting: when several of your characters have a material, it comes from the one that has the most, so you pay postage once instead of mailing a few from each.
+
 ## v0.99.0 — 2026-11-29
 
 - Professions: your other characters' recipes count. When another character on the same realm type and faction already knows how to make a material, and buying its materials is cheaper than buying it ready-made, the step says so: "Have Asherat Oathbreaker craft 18× Tin Bar, 18× Copper Bar and mail them", and the buy list has the ore instead of the bars.

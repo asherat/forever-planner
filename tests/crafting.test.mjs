@@ -81,6 +81,13 @@ test("takes materials from the crafter's own bags before another character's", (
   assert.deepEqual(leather.taken.map(function taker(entry) { return [entry.character, entry.count]; }), [["Test Hero", 3], ["Alt", 1]]);
 });
 
+test("takes a material from the one character that has enough, so only one of them mails it", () => {
+  const big = Object.assign(holding({ [LEATHER]: 6 }), { name: "Big" });
+  setUp({ entries: [{ itemId: ARMOR, quantity: 1 }], prices: { [LEATHER]: auction(50) }, inventory: { characters: { Alt: holding({ [LEATHER]: 3 }), Big: big }, modifiedAt: 0, accountCount: 1 } });
+  const leather = planList()[0].root.children[0];
+  assert.deepEqual(leather.taken.map(function taker(entry) { return [entry.character, entry.count]; }), [["Big", 4]]);
+});
+
 test("ignores inventory from another ruleset or faction", () => {
   const other = holding({ [LEATHER]: 10 });
   other.faction = "Alliance";
@@ -135,7 +142,7 @@ test("totals add up shopping, what to take from alts and the professions", () =>
   });
   const totals = aggregatePlans(planList());
   assert.deepEqual(totals.professions, ["Leatherworking"]);
-  assert.deepEqual(totals.taking, [{ character: "Alt", itemId: LEATHER, places: { bags: 5 }, count: 5 }]);
+  assert.deepEqual(totals.taking, [{ character: "Alt", itemId: LEATHER, places: { bags: 5 }, count: 5, recipient: "" }]);
   const shopping = totals.shopping.map(function lineOf(line) { return [line.itemId, line.quantity, line.cost]; });
   assert.deepEqual(shopping, [[LEATHER, 3, 150], [THREAD, 4, 40]]);
   assert.equal(totals.total, 190);
