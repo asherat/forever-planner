@@ -2,6 +2,10 @@
 
 All notable changes to Forever Planner. Versions follow `vX.Y.Z` tags on `main`; the live site shows the current version in its header.
 
+## v0.99.0 — 2026-11-29
+
+- Professions: your other characters' recipes count. When another character on the same realm type and faction already knows how to make a material, and buying its materials is cheaper than buying it ready-made, the step says so: "Have Asherat Oathbreaker craft 18× Tin Bar, 18× Copper Bar and mail them", and the buy list has the ore instead of the bars.
+
 ## v0.98.2 — 2026-11-29
 
 - Professions and crafting: materials come from the crafting character's own bags, bank and mail first, and only then from your other characters. Plans used to take them in whatever order TSM lists your characters, so they could send you to an alt for Linen Cloth you already had.
