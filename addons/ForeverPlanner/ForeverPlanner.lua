@@ -1,4 +1,4 @@
-local ADDON_VERSION = "0.1.0"
+local ADDON_VERSION = "0.1.1"
 local DATA_VERSION = 1
 local REFRESH_DELAY_SECONDS = 5
 local LEGACY_TREE_ID = 1188
@@ -19,6 +19,7 @@ local LISTENED_EVENTS = {
   "PLAYER_ENTERING_WORLD",
   "PLAYER_LOGOUT",
   "PLAYER_EQUIPMENT_CHANGED",
+  "PLAYER_MONEY",
   "PLAYER_LEVEL_UP",
   "TRAIT_CONFIG_UPDATED",
   "SKILL_LINES_CHANGED",
@@ -362,7 +363,6 @@ local function refreshAll()
 end
 
 local function refreshAtLogout()
-  update("money", money)
   update("reputations", reputations)
   update("questLog", questLog)
 end
@@ -391,6 +391,8 @@ local function onEvent(_, event, ...)
     scheduleRefresh()
   elseif event == "PLAYER_EQUIPMENT_CHANGED" then
     update("equipment", equipment)
+  elseif event == "PLAYER_MONEY" then
+    update("money", money)
   elseif event == "PLAYER_LEVEL_UP" then
     rememberLevel(...)
   elseif event == "TRAIT_CONFIG_UPDATED" then
