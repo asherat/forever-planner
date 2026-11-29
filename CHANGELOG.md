@@ -2,6 +2,10 @@
 
 All notable changes to Forever Planner. Versions follow `vX.Y.Z` tags on `main`; the live site shows the current version in its header.
 
+## v0.111.2 — 2026-11-29
+
+- Professions: a step with yellow or green crafts says "about 26×": it is an average, so craft until you reach the end of its range. Steps that are all orange, and components made for the next step (like the Copper Tubes for the scopes), stay exact.
+
 ## v0.111.1 — 2026-11-29
 
 - Professions: the crafting steps say when to learn each trainer recipe. A "Learn" row ("at 97: Learn Silver Contact · 3s") sits right before the step that needs it, one per trainer visit, and ticks itself once you know the recipes. The Needs list keeps only rank training and tools.

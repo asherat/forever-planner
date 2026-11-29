@@ -11,7 +11,7 @@ import CraftingItemLabel from "./CraftingItemLabel.vue";
 import MoneyAmount from "./MoneyAmount.vue";
 import ProfessionGuideMaterialTree from "./ProfessionGuideMaterialTree.vue";
 
-const props = defineProps<{ step: GuideStep; from: number; bar: SkillBar; done: boolean; keep: string; uses: string; cooldown: string; recipe: Tooltip; materialTree: MaterialTreeRow[] }>();
+const props = defineProps<{ step: GuideStep; from: number; craftsText: string; craftsHint: string; bar: SkillBar; done: boolean; keep: string; uses: string; cooldown: string; recipe: Tooltip; materialTree: MaterialTreeRow[] }>();
 const emit = defineEmits<{ toggle: [] }>();
 
 const hasMaterialTree = computed(function materialTreeShown() {
@@ -40,10 +40,6 @@ const range = computed(function skillRange() {
   return props.from + " → " + props.step.to;
 });
 
-const crafts = computed(function craftCount() {
-  return props.step.crafts + "×";
-});
-
 const barStyle = computed(function barBackground() {
   return { background: props.bar.background };
 });
@@ -65,7 +61,7 @@ function toggled(): void {
     <div class="guide-step-body">
       <div class="guide-step-title">
         <span class="skill-bar" :style="barStyle" :title="bar.title" role="img" :aria-label="bar.title"></span>
-        <span>{{ crafts }}</span>
+        <span :title="craftsHint">{{ craftsText }}</span>
         <span class="recipe-hover">
           <CraftingItemLabel v-if="knownItemId" :item-id="knownItemId" />
           <strong v-else tabindex="0">{{ name }}</strong>

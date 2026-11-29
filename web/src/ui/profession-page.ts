@@ -1,6 +1,6 @@
 import { reactive } from "vue";
 import "../legacy.ts";
-import { COMPARED_SKILLS, WORKING_OVERTIME_RANKS, buildGuide, levelingCosts, needsRankTraining, rankTrainingCost, recipeColor, recipeLevels, skillRankAt, stepName, toolCategory, toolCategoryOfItem, workingOvertimeBonus } from "../profession-guide.ts";
+import { COMPARED_SKILLS, WORKING_OVERTIME_RANKS, buildGuide, levelingCosts, needsRankTraining, rankTrainingCost, recipeColor, recipeLevels, skillUpChance, skillRankAt, stepName, toolCategory, toolCategoryOfItem, workingOvertimeBonus } from "../profession-guide.ts";
 import type { CraftCheck, Guide, GuideLesson, GuideStep, RecipeLevels, SkillRank } from "../profession-guide.ts";
 import { INVENTORY_PLACES, craftingItem, includedInventoryCharacters } from "../crafting-plan.ts";
 import type { CrafterLookup, PlanNode, Recipe, ShoppingLine, TakingLine } from "../crafting-plan.ts";
@@ -492,6 +492,8 @@ export interface StepRow {
   indexes: number[];
   step: GuideStep;
   from: number;
+  craftsText: string;
+  craftsHint: string;
   learn: LearnRow[];
   prep: PrepRow[];
   bar: SkillBar;
@@ -825,6 +827,34 @@ function joinedPartNotes(parts: StepPart[], textOf: (part: StepPart) => string):
   return parts.map(textOf).reduce(joinedNotes);
 }
 
+function isSure(saved: SavedGuide, planned: PlannedStep): boolean {
+  const levels = recipeLevels(planned.step.recipeId);
+  if (levels === null) {
+    return false;
+  }
+  const bonus = workingOvertimeBonus(saved.guide.workingOvertimeRank);
+  for (let skill = planned.from; skill < planned.step.to; skill += 1) {
+    if (skillUpChance(levels, skill, bonus) < 1) {
+      return false;
+    }
+  }
+  return true;
+}
+
+function craftsText(saved: SavedGuide, planned: PlannedStep): string {
+  if (isSure(saved, planned)) {
+    return planned.step.crafts + "×";
+  }
+  return "about " + planned.step.crafts + "×";
+}
+
+function craftsHint(saved: SavedGuide, planned: PlannedStep): string {
+  if (isSure(saved, planned)) {
+    return "Every craft gives a point";
+  }
+  return "Yellow and green crafts don't always give a point: this is the average, craft until you reach " + planned.step.to;
+}
+
 function stepRow(saved: SavedGuide, rankName: string, planned: PlannedStep, context: CrafterContext): StepRow {
   const profession = saved.guide.profession;
   const step = planned.step;
@@ -834,6 +864,8 @@ function stepRow(saved: SavedGuide, rankName: string, planned: PlannedStep, cont
     indexes: planned.indexes,
     step: step,
     from: planned.from,
+    craftsText: craftsText(saved, planned),
+    craftsHint: craftsHint(saved, planned),
     learn: [],
     prep: planned.prep.map(function rowOf(part) {
       return prepRow(part, planned, context, profession);
