@@ -66,7 +66,7 @@ A static site built with Vite from `web/` and served by GitHub Pages. There is n
 | `data/build.py` | Crawls the Battle.net Forever API, wago.tools and the wowsims item database and writes `web/public/data/*.js` |
 | `tools/build-recipe-levels.js` | Writes `web/public/data/recipe-levels.js`: Battle.net recipe ID → `[orange, yellow, green, grey]` skill levels (learn level from Wowhead, the rest from the game files) |
 | `tools/build-vendor-stock.js` | Writes `web/public/data/vendor-stock.js`: `FOREVER_VENDOR_LIMITS`, item ID → faction letter → the largest stock of a limited vendor, for items where every vendor that faction can use has a limited supply (Wowhead's `stock`, -1 is unlimited; `react` [Alliance, Horde], 1 can buy) |
-| `addons/ForeverPlannerProbe/` | Dev-only WoW addon (Interface 16001), never published with the site: on login it records which game functions the Forever client offers (character and GUID, gear, talents, completed quests, quest log, reputations, skills, known legacy spells), and on the profession, quest, loot and nameplate events what they return; saved to `ForeverPlannerProbeDB` at logout. Step one of a possible companion addon that would replace the Battle.net key |
+| `addons/ForeverPlannerProbe/` | Dev-only WoW addon (Interface 16001), never published with the site: at login and again at logout it records which game functions the Forever client offers and what they return (character with surname and GUID, ruleset hints, gear, talent trees, completed quests, quest log, reputations, professions, known legacy perks, the `C_` namespaces), and on the profession, skill-up, quest, loot, nameplate and tooltip events; saved to `ForeverPlannerProbeDB`. Step one of a possible companion addon that would replace the Battle.net key |
 | `tools/wago.js` | Shared wago.tools download, latest build and table reader for the Node builders |
 | `tools/build-maps.js` | Stitches the game's map tiles plus all explored-area overlays (wago.tools CASC; BLP2 in DXT1, DXT1 with 1-bit alpha, and DXT5) into 560 px JPEGs |
 
@@ -82,6 +82,14 @@ All four cache their downloads in `data/cache/`, which is not committed. wago ta
 wago.tools returns 403 without a User-Agent and 429 when hit too fast. The builders send a User-Agent and throttle with retries.
 
 Battle.net Forever namespaces are `static-forever-{region}`, `profile-forever-{region}` and `dynamic-forever-{region}`. Characters are looked up as `{name}-{surname}`.
+
+### Companion addon
+
+What the Forever client lets addons read, checked in game with the probe (0.1.2, 2026-11-29):
+
+- It has the modern API, not the Classic one. `C_QuestLog` (`GetAllCompletedQuestIDs` included), `C_Map`, nameplates, `TooltipDataProcessor`, `GetQuestID`, `GetQuestItemLink` and `GetLootSlotLink` work; `GetNumQuestLogEntries`, `GetNumFactions`, `GetNumSkillLines`, `GetTradeSkillLine`, `GetSpellInfo`, `GetNumTalentTabs` and the `TRADE_SKILL_UPDATE` event don't exist. Equipment links at login carry item IDs, enchants and bonus IDs, but often no name yet.
+- `UnitName("player")` returns the surname as its second value. `GetRealmName()` is empty, so the realm and ruleset can't come from it.
+- DataStore (Altoholic) is not a data source: it packs 64 completed quests into one Lua number and the saved file rounds such numbers, so about half of them can't be read back, and on Forever it saves no talent points. Its source is still a good guide to which functions work on Forever (its `AddonFactory.isForever` branches).
 
 ## Settled decisions (don't reopen without a reason)
 
