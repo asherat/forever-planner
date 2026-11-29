@@ -1,4 +1,4 @@
-local ADDON_VERSION = "0.1.2"
+local ADDON_VERSION = "0.1.3"
 local DATA_VERSION = 1
 local REFRESH_DELAY_SECONDS = 5
 local CHANGE_DELAY_SECONDS = 2
@@ -116,6 +116,22 @@ local function equipment()
     return nil
   end
   return slots
+end
+
+local function equipmentIcons()
+  local icons = {}
+  local found = 0
+  for slot, slotName in ipairs(SLOT_NAMES) do
+    local icon = GetInventoryItemTexture("player", slot)
+    if type(icon) == "number" then
+      icons[slotName] = icon
+      found = found + 1
+    end
+  end
+  if found == 0 then
+    return nil
+  end
+  return icons
 end
 
 local function columnOf(positionX)
@@ -358,6 +374,7 @@ local function refreshAll()
   update("gameRules", gameRules)
   update("money", money)
   update("equipment", equipment)
+  update("equipmentIcons", equipmentIcons)
   update("talents", talents)
   update("legacy", legacyPerks)
   update("professions", professions)
@@ -416,6 +433,7 @@ local function onEvent(_, event, ...)
     scheduleRefresh()
   elseif event == "PLAYER_EQUIPMENT_CHANGED" then
     update("equipment", equipment)
+    update("equipmentIcons", equipmentIcons)
   elseif event == "PLAYER_MONEY" then
     update("money", money)
   elseif event == "PLAYER_LEVEL_UP" then
