@@ -1,0 +1,666 @@
+import { MADE_EARLIER, SKILL_RANKS, TICKED_PREP, isToolItem, planStepMaterials, professionRecipes, recipeLevels, skillAfterCrafts, skillRankAt, stepCraftCheck, tickedPrepCount, workingOvertimeBonus } from "./profession-guide.ts";
+import type { CraftCheck, GuideLesson, GuideStep, MadeForStep, SkillRank } from "./profession-guide.ts";
+import { aggregatePlans, buyOffer, cheapestRecipeFor, collectNodes } from "./crafting-plan.ts";
+import type { CrafterLookup, Plan, PlanNode, Recipe, ShoppingLine, TakingLine } from "./crafting-plan.ts";
+import type { MaterialSource, PrepTick, SavedGuide } from "./types.ts";
+
+export interface CrafterContext {
+  name: string;
+  skill: number | null;
+  knownRecipeIds: number[];
+  canCraft: CraftCheck;
+  crafterElsewhere: CrafterLookup;
+}
+
+export interface PrepPart {
+  itemId: number;
+  recipe: Recipe;
+  count: number;
+  from: number;
+  to: number;
+  ticked: boolean;
+  tick: PrepTick;
+}
+
+export interface CraftCount {
+  itemId: number;
+  count: number;
+}
+
+export interface KeptFor {
+  step: GuideStep;
+  count: number;
+}
+
+export interface Cooldowns {
+  crafts: number;
+  waiting: number;
+  longest: number;
+}
+
+export interface StepPart {
+  kept: KeptFor[];
+  used: CraftCount[];
+  cooldowns: Cooldowns;
+}
+
+export interface PlannedStep {
+  index: number;
+  indexes: number[];
+  step: GuideStep;
+  from: number;
+  done: boolean;
+  prep: PrepPart[];
+  firstCrafts: CraftCount[];
+  parts: StepPart[];
+  plans: Plan[];
+}
+
+export interface MaterialNode {
+  node: PlanNode;
+  group: string;
+  madeAbove: boolean;
+  children: MaterialNode[];
+}
+
+export interface MaterialOption {
+  source: MaterialSource;
+  crafter: string | null;
+  cost: number;
+  chosen: boolean;
+  recommended: boolean;
+}
+
+export interface CountedItem {
+  count: number;
+  parts: Record<string, number>;
+}
+
+export interface CharacterTally {
+  name: string;
+  receives: Map<string, CountedItem>;
+  crafts: Map<string, CountedItem>;
+  sends: Map<string, Map<string, CountedItem>>;
+  bank: Map<string, CountedItem>;
+  bags: Map<string, CountedItem>;
+}
+
+export interface AltCraft {
+  crafter: string;
+  itemId: number;
+  crafts: number;
+  buys: Record<string, number>;
+}
+
+export interface PlannedStage {
+  rank: SkillRank;
+  steps: PlannedStep[];
+  lessons: GuideLesson[];
+  cost: number;
+  runningTotal: number;
+  shopping: ShoppingLine[];
+  taking: TakingLine[];
+  altCrafts: AltCraft[];
+  tallies: CharacterTally[];
+}
+
+interface CraftedComponent {
+  itemId: number;
+  recipe: Recipe;
+  count: number;
+  givesSkill: boolean;
+  ticked: boolean;
+}
+
+export function recipeById(profession: string, recipeId: number): Recipe | null {
+  for (const recipe of professionRecipes(profession)) {
+    if (recipe.id === recipeId) {
+      return recipe;
+    }
+  }
+  return null;
+}
+
+export function isStepDone(saved: SavedGuide, step: GuideStep, index: number, skill: number | null): boolean {
+  if (saved.doneSteps.indexOf(index) !== -1) {
+    return true;
+  }
+  return skill !== null && skill >= step.to;
+}
+
+export function skippedRecipesOf(saved: SavedGuide | null): number[] {
+  if (saved === null || !saved.guide.skippedRecipeIds) {
+    return [];
+  }
+  return saved.guide.skippedRecipeIds;
+}
+
+export function toggledPrepTicks(ticks: PrepTick[], tick: PrepTick): PrepTick[] {
+  function isOtherTick(other: PrepTick): boolean {
+    return other.step !== tick.step || other.itemId !== tick.itemId;
+  }
+  const others = ticks.filter(isOtherTick);
+  if (others.length === ticks.length) {
+    return ticks.concat([tick]);
+  }
+  return others;
+}
+
+function prepTicksOf(saved: SavedGuide, stepIndex: number): PrepTick[] {
+  return (saved.donePrep || []).filter(function isForStep(tick) {
+    return tick.step === stepIndex;
+  });
+}
+
+function tickedComponents(saved: SavedGuide, stepIndex: number): CraftedComponent[] {
+  const components: CraftedComponent[] = [];
+  for (const tick of prepTicksOf(saved, stepIndex)) {
+    const recipe = recipeById(saved.guide.profession, tick.recipeId);
+    if (recipe !== null) {
+      components.push({ itemId: tick.itemId, recipe: recipe, count: tick.count, givesSkill: true, ticked: true });
+    }
+  }
+  return components;
+}
+
+function craftedComponents(plans: Plan[], profession: string): CraftedComponent[] {
+  const components = new Map<number, CraftedComponent>();
+  for (const plan of plans) {
+    const isForATool = isToolItem(plan.entry.itemId);
+    for (const node of collectNodes(plan.root, []).reverse()) {
+      if (node.recipe !== null && node.craftCount > 0) {
+        const component = components.get(node.itemId) || { itemId: node.itemId, recipe: node.recipe, count: 0, givesSkill: false, ticked: false };
+        component.count += node.craftCount;
+        component.givesSkill = component.givesSkill || (node.recipe.profession === profession && !isForATool);
+        components.set(node.itemId, component);
+      }
+    }
+  }
+  return Array.from(components.values());
+}
+
+function madeForSteps(saved: SavedGuide, stepsLeft: PlannedStep[]): MadeForStep[] {
+  const made: MadeForStep[] = [];
+  stepsLeft.forEach(function ticksOf(planned, position) {
+    for (const tick of prepTicksOf(saved, planned.index)) {
+      made.push({ position: position, itemId: tick.itemId, count: tick.count });
+    }
+  });
+  return made;
+}
+
+function skillAfterComponent(component: CraftedComponent, from: number, step: GuideStep, chanceBonus: number): number {
+  const levels = recipeLevels(component.recipe.id);
+  if (!component.givesSkill || levels === null) {
+    return from;
+  }
+  return Math.min(step.to - 1, Math.round(skillAfterCrafts(levels, from, component.count, chanceBonus)));
+}
+
+function splitOffComponents(planned: PlannedStep, components: CraftedComponent[], chanceBonus: number, context: CrafterContext): void {
+  let skill = planned.step.from;
+  for (const component of components) {
+    const reached = skillAfterComponent(component, skill, planned.step, chanceBonus);
+    if (reached > skill) {
+      planned.prep.push({ itemId: component.itemId, recipe: component.recipe, count: component.count, from: skill, to: reached, ticked: component.ticked, tick: { step: planned.index, itemId: component.itemId, recipeId: component.recipe.id, count: component.count } });
+      skill = reached;
+      continue;
+    }
+    if (!component.ticked && context.crafterElsewhere(component.recipe) === null) {
+      planned.firstCrafts.push({ itemId: component.itemId, count: component.count });
+    }
+  }
+  planned.from = skill;
+}
+
+function stepCooldowns(profession: string, step: GuideStep, plans: Plan[]): Cooldowns {
+  const cooldowns: Cooldowns = { crafts: 0, waiting: 0, longest: 0 };
+  const recipe = recipeById(profession, step.recipeId);
+  if (recipe !== null && recipe.cooldown) {
+    cooldowns.crafts += step.crafts;
+    cooldowns.waiting += recipe.cooldown * step.crafts;
+    cooldowns.longest = recipe.cooldown;
+  }
+  for (const plan of plans) {
+    for (const node of collectNodes(plan.root, [])) {
+      if (node.recipe !== null && node.recipe.cooldown && node.craftCount > 0) {
+        cooldowns.crafts += node.craftCount;
+        cooldowns.waiting += node.recipe.cooldown * node.craftCount;
+        cooldowns.longest = Math.max(cooldowns.longest, node.recipe.cooldown);
+      }
+    }
+  }
+  return cooldowns;
+}
+
+function addCount(counts: CraftCount[], itemId: number, count: number): void {
+  for (const entry of counts) {
+    if (entry.itemId === itemId) {
+      entry.count += count;
+      return;
+    }
+  }
+  counts.push({ itemId: itemId, count: count });
+}
+
+function noteKeptProducts(stepsLeft: PlannedStep[], consumer: PlannedStep, plans: Plan[]): void {
+  const kept = new Map<PlannedStep, number>();
+  for (const plan of plans) {
+    for (const node of collectNodes(plan.root, [])) {
+      for (const taken of node.taken) {
+        if (taken.character === MADE_EARLIER && taken.place !== TICKED_PREP) {
+          const producer = stepsLeft[Number(taken.place)];
+          addCount(consumer.parts[0].used, node.itemId, taken.count);
+          kept.set(producer, (kept.get(producer) || 0) + taken.count);
+        }
+      }
+    }
+  }
+  kept.forEach(function noteOn(count, producer) {
+    producer.parts[0].kept.push({ step: consumer.step, count: count });
+  });
+}
+
+function unplannedStep(saved: SavedGuide, step: GuideStep, index: number, skill: number | null): PlannedStep {
+  return {
+    index: index,
+    indexes: [index],
+    step: step,
+    from: step.from,
+    done: isStepDone(saved, step, index, skill),
+    prep: [],
+    firstCrafts: [],
+    parts: [{ kept: [], used: [], cooldowns: stepCooldowns(saved.guide.profession, step, []) }],
+    plans: []
+  };
+}
+
+export function planSteps(saved: SavedGuide, context: CrafterContext): PlannedStep[] {
+  const profession = saved.guide.profession;
+  const steps = saved.guide.steps.map(function stepOf(step, index) {
+    return unplannedStep(saved, step, index, context.skill);
+  });
+  const stepsLeft = steps.filter(function isLeft(planned) {
+    return !planned.done;
+  });
+  const craftCheck = stepCraftCheck(profession, context.knownRecipeIds, context.canCraft, Boolean(saved.guide.usesCooldowns), skippedRecipesOf(saved));
+  const planned = planStepMaterials(stepsLeft.map(function guideStepOf(entry) {
+    return entry.step;
+  }), craftCheck, { crafters: context.crafterElsewhere, restChoices: saved.materialChoices || {} }, madeForSteps(saved, stepsLeft));
+  const chanceBonus = workingOvertimeBonus(saved.guide.workingOvertimeRank);
+  stepsLeft.forEach(function attach(entry, position) {
+    splitOffComponents(entry, tickedComponents(saved, entry.index).concat(craftedComponents(planned[position], profession)), chanceBonus, context);
+    entry.parts[0].cooldowns = stepCooldowns(profession, entry.step, planned[position]);
+    noteKeptProducts(stepsLeft, entry, planned[position]);
+    entry.plans = planned[position];
+  });
+  return steps;
+}
+
+function continuesSameCraft(planned: PlannedStep, next: PlannedStep): boolean {
+  return planned.step.recipeId === next.step.recipeId && planned.done === next.done && next.prep.length === 0 && next.firstCrafts.length === 0;
+}
+
+function mergedStep(planned: PlannedStep, next: PlannedStep): PlannedStep {
+  const step = Object.assign({}, planned.step, { to: next.step.to, crafts: planned.step.crafts + next.step.crafts, cost: planned.step.cost + next.step.cost });
+  return Object.assign({}, planned, { step: step, indexes: planned.indexes.concat(next.indexes), parts: planned.parts.concat(next.parts), plans: planned.plans.concat(next.plans) });
+}
+
+export function mergeSameCraftSteps(steps: PlannedStep[]): PlannedStep[] {
+  const merged: PlannedStep[] = [];
+  for (const planned of steps) {
+    const last = merged[merged.length - 1];
+    if (last !== undefined && continuesSameCraft(last, planned)) {
+      merged[merged.length - 1] = mergedStep(last, planned);
+    } else {
+      merged.push(planned);
+    }
+  }
+  return merged;
+}
+
+function summedTotal(first: number | null, second: number | null): number | null {
+  if (first === null || second === null) {
+    return null;
+  }
+  return first + second;
+}
+
+function combinedNode(first: PlanNode, second: PlanNode): PlanNode {
+  return {
+    itemId: first.itemId,
+    quantity: first.quantity + second.quantity,
+    available: first.available,
+    mode: first.mode,
+    taken: first.taken.concat(second.taken),
+    ownUsed: first.ownUsed + second.ownUsed,
+    buyQuantity: first.buyQuantity + second.buyQuantity,
+    buyOffer: first.buyOffer || second.buyOffer,
+    craftCount: first.craftCount + second.craftCount,
+    recipe: first.recipe || second.recipe,
+    children: combinedNodes(first.children.concat(second.children), []),
+    cost: first.cost + second.cost,
+    missingPrice: first.missingPrice || second.missingPrice,
+    canCraft: first.canCraft || second.canCraft,
+    vendorTotal: summedTotal(first.vendorTotal, second.vendorTotal),
+    auctionTotal: summedTotal(first.auctionTotal, second.auctionTotal),
+    craftTotal: summedTotal(first.craftTotal, second.craftTotal),
+    crafter: first.crafter || second.crafter,
+    recommended: first.recommended,
+    stockOwner: first.stockOwner || second.stockOwner
+  };
+}
+
+function isMadeAbove(node: PlanNode, madeAbove: number[]): boolean {
+  return (node.craftCount > 0 || tickedPrepCount(node) > 0) && madeAbove.indexOf(node.itemId) !== -1;
+}
+
+function nodeGroup(node: PlanNode, madeAbove: number[]): string {
+  if (isMadeAbove(node, madeAbove)) {
+    return node.itemId + ":above";
+  }
+  return String(node.itemId);
+}
+
+function lastWithItem(nodes: PlanNode[], itemId: number): number {
+  let last = -1;
+  nodes.forEach(function checkItem(node, index) {
+    if (node.itemId === itemId) {
+      last = index;
+    }
+  });
+  return last;
+}
+
+function combinedNodes(nodes: PlanNode[], madeAbove: number[]): PlanNode[] {
+  const groups: string[] = [];
+  const combined: PlanNode[] = [];
+  for (const node of nodes) {
+    const group = nodeGroup(node, madeAbove);
+    const position = groups.indexOf(group);
+    if (position === -1) {
+      const after = lastWithItem(combined, node.itemId) + 1 || combined.length;
+      groups.splice(after, 0, group);
+      combined.splice(after, 0, node);
+    } else {
+      combined[position] = combinedNode(combined[position], node);
+    }
+  }
+  return combined;
+}
+
+function materialNode(node: PlanNode, madeAbove: number[]): MaterialNode {
+  const isAbove = isMadeAbove(node, madeAbove);
+  const children: MaterialNode[] = [];
+  if (!isAbove && node.craftCount > 0) {
+    for (const child of node.children) {
+      children.push(materialNode(child, []));
+    }
+  }
+  return { node: node, group: nodeGroup(node, madeAbove), madeAbove: isAbove, children: children };
+}
+
+function materialNodes(nodes: PlanNode[], madeAbove: number[]): MaterialNode[] {
+  return combinedNodes(nodes, madeAbove).map(function nodeOf(node) {
+    return materialNode(node, madeAbove);
+  });
+}
+
+function prepItemIds(planned: PlannedStep): number[] {
+  return planned.prep.map(function itemOf(part) {
+    return part.itemId;
+  });
+}
+
+export function stepMaterials(planned: PlannedStep): MaterialNode[] {
+  return materialNodes(planned.plans.map(function rootOf(plan) {
+    return plan.root;
+  }), prepItemIds(planned));
+}
+
+export function prepMaterials(planned: PlannedStep, itemId: number): MaterialNode[] {
+  const children: PlanNode[] = [];
+  for (const plan of planned.plans) {
+    for (const node of collectNodes(plan.root, [])) {
+      if (node.itemId === itemId && node.craftCount > 0) {
+        children.push(...node.children);
+      }
+    }
+  }
+  return materialNodes(children, []);
+}
+
+export function madeAboveCount(node: PlanNode): number {
+  return node.craftCount + tickedPrepCount(node);
+}
+
+export function isCraftedInThisPlan(node: PlanNode, profession: string): boolean {
+  return node.craftCount > 0 && node.recipe !== null && node.recipe.profession === profession;
+}
+
+function chosenSource(node: PlanNode): MaterialSource | null {
+  if (node.craftCount > 0) {
+    return "craft";
+  }
+  if (node.buyQuantity > 0 && node.buyOffer !== null && node.buyOffer.where === "vendor") {
+    return "vendor";
+  }
+  if (node.buyQuantity > 0) {
+    return "ah";
+  }
+  return null;
+}
+
+function recommendedSource(node: PlanNode): MaterialSource {
+  if (node.recommended === "craft") {
+    return "craft";
+  }
+  const offer = buyOffer(node.itemId);
+  if (offer !== null && offer.where === "vendor") {
+    return "vendor";
+  }
+  return "ah";
+}
+
+interface SourceCandidate {
+  source: MaterialSource;
+  crafter: string | null;
+  total: number;
+}
+
+function sourceCandidates(node: PlanNode, context: CrafterContext, profession: string): SourceCandidate[] {
+  const candidates: SourceCandidate[] = [];
+  if (node.vendorTotal !== null) {
+    candidates.push({ source: "vendor", crafter: null, total: node.vendorTotal });
+  } else if (node.auctionTotal !== null) {
+    candidates.push({ source: "ah", crafter: null, total: node.auctionTotal });
+  }
+  const recipe = node.recipe || cheapestRecipeFor(node.itemId);
+  if (recipe !== null && recipe.profession !== profession && node.craftTotal !== null && context.canCraft(recipe)) {
+    candidates.push({ source: "craft", crafter: context.crafterElsewhere(recipe), total: node.craftTotal });
+  }
+  return candidates;
+}
+
+function cheapestCandidate(candidates: SourceCandidate[]): MaterialSource {
+  let cheapest = candidates[0];
+  for (const candidate of candidates) {
+    if (candidate.total < cheapest.total) {
+      cheapest = candidate;
+    }
+  }
+  return cheapest.source;
+}
+
+export function materialOptions(node: PlanNode, context: CrafterContext, profession: string): MaterialOption[] {
+  const remaining = node.quantity - node.ownUsed;
+  const candidates = sourceCandidates(node, context, profession);
+  if (remaining <= 0 || candidates.length === 0 || isCraftedInThisPlan(node, profession)) {
+    return [];
+  }
+  let recommended = recommendedSource(node);
+  if (!candidates.some(function offersRecommended(candidate) { return candidate.source === recommended; })) {
+    recommended = cheapestCandidate(candidates);
+  }
+  const chosen = chosenSource(node);
+  return candidates.map(function optionOf(candidate): MaterialOption {
+    return { source: candidate.source, crafter: candidate.crafter, cost: Math.round(candidate.total * remaining / node.quantity), chosen: candidate.source === chosen, recommended: candidate.source === recommended };
+  });
+}
+
+function addCounted(items: Map<string, CountedItem>, key: string, count: number, part: string): void {
+  const item = items.get(key) || { count: 0, parts: {} };
+  item.count += count;
+  item.parts[part] = (item.parts[part] || 0) + count;
+  items.set(key, item);
+}
+
+function tallyOf(tallies: Map<string, CharacterTally>, name: string): CharacterTally {
+  const known = tallies.get(name);
+  if (known !== undefined) {
+    return known;
+  }
+  const tally: CharacterTally = { name: name, receives: new Map(), crafts: new Map(), sends: new Map(), bank: new Map(), bags: new Map() };
+  tallies.set(name, tally);
+  return tally;
+}
+
+function addSend(tallies: Map<string, CharacterTally>, sender: string, recipient: string, itemId: number, count: number, part: string): void {
+  const tally = tallyOf(tallies, sender);
+  const items = tally.sends.get(recipient) || new Map<string, CountedItem>();
+  addCounted(items, String(itemId), count, part);
+  tally.sends.set(recipient, items);
+}
+
+function tallyTaken(tallies: Map<string, CharacterTally>, node: PlanNode, ownName: string): void {
+  const consumer = node.stockOwner || ownName;
+  for (const holding of node.taken) {
+    if (holding.character === MADE_EARLIER) {
+      continue;
+    }
+    if (holding.character !== consumer) {
+      addSend(tallies, holding.character, consumer, node.itemId, holding.count, holding.place);
+      if (consumer !== ownName) {
+        addCounted(tallyOf(tallies, consumer).receives, holding.character + "|" + node.itemId, holding.count, holding.character);
+      }
+    } else if (consumer === ownName && holding.place === "bags") {
+      addCounted(tallyOf(tallies, ownName).bags, String(node.itemId), holding.count, holding.place);
+    } else if (consumer === ownName) {
+      addCounted(tallyOf(tallies, ownName).bank, String(node.itemId), holding.count, holding.place);
+    }
+  }
+}
+
+function tallyCraft(tallies: Map<string, CharacterTally>, node: PlanNode, ownName: string): void {
+  if (node.crafter === null || node.crafter === ownName || node.craftCount === 0) {
+    return;
+  }
+  addCounted(tallyOf(tallies, node.crafter).crafts, String(node.itemId), node.craftCount, "crafts");
+  const consumer = node.stockOwner || ownName;
+  if (consumer !== node.crafter) {
+    addSend(tallies, node.crafter, consumer, node.itemId, node.quantity - node.ownUsed, "crafted");
+  }
+}
+
+function characterTallies(plans: Plan[], ownName: string, shopping: ShoppingLine[]): CharacterTally[] {
+  const tallies = new Map<string, CharacterTally>();
+  tallyOf(tallies, ownName);
+  for (const plan of plans) {
+    for (const node of collectNodes(plan.root, [])) {
+      tallyTaken(tallies, node, ownName);
+      tallyCraft(tallies, node, ownName);
+    }
+  }
+  for (const line of shopping) {
+    if (line.buyer !== "") {
+      tallyOf(tallies, line.buyer);
+    }
+  }
+  return Array.from(tallies.values());
+}
+
+function altCraftsOf(plans: Plan[], ownName: string): AltCraft[] {
+  const crafts = new Map<string, AltCraft>();
+  for (const plan of plans) {
+    for (const node of collectNodes(plan.root, [])) {
+      if (node.crafter === null || node.crafter === ownName || node.craftCount === 0) {
+        continue;
+      }
+      const key = node.crafter + "|" + node.itemId;
+      const craft = crafts.get(key) || { crafter: node.crafter, itemId: node.itemId, crafts: 0, buys: {} };
+      craft.crafts += node.craftCount;
+      for (const child of node.children) {
+        if (child.buyQuantity > 0) {
+          craft.buys[child.itemId] = (craft.buys[child.itemId] || 0) + child.buyQuantity;
+        }
+      }
+      crafts.set(key, craft);
+    }
+  }
+  return Array.from(crafts.values());
+}
+
+export function summedAltCrafts(lists: AltCraft[][]): AltCraft[] {
+  const summed = new Map<string, AltCraft>();
+  for (const list of lists) {
+    for (const craft of list) {
+      const key = craft.crafter + "|" + craft.itemId;
+      const known = summed.get(key) || { crafter: craft.crafter, itemId: craft.itemId, crafts: 0, buys: {} };
+      known.crafts += craft.crafts;
+      for (const itemId of Object.keys(craft.buys)) {
+        known.buys[itemId] = (known.buys[itemId] || 0) + craft.buys[itemId];
+      }
+      summed.set(key, known);
+    }
+  }
+  return Array.from(summed.values());
+}
+
+function isFromACharacter(line: TakingLine): boolean {
+  return line.character !== MADE_EARLIER;
+}
+
+function addStepCost(total: number, planned: PlannedStep): number {
+  return total + planned.step.cost;
+}
+
+function addLessonCost(total: number, lesson: GuideLesson): number {
+  return total + lesson.cost;
+}
+
+export function planStages(saved: SavedGuide, context: CrafterContext): PlannedStage[] {
+  const guide = saved.guide;
+  const steps = planSteps(saved, context);
+  const stages: PlannedStage[] = [];
+  let runningTotal = 0;
+  for (const rank of SKILL_RANKS) {
+    const stageSteps = steps.filter(function isInRank(planned) {
+      return skillRankAt(planned.step.from) === rank;
+    });
+    const lessons = guide.lessons.filter(function isInRank(lesson) {
+      return skillRankAt(lesson.learnAt) === rank;
+    });
+    if (stageSteps.length === 0 && lessons.length === 0) {
+      continue;
+    }
+    const cost = stageSteps.reduce(addStepCost, 0) + lessons.reduce(addLessonCost, 0);
+    runningTotal += cost;
+    const plans: Plan[] = [];
+    for (const planned of stageSteps) {
+      plans.push(...planned.plans);
+    }
+    const totals = aggregatePlans(plans);
+    stages.push({
+      rank: rank,
+      steps: mergeSameCraftSteps(stageSteps),
+      lessons: lessons,
+      cost: cost,
+      runningTotal: runningTotal,
+      shopping: totals.shopping,
+      taking: totals.taking.filter(isFromACharacter),
+      altCrafts: altCraftsOf(plans, context.name),
+      tallies: characterTallies(plans, context.name, totals.shopping)
+    });
+  }
+  return stages;
+}
