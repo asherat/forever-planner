@@ -23,7 +23,13 @@ function handleStartupError(error: Error): void {
   setStatus("Could not read your WoW folder: " + error.message, "error");
 }
 
-export function startToolPage(page: Component, mountSelector: string, startPage: () => void): void {
+export function startToolPage(page: Component, mountSelector: string, startPage: () => void, afterFolderRead?: () => void): void {
+  function folderRead(): void {
+    if (afterFolderRead) {
+      afterFolderRead();
+    }
+  }
+
   window.TSM = TSM;
   window.QUESTIE = QUESTIE;
   exposeForDebugging(plannerState);
@@ -37,5 +43,5 @@ export function startToolPage(page: Component, mountSelector: string, startPage:
   startPage();
   createApp(page).mount(mountSelector);
   createApp(FolderTopControls).mount("#crafting-top-controls");
-  readWowFolder(false).catch(handleStartupError);
+  readWowFolder(false).then(folderRead).catch(handleStartupError);
 }

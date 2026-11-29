@@ -1,0 +1,39 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { resetPlanner } from "./helpers/realm.mjs";
+import { chooseProfession, guideForm, refreshGuideForm, startGuidePage } from "../web/src/ui/profession-page.ts";
+
+function engineerWithPlan(skill, planTarget) {
+  const { character, snapshot } = resetPlanner([]);
+  snapshot.professions = [{ name: "Engineering", skillPoints: skill, recipeIds: [] }];
+  if (planTarget !== null) {
+    character.professionGuides = { Engineering: { createdAt: 1, guide: { profession: "Engineering", from: 1, to: planTarget, steps: [] }, doneSteps: [], boughtMaterials: [] } };
+  }
+}
+
+test("the profession form keeps the saved plan's target skill", () => {
+  engineerWithPlan(50, 150);
+  chooseProfession("Engineering");
+  assert.equal(guideForm.from, 50);
+  assert.equal(guideForm.to, 150);
+});
+
+test("the profession form is filled in again when the character's professions arrive after the page started", () => {
+  const { snapshot } = resetPlanner([]);
+  snapshot.professions = [];
+  startGuidePage();
+  assert.equal(guideForm.from, 1);
+  snapshot.professions = [{ name: "Leatherworking", skillPoints: 165, recipeIds: [] }, { name: "Skinning", skillPoints: 271, recipeIds: [] }];
+  refreshGuideForm();
+  assert.equal(guideForm.profession, "Leatherworking");
+  assert.equal(guideForm.from, 165);
+});
+
+test("the profession form aims for 300 without a plan, or once the plan's target is reached", () => {
+  engineerWithPlan(50, null);
+  chooseProfession("Engineering");
+  assert.equal(guideForm.to, 300);
+  engineerWithPlan(160, 150);
+  chooseProfession("Engineering");
+  assert.equal(guideForm.to, 300);
+});
