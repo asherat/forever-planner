@@ -225,9 +225,37 @@ export function professionRecipes(profession: string): Recipe[] {
 export type CraftCheck = (recipe: Recipe) => boolean;
 export type StepCraftCheck = (recipe: Recipe, step: GuideStep) => boolean;
 
+const NO_TRAINING_COSTS: { recipes: Record<string, number>; ranks: Record<string, Record<string, number>> } = { recipes: {}, ranks: {} };
+
+function trainingCosts(): { recipes: Record<string, number>; ranks: Record<string, Record<string, number>> } {
+  return window.FOREVER_TRAINING_COSTS || NO_TRAINING_COSTS;
+}
+
+export function trainerFee(recipeId: number): number {
+  return trainingCosts().recipes[recipeId] || 0;
+}
+
+export function rankTrainingCost(profession: string, rankName: string): number {
+  return (trainingCosts().ranks[profession] || {})[rankName] || 0;
+}
+
+export function needsRankTraining(rank: SkillRank, planFrom: number): boolean {
+  return rank !== SKILL_RANKS[0] && planFrom <= rank.from;
+}
+
+function rankFeesFor(profession: string, from: number, to: number): number {
+  let total = 0;
+  for (const rank of SKILL_RANKS) {
+    if (needsRankTraining(rank, from) && rank.from < to) {
+      total += rankTrainingCost(profession, rank.name);
+    }
+  }
+  return total;
+}
+
 function learnCost(recipe: Recipe): number | null {
   if (!recipe.teachingItemId) {
-    return 0;
+    return trainerFee(recipe.id);
   }
   const offer = buyOneOffer(recipe.teachingItemId);
   if (offer === null) {
@@ -721,6 +749,7 @@ export function buildGuide(profession: string, from: number, to: number, options
   for (const lesson of guide.lessons) {
     guide.total += lesson.cost;
   }
+  guide.total += rankFeesFor(profession, from, to);
   guide.materials = sumMaterials(guide.steps, guidePricing(pricing, from));
   return guide;
 }

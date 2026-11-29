@@ -2,6 +2,10 @@
 
 All notable changes to Forever Planner. Versions follow `vX.Y.Z` tags on `main`; the live site shows the current version in its header.
 
+## v0.111.0 — 2026-11-29
+
+- Professions: trainer fees count. Each recipe from a trainer adds its fee (Crude Scope 2s), and each rank you train during the plan adds its own (Journeyman 5s, Expert 50s, Artisan 5g), in the plan total, the stage cost and the Needs list. Fees come from Wowhead's Forever data. Make a new plan to include them.
+
 ## v0.110.4 — 2026-11-29
 
 - Professions and crafting: mail you sent to another character counts as soon as the sender reloads or logs out, as if it were already in the other character's mailbox. Before, it only counted once that character had opened the mailbox and reloaded.

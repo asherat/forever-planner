@@ -32,6 +32,7 @@ function setUp(options) {
     items: { [COPPER_ROD]: 373, [SILVER_ROD]: 374 }
   };
   globalThis.FOREVER_RECIPES = options.recipes;
+  globalThis.FOREVER_TRAINING_COSTS = options.trainingCosts;
   globalThis.FOREVER_STACK_SIZES = { [LINEN]: 20, [WOOL]: 20, [PATTERN]: 1, [BOLT]: 10, [COPPER_ROD]: 1, [SILVER_ROD]: 1, [DUST]: 20 };
   globalThis.FOREVER_RECIPE_LEVELS = options.levels;
   globalThis.FOREVER_RECIPE_NAMES = {};
@@ -199,6 +200,17 @@ test("splits a plan into rank stages, each with its own shopping list and a runn
   assert.equal(stages[1].materials[0].bought, false);
   assert.deepEqual(shoppingRows(stages).map(function row(entry) { return [entry.itemId, entry.quantity, entry.cost]; }), [[LINEN, "5×", 50]]);
   assert.equal(costStillToBuy(stages), 50);
+});
+
+test("counts trainer fees: each new trainer recipe, and each rank trained during the plan", () => {
+  const character = setUp(Object.assign({ trainingCosts: { recipes: { 1: 25 }, ranks: { Tailoring: { Apprentice: 10, Journeyman: 500 } } } }, LINEN_FROM_70_TO_80));
+  const guide = buildGuide("Tailoring", 70, 80, { knownRecipeIds: [], canCraft: ANYONE, ownedTools: [] });
+  assert.deepEqual(guide.lessons.map(function lessonOf(lesson) { return [lesson.recipeId, lesson.cost]; }), [[1, 25]]);
+  assert.equal(guide.total, 10 * 10 + 25 + 500);
+  const stages = stageRows({ createdAt: 0, guide: guide, doneSteps: [], boughtMaterials: [] }, null, character);
+  assert.deepEqual(stages.map(function costOf(stage) { return stage.cost; }), [5 * 10 + 25, 5 * 10 + 500]);
+  assert.deepEqual(stages[1].requirements.map(function rowOf(row) { return [row.key, row.cost]; }), [["training", 500]]);
+  assert.deepEqual(stages[0].requirements.map(function rowOf(row) { return [row.key, row.cost]; }), [["learn", 25]]);
 });
 
 test("numbers the checklist on from one stage to the next", () => {
