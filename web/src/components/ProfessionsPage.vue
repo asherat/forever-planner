@@ -3,7 +3,7 @@ import { computed } from "vue";
 import "../legacy.ts";
 import { dataStatusText } from "../ui/folder-controls.ts";
 import { selectedCharacter, state } from "../state.ts";
-import { MAX_SKILL, WORKING_OVERTIME_CHOICES, characterSkill, chooseCharacter, chooseProfession, compareProfessions, comparisonRows, costStillToBuy, discardGuide, guideForm, guideSummary, hasProfessionsToCompare, makeGuide, otherCharacterTaking, professionChoices, savedGuide, shoppingRows, skillLine, stageRows, toggleBought, toggleStageBought, toggleStep } from "../ui/profession-page.ts";
+import { MAX_SKILL, WORKING_OVERTIME_CHOICES, characterSkill, chooseCharacter, chooseProfession, compareProfessions, comparisonRows, costStillToBuy, discardGuide, guideForm, guideSummary, hasProfessionsToCompare, makeGuide, otherCharacterTaking, professionChoices, savedGuide, shoppingRows, skillLine, stageRows, toggleBought, toggleStageBought, toggleSteps } from "../ui/profession-page.ts";
 import type { StageRow } from "../ui/profession-page.ts";
 import ProfessionComparison from "./ProfessionComparison.vue";
 import ProfessionGuideSidebar from "./ProfessionGuideSidebar.vue";
@@ -96,9 +96,9 @@ function professionChosen(event: Event): void {
   chooseProfession((event.target as HTMLSelectElement).value);
 }
 
-function stepToggled(index: number): void {
+function stepToggled(indexes: number[]): void {
   if (saved.value !== null) {
-    toggleStep(saved.value, index);
+    toggleSteps(saved.value, indexes);
   }
 }
 

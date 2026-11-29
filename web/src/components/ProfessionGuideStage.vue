@@ -8,10 +8,10 @@ import RecipeSourceLines from "./RecipeSourceLines.vue";
 import ShoppingCopyButtons from "./ShoppingCopyButtons.vue";
 
 defineProps<{ stage: StageRow }>();
-const emit = defineEmits<{ toggleStep: [index: number]; toggleBought: [key: string]; toggleAll: [] }>();
+const emit = defineEmits<{ toggleStep: [indexes: number[]]; toggleBought: [key: string]; toggleAll: [] }>();
 
-function stepToggled(index: number): void {
-  emit("toggleStep", index);
+function stepToggled(indexes: number[]): void {
+  emit("toggleStep", indexes);
 }
 
 function materialToggled(key: string): void {
@@ -78,7 +78,7 @@ function allToggled(): void {
     <ol class="crafting-list guide-steps">
       <template v-for="row in stage.steps" :key="row.key">
         <ProfessionGuidePrepStep v-for="prep in row.prep" :key="prep.key" :prep="prep" />
-        <ProfessionGuideStep :step="row.step" :from="row.from" :color-classes="row.colorClasses" :color-text="row.colorText" :done="row.done" :craft-first="row.craftFirst" :keep="row.keep" :uses="row.uses" :cooldown="row.cooldown" :recipe="row.recipe" :tools="row.tools" @toggle="stepToggled(row.index)" />
+        <ProfessionGuideStep :step="row.step" :from="row.from" :color-classes="row.colorClasses" :color-text="row.colorText" :done="row.done" :craft-first="row.craftFirst" :keep="row.keep" :uses="row.uses" :cooldown="row.cooldown" :recipe="row.recipe" :tools="row.tools" @toggle="stepToggled(row.indexes)" />
       </template>
     </ol>
   </section>
