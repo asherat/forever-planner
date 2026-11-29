@@ -2,6 +2,10 @@
 
 All notable changes to Forever Planner. Versions follow `vX.Y.Z` tags on `main`; the live site shows the current version in its header.
 
+## v0.110.0 — 2026-11-29
+
+- Professions: each "Mail to …" line shows its postage (30 copper per stack, from each item's stack size in the game files), and postage you haven't paid yet counts in "Still to buy".
+
 ## v0.109.1 — 2026-11-29
 
 - Professions: Working Overtime and Bartering start at the ranks the Forever Planner addon read for each character in game. Picking another rank keeps it for that character; picking the addon's rank again follows the addon from then on.

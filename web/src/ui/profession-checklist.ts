@@ -1,5 +1,6 @@
 import { craftingItem } from "../crafting-plan.ts";
-import type { CharacterTally, CountedItem, CraftedItem } from "../profession-plan.ts";
+import { mailPostage } from "../profession-plan.ts";
+import type { CharacterTally, CountedItem, CraftedItem, Postage } from "../profession-plan.ts";
 import type { SavedGuide } from "../types.ts";
 import { placesText } from "./inventory-text.ts";
 import type { RecipeSourceView } from "./recipe-sources.ts";
@@ -45,6 +46,7 @@ export interface ChecklistLine {
   hasCost: boolean;
   hasPrice: boolean;
   cost: number;
+  postage: number;
   pattern: LessonRow | null;
 }
 
@@ -134,7 +136,7 @@ function countedItems(items: Map<string, CountedItem>, keyPrefix: string, withDe
 }
 
 export function taskLine(saved: SavedGuide, key: string, label: string, note: string, items: ChecklistItem[]): ChecklistLine {
-  return { key: key, tick: "task", done: isTaskDone(saved, key), label: label, note: note, items: items, hasCost: false, hasPrice: false, cost: 0, pattern: null };
+  return { key: key, tick: "task", done: isTaskDone(saved, key), label: label, note: note, items: items, hasCost: false, hasPrice: false, cost: 0, postage: 0, pattern: null };
 }
 
 function buyLine(row: MaterialRow): ChecklistLine {
@@ -142,12 +144,12 @@ function buyLine(row: MaterialRow): ChecklistLine {
   if (row.fromVendor) {
     note = "from a vendor";
   }
-  return { key: row.key, tick: "bought", done: row.bought, label: "Buy", note: note, items: [{ key: row.key, itemId: row.itemId, quantity: row.quantity, detail: "" }], hasCost: true, hasPrice: row.hasPrice, cost: row.cost, pattern: null };
+  return { key: row.key, tick: "bought", done: row.bought, label: "Buy", note: note, items: [{ key: row.key, itemId: row.itemId, quantity: row.quantity, detail: "" }], hasCost: true, hasPrice: row.hasPrice, cost: row.cost, postage: 0, pattern: null };
 }
 
 function patternLine(saved: SavedGuide, checklist: StageChecklist, lesson: LessonRow): ChecklistLine {
   const key = taskKey(checklist.rankName, ["pattern", lesson.key]);
-  return { key: key, tick: "task", done: isTaskDone(saved, key) || checklist.knownRecipeIds.indexOf(lesson.key) !== -1, label: "Buy and learn", note: "", items: [], hasCost: lesson.hasCost, hasPrice: lesson.hasCost, cost: lesson.cost, pattern: lesson };
+  return { key: key, tick: "task", done: isTaskDone(saved, key) || checklist.knownRecipeIds.indexOf(lesson.key) !== -1, label: "Buy and learn", note: "", items: [], hasCost: lesson.hasCost, hasPrice: lesson.hasCost, cost: lesson.cost, postage: 0, pattern: lesson };
 }
 
 function receivedFrom(items: Map<string, CountedItem>): Map<string, Map<string, CountedItem>> {
@@ -189,6 +191,32 @@ function shopRows(materials: MaterialRow[], buyer: string): MaterialRow[] {
   return rows.filter(isAuctionRow).concat(rows.filter(isVendorRow));
 }
 
+function postageNote(postage: Postage): string {
+  let note = "postage for " + postage.stacks + " stack";
+  if (postage.stacks !== 1) {
+    note += "s";
+  }
+  if (postage.mails > 1) {
+    note += " in " + postage.mails + " mails";
+  }
+  return note;
+}
+
+function addUnpaidPostage(total: number, line: ChecklistLine): number {
+  if (line.done) {
+    return total;
+  }
+  return total + line.postage;
+}
+
+export function unpaidPostage(groups: ChecklistGroup[]): number {
+  let total = 0;
+  for (const group of groups) {
+    total = group.lines.reduce(addUnpaidPostage, total);
+  }
+  return total;
+}
+
 function mailLines(saved: SavedGuide, rankName: string, tally: CharacterTally, ownName: string): ChecklistLine[] {
   const lines: ChecklistLine[] = [];
   for (const [recipient, items] of tally.sends) {
@@ -196,7 +224,9 @@ function mailLines(saved: SavedGuide, rankName: string, tally: CharacterTally, o
     if (recipient === ownName) {
       label += " (your crafter)";
     }
-    lines.push(taskLine(saved, taskKey(rankName, ["mail", tally.name, recipient]), label, "", countedItems(items, "send|" + recipient + "|", true)));
+    const postage = mailPostage(items);
+    const line = taskLine(saved, taskKey(rankName, ["mail", tally.name, recipient]), label, postageNote(postage), countedItems(items, "send|" + recipient + "|", true));
+    lines.push(Object.assign(line, { hasCost: true, hasPrice: true, cost: postage.cost, postage: postage.cost }));
   }
   return lines;
 }
