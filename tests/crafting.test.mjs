@@ -74,6 +74,13 @@ test("uses materials you own first and buys only the rest", () => {
   assert.deepEqual(leather.taken, [{ character: "Alt", place: "bags", count: 3 }]);
 });
 
+test("buys a material a vendor sells without limit from the vendor, even when the auction house is cheaper", () => {
+  setUp({ entries: [{ itemId: ARMOR, quantity: 1 }], prices: { [LEATHER]: auction(50), [ARMOR]: auction(1000), [THREAD]: auction(1) } });
+  const thread = planList()[0].root.children[1];
+  assert.equal(thread.buyOffer.where, "vendor");
+  assert.equal(thread.cost, 2 * 10);
+});
+
 test("takes materials from the crafter's own bags before another character's", () => {
   const crafter = Object.assign(holding({ [LEATHER]: 3 }), { name: "Test Hero" });
   setUp({ entries: [{ itemId: ARMOR, quantity: 1 }], prices: { [LEATHER]: auction(50) }, inventory: { characters: { Alt: holding({ [LEATHER]: 10 }), "Test Hero": crafter }, modifiedAt: 0, accountCount: 1 } });

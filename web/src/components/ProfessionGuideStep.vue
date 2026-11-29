@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from "vue";
+import { computed, ref } from "vue";
 import "../legacy.ts";
 import { craftingItem } from "../crafting-plan.ts";
 import { stepName } from "../profession-guide.ts";
@@ -16,6 +16,26 @@ const props = defineProps<{ step: GuideStep; from: number; colorClasses: string;
 const hasMaterialTree = computed(function materialTreeShown() {
   return props.materialTree.length > 0;
 });
+
+const materialsOpen = ref(false);
+
+const materialsChevron = computed(function materialsChevronState() {
+  if (materialsOpen.value) {
+    return "material-chevron material-chevron-open";
+  }
+  return "material-chevron";
+});
+
+const materialsTitle = computed(function materialsHint() {
+  if (materialsOpen.value) {
+    return "Hide where the materials come from";
+  }
+  return "Show where the materials come from";
+});
+
+function materialsToggled(): void {
+  materialsOpen.value = !materialsOpen.value;
+}
 const emit = defineEmits<{ toggle: [] }>();
 
 const knownItemId = computed(function knownItem() {
@@ -73,11 +93,9 @@ function toggled(): void {
         </span>
         <span class="guide-step-cost"><MoneyAmount :copper="step.cost" /></span>
       </div>
-      <p class="muted guide-step-reagents">{{ reagents }}</p>
-      <details v-if="hasMaterialTree" class="guide-step-materials">
-        <summary>Where the materials come from</summary>
-        <ProfessionGuideMaterialTree :rows="materialTree" />
-      </details>
+      <button v-if="hasMaterialTree" type="button" class="guide-step-reagents material-toggle" :aria-expanded="materialsOpen" :title="materialsTitle" @click="materialsToggled"><span :class="materialsChevron" aria-hidden="true">›</span>{{ reagents }}</button>
+      <p v-else class="muted guide-step-reagents">{{ reagents }}</p>
+      <ProfessionGuideMaterialTree v-if="materialsOpen" :rows="materialTree" />
       <p v-if="tools" class="muted guide-step-reagents">{{ tools }}</p>
       <p v-if="cooldown" class="guide-step-reagents verdict-bad">{{ cooldown }}</p>
       <p v-if="uses" class="muted guide-step-reagents">{{ uses }}</p>

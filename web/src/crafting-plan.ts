@@ -279,7 +279,11 @@ export function auctionOffer(itemId: number): Offer | null {
 }
 
 export function buyOffer(itemId: number): Offer | null {
-  return preferredOffer(vendorOffer(itemId), auctionOffer(itemId));
+  const vendor = vendorOffer(itemId);
+  if (vendor !== null) {
+    return vendor;
+  }
+  return auctionOffer(itemId);
 }
 
 export function buyOneOffer(itemId: number): Offer | null {
