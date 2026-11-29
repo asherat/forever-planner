@@ -1,6 +1,6 @@
 import { reactive } from "vue";
 import "../legacy.ts";
-import { COMPARED_SKILLS, SKILL_RANKS, WORKING_OVERTIME_RANKS, buildGuide, levelingCosts, recipeColor, recipeLevels, skillRankAt, stepName, toolCategory, toolCategoryOfItem, workingOvertimeBonus } from "../profession-guide.ts";
+import { COMPARED_SKILLS, WORKING_OVERTIME_RANKS, buildGuide, levelingCosts, needsRankTraining, rankTrainingCost, recipeColor, recipeLevels, skillRankAt, stepName, toolCategory, toolCategoryOfItem, workingOvertimeBonus } from "../profession-guide.ts";
 import type { CraftCheck, Guide, GuideLesson, GuideStep, RecipeLevels, SkillRank } from "../profession-guide.ts";
 import { INVENTORY_PLACES, craftingItem, includedInventoryCharacters } from "../crafting-plan.ts";
 import type { CrafterLookup, PlanNode, Recipe, ShoppingLine, TakingLine } from "../crafting-plan.ts";
@@ -973,19 +973,15 @@ export interface StageRow {
   hasToBuy: boolean;
 }
 
-function needsTraining(rank: SkillRank, planFrom: number): boolean {
-  return rank !== SKILL_RANKS[0] && planFrom <= rank.from;
-}
-
 function trainingLine(rank: SkillRank, planFrom: number): string {
-  if (!needsTraining(rank, planFrom)) {
+  if (!needsRankTraining(rank, planFrom)) {
     return "";
   }
   return "First train " + rank.name + " (from skill " + rank.trainFrom + ", level " + rank.characterLevel + ")";
 }
 
 function trainersFor(rank: SkillRank, guide: Guide): RecipeSourceView | null {
-  if (!needsTraining(rank, guide.from)) {
+  if (!needsRankTraining(rank, guide.from)) {
     return null;
   }
   return trainerSource(guide.profession, rank.name);
@@ -1009,6 +1005,17 @@ function nameClassOf(classKey: string): string {
 function characterLook(name: string): CharacterLook {
   const classKey = classKeyOf(name);
   return { icon: classIconUrl(classKey), nameClass: nameClassOf(classKey) };
+}
+
+function trainingFee(rank: SkillRank, guide: Guide): number {
+  if (!needsRankTraining(rank, guide.from)) {
+    return 0;
+  }
+  return rankTrainingCost(guide.profession, rank.name);
+}
+
+function addLessonFee(total: number, lesson: GuideLesson): number {
+  return total + lesson.cost;
 }
 
 function crafterLabel(name: string): string {
@@ -1080,7 +1087,7 @@ function stageRow(saved: SavedGuide, planned: PlannedStage, context: CrafterCont
   const knowsTrainerLessons = fromTrainer.every(function isKnown(lesson) {
     return context.knownRecipeIds.indexOf(lesson.recipeId) !== -1;
   });
-  const requirements = requirementRows({ from: from, skill: context.skill, training: training, trainers: trainers, trainerLessons: trainerLessons, lessonTrainers: lessonTrainers, knowsTrainerLessons: knowsTrainerLessons, tools: stageTools(guide.profession, planned.steps) });
+  const requirements = requirementRows({ from: from, skill: context.skill, training: training, trainingCost: trainingFee(rank, guide), trainers: trainers, trainerLessons: trainerLessons, trainerLessonsCost: fromTrainer.reduce(addLessonFee, 0), lessonTrainers: lessonTrainers, knowsTrainerLessons: knowsTrainerLessons, tools: stageTools(guide.profession, planned.steps) });
   return {
     key: rank.name,
     title: rank.name + " " + from + " → " + Math.min(rank.to, guide.to),

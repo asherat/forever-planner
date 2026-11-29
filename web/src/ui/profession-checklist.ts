@@ -79,14 +79,17 @@ export interface RequirementRow {
   mark: string;
   classes: string;
   source: RecipeSourceView | null;
+  cost: number;
 }
 
 export interface StageRequirements {
   from: number;
   skill: number | null;
   training: string;
+  trainingCost: number;
   trainers: RecipeSourceView | null;
   trainerLessons: string;
+  trainerLessonsCost: number;
   lessonTrainers: RecipeSourceView | null;
   knowsTrainerLessons: boolean;
   tools: { name: string; owned: boolean }[];
@@ -416,28 +419,28 @@ export function checklistGroups(saved: SavedGuide, checklist: StageChecklist): C
   });
 }
 
-function requirementRow(key: string, text: string, met: boolean, source: RecipeSourceView | null): RequirementRow {
+function requirementRow(key: string, text: string, met: boolean, source: RecipeSourceView | null, cost: number): RequirementRow {
   if (met) {
-    return { key: key, text: text, met: true, mark: "✓", classes: "guide-requirement guide-requirement-met", source: source };
+    return { key: key, text: text, met: true, mark: "✓", classes: "guide-requirement guide-requirement-met", source: source, cost: cost };
   }
-  return { key: key, text: text, met: false, mark: "○", classes: "guide-requirement", source: source };
+  return { key: key, text: text, met: false, mark: "○", classes: "guide-requirement", source: source, cost: cost };
 }
 
 export function requirementRows(requirements: StageRequirements): RequirementRow[] {
   const skill = requirements.skill;
   const rows: RequirementRow[] = [];
   if (requirements.training) {
-    rows.push(requirementRow("training", requirements.training, skill !== null && skill > requirements.from, requirements.trainers));
+    rows.push(requirementRow("training", requirements.training, skill !== null && skill > requirements.from, requirements.trainers, requirements.trainingCost));
   }
   if (requirements.trainerLessons) {
-    rows.push(requirementRow("learn", "Learn " + requirements.trainerLessons, requirements.knowsTrainerLessons, requirements.lessonTrainers));
+    rows.push(requirementRow("learn", "Learn " + requirements.trainerLessons, requirements.knowsTrainerLessons, requirements.lessonTrainers, requirements.trainerLessonsCost));
   }
   for (const tool of requirements.tools) {
     let text = tool.name;
     if (!tool.owned) {
       text += ", made or bought below";
     }
-    rows.push(requirementRow("tool:" + tool.name, text, tool.owned, null));
+    rows.push(requirementRow("tool:" + tool.name, text, tool.owned, null, 0));
   }
   return rows;
 }

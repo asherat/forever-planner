@@ -19,6 +19,7 @@ declare global {
     FOREVER_ELITE_QUEST_IDS: number[];
     FOREVER_VENDOR_LIMITS: Record<string, Record<string, number>>;
     FOREVER_STACK_SIZES?: Record<string, number>;
+    FOREVER_TRAINING_COSTS?: { recipes: Record<string, number>; ranks: Record<string, Record<string, number>> };
     FOREVER_DUNGEONS: GuideDungeon[];
     ZONE_GUIDE: ZoneGuide;
     FOREVER_MAPS: { zones: Record<string, MapZone>; continents: Record<string, { uiMapId: number }> };

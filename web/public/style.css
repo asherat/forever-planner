@@ -1934,7 +1934,7 @@ legend {
 
 .guide-requirement {
   display: grid;
-  grid-template-columns: 1.2em minmax(0, 1fr);
+  grid-template-columns: 1.2em minmax(0, 1fr) auto;
   gap: 6px;
 }
 

@@ -47,7 +47,7 @@ function patternSkipped(recipeId: number): void {
     <div v-if="stage.hasRequirements" class="guide-requirements">
       <p class="guide-requirements-label">Needs</p>
       <ul>
-        <li v-for="requirement in stage.requirements" :key="requirement.key" :class="requirement.classes"><span class="guide-requirement-mark" aria-hidden="true">{{ requirement.mark }}</span><span class="guide-requirement-text">{{ requirement.text }}<RecipeSourceLines v-if="requirement.source" :source="requirement.source" /></span></li>
+        <li v-for="requirement in stage.requirements" :key="requirement.key" :class="requirement.classes"><span class="guide-requirement-mark" aria-hidden="true">{{ requirement.mark }}</span><span class="guide-requirement-text">{{ requirement.text }}<RecipeSourceLines v-if="requirement.source" :source="requirement.source" /></span><span v-if="requirement.cost > 0" class="guide-requirement-cost"><MoneyAmount :copper="requirement.cost" /></span></li>
       </ul>
     </div>
     <ProfessionGuideChecklistGroup v-for="group in stage.groups" :key="group.key" :group="group" :tick-all-label="stage.tickAllLabel" :has-materials="stage.hasMaterials" :export-name="stage.exportName" :to-buy="stage.toBuy" :has-to-buy="stage.hasToBuy" @toggle-bought="materialToggled" @toggle-task="taskToggled" @toggle-all="allToggled" @skip-pattern="patternSkipped" />
