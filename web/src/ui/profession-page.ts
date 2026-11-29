@@ -580,20 +580,8 @@ function skillAfterComponent(component: CraftedComponent, from: number, step: Gu
   return Math.min(step.to - 1, Math.round(skillAfterCrafts(levels, from, component.count, chanceBonus)));
 }
 
-function craftFirstText(ownCrafts: string[], craftsByOthers: Map<string, string[]>): string {
-  const parts: string[] = [];
-  if (ownCrafts.length > 0) {
-    parts.push("First craft " + ownCrafts.join(", "));
-  }
-  for (const [crafterName, crafts] of craftsByOthers) {
-    parts.push("Have " + crafterName + " craft " + crafts.join(", ") + " and mail them");
-  }
-  return parts.join(". ");
-}
-
 function splitIntoCraftRows(row: StepRow, components: CraftedComponent[], chanceBonus: number, character: Character | null, profession: string): void {
   const withoutSkill: string[] = [];
-  const craftsByOthers = new Map<string, string[]>();
   let skill = row.step.from;
   for (const component of components) {
     const reached = skillAfterComponent(component, skill, row.step, chanceBonus);
@@ -602,12 +590,8 @@ function splitIntoCraftRows(row: StepRow, components: CraftedComponent[], chance
       skill = reached;
       continue;
     }
-    const craft = component.count + "× " + craftingItem(component.itemId).name;
-    const crafter = crafterElsewhere(character, profession, component.recipe);
-    if (crafter === null) {
-      withoutSkill.push(craft);
-    } else {
-      craftsByOthers.set(crafter.displayName, (craftsByOthers.get(crafter.displayName) || []).concat([craft]));
+    if (crafterElsewhere(character, profession, component.recipe) === null) {
+      withoutSkill.push(component.count + "× " + craftingItem(component.itemId).name);
     }
   }
   const levels = recipeLevels(row.step.recipeId);
@@ -616,7 +600,9 @@ function splitIntoCraftRows(row: StepRow, components: CraftedComponent[], chance
     row.colorText = colorRangeText(levels, skill, row.step.to);
   }
   row.from = skill;
-  row.craftFirst = craftFirstText(withoutSkill, craftsByOthers);
+  if (withoutSkill.length > 0) {
+    row.craftFirst = "First craft " + withoutSkill.join(", ");
+  }
 }
 
 function craftsItself(character: Character | null, profession: string, recipe: Recipe): boolean {
@@ -911,6 +897,9 @@ export interface StageRow {
   taking: TakingRow[];
   hasTaking: boolean;
   altCrafts: AltCraft[];
+  characterGroups: CharacterTaking[];
+  bank: TakingRow[];
+  hasBank: boolean;
   allBought: boolean;
   tickAllLabel: string;
   stillToBuy: number;
@@ -994,7 +983,7 @@ export function stageRows(saved: SavedGuide, skill: number | null, character: Ch
     }).sort(compareByCost);
     const taking = totals.taking.filter(isFromACharacter).map(takingRow);
     const allBought = materials.length > 0 && materials.every(isBoughtRow);
-    stages.push({
+    const stage: StageRow = {
       key: rank.name,
       title: rank.name + " " + Math.max(rank.from, guide.from) + " → " + Math.min(rank.to, guide.to),
       training: trainingLine(rank, guide.from),
@@ -1012,15 +1001,23 @@ export function stageRows(saved: SavedGuide, skill: number | null, character: Ch
       materialGroups: buyGroups(materials),
       hasMaterials: materials.length > 0,
       taking: taking,
-      hasTaking: taking.length > 0,
+      hasTaking: false,
       altCrafts: altCraftsOf(stagePlans, nameOf(character)),
+      characterGroups: [],
+      bank: [],
+      hasBank: false,
       allBought: allBought,
       tickAllLabel: tickAllLabel(allBought),
       stillToBuy: materials.reduce(addUnboughtCost, 0),
       exportName: guide.profession + " " + rank.name,
       toBuy: materials.filter(isNotBoughtRow).map(exportLine),
       hasToBuy: !allBought && materials.length > 0
-    });
+    };
+    stage.characterGroups = otherCharacterTaking([stage], character);
+    stage.bank = bankTaking([stage], character);
+    stage.hasBank = stage.bank.length > 0;
+    stage.hasTaking = stage.characterGroups.length > 0 || stage.hasBank;
+    stages.push(stage);
   }
   return stages;
 }
@@ -1098,8 +1095,26 @@ function summedTakingRow(known: TakingRow | undefined, row: TakingRow): TakingRo
   return { key: row.key, itemId: row.itemId, character: row.character, recipient: row.recipient, count: count, placeCounts: placeCounts, quantity: count + "×", places: placesText(placeCounts) + recipientText(row.recipient), note: row.note };
 }
 
+function sendsToAnAlt(row: TakingRow): boolean {
+  return row.recipient !== "";
+}
+
+function craftsFirst(row: TakingRow): boolean {
+  return row.note !== "";
+}
+
+function groupOrder(group: CharacterTaking): number {
+  if (group.rows.some(sendsToAnAlt)) {
+    return 0;
+  }
+  if (group.rows.some(craftsFirst)) {
+    return 1;
+  }
+  return 2;
+}
+
 function compareByCharacter(first: CharacterTaking, second: CharacterTaking): number {
-  return first.character.localeCompare(second.character);
+  return groupOrder(first) - groupOrder(second) || first.character.localeCompare(second.character);
 }
 
 function nameOf(character: Character | null): string {
