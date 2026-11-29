@@ -8,7 +8,7 @@ import { isCraftedInThisPlan, madeAboveCount, materialOptions, planStages, prepM
 import type { AltCraft, Cooldowns, CraftCount, CraftRun, CrafterContext, KeptFor, MaterialNode, MaterialOption, PlannedStage, PlannedStep, PrepPart, StepPart } from "../profession-plan.ts";
 import { placesText } from "./inventory-text.ts";
 import { readWowFolder } from "../folder-data.ts";
-import { classKeyOf, knowsRecipe, professionOf, saveSettings, selectedCharacter, setStatus, snapshotOf, state } from "../state.ts";
+import { barteringRankOf, choosePerkRank, classKeyOf, knowsRecipe, professionOf, saveSettings, selectedCharacter, setStatus, snapshotOf, state, workingOvertimeRankOf } from "../state.ts";
 import type { Character, MaterialSource, PrepTick, SavedGuide } from "../types.ts";
 import { recipeSource, trainerSource } from "./recipe-sources.ts";
 import { classIconUrl, qualityClass } from "../prices.ts";
@@ -62,10 +62,7 @@ export function savedGuide(character: Character | null, profession: string): Sav
 }
 
 function savedWorkingOvertimeRank(character: Character | null): number {
-  if (character === null) {
-    return 0;
-  }
-  return character.workingOvertimeRank || 0;
+  return workingOvertimeRankOf(character);
 }
 
 export const BARTERING_CHOICES: WorkingOvertimeChoice[] = [
@@ -75,10 +72,7 @@ export const BARTERING_CHOICES: WorkingOvertimeChoice[] = [
 ];
 
 export function characterBarteringRank(character: Character | null): number {
-  if (character === null) {
-    return 0;
-  }
-  return character.barteringRank || 0;
+  return barteringRankOf(character);
 }
 
 export function chooseBarteringRank(rank: number): void {
@@ -86,7 +80,7 @@ export function chooseBarteringRank(rank: number): void {
   if (character === null) {
     return;
   }
-  character.barteringRank = rank;
+  choosePerkRank(character, "Bartering", rank);
   saveSettings();
 }
 
@@ -218,7 +212,7 @@ export function makeGuide(): void {
   }
   const from = Math.max(1, Math.min(MAX_SKILL - 1, Math.floor(guideForm.from)));
   const to = Math.max(from + 1, Math.min(MAX_SKILL, Math.floor(guideForm.to)));
-  character.workingOvertimeRank = guideForm.workingOvertimeRank;
+  choosePerkRank(character, "Working Overtime", guideForm.workingOvertimeRank);
   saveNewGuide(character, { profession: guideForm.profession, from: from, to: to, usesCooldowns: guideForm.usesCooldowns, workingOvertimeRank: guideForm.workingOvertimeRank, skippedRecipeIds: skippedRecipesOf(savedGuide(character, guideForm.profession)) });
 }
 
