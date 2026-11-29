@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import type { StageRow } from "../ui/profession-page.ts";
+import type { PrepTick } from "../types.ts";
 import MoneyAmount from "./MoneyAmount.vue";
 import ProfessionGuideCharacterCard from "./ProfessionGuideCharacterCard.vue";
 import ProfessionGuidePrepStep from "./ProfessionGuidePrepStep.vue";
@@ -12,10 +13,14 @@ const props = defineProps<{ stage: StageRow }>();
 const hasPreparation = computed(function preparationShown() {
   return props.stage.hasLessons || props.stage.cards.length > 0;
 });
-const emit = defineEmits<{ toggleStep: [indexes: number[]]; toggleBought: [key: string]; toggleAll: []; skipPattern: [recipeId: number] }>();
+const emit = defineEmits<{ toggleStep: [indexes: number[]]; togglePrep: [tick: PrepTick]; toggleBought: [key: string]; toggleAll: []; skipPattern: [recipeId: number] }>();
 
 function stepToggled(indexes: number[]): void {
   emit("toggleStep", indexes);
+}
+
+function prepToggled(tick: PrepTick): void {
+  emit("togglePrep", tick);
 }
 
 function materialToggled(key: string): void {
@@ -60,7 +65,7 @@ function patternSkipped(recipeId: number): void {
     </div>
     <ol class="crafting-list guide-steps">
       <template v-for="row in stage.steps" :key="row.key">
-        <ProfessionGuidePrepStep v-for="prep in row.prep" :key="prep.key" :prep="prep" />
+        <ProfessionGuidePrepStep v-for="prep in row.prep" :key="prep.key" :prep="prep" @toggle="prepToggled(prep.tick)" />
         <ProfessionGuideStep :step="row.step" :from="row.from" :bar="row.bar" :done="row.done" :craft-first="row.craftFirst" :keep="row.keep" :uses="row.uses" :cooldown="row.cooldown" :recipe="row.recipe" :tools="row.tools" :material-tree="row.materialTree" @toggle="stepToggled(row.indexes)" />
       </template>
     </ol>

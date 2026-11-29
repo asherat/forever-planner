@@ -3,8 +3,9 @@ import { computed } from "vue";
 import "../legacy.ts";
 import { dataStatusText } from "../ui/folder-controls.ts";
 import { selectedCharacter, state } from "../state.ts";
-import { MAX_SKILL, WORKING_OVERTIME_CHOICES, bankTaking, characterSkill, chooseCharacter, chooseProfession, compareProfessions, comparisonRows, costStillToBuy, discardGuide, guideForm, guideSummary, hasProfessionsToCompare, makeGuide, otherCharacterTaking, professionChoices, savedGuide, shoppingRows, skillLine, skipPattern, skippedPatternRows, stageRows, toggleBought, toggleStageBought, toggleSteps, unskipPattern } from "../ui/profession-page.ts";
+import { MAX_SKILL, WORKING_OVERTIME_CHOICES, bankTaking, characterSkill, chooseCharacter, chooseProfession, compareProfessions, comparisonRows, costStillToBuy, discardGuide, guideForm, guideSummary, hasProfessionsToCompare, makeGuide, otherCharacterTaking, professionChoices, savedGuide, shoppingRows, skillLine, skipPattern, skippedPatternRows, stageRows, toggleBought, togglePrep, toggleStageBought, toggleSteps, unskipPattern } from "../ui/profession-page.ts";
 import type { StageRow } from "../ui/profession-page.ts";
+import type { PrepTick } from "../types.ts";
 import ProfessionComparison from "./ProfessionComparison.vue";
 import ProfessionGuideSidebar from "./ProfessionGuideSidebar.vue";
 import ProfessionGuideStage from "./ProfessionGuideStage.vue";
@@ -106,6 +107,12 @@ function stepToggled(indexes: number[]): void {
   }
 }
 
+function prepToggled(tick: PrepTick): void {
+  if (saved.value !== null) {
+    togglePrep(saved.value, tick);
+  }
+}
+
 function materialToggled(key: string): void {
   if (saved.value !== null) {
     toggleBought(saved.value, key);
@@ -193,7 +200,7 @@ function discard(): void {
       <p class="muted">{{ summary.made }} · {{ summary.progress }}</p>
       <p v-if="summary.stuck" class="verdict-bad">{{ summary.stuck }}</p>
       <p v-if="hasSkippedPatterns" class="muted">{{ "Skipped patterns: " }}<template v-for="pattern in skippedPatterns" :key="pattern.recipeId">{{ pattern.separator }}{{ pattern.name }} <button type="button" class="link" @click="patternUnskipped(pattern.recipeId)">Undo</button></template></p>
-      <ProfessionGuideStage v-for="stage in stages" :key="stage.key" :stage="stage" @toggle-step="stepToggled" @toggle-bought="materialToggled" @toggle-all="stageToggled(stage)" @skip-pattern="patternSkipped" />
+      <ProfessionGuideStage v-for="stage in stages" :key="stage.key" :stage="stage" @toggle-step="stepToggled" @toggle-prep="prepToggled" @toggle-bought="materialToggled" @toggle-all="stageToggled(stage)" @skip-pattern="patternSkipped" />
       <div><button type="button" class="link" @click="discard">Remove this plan</button></div>
     </div>
     <ProfessionGuideSidebar :title="summary.title" :total="summary.total" :still-to-buy="materialsCost" :shopping="shopping" :other-characters="otherCharacters" :bank="bank" />
