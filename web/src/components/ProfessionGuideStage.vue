@@ -61,7 +61,7 @@ function patternSkipped(recipeId: number): void {
     <ol class="crafting-list guide-steps">
       <template v-for="row in stage.steps" :key="row.key">
         <ProfessionGuidePrepStep v-for="prep in row.prep" :key="prep.key" :prep="prep" />
-        <ProfessionGuideStep :step="row.step" :from="row.from" :color-classes="row.colorClasses" :color-text="row.colorText" :done="row.done" :craft-first="row.craftFirst" :keep="row.keep" :uses="row.uses" :cooldown="row.cooldown" :recipe="row.recipe" :tools="row.tools" @toggle="stepToggled(row.indexes)" />
+        <ProfessionGuideStep :step="row.step" :from="row.from" :color-classes="row.colorClasses" :color-text="row.colorText" :done="row.done" :craft-first="row.craftFirst" :keep="row.keep" :uses="row.uses" :cooldown="row.cooldown" :recipe="row.recipe" :tools="row.tools" :material-tree="row.materialTree" @toggle="stepToggled(row.indexes)" />
       </template>
     </ol>
   </section>

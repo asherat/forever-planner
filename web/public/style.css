@@ -1978,6 +1978,89 @@ legend {
   color: var(--accent);
 }
 
+.guide-step-materials {
+  margin-top: 6px;
+  font-size: var(--text-sm);
+}
+
+.guide-step-materials > summary {
+  cursor: pointer;
+  color: var(--accent);
+}
+
+.material-tree {
+  list-style: none;
+  margin: 4px 0 0;
+  padding-left: 14px;
+  border-left: 2px solid var(--border);
+}
+
+.material-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 0;
+}
+
+.material-branch > summary {
+  cursor: pointer;
+}
+
+.material-count {
+  font-variant-numeric: tabular-nums;
+  cursor: help;
+}
+
+.material-complete > .material-line,
+.material-complete > details > summary {
+  opacity: 0.6;
+}
+
+.material-complete > .material-line .material-count,
+.material-complete > details > summary .material-count {
+  color: var(--success);
+}
+
+.material-partial > .material-line .material-count,
+.material-partial > details > summary .material-count {
+  color: var(--tier-orange);
+}
+
+.material-source {
+  font-size: var(--text-xs);
+  padding: 1px 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--fg);
+  cursor: pointer;
+}
+
+.material-source-recommended {
+  border: 2px solid var(--success);
+}
+
+.material-source-chosen {
+  background: var(--surface-raised);
+  font-weight: 600;
+}
+
+.owner-line::before {
+  content: "● ";
+  color: var(--muted);
+}
+
+.owner-druid::before { color: #ff7c0a; }
+.owner-hunter::before { color: #aad372; }
+.owner-mage::before { color: #3fc7eb; }
+.owner-paladin::before { color: #f48cba; }
+.owner-priest::before { color: #c8c8c8; }
+.owner-rogue::before { color: #e6d24a; }
+.owner-shaman::before { color: #0070dd; }
+.owner-warlock::before { color: #8788ee; }
+.owner-warrior::before { color: #c69b6d; }
+
 .guide-step-done .guide-step-body {
   opacity: 0.55;
 }
