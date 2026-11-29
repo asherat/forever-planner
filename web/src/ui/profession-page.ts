@@ -2,16 +2,16 @@ import { reactive } from "vue";
 import "../legacy.ts";
 import { COMPARED_SKILLS, MADE_EARLIER, SKILL_RANKS, WORKING_OVERTIME_RANKS, buildGuide, levelingCosts, planStepMaterials, professionRecipes, recipeColor, recipeLevels, skillAfterCrafts, skillRankAt, stepCraftCheck, stepName, toolCategory, workingOvertimeBonus } from "../profession-guide.ts";
 import type { CraftCheck, Guide, GuideLesson, GuideStep, RecipeLevels, SkillRank } from "../profession-guide.ts";
-import { INVENTORY_PLACES, aggregatePlans, collectNodes, craftingItem, includedInventoryCharacters } from "../crafting-plan.ts";
+import { INVENTORY_PLACES, aggregatePlans, buyOffer, cheapestRecipeFor, collectNodes, craftingItem, includedInventoryCharacters } from "../crafting-plan.ts";
 import type { CrafterLookup, Plan, PlanNode, Recipe, ShoppingLine, TakingLine } from "../crafting-plan.ts";
 import { placesText, takingPlaces } from "./inventory-text.ts";
 import { readWowFolder } from "../folder-data.ts";
 import { knowsRecipe, professionOf, saveSettings, selectedCharacter, setStatus, snapshotOf, state } from "../state.ts";
-import type { Character, SavedGuide } from "../types.ts";
+import type { Character, MaterialSource, SavedGuide } from "../types.ts";
 import { recipeSource, trainerSource } from "./recipe-sources.ts";
 import { qualityClass } from "../prices.ts";
 import { shortDateTime } from "../dates.ts";
-import type { Tooltip } from "./upgrade-card.ts";
+import type { Tooltip, TooltipLine } from "./upgrade-card.ts";
 import type { RecipeSourceView } from "./recipe-sources.ts";
 import type { ExportLine } from "./shopping-export.ts";
 
@@ -180,7 +180,8 @@ function saveNewGuide(character: Character, request: GuideRequest): void {
   if (!character.professionGuides) {
     character.professionGuides = {};
   }
-  character.professionGuides[request.profession] = { createdAt: Date.now(), guide: guide, doneSteps: [], boughtMaterials: [] };
+  const previous = character.professionGuides[request.profession];
+  character.professionGuides[request.profession] = { createdAt: Date.now(), guide: guide, doneSteps: [], boughtMaterials: [], materialChoices: (previous && previous.materialChoices) || {} };
   saveSettings();
 }
 
@@ -439,6 +440,199 @@ export interface StepRow {
   cooldown: string;
   recipe: Tooltip;
   tools: string;
+  materialTree: MaterialTreeRow[];
+}
+
+export interface SourceOption {
+  key: string;
+  source: MaterialSource;
+  label: string;
+  cost: number;
+  classes: string;
+}
+
+export interface MaterialTreeRow {
+  key: string;
+  itemId: number;
+  count: string;
+  status: string;
+  fixedSource: string;
+  options: SourceOption[];
+  owners: Tooltip;
+  children: MaterialTreeRow[];
+  hasChildren: boolean;
+}
+
+interface SourceCandidate {
+  source: MaterialSource;
+  label: string;
+  total: number;
+}
+
+function chosenSource(node: PlanNode): MaterialSource | null {
+  if (node.craftCount > 0) {
+    return "craft";
+  }
+  if (node.buyQuantity > 0 && node.buyOffer !== null && node.buyOffer.where === "vendor") {
+    return "vendor";
+  }
+  if (node.buyQuantity > 0) {
+    return "ah";
+  }
+  return null;
+}
+
+function recommendedSource(node: PlanNode): MaterialSource {
+  if (node.recommended === "craft") {
+    return "craft";
+  }
+  const offer = buyOffer(node.itemId);
+  if (offer !== null && offer.where === "vendor") {
+    return "vendor";
+  }
+  return "ah";
+}
+
+function craftLabel(character: Character | null, profession: string, recipe: Recipe): string {
+  const crafter = crafterElsewhere(character, profession, recipe);
+  if (crafter === null) {
+    return "Craft";
+  }
+  return "Craft · " + crafter.displayName;
+}
+
+function sourceCandidates(node: PlanNode, character: Character | null, profession: string): SourceCandidate[] {
+  const candidates: SourceCandidate[] = [];
+  if (node.auctionTotal !== null) {
+    candidates.push({ source: "ah", label: "AH", total: node.auctionTotal });
+  }
+  if (node.vendorTotal !== null) {
+    candidates.push({ source: "vendor", label: "Vendor", total: node.vendorTotal });
+  }
+  const recipe = node.recipe || cheapestRecipeFor(node.itemId);
+  if (recipe !== null && recipe.profession !== profession && node.craftTotal !== null && canCraftFor(character, profession)(recipe)) {
+    candidates.push({ source: "craft", label: craftLabel(character, profession, recipe), total: node.craftTotal });
+  }
+  return candidates;
+}
+
+function cheapestCandidate(candidates: SourceCandidate[]): MaterialSource {
+  let cheapest = candidates[0];
+  for (const candidate of candidates) {
+    if (candidate.total < cheapest.total) {
+      cheapest = candidate;
+    }
+  }
+  return cheapest.source;
+}
+
+function isCraftedInThisPlan(node: PlanNode, profession: string): boolean {
+  return node.craftCount > 0 && node.recipe !== null && node.recipe.profession === profession;
+}
+
+function sourceOptions(node: PlanNode, character: Character | null, profession: string): SourceOption[] {
+  const remaining = node.quantity - node.ownUsed;
+  const candidates = sourceCandidates(node, character, profession);
+  if (remaining <= 0 || candidates.length === 0 || isCraftedInThisPlan(node, profession)) {
+    return [];
+  }
+  let recommended = recommendedSource(node);
+  if (!candidates.some(function offersRecommended(candidate) { return candidate.source === recommended; })) {
+    recommended = cheapestCandidate(candidates);
+  }
+  const chosen = chosenSource(node);
+  return candidates.map(function optionOf(candidate): SourceOption {
+    let classes = "material-source";
+    if (candidate.source === chosen) {
+      classes += " material-source-chosen";
+    }
+    if (candidate.source === recommended) {
+      classes += " material-source-recommended";
+    }
+    return { key: candidate.source, source: candidate.source, label: candidate.label, cost: Math.round(candidate.total * remaining / node.quantity), classes: classes };
+  });
+}
+
+function ownersTooltip(itemId: number): Tooltip {
+  const lines: TooltipLine[] = [];
+  for (const owner of includedInventoryCharacters()) {
+    const counts: Record<string, number> = {};
+    for (const place of INVENTORY_PLACES) {
+      const count = owner[place][itemId];
+      if (count) {
+        counts[place] = count;
+      }
+    }
+    if (Object.keys(counts).length > 0) {
+      lines.push({ className: "owner-line owner-" + owner.classKey.toLowerCase(), text: owner.name + ": " + placesText(counts) });
+    }
+  }
+  if (lines.length === 0) {
+    lines.push({ className: "muted", text: "None of your characters has any." });
+  }
+  return { title: craftingItem(itemId).name, titleClass: "", subtitle: "Owned by your characters", lines: lines };
+}
+
+function materialStatus(owned: number, needed: number): string {
+  if (owned >= needed) {
+    return "material-row material-complete";
+  }
+  if (owned > 0) {
+    return "material-row material-partial";
+  }
+  return "material-row material-none";
+}
+
+function fixedSourceText(node: PlanNode, options: SourceOption[], profession: string): string {
+  if (node.quantity - node.ownUsed <= 0) {
+    return "Owned";
+  }
+  if (isCraftedInThisPlan(node, profession)) {
+    return "You craft it";
+  }
+  if (options.length > 0) {
+    return "";
+  }
+  return "No price";
+}
+
+function materialTreeRow(node: PlanNode, character: Character | null, profession: string, key: string): MaterialTreeRow {
+  const options = sourceOptions(node, character, profession);
+  const children: MaterialTreeRow[] = [];
+  if (node.craftCount > 0) {
+    node.children.forEach(function childRow(child, index) {
+      children.push(materialTreeRow(child, character, profession, key + "." + index));
+    });
+  }
+  return {
+    key: key,
+    itemId: node.itemId,
+    count: node.ownUsed + " / " + node.quantity + " ×",
+    status: materialStatus(node.ownUsed, node.quantity),
+    fixedSource: fixedSourceText(node, options, profession),
+    options: options,
+    owners: ownersTooltip(node.itemId),
+    children: children,
+    hasChildren: children.length > 0
+  };
+}
+
+function materialTreeRows(plans: Plan[], character: Character | null, profession: string): MaterialTreeRow[] {
+  return plans.map(function rootRow(plan, index) {
+    return materialTreeRow(plan.root, character, profession, String(index) + ":" + plan.root.itemId);
+  });
+}
+
+export function chooseMaterialSource(itemId: number, source: MaterialSource): void {
+  const saved = savedGuide(selectedCharacter(), guideForm.profession);
+  if (saved === null) {
+    return;
+  }
+  if (!saved.materialChoices) {
+    saved.materialChoices = {};
+  }
+  saved.materialChoices[itemId] = source;
+  saveSettings();
 }
 
 function toolsText(profession: string, step: GuideStep): string {
@@ -683,17 +877,18 @@ function addKeptProducts(rowsLeft: StepRow[], consumer: StepRow, plans: Plan[]):
 
 function plannedStepRows(saved: SavedGuide, skill: number | null, character: Character | null): { rows: StepRow[]; plans: Map<number, Plan[]> } {
   const rows: StepRow[] = saved.guide.steps.map(function rowOf(step, index) {
-    return { key: index + ":" + step.recipeId, index: index, indexes: [index], step: step, from: step.from, prep: [], colorClasses: colorChipClasses(step.color), colorText: stepColorText(step), done: isStepDone(saved, step, index, skill), craftFirst: "", keep: "", uses: "", cooldown: cooldownText(saved.guide.profession, step, []), recipe: recipeTooltip(saved.guide.profession, step), tools: toolsText(saved.guide.profession, step) };
+    return { key: index + ":" + step.recipeId, index: index, indexes: [index], step: step, from: step.from, prep: [], colorClasses: colorChipClasses(step.color), colorText: stepColorText(step), done: isStepDone(saved, step, index, skill), craftFirst: "", keep: "", uses: "", cooldown: cooldownText(saved.guide.profession, step, []), recipe: recipeTooltip(saved.guide.profession, step), tools: toolsText(saved.guide.profession, step), materialTree: [] };
   });
   const rowsLeft = rows.filter(function isLeft(row) {
     return !row.done;
   });
   const planned = planStepMaterials(rowsLeft.map(function stepOf(row) {
     return row.step;
-  }), stepCraftCheck(saved.guide.profession, knownRecipeIds(character, saved.guide.profession), canCraftFor(character, saved.guide.profession), Boolean(saved.guide.usesCooldowns), skippedRecipesOf(saved)), craftersFor(character, saved.guide.profession));
+  }), stepCraftCheck(saved.guide.profession, knownRecipeIds(character, saved.guide.profession), canCraftFor(character, saved.guide.profession), Boolean(saved.guide.usesCooldowns), skippedRecipesOf(saved)), { crafters: craftersFor(character, saved.guide.profession), restChoices: saved.materialChoices || {} });
   const plans = new Map<number, Plan[]>();
   rowsLeft.forEach(function attach(row, position) {
     splitIntoCraftRows(row, craftedComponents(planned[position], saved.guide.profession), workingOvertimeBonus(saved.guide.workingOvertimeRank), character, saved.guide.profession);
+    row.materialTree = materialTreeRows(planned[position], character, saved.guide.profession);
     row.cooldown = cooldownText(saved.guide.profession, row.step, planned[position]);
     addKeptProducts(rowsLeft, row, planned[position]);
     plans.set(row.index, planned[position]);
@@ -714,7 +909,7 @@ function joinedNotes(first: string, second: string): string {
 
 function mergedRow(row: StepRow, next: StepRow): StepRow {
   const step = Object.assign({}, row.step, { to: next.step.to, crafts: row.step.crafts + next.step.crafts, cost: row.step.cost + next.step.cost });
-  const merged = Object.assign({}, row, { step: step, indexes: row.indexes.concat(next.indexes), keep: joinedNotes(row.keep, next.keep), uses: joinedNotes(row.uses, next.uses), cooldown: joinedNotes(row.cooldown, next.cooldown) });
+  const merged = Object.assign({}, row, { step: step, indexes: row.indexes.concat(next.indexes), keep: joinedNotes(row.keep, next.keep), uses: joinedNotes(row.uses, next.uses), cooldown: joinedNotes(row.cooldown, next.cooldown), materialTree: row.materialTree.concat(next.materialTree) });
   const levels = recipeLevels(step.recipeId);
   if (levels !== null) {
     merged.colorText = colorRangeText(levels, row.from, step.to);
