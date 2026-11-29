@@ -81,6 +81,32 @@ test("parses inventory from a Windows-style SavedVariables file", () => {
   assert.equal(characters["Moozarello Milkforge"].ruleset, "Normal");
 });
 
+test("counts mail that was sent but not collected yet as already in the mailbox", () => {
+  const withPendingMail = [
+    "TradeSkillMasterDB = {",
+    '\t["s@Asherat Vaelthorn - Horde - PvP@internalData@mailQuantity"] = {',
+    '\t\t["i:4234"] = 2,',
+    "\t},",
+    '\t["f@internalData@pendingMail"] = 102,',
+    '\t["f@Horde - PvP@internalData@pendingMail"] = {',
+    '\t\t["Asherat Vaelthorn"] = {',
+    '\t\t\t["i:4234"] = 5,',
+    "\t\t},",
+    '\t\t["Gominolo Azul"] = {',
+    '\t\t\t["i:2841"] = 33,',
+    "\t\t},",
+    '\t\t["Asherat Soulrender"] = {',
+    "\t\t},",
+    "\t},",
+    "}"
+  ].join("\r\n");
+  const characters = tsm.parseInventory(withPendingMail);
+  assert.equal(characters["Asherat Vaelthorn"].mail[4234], 2 + 5);
+  assert.equal(characters["Gominolo Azul"].mail[2841], 33);
+  assert.deepEqual([characters["Gominolo Azul"].faction, characters["Gominolo Azul"].ruleset], ["Horde", "PvP"]);
+  assert.equal(characters["Asherat Soulrender"], undefined);
+});
+
 test("parses inventory with Unix line endings too", () => {
   const characters = tsm.parseInventory(savedVariables.replace(/\r\n/g, "\n"));
   assert.equal(characters["Asherat Vaelthorn"].bank[4234], 73);
