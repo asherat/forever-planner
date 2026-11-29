@@ -184,6 +184,10 @@ function nameFromRecipe(itemId: number): string | null {
   return null;
 }
 
+export function stackSize(itemId: number): number {
+  return (window.FOREVER_STACK_SIZES || {})[itemId] || 1;
+}
+
 export function isBindOnPickup(itemId: number): boolean {
   const known = window.FOREVER_CRAFTING_ITEMS[itemId];
   return Boolean(known && known.bindOnPickup);
