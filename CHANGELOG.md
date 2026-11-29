@@ -2,6 +2,10 @@
 
 All notable changes to Forever Planner. Versions follow `vX.Y.Z` tags on `main`; the live site shows the current version in its header.
 
+## v0.93.1 — 2026-11-29
+
+- Map pins for creatures that roam or have many spawn points now sit in the middle of where they are, instead of on the first point in Questie's list, which could be a stray one far away (Gul'gash was pinned in the south-west of his area, he's in the north-east).
+
 ## v0.93.0 — 2026-11-29
 
 - Every price now comes from your character's own auction house: the cheapest listing at the last TSM sync, or its 14-day value when nothing is listed. The region average is gone everywhere, including the gear cards and the gold limit, because it mixes every ruleset and faction and can be far off what you'd pay.
