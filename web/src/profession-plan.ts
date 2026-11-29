@@ -22,6 +22,18 @@ export interface PrepPart {
   tick: PrepTick;
 }
 
+export interface CraftRun {
+  itemId: number;
+  crafts: number;
+  made: number;
+}
+
+export interface CraftedItem {
+  crafts: number;
+  made: number;
+  uses: Map<string, number>;
+}
+
 export interface CraftCount {
   itemId: number;
   count: number;
@@ -51,7 +63,7 @@ export interface PlannedStep {
   from: number;
   done: boolean;
   prep: PrepPart[];
-  firstCrafts: CraftCount[];
+  firstCrafts: CraftRun[];
   parts: StepPart[];
   plans: Plan[];
 }
@@ -79,7 +91,7 @@ export interface CountedItem {
 export interface CharacterTally {
   name: string;
   receives: Map<string, CountedItem>;
-  crafts: Map<string, CountedItem>;
+  crafts: Map<string, CraftedItem>;
   sends: Map<string, Map<string, CountedItem>>;
   bank: Map<string, CountedItem>;
   bags: Map<string, CountedItem>;
@@ -89,6 +101,7 @@ export interface AltCraft {
   crafter: string;
   itemId: number;
   crafts: number;
+  made: number;
   buys: Record<string, number>;
 }
 
@@ -207,7 +220,7 @@ function splitOffComponents(planned: PlannedStep, components: CraftedComponent[]
       continue;
     }
     if (!component.ticked && context.crafterElsewhere(component.recipe) === null) {
-      planned.firstCrafts.push({ itemId: component.itemId, count: component.count });
+      planned.firstCrafts.push({ itemId: component.itemId, crafts: component.count, made: component.count * component.recipe.quantity });
     }
   }
   planned.from = skill;
@@ -551,11 +564,41 @@ function tallyTaken(tallies: Map<string, CharacterTally>, node: PlanNode, ownNam
   }
 }
 
-function tallyCraft(tallies: Map<string, CharacterTally>, node: PlanNode, ownName: string): void {
-  if (node.crafter === null || node.crafter === ownName || node.craftCount === 0) {
+function madeBy(node: PlanNode): number {
+  if (node.recipe === null) {
+    return node.craftCount;
+  }
+  return node.craftCount * node.recipe.quantity;
+}
+
+function isCraftedByAlt(node: PlanNode, ownName: string): boolean {
+  return node.crafter !== null && node.crafter !== ownName && node.craftCount > 0;
+}
+
+function tallyCraftedItems(tallies: Map<string, CharacterTally>, node: PlanNode, parent: PlanNode | null, ownName: string): void {
+  for (const child of node.children) {
+    tallyCraftedItems(tallies, child, node, ownName);
+  }
+  if (node.crafter === null || !isCraftedByAlt(node, ownName)) {
     return;
   }
-  addCounted(tallyOf(tallies, node.crafter).crafts, String(node.itemId), node.craftCount, "crafts");
+  const crafts = tallyOf(tallies, node.crafter).crafts;
+  const item = crafts.get(String(node.itemId)) || { crafts: 0, made: 0, uses: new Map<string, number>() };
+  const made = madeBy(node);
+  let use = "";
+  if (parent !== null && parent.crafter === node.crafter && parent.craftCount > 0) {
+    use = String(parent.itemId);
+  }
+  item.crafts += node.craftCount;
+  item.made += made;
+  item.uses.set(use, (item.uses.get(use) || 0) + made);
+  crafts.set(String(node.itemId), item);
+}
+
+function tallyCraft(tallies: Map<string, CharacterTally>, node: PlanNode, ownName: string): void {
+  if (node.crafter === null || !isCraftedByAlt(node, ownName)) {
+    return;
+  }
   const consumer = node.stockOwner || ownName;
   if (consumer !== node.crafter) {
     addSend(tallies, node.crafter, consumer, node.itemId, node.quantity - node.ownUsed, "crafted");
@@ -571,6 +614,9 @@ function characterTallies(plans: Plan[], ownName: string, shopping: ShoppingLine
       tallyCraft(tallies, node, ownName);
     }
   }
+  for (const plan of plans) {
+    tallyCraftedItems(tallies, plan.root, null, ownName);
+  }
   for (const line of shopping) {
     if (line.buyer !== "") {
       tallyOf(tallies, line.buyer);
@@ -579,16 +625,25 @@ function characterTallies(plans: Plan[], ownName: string, shopping: ShoppingLine
   return Array.from(tallies.values());
 }
 
+function partsFirst(node: PlanNode, collected: PlanNode[]): PlanNode[] {
+  for (const child of node.children) {
+    partsFirst(child, collected);
+  }
+  collected.push(node);
+  return collected;
+}
+
 function altCraftsOf(plans: Plan[], ownName: string): AltCraft[] {
   const crafts = new Map<string, AltCraft>();
   for (const plan of plans) {
-    for (const node of collectNodes(plan.root, [])) {
+    for (const node of partsFirst(plan.root, [])) {
       if (node.crafter === null || node.crafter === ownName || node.craftCount === 0) {
         continue;
       }
       const key = node.crafter + "|" + node.itemId;
-      const craft = crafts.get(key) || { crafter: node.crafter, itemId: node.itemId, crafts: 0, buys: {} };
+      const craft = crafts.get(key) || { crafter: node.crafter, itemId: node.itemId, crafts: 0, made: 0, buys: {} };
       craft.crafts += node.craftCount;
+      craft.made += madeBy(node);
       for (const child of node.children) {
         if (child.buyQuantity > 0) {
           craft.buys[child.itemId] = (craft.buys[child.itemId] || 0) + child.buyQuantity;
@@ -605,8 +660,9 @@ export function summedAltCrafts(lists: AltCraft[][]): AltCraft[] {
   for (const list of lists) {
     for (const craft of list) {
       const key = craft.crafter + "|" + craft.itemId;
-      const known = summed.get(key) || { crafter: craft.crafter, itemId: craft.itemId, crafts: 0, buys: {} };
+      const known = summed.get(key) || { crafter: craft.crafter, itemId: craft.itemId, crafts: 0, made: 0, buys: {} };
       known.crafts += craft.crafts;
+      known.made += craft.made;
       for (const itemId of Object.keys(craft.buys)) {
         known.buys[itemId] = (known.buys[itemId] || 0) + craft.buys[itemId];
       }
