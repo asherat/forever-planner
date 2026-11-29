@@ -1,13 +1,13 @@
 import { reactive } from "vue";
 import "../legacy.ts";
-import { COMPARED_SKILLS, MADE_EARLIER, SKILL_RANKS, WORKING_OVERTIME_RANKS, buildGuide, levelingCosts, planStepMaterials, professionRecipes, recipeColor, recipeLevels, skillAfterCrafts, skillRankAt, stepCraftCheck, stepName, toolCategory, workingOvertimeBonus } from "../profession-guide.ts";
-import type { CraftCheck, Guide, GuideLesson, GuideStep, RecipeLevels, SkillRank } from "../profession-guide.ts";
+import { COMPARED_SKILLS, MADE_EARLIER, SKILL_RANKS, TICKED_PREP, WORKING_OVERTIME_RANKS, buildGuide, levelingCosts, planStepMaterials, professionRecipes, recipeColor, recipeLevels, skillAfterCrafts, skillRankAt, stepCraftCheck, stepName, tickedPrepCount, toolCategory, workingOvertimeBonus } from "../profession-guide.ts";
+import type { CraftCheck, Guide, GuideLesson, GuideStep, MadeForStep, RecipeLevels, SkillRank } from "../profession-guide.ts";
 import { INVENTORY_PLACES, aggregatePlans, buyOffer, cheapestRecipeFor, collectNodes, craftingItem, includedInventoryCharacters } from "../crafting-plan.ts";
 import type { CrafterLookup, Plan, PlanNode, Recipe, ShoppingLine, TakingLine } from "../crafting-plan.ts";
 import { placesText, takingPlaces } from "./inventory-text.ts";
 import { readWowFolder } from "../folder-data.ts";
 import { knowsRecipe, professionOf, saveSettings, selectedCharacter, setStatus, snapshotOf, state } from "../state.ts";
-import type { Character, MaterialSource, SavedGuide } from "../types.ts";
+import type { Character, MaterialSource, PrepTick, SavedGuide } from "../types.ts";
 import { recipeSource, trainerSource } from "./recipe-sources.ts";
 import { qualityClass } from "../prices.ts";
 import { shortDateTime } from "../dates.ts";
@@ -427,6 +427,8 @@ export interface PrepRow {
   reagents: string;
   keep: string;
   materialTree: MaterialTreeRow[];
+  done: boolean;
+  tick: PrepTick;
 }
 
 interface ColorRun {
@@ -647,10 +649,11 @@ function fixedSourceText(node: PlanNode, options: SourceOption[], profession: st
 }
 
 function madeInStepAbove(node: PlanNode, key: string): MaterialTreeRow {
+  const made = node.craftCount + tickedPrepCount(node);
   const have = node.ownUsed + node.craftCount;
   let fixedSource = "Made in the step above";
-  if (node.ownUsed > 0) {
-    fixedSource = node.craftCount + " made in the step above";
+  if (have > made) {
+    fixedSource = made + " made in the step above";
   }
   return {
     key: key,
@@ -698,7 +701,7 @@ function combinedNode(first: PlanNode, second: PlanNode): PlanNode {
 }
 
 function isMadeAbove(node: PlanNode, madeAbove: number[]): boolean {
-  return node.craftCount > 0 && madeAbove.indexOf(node.itemId) !== -1;
+  return (node.craftCount > 0 || tickedPrepCount(node) > 0) && madeAbove.indexOf(node.itemId) !== -1;
 }
 
 function nodeGroup(node: PlanNode, madeAbove: number[]): string {
@@ -890,6 +893,7 @@ interface CraftedComponent {
   recipe: Recipe;
   count: number;
   givesSkill: boolean;
+  ticked: boolean;
 }
 
 function craftedComponents(plans: Plan[], profession: string): CraftedComponent[] {
@@ -898,7 +902,7 @@ function craftedComponents(plans: Plan[], profession: string): CraftedComponent[
     const isForATool = window.FOREVER_TOOLS.items[plan.entry.itemId] !== undefined;
     for (const node of collectNodes(plan.root, []).reverse()) {
       if (node.recipe !== null && node.craftCount > 0) {
-        const component = components.get(node.itemId) || { itemId: node.itemId, recipe: node.recipe, count: 0, givesSkill: false };
+        const component = components.get(node.itemId) || { itemId: node.itemId, recipe: node.recipe, count: 0, givesSkill: false, ticked: false };
         component.count += node.craftCount;
         component.givesSkill = component.givesSkill || (node.recipe.profession === profession && !isForATool);
         components.set(node.itemId, component);
@@ -908,9 +912,50 @@ function craftedComponents(plans: Plan[], profession: string): CraftedComponent[
   return Array.from(components.values());
 }
 
-function prepRow(component: CraftedComponent, levels: RecipeLevels, from: number, to: number, step: GuideStep): PrepRow {
+function prepTicksOf(saved: SavedGuide, stepIndex: number): PrepTick[] {
+  return (saved.donePrep || []).filter(function isForStep(tick) {
+    return tick.step === stepIndex;
+  });
+}
+
+function tickedComponents(saved: SavedGuide, stepIndex: number): CraftedComponent[] {
+  const components: CraftedComponent[] = [];
+  for (const tick of prepTicksOf(saved, stepIndex)) {
+    const recipe = recipeById(saved.guide.profession, tick.recipeId);
+    if (recipe !== null) {
+      components.push({ itemId: tick.itemId, recipe: recipe, count: tick.count, givesSkill: true, ticked: true });
+    }
+  }
+  return components;
+}
+
+function madeForSteps(saved: SavedGuide, rowsLeft: StepRow[]): MadeForStep[] {
+  const made: MadeForStep[] = [];
+  rowsLeft.forEach(function ticksOf(row, position) {
+    for (const tick of prepTicksOf(saved, row.index)) {
+      made.push({ position: position, itemId: tick.itemId, count: tick.count });
+    }
+  });
+  return made;
+}
+
+export function togglePrep(saved: SavedGuide, tick: PrepTick): void {
+  const ticks = saved.donePrep || [];
+  function isOtherTick(other: PrepTick): boolean {
+    return other.step !== tick.step || other.itemId !== tick.itemId;
+  }
+  const others = ticks.filter(isOtherTick);
+  if (others.length === ticks.length) {
+    saved.donePrep = ticks.concat([tick]);
+  } else {
+    saved.donePrep = others;
+  }
+  saveSettings();
+}
+
+function prepRow(component: CraftedComponent, levels: RecipeLevels, from: number, to: number, step: GuideStep, stepIndex: number): PrepRow {
   return {
-    key: "prep:" + component.itemId,
+    key: "prep:" + component.itemId + ":" + component.ticked,
     itemId: component.itemId,
     range: from + " → " + to,
     crafts: component.count + "×",
@@ -919,7 +964,9 @@ function prepRow(component: CraftedComponent, levels: RecipeLevels, from: number
       return reagent[1] * component.count + "× " + craftingItem(reagent[0]).name;
     }).join(", "),
     keep: "Keep them for the " + stepName(step.recipeId, step.itemId),
-    materialTree: []
+    materialTree: [],
+    done: component.ticked,
+    tick: { step: stepIndex, itemId: component.itemId, recipeId: component.recipe.id, count: component.count }
   };
 }
 
@@ -937,11 +984,11 @@ function splitIntoCraftRows(row: StepRow, components: CraftedComponent[], chance
   for (const component of components) {
     const reached = skillAfterComponent(component, skill, row.step, chanceBonus);
     if (reached > skill) {
-      row.prep.push(prepRow(component, recipeLevels(component.recipe.id) as RecipeLevels, skill, reached, row.step));
+      row.prep.push(prepRow(component, recipeLevels(component.recipe.id) as RecipeLevels, skill, reached, row.step, row.index));
       skill = reached;
       continue;
     }
-    if (crafterElsewhere(character, profession, component.recipe) === null) {
+    if (!component.ticked && crafterElsewhere(character, profession, component.recipe) === null) {
       withoutSkill.push(component.count + "× " + craftingItem(component.itemId).name);
     }
   }
@@ -1006,7 +1053,7 @@ function addKeptProducts(rowsLeft: StepRow[], consumer: StepRow, plans: Plan[]):
   for (const plan of plans) {
     for (const node of collectNodes(plan.root, [])) {
       for (const taken of node.taken) {
-        if (taken.character === MADE_EARLIER) {
+        if (taken.character === MADE_EARLIER && taken.place !== TICKED_PREP) {
           const producer = rowsLeft[Number(taken.place)];
           used.set(node.itemId, (used.get(node.itemId) || 0) + taken.count);
           kept.set(producer, (kept.get(producer) || 0) + taken.count);
@@ -1038,12 +1085,13 @@ function plannedStepRows(saved: SavedGuide, skill: number | null, character: Cha
   const rowsLeft = rows.filter(function isLeft(row) {
     return !row.done;
   });
+  const made = madeForSteps(saved, rowsLeft);
   const planned = planStepMaterials(rowsLeft.map(function stepOf(row) {
     return row.step;
-  }), stepCraftCheck(saved.guide.profession, knownRecipeIds(character, saved.guide.profession), canCraftFor(character, saved.guide.profession), Boolean(saved.guide.usesCooldowns), skippedRecipesOf(saved)), { crafters: craftersFor(character, saved.guide.profession), restChoices: saved.materialChoices || {} });
+  }), stepCraftCheck(saved.guide.profession, knownRecipeIds(character, saved.guide.profession), canCraftFor(character, saved.guide.profession), Boolean(saved.guide.usesCooldowns), skippedRecipesOf(saved)), { crafters: craftersFor(character, saved.guide.profession), restChoices: saved.materialChoices || {} }, made);
   const plans = new Map<number, Plan[]>();
   rowsLeft.forEach(function attach(row, position) {
-    splitIntoCraftRows(row, craftedComponents(planned[position], saved.guide.profession), workingOvertimeBonus(saved.guide.workingOvertimeRank), character, saved.guide.profession);
+    splitIntoCraftRows(row, tickedComponents(saved, row.index).concat(craftedComponents(planned[position], saved.guide.profession)), workingOvertimeBonus(saved.guide.workingOvertimeRank), character, saved.guide.profession);
     row.cooldown = cooldownText(saved.guide.profession, row.step, planned[position]);
     addKeptProducts(rowsLeft, row, planned[position]);
     plans.set(row.index, planned[position]);

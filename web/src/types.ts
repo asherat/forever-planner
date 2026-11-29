@@ -99,10 +99,18 @@ export interface Character {
 
 export type MaterialSource = "ah" | "vendor" | "craft";
 
+export interface PrepTick {
+  step: number;
+  itemId: number;
+  recipeId: number;
+  count: number;
+}
+
 export interface SavedGuide {
   createdAt: number;
   guide: Guide;
   doneSteps: number[];
+  donePrep?: PrepTick[];
   boughtMaterials: string[];
   boughtItemIds?: number[];
   materialChoices?: Record<string, MaterialSource>;
