@@ -57,12 +57,25 @@ function patternSkipped(recipeId: number): void {
         <ShoppingCopyButtons v-if="stage.hasToBuy" :list-name="stage.exportName" :lines="stage.toBuy" />
         <template v-if="stage.hasTaking">
           <h3 class="guide-stage-taking">From your characters</h3>
-          <ul class="summary-list">
-            <li v-for="row in stage.taking" :key="row.key" class="guide-shopping">
-              <span class="guide-material-name">{{ row.quantity }} <CraftingItemLabel :item-id="row.itemId" /></span>
-              <span class="summary-value muted">{{ row.places }}</span>
-            </li>
-          </ul>
+          <template v-for="group in stage.characterGroups" :key="group.key">
+            <p class="guide-buy-place"><strong>{{ group.character }}</strong></p>
+            <ul class="summary-list">
+              <li v-for="row in group.rows" :key="row.key" class="guide-collect">
+                <span class="guide-material-name">{{ row.quantity }} <CraftingItemLabel :item-id="row.itemId" /></span>
+                <span class="muted guide-collect-places">{{ row.places }}</span>
+                <span v-if="row.note" class="guide-collect-note">{{ row.note }}</span>
+              </li>
+            </ul>
+          </template>
+          <template v-if="stage.hasBank">
+            <p class="guide-buy-place"><strong>In your bank</strong></p>
+            <ul class="summary-list">
+              <li v-for="row in stage.bank" :key="row.key" class="guide-collect">
+                <span class="guide-material-name">{{ row.quantity }} <CraftingItemLabel :item-id="row.itemId" /></span>
+                <span class="muted guide-collect-places">{{ row.places }}</span>
+              </li>
+            </ul>
+          </template>
         </template>
       </section>
       <section v-if="stage.hasLessons" class="panel">

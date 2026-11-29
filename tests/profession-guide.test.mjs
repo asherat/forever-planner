@@ -334,8 +334,11 @@ test("lets another of your characters craft a material it knows, and says who", 
   addMiner("Horde");
   const guide = buildGuide("Tailoring", 1, 5, { knownRecipeIds: [], canCraft: ANYONE, ownedTools: [] });
   const stages = stageRows({ createdAt: 0, guide: guide, doneSteps: [], boughtMaterials: [] }, null, character);
-  assert.equal(stages[0].steps[0].craftFirst, "Have Alt Smith craft 4× Bolt of Linen Cloth and mail them");
+  assert.equal(stages[0].steps[0].craftFirst, "");
   assert.deepEqual(stages[0].materials.map(function row(entry) { return [entry.itemId, entry.quantity]; }), [[LINEN, "8×"]]);
+  assert.deepEqual(stages[0].characterGroups.map(function groupOf(group) {
+    return [group.character, group.rows.map(function rowOf(row) { return [row.quantity, row.itemId, row.note]; })];
+  }), [["Alt Smith", [["", BOLT, "craft 4× Bolt of Linen Cloth, buy 8× Linen Cloth"]]]]);
 });
 
 function inventoryOf(characters) {
@@ -352,15 +355,20 @@ test("an alt crafts with its own stock, another alt mails it the rest, the rest 
   addMiner("Horde");
   const guide = buildGuide("Tailoring", 1, 5, { knownRecipeIds: [], canCraft: ANYONE, ownedTools: [] });
   const stages = stageRows({ createdAt: 0, guide: guide, doneSteps: [], boughtMaterials: [] }, null, character);
-  assert.equal(stages[0].steps[0].craftFirst, "Have Alt Smith craft 1× Bolt of Linen Cloth and mail them");
-  const groups = otherCharacterTaking(stages, character).map(function groupOf(group) {
-    return [group.character, group.rows.map(function rowOf(row) { return [row.quantity, row.itemId, row.places, row.note]; })];
-  });
-  assert.deepEqual(groups, [
-    ["Alt Smith", [["2×", BOLT, "2 in bank", "craft 1 more, buy 1× Linen Cloth"]]],
-    ["Other", [["1×", LINEN, "1 in bags, to Alt Smith", ""]]]
-  ]);
+  assert.equal(stages[0].steps[0].craftFirst, "");
+  function describe(groups) {
+    return groups.map(function groupOf(group) {
+      return [group.character, group.rows.map(function rowOf(row) { return [row.quantity, row.itemId, row.places, row.note]; })];
+    });
+  }
+  const expected = [
+    ["Other", [["1×", LINEN, "1 in bags, to Alt Smith", ""]]],
+    ["Alt Smith", [["2×", BOLT, "2 in bank", "craft 1 more, buy 1× Linen Cloth"]]]
+  ];
+  assert.deepEqual(describe(otherCharacterTaking(stages, character)), expected);
+  assert.deepEqual(describe(stages[0].characterGroups), expected);
   assert.deepEqual(bankTaking(stages, character).map(function rowOf(row) { return [row.quantity, row.itemId, row.places]; }), [["1×", BOLT, "1 in bank"]]);
+  assert.deepEqual(stages[0].bank.map(function rowOf(row) { return [row.quantity, row.itemId]; }), [["1×", BOLT]]);
 });
 
 test("a character of the other faction can't craft for you", () => {
