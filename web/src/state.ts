@@ -155,6 +155,59 @@ export function selectedCharacter(): Character | null {
   return findCharacter(state.settings.selectedCharacterSlug);
 }
 
+export function addonPerkRank(slug: string, perkName: string): number | null {
+  if (state.addonCharacters === null) {
+    return null;
+  }
+  for (const character of state.addonCharacters) {
+    if (character.slug === slug && character.perks !== null) {
+      return character.perks[perkName] || 0;
+    }
+  }
+  return null;
+}
+
+type PerkField = "barteringRank" | "workingOvertimeRank";
+
+const PERK_FIELDS: Record<string, PerkField> = { "Bartering": "barteringRank", "Working Overtime": "workingOvertimeRank" };
+
+function defaultPerkRank(character: Character, perkName: string): number {
+  const fromAddon = addonPerkRank(character.slug, perkName);
+  if (fromAddon !== null) {
+    return fromAddon;
+  }
+  return character[PERK_FIELDS[perkName]] || 0;
+}
+
+export function perkRankOf(character: Character | null, perkName: string): number {
+  if (character === null) {
+    return 0;
+  }
+  const chosen = (character.perkChoices || {})[perkName];
+  if (chosen !== undefined) {
+    return chosen;
+  }
+  return defaultPerkRank(character, perkName);
+}
+
+export function barteringRankOf(character: Character | null): number {
+  return perkRankOf(character, "Bartering");
+}
+
+export function workingOvertimeRankOf(character: Character | null): number {
+  return perkRankOf(character, "Working Overtime");
+}
+
+export function choosePerkRank(character: Character, perkName: string, rank: number): void {
+  const choices = Object.assign({}, character.perkChoices || {});
+  if (rank === defaultPerkRank(character, perkName)) {
+    delete choices[perkName];
+  } else {
+    choices[perkName] = rank;
+  }
+  character.perkChoices = choices;
+}
+
 export function classKeyOf(name: string): string {
   for (const character of state.settings.characters) {
     const snapshot = state.snapshots[character.slug];

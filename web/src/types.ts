@@ -95,6 +95,7 @@ export interface Character {
   professionGuides?: Record<string, SavedGuide>;
   workingOvertimeRank?: number;
   barteringRank?: number;
+  perkChoices?: Record<string, number>;
   [field: string]: unknown;
 }
 

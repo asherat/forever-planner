@@ -19,6 +19,7 @@ export interface AddonCharacter {
   displayName: string;
   savedAt: number;
   record: LuaTable;
+  perks: Record<string, number> | null;
 }
 
 export interface ItemLink {
@@ -75,6 +76,22 @@ function displayNameOf(name: string, surname: string): string {
   return name + " " + surname;
 }
 
+function legacyPerkRanks(record: LuaTable): Record<string, number> | null {
+  if (!isLuaTable(record.legacy)) {
+    return null;
+  }
+  const ranks: Record<string, number> = {};
+  const perks = tableOf(record.legacy.perks);
+  for (const key of Object.keys(perks)) {
+    const perk = tableOf(perks[key]);
+    const name = textOf(perk.name);
+    if (name !== "") {
+      ranks[name] = numberOf(perk.rank);
+    }
+  }
+  return ranks;
+}
+
 export function parseAddonSave(text: string): AddonCharacter[] {
   const start = text.indexOf("{");
   if (start === -1) {
@@ -95,7 +112,8 @@ export function parseAddonSave(text: string): AddonCharacter[] {
       slug: characterSlug(name, surname),
       displayName: displayNameOf(name, surname),
       savedAt: numberOf(record.savedAt) * 1000,
-      record: record
+      record: record,
+      perks: legacyPerkRanks(record)
     });
   }
   return characters;

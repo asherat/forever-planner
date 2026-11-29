@@ -2,6 +2,10 @@
 
 All notable changes to Forever Planner. Versions follow `vX.Y.Z` tags on `main`; the live site shows the current version in its header.
 
+## v0.109.1 — 2026-11-29
+
+- Professions: Working Overtime and Bartering start at the ranks the Forever Planner addon read for each character in game. Picking another rank keeps it for that character; picking the addon's rank again follows the addon from then on.
+
 ## v0.109.0 — 2026-11-29
 
 - Professions: pick your Bartering rank next to Working Overtime. It is remembered per character and lowers vendor prices right away, on the Professions page and everywhere else for that character. The Crafting page now just shows it.

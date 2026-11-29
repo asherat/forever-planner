@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { resetPlanner, run } from "./helpers/realm.mjs";
 import { addonSnapshot, applyCharacterSource, parseAddonSave, parseItemLink } from "../web/src/addon.ts";
+import { barteringRankOf, choosePerkRank, workingOvertimeRankOf } from "../web/src/state.ts";
 
 const SUFFIX_BOOTS_LINK = "|cnIQ2:|Hitem:100:8204:::::::28:1482::1:1:12720:1:28:5249:::::|h[Buccaneer's Boots]|h|r";
 
@@ -52,6 +53,7 @@ function heroRecord(name, pvp) {
     "[\"reputations\"] = {",
     "[76] = {", "[\"reaction\"] = 6,", "[\"standing\"] = 11645,", "},",
     "},",
+    "[\"legacy\"] = {", "[\"perks\"] = {", "[110450] = {", "[\"name\"] = \"Bartering\",", "[\"rank\"] = 2,", "[\"maxRank\"] = 2,", "},", "},", "[\"pointsSpent\"] = 2,", "[\"pointsEarned\"] = 9,", "},",
     "[\"completedQuestIds\"] = {", "2,", "25,", "},",
     "[\"questLog\"] = {",
     "{", "[\"questId\"] = 624,", "[\"complete\"] = true,", "},",
@@ -130,4 +132,24 @@ test("the addon setting lays addon saves over Battle.net and adds the characters
   applyCharacterSource();
   assert.equal(state.snapshots["test-hero"].source, undefined);
   assert.equal(run("state.snapshots['other-hero']"), undefined);
+});
+
+test("reads the legacy perks the addon saved, and a pick of your own counts only when it differs", () => {
+  const { character, state } = resetPlanner();
+  const characters = parseAddonSave(savedFile([heroRecord("Test", "true")]));
+  assert.deepEqual(characters[0].perks, { Bartering: 2 });
+  assert.equal(barteringRankOf(character), 0);
+  state.addonCharacters = characters;
+  assert.equal(barteringRankOf(character), 2);
+  assert.equal(workingOvertimeRankOf(character), 0);
+  character.workingOvertimeRank = 3;
+  assert.equal(workingOvertimeRankOf(character), 0);
+  choosePerkRank(character, "Bartering", 1);
+  assert.deepEqual(character.perkChoices, { Bartering: 1 });
+  assert.equal(barteringRankOf(character), 1);
+  choosePerkRank(character, "Bartering", 2);
+  assert.deepEqual(character.perkChoices, {});
+  assert.equal(barteringRankOf(character), 2);
+  state.addonCharacters = null;
+  assert.equal(workingOvertimeRankOf(character), 3);
 });
