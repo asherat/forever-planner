@@ -11,7 +11,7 @@ import CraftingItemLabel from "./CraftingItemLabel.vue";
 import MoneyAmount from "./MoneyAmount.vue";
 import ProfessionGuideMaterialTree from "./ProfessionGuideMaterialTree.vue";
 
-const props = defineProps<{ step: GuideStep; from: number; bar: SkillBar; done: boolean; craftFirst: string; keep: string; uses: string; cooldown: string; recipe: Tooltip; tools: string; materialTree: MaterialTreeRow[] }>();
+const props = defineProps<{ step: GuideStep; from: number; bar: SkillBar; done: boolean; keep: string; uses: string; cooldown: string; recipe: Tooltip; materialTree: MaterialTreeRow[] }>();
 const emit = defineEmits<{ toggle: [] }>();
 
 const hasMaterialTree = computed(function materialTreeShown() {
@@ -74,11 +74,7 @@ function toggled(): void {
         <span class="guide-step-cost"><MoneyAmount :copper="step.cost" /></span>
       </div>
       <ProfessionGuideMaterialTree v-if="hasMaterialTree" :rows="materialTree" />
-      <template v-else>
-        <p v-if="craftFirst" class="guide-step-craft-first">{{ craftFirst }}</p>
-        <p class="muted guide-step-reagents">{{ reagents }}</p>
-      </template>
-      <p v-if="tools" class="muted guide-step-reagents">{{ tools }}</p>
+      <p v-else class="muted guide-step-reagents">{{ reagents }}</p>
       <p v-if="cooldown" class="guide-step-reagents verdict-bad">{{ cooldown }}</p>
       <p v-if="uses" class="muted guide-step-reagents">{{ uses }}</p>
       <p v-if="keep" class="guide-step-craft-first">{{ keep }}</p>

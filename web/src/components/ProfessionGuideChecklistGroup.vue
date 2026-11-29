@@ -1,0 +1,58 @@
+<script setup lang="ts">
+import { computed } from "vue";
+import type { ChecklistGroup, ChecklistLine } from "../ui/profession-checklist.ts";
+import type { ExportLine } from "../ui/shopping-export.ts";
+import CraftingItemLabel from "./CraftingItemLabel.vue";
+import ProfessionGuideChecklistLine from "./ProfessionGuideChecklistLine.vue";
+import ShoppingCopyButtons from "./ShoppingCopyButtons.vue";
+
+const props = defineProps<{ group: ChecklistGroup; tickAllLabel: string; hasMaterials: boolean; exportName: string; toBuy: ExportLine[]; hasToBuy: boolean }>();
+const emit = defineEmits<{ toggleBought: [key: string]; toggleTask: [key: string]; toggleAll: []; skipPattern: [recipeId: number] }>();
+
+const showsTickAll = computed(function tickAllShown() {
+  return props.group.isShop && props.hasMaterials;
+});
+
+const showsCopyButtons = computed(function copyButtonsShown() {
+  return props.group.isShop && props.hasToBuy;
+});
+
+const hasBags = computed(function anyInBags() {
+  return props.group.bags.length > 0;
+});
+
+function lineToggled(line: ChecklistLine): void {
+  if (line.tick === "bought") {
+    emit("toggleBought", line.key);
+  } else {
+    emit("toggleTask", line.key);
+  }
+}
+
+function allToggled(): void {
+  emit("toggleAll");
+}
+
+function patternSkipped(recipeId: number): void {
+  emit("skipPattern", recipeId);
+}
+</script>
+
+<template>
+  <section class="panel guide-group">
+    <div class="guide-group-head">
+      <span class="guide-group-number">{{ group.number }}</span>
+      <h3>{{ group.title }}</h3>
+      <span v-if="group.subtitle" class="muted guide-group-subtitle">{{ group.subtitle }}</span>
+      <button v-if="showsTickAll" type="button" class="link guide-group-action" @click="allToggled">{{ tickAllLabel }}</button>
+    </div>
+    <ul class="guide-check-list">
+      <ProfessionGuideChecklistLine v-for="line in group.lines" :key="line.key" :line="line" @toggle="lineToggled(line)" @skip-pattern="patternSkipped" />
+    </ul>
+    <p v-if="hasBags" class="muted guide-group-bags">
+      <span>Already in your bags:</span>
+      <span v-for="item in group.bags" :key="item.key" class="guide-check-item">{{ item.quantity }} <CraftingItemLabel :item-id="item.itemId" /></span>
+    </p>
+    <ShoppingCopyButtons v-if="showsCopyButtons" :list-name="exportName" :lines="toBuy" />
+  </section>
+</template>

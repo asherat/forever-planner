@@ -5,7 +5,7 @@ import { buyOffer, buyOneOffer, crafting, defaultCraftingList, indexRecipes, ven
 import { buildGuide, levelingCosts, recipeColor, skillRankAt, skillUpChance, workingOvertimeBonus } from "../web/src/profession-guide.ts";
 import { exportText } from "../web/src/ui/shopping-export.ts";
 import { madeAboveCount, mergeSameCraftSteps, planSteps, prepMaterials, stepMaterials } from "../web/src/profession-plan.ts";
-import { bankTaking, buyGroups, compareProfessions, comparisonRows, costStillToBuy, guideSummary, otherCharacterTaking, professionChoices, shoppingRows, skipPattern, skippedPatternRows, stageRows, startGuidePage, togglePrep, toggleSteps, unskipPattern } from "../web/src/ui/profession-page.ts";
+import { bankTaking, buyGroups, compareProfessions, comparisonRows, costStillToBuy, guideSummary, otherCharacterTaking, professionChoices, shoppingRows, skipPattern, skippedPatternRows, stageRows, startGuidePage, togglePrep, toggleSteps, toggleTask, unskipPattern } from "../web/src/ui/profession-page.ts";
 
 const LINEN = 2589;
 const WOOL = 2592;
@@ -314,7 +314,7 @@ test("crafts a cheaper material first and buys its materials instead", () => {
   run("state.snapshots['test-hero'].professions = [{ name: 'Mining', skillPoints: 50, recipeIds: [] }]");
   const guide = buildGuide("Tailoring", 1, 5, { knownRecipeIds: [], canCraft: ANYONE, ownedTools: [] });
   const stages = stageRows({ createdAt: 0, guide: guide, doneSteps: [], boughtMaterials: [] }, null, character);
-  assert.equal(stages[0].steps[0].craftFirst, "First craft 4× Bolt of Linen Cloth");
+  assert.deepEqual(firstCraftsOf(stages[0].steps[0]), [["First craft", "4×", BOLT]]);
   assert.deepEqual(stages[0].materials.map(function row(entry) { return [entry.itemId, entry.quantity]; }), [[LINEN, "8×"]]);
 });
 
@@ -323,7 +323,7 @@ test("buys a material made by a profession the character doesn't have", () => {
   const guide = buildGuide("Tailoring", 1, 5, { knownRecipeIds: [], canCraft: function onlyTailoring(recipe) { return recipe.profession === "Tailoring"; }, ownedTools: [] });
   assert.equal(guide.steps[0].unitCost, 100);
   const stages = stageRows({ createdAt: 0, guide: guide, doneSteps: [], boughtMaterials: [] }, null, character);
-  assert.equal(stages[0].steps[0].craftFirst, "");
+  assert.deepEqual(stages[0].steps[0].firstCrafts, []);
   assert.deepEqual(stages[0].materials.map(function row(entry) { return [entry.itemId, entry.quantity, entry.cost]; }), [[BOLT, "4×", 400]]);
 });
 
@@ -336,11 +336,40 @@ test("lets another of your characters craft a material it knows, and says who", 
   addMiner("Horde");
   const guide = buildGuide("Tailoring", 1, 5, { knownRecipeIds: [], canCraft: ANYONE, ownedTools: [] });
   const stages = stageRows({ createdAt: 0, guide: guide, doneSteps: [], boughtMaterials: [] }, null, character);
-  assert.equal(stages[0].steps[0].craftFirst, "");
+  assert.deepEqual(stages[0].steps[0].firstCrafts, []);
   assert.deepEqual(stages[0].materials.map(function row(entry) { return [entry.itemId, entry.quantity]; }), [[LINEN, "8×"]]);
-  assert.deepEqual(describeCards(stages[0].cards), [
-    { title: "Alt Smith", receives: [], buys: [["8×", LINEN]], crafts: [["4×", BOLT]], sends: [["Send to Test Hero (your crafter)", [["4×", BOLT, "4 crafted"]]]], bank: [], bags: [] }
+  assert.deepEqual(describeGroups(stages[0].groups), [
+    [1, "Alt Smith", "log in, buy, craft, mail", [["Buy", "on the auction house", [["8×", LINEN]]], ["Craft", "", [["4×", BOLT]]], ["Mail to Test Hero (your crafter)", "", [["4×", BOLT, "4 crafted"]]]], []],
+    [2, "Test Hero · bank and mailbox", "", [["Collect the mail from Alt Smith", "", [["4×", BOLT]]]], []]
   ]);
+  assert.equal(stages[0].craftNumber, 3);
+  assert.equal(stages[0].craftTitle, "Test Hero · craft");
+});
+
+test("every line of a stage's checklist can be ticked, and the stage counts what's done", () => {
+  const character = setUp(SHIRTS_FROM_BOLTS);
+  addMiner("Horde");
+  const guide = buildGuide("Tailoring", 1, 5, { knownRecipeIds: [], canCraft: ANYONE, ownedTools: [] });
+  const saved = { createdAt: 0, guide: guide, doneSteps: [], boughtMaterials: [] };
+  let stage = stageRows(saved, null, character)[0];
+  assert.equal(stage.progress, "0 of 5 done");
+  toggleTask(saved, stage.groups[0].lines[2].key);
+  toggleTask(saved, stage.groups[1].lines[0].key);
+  stage = stageRows(saved, null, character)[0];
+  assert.deepEqual(stage.groups.map(function doneOf(group) { return group.lines.map(function lineDone(line) { return line.done; }); }), [[false, false, true], [true]]);
+  assert.equal(stage.progress, "2 of 5 done");
+  toggleTask(saved, stage.groups[1].lines[0].key);
+  assert.equal(stageRows(saved, null, character)[0].progress, "1 of 5 done");
+});
+
+test("a stage starts with what it needs: the skill, what to learn and the tools", () => {
+  const character = setUp(SHIRTS_FROM_BOLTS);
+  const guide = buildGuide("Tailoring", 1, 5, { knownRecipeIds: [], canCraft: ANYONE, ownedTools: [] });
+  const stage = stageRows({ createdAt: 0, guide: guide, doneSteps: [], boughtMaterials: [] }, 1, character)[0];
+  assert.deepEqual(stage.requirements.map(function requirementOf(row) { return [row.text, row.met]; }), [["Tailoring 1", true], ["Learn Recipe 1 (1)", false]]);
+  run("state.snapshots['test-hero'].professions = [{ name: 'Tailoring', skillPoints: 1, recipeIds: [1] }]");
+  const known = stageRows({ createdAt: 0, guide: guide, doneSteps: [], boughtMaterials: [] }, 1, character)[0];
+  assert.deepEqual(known.requirements.map(function requirementOf(row) { return [row.text, row.met, row.mark]; }), [["Tailoring 1", true, "✓"], ["Learn Recipe 1 (1)", true, "✓"]]);
 });
 
 function linesOf(lines) {
@@ -352,17 +381,15 @@ function linesOf(lines) {
   });
 }
 
-function describeCards(cards) {
-  return cards.map(function cardOf(card) {
-    return {
-      title: card.title,
-      receives: linesOf(card.receives),
-      buys: card.buys.map(function buyOf(row) { return [row.quantity, row.itemId]; }),
-      crafts: linesOf(card.crafts),
-      sends: card.sends.map(function sendOf(group) { return [group.label, linesOf(group.lines)]; }),
-      bank: linesOf(card.bank),
-      bags: linesOf(card.bags)
-    };
+function describeGroups(groups) {
+  return groups.map(function groupOf(group) {
+    return [group.number, group.title, group.subtitle, group.lines.map(function lineOf(line) { return [line.label, line.note, linesOf(line.items)]; }), linesOf(group.bags)];
+  });
+}
+
+function firstCraftsOf(row) {
+  return row.firstCrafts.map(function lineOf(line) {
+    return [line.label, line.items[0].quantity, line.items[0].itemId];
   });
 }
 
@@ -380,7 +407,7 @@ test("an alt crafts with its own stock, another alt mails it the rest, the rest 
   addMiner("Horde");
   const guide = buildGuide("Tailoring", 1, 5, { knownRecipeIds: [], canCraft: ANYONE, ownedTools: [] });
   const stages = stageRows({ createdAt: 0, guide: guide, doneSteps: [], boughtMaterials: [] }, null, character);
-  assert.equal(stages[0].steps[0].craftFirst, "");
+  assert.deepEqual(stages[0].steps[0].firstCrafts, []);
   function describe(groups) {
     return groups.map(function groupOf(group) {
       return [group.character, group.rows.map(function rowOf(row) { return [row.quantity, row.itemId, row.places, row.note]; })];
@@ -392,10 +419,10 @@ test("an alt crafts with its own stock, another alt mails it the rest, the rest 
   ];
   assert.deepEqual(describe(otherCharacterTaking(stages, character)), expected);
   assert.deepEqual(bankTaking(stages, character).map(function rowOf(row) { return [row.quantity, row.itemId, row.places]; }), [["1×", BOLT, "1 in bank"]]);
-  assert.deepEqual(describeCards(stages[0].cards), [
-    { title: "Other", receives: [], buys: [], crafts: [], sends: [["Send to Alt Smith", [["1×", LINEN, "1 in bags"]]]], bank: [], bags: [] },
-    { title: "Alt Smith", receives: [["1×", LINEN, "from Other"]], buys: [["1×", LINEN]], crafts: [["1×", BOLT]], sends: [["Send to Test Hero (your crafter)", [["3×", BOLT, "2 in bank, 1 crafted"]]]], bank: [], bags: [] },
-    { title: "Test Hero", receives: [], buys: [], crafts: [], sends: [], bank: [["1×", BOLT, "1 in bank"]], bags: [] }
+  assert.deepEqual(describeGroups(stages[0].groups), [
+    [1, "Other", "log in, mail", [["Mail to Alt Smith", "", [["1×", LINEN, "1 in bags"]]]], []],
+    [2, "Alt Smith", "log in, collect the mail, buy, craft, mail", [["Collect the mail from Other", "", [["1×", LINEN]]], ["Buy", "on the auction house", [["1×", LINEN]]], ["Craft", "", [["1×", BOLT]]], ["Mail to Test Hero (your crafter)", "", [["3×", BOLT, "2 in bank, 1 crafted"]]]], []],
+    [3, "Test Hero · bank and mailbox", "", [["Collect the mail from Alt Smith", "", [["3×", BOLT]]], ["Take", "", [["1×", BOLT, "1 in bank"]]]], []]
   ]);
 });
 
@@ -438,7 +465,7 @@ test("a character of the other faction can't craft for you", () => {
   addMiner("Alliance");
   const guide = buildGuide("Tailoring", 1, 5, { knownRecipeIds: [], canCraft: ANYONE, ownedTools: [] });
   const stages = stageRows({ createdAt: 0, guide: guide, doneSteps: [], boughtMaterials: [] }, null, character);
-  assert.equal(stages[0].steps[0].craftFirst, "");
+  assert.deepEqual(stages[0].steps[0].firstCrafts, []);
   assert.deepEqual(stages[0].materials.map(function row(entry) { return [entry.itemId, entry.quantity]; }), [[BOLT, "4×"]]);
 });
 
@@ -516,8 +543,8 @@ test("plans the rod with the step's materials and names the enchant", () => {
   const guide = buildGuide("Enchanting", 1, 10, { knownRecipeIds: [], canCraft: ANYONE, ownedTools: [] });
   const stages = stageRows({ createdAt: 0, guide: guide, doneSteps: [], boughtMaterials: [] }, null, character);
   const step = stages[0].steps[0];
-  assert.equal(step.craftFirst, "First craft 1× Runed Copper Rod");
-  assert.equal(step.tools, "Needs: Runed Copper Rod");
+  assert.deepEqual(firstCraftsOf(step), [["First craft", "1×", COPPER_ROD]]);
+  assert.deepEqual(stages[0].requirements.map(function requirementOf(row) { return [row.text, row.met]; }).slice(-1), [["Runed Copper Rod, made or bought below", false]]);
   assert.equal(step.recipe.title, "Enchant Bracer - Minor Health");
   assert.equal(step.recipe.subtitle, "One enchant takes:");
   assert.deepEqual(stages[0].materials.map(function row(entry) { return [entry.itemId, entry.quantity]; }), [[DUST, "10×"]]);
@@ -557,7 +584,7 @@ test("counts the skill from crafting a recipe's own components", () => {
   assert.equal(row.prep[0].bar.title, "orange 1–6");
   assert.equal(row.bar.title, "orange 6–11");
   assert.equal(row.from, 6);
-  assert.equal(row.craftFirst, "");
+  assert.deepEqual(row.firstCrafts, []);
   assert.deepEqual(stages[0].materials.map(function row(entry) { return [entry.itemId, entry.quantity]; }), [[LINEN, "10×"]]);
 });
 
@@ -574,7 +601,7 @@ test("a component crafted for skill can be ticked on its own, and then counts as
   assert.deepEqual(row.prep.map(function prepOf(prep) { return [prep.range, prep.crafts, prep.itemId, prep.done]; }), [["1 → 6", "5×", BOLT, true]]);
   assert.equal(row.from, 6);
   assert.equal(row.done, false);
-  assert.equal(row.craftFirst, "");
+  assert.deepEqual(row.firstCrafts, []);
   assert.equal(row.uses, "");
   assert.deepEqual(describeTree(row.materialTree).map(function itemOf(entry) { return [entry.item, entry.count, entry.fixed]; }), [[BOLT, "5 / 5 ×", "Made in the step above"]]);
   assert.deepEqual(stages[0].materials, []);
@@ -618,7 +645,7 @@ test("buys a component whose recipe is learned later than the recipe that needs 
   assert.equal(guide.total, 400);
   assert.deepEqual(guide.lessons.map(function lessonOf(lesson) { return lesson.recipeId; }), [1]);
   const stages = stageRows({ createdAt: 0, guide: guide, doneSteps: [], boughtMaterials: [] }, null, character);
-  assert.equal(stages[0].steps[0].craftFirst, "");
+  assert.deepEqual(stages[0].steps[0].firstCrafts, []);
   assert.deepEqual(stages[0].materials.map(function row(entry) { return [entry.itemId, entry.quantity]; }), [[BOLT, "4×"]]);
 });
 

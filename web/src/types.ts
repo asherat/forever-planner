@@ -111,6 +111,7 @@ export interface SavedGuide {
   guide: Guide;
   doneSteps: number[];
   donePrep?: PrepTick[];
+  doneTasks?: string[];
   boughtMaterials: string[];
   boughtItemIds?: number[];
   materialChoices?: Record<string, MaterialSource>;
