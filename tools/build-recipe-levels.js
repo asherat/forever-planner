@@ -8,6 +8,7 @@ const CACHE_DIRECTORY = path.join(ROOT, "data", "cache", "wowhead");
 const RECIPES_FILE = path.join(ROOT, "web", "public", "data", "recipes.js");
 const CRAFTING_ITEMS_FILE = path.join(ROOT, "web", "public", "data", "crafting-items.js");
 const OUTPUT_FILE = path.join(ROOT, "web", "public", "data", "recipe-levels.js");
+const TRAINING_FILE = path.join(ROOT, "web", "public", "data", "training-costs.js");
 const WOWHEAD_SKILL_URL = "https://www.wowhead.com/forever/skill=";
 const PAGE_SETTLE_MILLISECONDS = 6000;
 const PAGE_PAUSE_MILLISECONDS = 4000;
@@ -28,23 +29,31 @@ const PROFESSIONS = {
 };
 
 function cacheFile(skillId) {
-  return path.join(CACHE_DIRECTORY, "skill-" + skillId + ".json");
+  return path.join(CACHE_DIRECTORY, "skill-" + skillId + "-v2.json");
 }
 
 function isFresh(file) {
   return fs.existsSync(file) && Date.now() - fs.statSync(file).mtimeMs < CACHE_DAYS * DAY_IN_MILLISECONDS;
 }
 
-function readRecipeRows() {
+function readSkillPage() {
   const views = Object.values(window.g_listviews || {});
+  const page = { recipes: null, ranks: [] };
   for (const view of views) {
     if (view.id === "recipes" && view.data) {
-      return view.data.map(function rowOf(row) {
-        return { id: row.id, name: row.name, colors: row.colors, learnedAt: row.learnedat };
+      page.recipes = view.data.map(function rowOf(row) {
+        return { id: row.id, name: row.name, colors: row.colors, learnedAt: row.learnedat, trainingCost: row.trainingcost || 0 };
+      });
+    }
+    if (view.id === "spells" && view.data) {
+      page.ranks = view.data.filter(function isRank(row) {
+        return typeof row.rank === "string";
+      }).map(function rankOf(row) {
+        return { rank: row.rank, learnedAt: row.learnedat, trainingCost: row.trainingcost || 0 };
       });
     }
   }
-  return null;
+  return page;
 }
 
 async function professionRecipes(browser, name, skillId) {
@@ -55,15 +64,15 @@ async function professionRecipes(browser, name, skillId) {
   const page = await browser.newPage({ userAgent: BROWSER_USER_AGENT });
   await page.goto(WOWHEAD_SKILL_URL + skillId, { waitUntil: "domcontentloaded", timeout: 60000 });
   await wait(PAGE_SETTLE_MILLISECONDS);
-  const rows = await page.evaluate(readRecipeRows);
+  const skillPage = await page.evaluate(readSkillPage);
   await page.close();
-  if (rows === null || rows.length === 0) {
+  if (skillPage.recipes === null || skillPage.recipes.length === 0) {
     throw new Error("No recipe list on Wowhead's " + name + " page");
   }
   fs.mkdirSync(CACHE_DIRECTORY, { recursive: true });
-  fs.writeFileSync(file, JSON.stringify(rows));
+  fs.writeFileSync(file, JSON.stringify(skillPage));
   await wait(PAGE_PAUSE_MILLISECONDS);
-  return rows;
+  return skillPage;
 }
 
 function professionAbilities(abilities) {
@@ -149,16 +158,29 @@ async function main() {
   const recipeNames = unnamedRecipeNames(planner.FOREVER_RECIPES, planner.FOREVER_CRAFTING_ITEMS, await wagoTable("SpellName", build), abilities);
   const browser = await chromium.launch({ executablePath: process.env.CHROME || undefined });
   const wowheadRows = new Map();
+  const rankCosts = {};
   try {
     for (const name of Object.keys(PROFESSIONS)) {
-      const rows = await professionRecipes(browser, name, PROFESSIONS[name]);
-      for (const row of rows) {
+      const skillPage = await professionRecipes(browser, name, PROFESSIONS[name]);
+      for (const row of skillPage.recipes) {
         wowheadRows.set(row.id, row);
       }
-      console.error(name + ": " + rows.length + " recipes on Wowhead");
+      rankCosts[name] = {};
+      for (const rank of skillPage.ranks) {
+        const rankName = rank.rank.trim();
+        rankCosts[name][rankName] = Math.max(rankCosts[name][rankName] || 0, rank.trainingCost);
+      }
+      console.error(name + ": " + skillPage.recipes.length + " recipes and " + skillPage.ranks.length + " ranks on Wowhead");
     }
   } finally {
     await browser.close();
+  }
+  const recipeCosts = {};
+  for (const ability of abilities) {
+    const row = wowheadRows.get(Number(ability.Spell));
+    if (row !== undefined && row.trainingCost > 0) {
+      recipeCosts[ability.ID] = row.trainingCost;
+    }
   }
   const levels = {};
   let compared = 0;
@@ -183,6 +205,8 @@ async function main() {
   }
   fs.writeFileSync(OUTPUT_FILE, "window.FOREVER_RECIPE_LEVELS = " + JSON.stringify(levels) + ";\nwindow.FOREVER_RECIPE_NAMES = " + JSON.stringify(recipeNames) + ";\n");
   console.error("Wrote " + Object.keys(levels).length + " recipes to " + path.relative(ROOT, OUTPUT_FILE));
+  fs.writeFileSync(TRAINING_FILE, "window.FOREVER_TRAINING_COSTS = " + JSON.stringify({ recipes: recipeCosts, ranks: rankCosts }) + ";\n");
+  console.error("Wrote trainer fees for " + Object.keys(recipeCosts).length + " recipes and the ranks of " + Object.keys(rankCosts).length + " professions to " + path.relative(ROOT, TRAINING_FILE));
 }
 
 main();

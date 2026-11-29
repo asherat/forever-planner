@@ -1,4 +1,4 @@
-import { MADE_EARLIER, SKILL_RANKS, TICKED_PREP, isToolItem, planStepMaterials, professionRecipes, recipeLevels, skillAfterCrafts, skillRankAt, stepCraftCheck, tickedPrepCount, workingOvertimeBonus } from "./profession-guide.ts";
+import { MADE_EARLIER, SKILL_RANKS, TICKED_PREP, isToolItem, needsRankTraining, rankTrainingCost, planStepMaterials, professionRecipes, recipeLevels, skillAfterCrafts, skillRankAt, stepCraftCheck, tickedPrepCount, workingOvertimeBonus } from "./profession-guide.ts";
 import type { CraftCheck, GuideLesson, GuideStep, MadeForStep, SkillRank } from "./profession-guide.ts";
 import { aggregatePlans, buyOffer, cheapestRecipeFor, collectNodes, stackSize } from "./crafting-plan.ts";
 import type { CrafterLookup, Plan, PlanNode, Recipe, ShoppingLine, TakingLine } from "./crafting-plan.ts";
@@ -744,7 +744,10 @@ export function planStages(saved: SavedGuide, context: CrafterContext): PlannedS
     if (stageSteps.length === 0 && lessons.length === 0) {
       continue;
     }
-    const cost = stageSteps.reduce(addStepCost, 0) + lessons.reduce(addLessonCost, 0);
+    let cost = stageSteps.reduce(addStepCost, 0) + lessons.reduce(addLessonCost, 0);
+    if (needsRankTraining(rank, guide.from)) {
+      cost += rankTrainingCost(guide.profession, rank.name);
+    }
     runningTotal += cost;
     const plans: Plan[] = [];
     for (const planned of stageSteps) {
