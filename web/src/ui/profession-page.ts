@@ -16,8 +16,8 @@ import { shortDateTime } from "../dates.ts";
 import type { Tooltip, TooltipLine } from "./upgrade-card.ts";
 import type { RecipeSourceView } from "./recipe-sources.ts";
 import type { ExportLine } from "./shopping-export.ts";
-import { checklistDone, checklistGroups, craftsNote, requirementRows, taskKey, taskLine, unpaidPostage } from "./profession-checklist.ts";
-import type { CharacterLook, ChecklistGroup, ChecklistLine, LessonRow, MaterialRow, RequirementRow } from "./profession-checklist.ts";
+import { checklistDone, checklistGroups, craftsNote, isTaskDone, requirementRows, taskKey, taskLine, unpaidPostage } from "./profession-checklist.ts";
+import type { CharacterLook, ChecklistItem, ChecklistGroup, ChecklistLine, LessonRow, MaterialRow, RequirementRow } from "./profession-checklist.ts";
 
 export const PROFESSIONS = ["Alchemy", "Blacksmithing", "Cooking", "Enchanting", "Engineering", "First Aid", "Leatherworking", "Tailoring"];
 export const MAX_SKILL = 300;
@@ -475,12 +475,24 @@ function skillBar(levels: RecipeLevels | null, from: number, to: number, fallbac
   return { background: "linear-gradient(90deg, " + stops.join(", ") + ")", title: titles.join(", ") };
 }
 
+export interface LearnRow {
+  key: string;
+  tickKey: string;
+  range: string;
+  items: ChecklistItem[];
+  names: string;
+  cost: number;
+  source: RecipeSourceView | null;
+  done: boolean;
+}
+
 export interface StepRow {
   key: string;
   index: number;
   indexes: number[];
   step: GuideStep;
   from: number;
+  learn: LearnRow[];
   prep: PrepRow[];
   bar: SkillBar;
   done: boolean;
@@ -822,6 +834,7 @@ function stepRow(saved: SavedGuide, rankName: string, planned: PlannedStep, cont
     indexes: planned.indexes,
     step: step,
     from: planned.from,
+    learn: [],
     prep: planned.prep.map(function rowOf(part) {
       return prepRow(part, planned, context, profession);
     }),
@@ -845,10 +858,60 @@ function lessonRow(profession: string, lesson: GuideLesson): LessonRow {
   return { key: lesson.recipeId, name: stepName(lesson.recipeId, lesson.itemId), where: "from skill " + lesson.learnAt, cost: lesson.cost, hasCost: lesson.cost > 0, source: source };
 }
 
-function trainerLessonsText(lessons: GuideLesson[]): string {
-  return lessons.map(function nameAndSkill(lesson) {
-    return stepName(lesson.recipeId, lesson.itemId) + " (" + lesson.learnAt + ")";
-  }).join(", ");
+function isCraftingItem(lesson: GuideLesson): boolean {
+  return lesson.itemId !== null && Boolean(window.FOREVER_CRAFTING_ITEMS[lesson.itemId]);
+}
+
+function isNotCraftingItem(lesson: GuideLesson): boolean {
+  return !isCraftingItem(lesson);
+}
+
+function learnRow(saved: SavedGuide, rank: SkillRank, at: number, lessons: GuideLesson[], knownRecipeIds: number[]): LearnRow {
+  const tickKey = taskKey(rank.name, ["learn", at]);
+  const isKnown = lessons.every(function known(lesson) {
+    return knownRecipeIds.indexOf(lesson.recipeId) !== -1;
+  });
+  return {
+    key: "learn:" + at,
+    tickKey: tickKey,
+    range: "at " + at,
+    items: lessons.filter(isCraftingItem).map(function itemOf(lesson) {
+      return { key: "learn|" + lesson.recipeId, itemId: lesson.itemId as number, quantity: "", detail: "" };
+    }),
+    names: lessons.filter(isNotCraftingItem).map(function nameOf(lesson) {
+      return stepName(lesson.recipeId, lesson.itemId);
+    }).join(", "),
+    cost: lessons.reduce(addLessonFee, 0),
+    source: trainerSource(saved.guide.profession, rank.name),
+    done: isKnown || isTaskDone(saved, tickKey)
+  };
+}
+
+function learnRows(saved: SavedGuide, rank: SkillRank, lessons: GuideLesson[], knownRecipeIds: number[]): LearnRow[] {
+  const bySkill = new Map<number, GuideLesson[]>();
+  for (const lesson of lessons) {
+    bySkill.set(lesson.learnAt, (bySkill.get(lesson.learnAt) || []).concat([lesson]));
+  }
+  return Array.from(bySkill.keys()).sort(compareNumbers).map(function rowOf(at) {
+    return learnRow(saved, rank, at, bySkill.get(at) as GuideLesson[], knownRecipeIds);
+  });
+}
+
+function compareNumbers(first: number, second: number): number {
+  return first - second;
+}
+
+function attachLearnRows(steps: StepRow[], rows: LearnRow[]): void {
+  if (steps.length === 0) {
+    return;
+  }
+  for (const row of rows) {
+    const at = Number(row.key.slice("learn:".length));
+    const step = steps.find(function reaches(entry) {
+      return entry.step.to > at;
+    }) || steps[steps.length - 1];
+    step.learn.push(row);
+  }
 }
 
 function buyerSuffix(buyer: string): string {
@@ -951,8 +1014,6 @@ export interface StageRow {
   runningTotal: number;
   steps: StepRow[];
   lessons: LessonRow[];
-  trainerLessons: string;
-  lessonTrainers: RecipeSourceView | null;
   requirements: RequirementRow[];
   hasRequirements: boolean;
   groups: ChecklistGroup[];
@@ -1029,9 +1090,13 @@ function groupLines(group: ChecklistGroup): ChecklistLine[] {
   return group.lines;
 }
 
+function isLearned(row: LearnRow): boolean {
+  return row.done;
+}
+
 function addStepTicks(counts: { done: number; total: number }, row: StepRow): { done: number; total: number } {
-  let done = counts.done + checklistDone(row.firstCrafts);
-  const total = counts.total + row.firstCrafts.length + row.prep.length + 1;
+  let done = counts.done + checklistDone(row.firstCrafts) + row.learn.filter(isLearned).length;
+  const total = counts.total + row.learn.length + row.firstCrafts.length + row.prep.length + 1;
   for (const prep of row.prep) {
     if (prep.done) {
       done += 1;
@@ -1066,28 +1131,21 @@ function stageRow(saved: SavedGuide, planned: PlannedStage, context: CrafterCont
   const rank = planned.rank;
   const fromTrainer = planned.lessons.filter(isFromTrainer);
   const trainers = trainersFor(rank, guide);
-  let lessonTrainers: RecipeSourceView | null = null;
-  if (trainers === null && fromTrainer.length > 0) {
-    lessonTrainers = trainerSource(guide.profession, rank.name);
-  }
   const materials = planned.shopping.map(function rowOf(line) {
     return materialRow(saved, rank, line);
   }).sort(compareByCost);
   const allBought = materials.length > 0 && materials.every(isBoughtRow);
   const from = Math.max(rank.from, guide.from);
   const training = trainingLine(rank, guide.from);
-  const trainerLessons = trainerLessonsText(fromTrainer);
   const lessons = planned.lessons.filter(isFromPattern).map(function rowOf(lesson) {
     return lessonRow(guide.profession, lesson);
   });
   const steps = planned.steps.map(function rowOf(step) {
     return stepRow(saved, rank.name, step, context);
   });
+  attachLearnRows(steps, learnRows(saved, rank, fromTrainer, context.knownRecipeIds));
   const groups = checklistGroups(saved, { rankName: rank.name, ownName: context.name, tallies: planned.tallies, materials: materials, patterns: lessons, knownRecipeIds: context.knownRecipeIds, lookOf: characterLook, firstNumber: firstNumber });
-  const knowsTrainerLessons = fromTrainer.every(function isKnown(lesson) {
-    return context.knownRecipeIds.indexOf(lesson.recipeId) !== -1;
-  });
-  const requirements = requirementRows({ from: from, skill: context.skill, training: training, trainingCost: trainingFee(rank, guide), trainers: trainers, trainerLessons: trainerLessons, trainerLessonsCost: fromTrainer.reduce(addLessonFee, 0), lessonTrainers: lessonTrainers, knowsTrainerLessons: knowsTrainerLessons, tools: stageTools(guide.profession, planned.steps) });
+  const requirements = requirementRows({ from: from, skill: context.skill, training: training, trainingCost: trainingFee(rank, guide), trainers: trainers, tools: stageTools(guide.profession, planned.steps) });
   return {
     key: rank.name,
     title: rank.name + " " + from + " → " + Math.min(rank.to, guide.to),
@@ -1097,8 +1155,6 @@ function stageRow(saved: SavedGuide, planned: PlannedStage, context: CrafterCont
     runningTotal: planned.runningTotal,
     steps: steps,
     lessons: lessons,
-    trainerLessons: trainerLessons,
-    lessonTrainers: lessonTrainers,
     requirements: requirements,
     hasRequirements: requirements.length > 0,
     groups: groups,
