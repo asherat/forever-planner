@@ -1,4 +1,5 @@
-import type { CharacterTally, CountedItem } from "../profession-plan.ts";
+import { craftingItem } from "../crafting-plan.ts";
+import type { CharacterTally, CountedItem, CraftedItem } from "../profession-plan.ts";
 import type { SavedGuide } from "../types.ts";
 import { placesText } from "./inventory-text.ts";
 import type { RecipeSourceView } from "./recipe-sources.ts";
@@ -200,10 +201,45 @@ function mailLines(saved: SavedGuide, rankName: string, tally: CharacterTally, o
   return lines;
 }
 
+export function craftsNote(crafts: number, made: number): string {
+  if (crafts === made) {
+    return "";
+  }
+  return crafts + " crafts";
+}
+
+function useText(use: string): string {
+  if (use === "") {
+    return "to mail";
+  }
+  return "for the " + craftingItem(Number(use)).name;
+}
+
+function compareUses(first: [string, number], second: [string, number]): number {
+  return Number(first[0] === "") - Number(second[0] === "");
+}
+
+function craftNote(item: CraftedItem): string {
+  const notes: string[] = [];
+  const crafts = craftsNote(item.crafts, item.made);
+  if (crafts) {
+    notes.push(crafts);
+  }
+  const uses = Array.from(item.uses.entries()).sort(compareUses);
+  if (uses.length > 1) {
+    for (const [use, count] of uses) {
+      notes.push(count + " " + useText(use));
+    }
+  } else if (uses.length === 1 && uses[0][0] !== "") {
+    notes.push(useText(uses[0][0]));
+  }
+  return notes.join(", ");
+}
+
 function craftLines(saved: SavedGuide, rankName: string, tally: CharacterTally): ChecklistLine[] {
   const lines: ChecklistLine[] = [];
   for (const [key, item] of tally.crafts) {
-    lines.push(taskLine(saved, taskKey(rankName, ["craft", tally.name, key]), "Craft", "", [{ key: "craft|" + key, itemId: Number(key), quantity: item.count + "×", detail: "" }]));
+    lines.push(taskLine(saved, taskKey(rankName, ["craft", tally.name, key]), "Craft", craftNote(item), [{ key: "craft|" + key, itemId: Number(key), quantity: item.made + "×", detail: "" }]));
   }
   return lines;
 }

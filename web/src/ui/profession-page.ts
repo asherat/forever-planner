@@ -5,7 +5,7 @@ import type { CraftCheck, Guide, GuideLesson, GuideStep, RecipeLevels, SkillRank
 import { INVENTORY_PLACES, craftingItem, includedInventoryCharacters } from "../crafting-plan.ts";
 import type { CrafterLookup, PlanNode, Recipe, ShoppingLine, TakingLine } from "../crafting-plan.ts";
 import { isCraftedInThisPlan, madeAboveCount, materialOptions, planStages, prepMaterials, recipeById, skippedRecipesOf, stepMaterials, summedAltCrafts, summedTaking, toggledPrepTicks } from "../profession-plan.ts";
-import type { AltCraft, Cooldowns, CraftCount, CrafterContext, KeptFor, MaterialNode, MaterialOption, PlannedStage, PlannedStep, PrepPart, StepPart } from "../profession-plan.ts";
+import type { AltCraft, Cooldowns, CraftCount, CraftRun, CrafterContext, KeptFor, MaterialNode, MaterialOption, PlannedStage, PlannedStep, PrepPart, StepPart } from "../profession-plan.ts";
 import { placesText } from "./inventory-text.ts";
 import { readWowFolder } from "../folder-data.ts";
 import { classKeyOf, knowsRecipe, professionOf, saveSettings, selectedCharacter, setStatus, snapshotOf, state } from "../state.ts";
@@ -16,7 +16,7 @@ import { shortDateTime } from "../dates.ts";
 import type { Tooltip, TooltipLine } from "./upgrade-card.ts";
 import type { RecipeSourceView } from "./recipe-sources.ts";
 import type { ExportLine } from "./shopping-export.ts";
-import { checklistDone, checklistGroups, requirementRows, taskKey, taskLine } from "./profession-checklist.ts";
+import { checklistDone, checklistGroups, craftsNote, requirementRows, taskKey, taskLine } from "./profession-checklist.ts";
 import type { CharacterLook, ChecklistGroup, ChecklistLine, LessonRow, MaterialRow, RequirementRow } from "./profession-checklist.ts";
 
 export const PROFESSIONS = ["Alchemy", "Blacksmithing", "Cooking", "Enchanting", "Engineering", "First Aid", "Leatherworking", "Tailoring"];
@@ -780,8 +780,9 @@ function partCooldownText(part: StepPart): string {
 }
 
 function firstCraftLines(saved: SavedGuide, rankName: string, planned: PlannedStep): ChecklistLine[] {
-  return planned.firstCrafts.map(function lineOf(craft: CraftCount) {
-    return taskLine(saved, taskKey(rankName, ["first", planned.index, craft.itemId]), "First craft", "no skill", [{ key: "first|" + craft.itemId, itemId: craft.itemId, quantity: craft.count + "×", detail: "" }]);
+  return planned.firstCrafts.map(function lineOf(craft: CraftRun) {
+    const note = [craftsNote(craft.crafts, craft.made), "no skill"].filter(Boolean).join(", ");
+    return taskLine(saved, taskKey(rankName, ["first", planned.index, craft.itemId]), "First craft", note, [{ key: "first|" + craft.itemId, itemId: craft.itemId, quantity: craft.made + "×", detail: "" }]);
   });
 }
 
@@ -1198,7 +1199,7 @@ function altCraftsOfStage(stage: StageRow): AltCraft[] {
 }
 
 function altCraftNote(craft: AltCraft, hasStock: boolean): string {
-  let note = "craft " + craft.crafts;
+  let note = "craft " + craft.made;
   if (hasStock) {
     note += " more";
   } else {
