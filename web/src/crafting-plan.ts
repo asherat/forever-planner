@@ -1,7 +1,7 @@
 import { markRaw, reactive } from "vue";
 import "./legacy.ts";
 import type { TsmInventoryCharacter } from "./tsm.ts";
-import { isVendorSoldFor, isVendorSoldInBulk, preferredOffer, unitCost, vendorDiscountRate } from "./prices.ts";
+import { isVendorSoldFor, isVendorSoldInBulk, preferredOffer, savedBarteringRank, unitCost, vendorDiscountRate } from "./prices.ts";
 import { selectedCharacter, state } from "./state.ts";
 
 export const MAX_RECIPE_DEPTH = 6;
@@ -29,7 +29,6 @@ export interface CraftingList {
   useInventory: boolean;
   excludedCharacters: string[];
   scope: string | null;
-  barteringRank: number;
   sharesMaterials: boolean;
 }
 
@@ -142,7 +141,7 @@ type MarketCost = { cost: number; mode: "buy" | "craft" } | null;
 export type StockPool = Map<number, Holding[]>;
 
 export function defaultCraftingList(): CraftingList {
-  return { entries: [], overrides: {}, useInventory: true, excludedCharacters: [], scope: null, barteringRank: 0, sharesMaterials: true };
+  return { entries: [], overrides: {}, useInventory: true, excludedCharacters: [], scope: null, sharesMaterials: true };
 }
 
 export const crafting: { list: CraftingList; recipesByItem: Map<number, Recipe[]>; marketCache: Map<number, MarketCost> } = reactive({
@@ -243,7 +242,7 @@ export function isInScope(ruleset: string, faction: string): boolean {
 }
 
 function discountedVendorOffer(itemId: number): Offer {
-  return { price: craftingItem(itemId).vendorPrice * (1 - vendorDiscountRate(crafting.list.barteringRank)), where: "vendor" };
+  return { price: craftingItem(itemId).vendorPrice * (1 - vendorDiscountRate(savedBarteringRank())), where: "vendor" };
 }
 
 export function vendorOffer(itemId: number): Offer | null {

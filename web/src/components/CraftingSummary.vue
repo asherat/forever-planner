@@ -3,7 +3,7 @@ import { computed } from "vue";
 import "../legacy.ts";
 import { crafting } from "../crafting-plan.ts";
 import type { PlanTotals } from "../crafting-plan.ts";
-import { chooseBartering, crafterRow, includeCharacter, inventoryRows, shoppingText, useInventory } from "../ui/crafting-page.ts";
+import { barteringText, crafterRow, includeCharacter, inventoryRows, shoppingText, useInventory } from "../ui/crafting-page.ts";
 import { takingPlaces } from "../ui/inventory-text.ts";
 import CraftingItemLabel from "./CraftingItemLabel.vue";
 import MoneyAmount from "./MoneyAmount.vue";
@@ -55,7 +55,7 @@ const hasCrafters = computed(function somethingToCraft() {
 });
 
 const settings = computed(function listSettings() {
-  return { bartering: String(crafting.list.barteringRank || 0), useInventory: crafting.list.useInventory, isLocked: !crafting.list.useInventory };
+  return { bartering: barteringText(), useInventory: crafting.list.useInventory, isLocked: !crafting.list.useInventory };
 });
 
 const inventory = computed(function inventoryView() {
@@ -69,10 +69,6 @@ const hasNoInventory = computed(function inventoryMissing() {
 const inventoryCharacters = computed(function inventoryCharacterRows() {
   return inventory.value || [];
 });
-
-function barteringChanged(event: Event): void {
-  chooseBartering((event.target as HTMLSelectElement).value);
-}
 
 function inventoryToggled(event: Event): void {
   useInventory((event.target as HTMLInputElement).checked);
@@ -111,12 +107,7 @@ function characterToggled(name: string, event: Event): void {
     </section>
     <section class="panel">
       <h2>Options</h2>
-      <label for="bartering-select">Vendor discount: Bartering (Legacy perk) on the character who buys</label>
-      <select id="bartering-select" :value="settings.bartering" @change="barteringChanged">
-        <option value="0">None</option>
-        <option value="1">Rank 1 (5% off)</option>
-        <option value="2">Rank 2 (10% off)</option>
-      </select>
+      <p class="muted">{{ settings.bartering }}</p>
       <label class="checkbox-line"><input id="use-inventory" type="checkbox" :checked="settings.useInventory" @change="inventoryToggled"> Use materials my characters have</label>
       <div id="inventory-characters">
         <p v-if="hasNoInventory" class="muted">Connect your WoW folder to use what your characters have. TSM saves bags and banks when a character logs out.</p>
