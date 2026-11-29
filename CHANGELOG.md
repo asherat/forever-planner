@@ -2,6 +2,10 @@
 
 All notable changes to Forever Planner. Versions follow `vX.Y.Z` tags on `main`; the live site shows the current version in its header.
 
+## v0.110.3 — 2026-11-29
+
+- Professions: craft lines count crafts again and say what you get: "Craft 17× Bronze Bar · makes 34, 2 per craft". A mail with several items lists them one per row, and the character in "Mail to …" and "Collect the mail from …" is in their class colour.
+
 ## v0.110.2 — 2026-11-29
 
 - Professions: when the leftover craft is the component you are already making, it is made with the others: Engineering 62 → 75 is now 7 Copper Tubes, then 6 Crude Scopes. Make a new plan to get it.
