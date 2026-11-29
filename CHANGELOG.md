@@ -2,6 +2,10 @@
 
 All notable changes to Forever Planner. Versions follow `vX.Y.Z` tags on `main`; the live site shows the current version in its header.
 
+## v0.110.2 — 2026-11-29
+
+- Professions: when the leftover craft is the component you are already making, it is made with the others: Engineering 62 → 75 is now 7 Copper Tubes, then 6 Crude Scopes. Make a new plan to get it.
+
 ## v0.110.1 — 2026-11-29
 
 - Professions: a recipe crafted together with its own component no longer adds a whole extra pair for one leftover point. Engineering 62 → 75 is now 6 Copper Tubes, 6 Crude Scopes and one more Copper Tube (13 crafts for 13 points) instead of 7 and 7. Make a new plan to get it.
