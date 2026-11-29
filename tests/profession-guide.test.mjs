@@ -4,7 +4,7 @@ import { resetPlanner, run } from "./helpers/realm.mjs";
 import { buyOffer, buyOneOffer, crafting, defaultCraftingList, indexRecipes, vendorOffer } from "../web/src/crafting-plan.ts";
 import { buildGuide, levelingCosts, recipeColor, skillRankAt, skillUpChance, workingOvertimeBonus } from "../web/src/profession-guide.ts";
 import { exportText } from "../web/src/ui/shopping-export.ts";
-import { madeAboveCount, mergeSameCraftSteps, planSteps, prepMaterials, stepMaterials } from "../web/src/profession-plan.ts";
+import { madeAboveCount, mailPostage, mergeSameCraftSteps, planSteps, prepMaterials, stepMaterials } from "../web/src/profession-plan.ts";
 import { bankTaking, buyGroups, compareProfessions, comparisonRows, costStillToBuy, guideSummary, otherCharacterTaking, professionChoices, shoppingRows, skipPattern, skippedPatternRows, stageRows, startGuidePage, togglePrep, toggleSteps, toggleTask, unskipPattern } from "../web/src/ui/profession-page.ts";
 
 const LINEN = 2589;
@@ -32,6 +32,7 @@ function setUp(options) {
     items: { [COPPER_ROD]: 373, [SILVER_ROD]: 374 }
   };
   globalThis.FOREVER_RECIPES = options.recipes;
+  globalThis.FOREVER_STACK_SIZES = { [LINEN]: 20, [WOOL]: 20, [PATTERN]: 1, [BOLT]: 10, [COPPER_ROD]: 1, [SILVER_ROD]: 1, [DUST]: 20 };
   globalThis.FOREVER_RECIPE_LEVELS = options.levels;
   globalThis.FOREVER_RECIPE_NAMES = {};
   indexRecipes();
@@ -244,7 +245,7 @@ test("uses what your characters have before buying, in stage order", () => {
   assert.deepEqual(stages[0].taking.map(function row(entry) { return [entry.character, entry.count, entry.places]; }), [["Alt", 5, { bags: 5 }]]);
   assert.deepEqual(stages[1].materials.map(function row(entry) { return [entry.itemId, entry.quantity, entry.cost]; }), [[LINEN, "3×", 30]]);
   assert.equal(stages[1].taking[0].count, 2);
-  assert.equal(costStillToBuy(stages), 30);
+  assert.equal(costStillToBuy(stages), 30 + 2 * 30);
 });
 
 test("lists what to collect from each other character once, summed over the stages", () => {
@@ -346,7 +347,7 @@ test("lets another of your characters craft a material it knows, and says who", 
   assert.deepEqual(stages[0].steps[0].firstCrafts, []);
   assert.deepEqual(stages[0].materials.map(function row(entry) { return [entry.itemId, entry.quantity]; }), [[LINEN, "8×"]]);
   assert.deepEqual(describeGroups(stages[0].groups), [
-    [1, "Alt Smith", "log in, buy, craft, mail", [["Buy", "on the auction house", [["8×", LINEN]]], ["Craft", "", [["4×", BOLT]]], ["Mail to Test Hero (your crafter)", "", [["4×", BOLT, "4 crafted"]]]], []],
+    [1, "Alt Smith", "log in, buy, craft, mail", [["Buy", "on the auction house", [["8×", LINEN]]], ["Craft", "", [["4×", BOLT]]], ["Mail to Test Hero (your crafter)", "postage for 1 stack", [["4×", BOLT, "4 crafted"]]]], []],
     [2, "Test Hero · bank and mailbox", "", [["Collect the mail from Alt Smith", "", [["4×", BOLT]]]], []]
   ]);
   assert.equal(stages[0].craftNumber, 3);
@@ -451,8 +452,8 @@ test("an alt crafts with its own stock, another alt mails it the rest, the rest 
   assert.deepEqual(describe(otherCharacterTaking(stages, character)), expected);
   assert.deepEqual(bankTaking(stages, character).map(function rowOf(row) { return [row.quantity, row.itemId, row.places]; }), [["1×", BOLT, "1 in bank"]]);
   assert.deepEqual(describeGroups(stages[0].groups), [
-    [1, "Other", "log in, mail", [["Mail to Alt Smith", "", [["1×", LINEN, "1 in bags"]]]], []],
-    [2, "Alt Smith", "log in, collect the mail, buy, craft, mail", [["Collect the mail from Other", "", [["1×", LINEN]]], ["Buy", "on the auction house", [["1×", LINEN]]], ["Craft", "", [["1×", BOLT]]], ["Mail to Test Hero (your crafter)", "", [["3×", BOLT, "2 in bank, 1 crafted"]]]], []],
+    [1, "Other", "log in, mail", [["Mail to Alt Smith", "postage for 1 stack", [["1×", LINEN, "1 in bags"]]]], []],
+    [2, "Alt Smith", "log in, collect the mail, buy, craft, mail", [["Collect the mail from Other", "", [["1×", LINEN]]], ["Buy", "on the auction house", [["1×", LINEN]]], ["Craft", "", [["1×", BOLT]]], ["Mail to Test Hero (your crafter)", "postage for 1 stack", [["3×", BOLT, "2 in bank, 1 crafted"]]]], []],
     [3, "Test Hero · bank and mailbox", "", [["Collect the mail from Alt Smith", "", [["3×", BOLT]]], ["Take", "", [["1×", BOLT, "1 in bank"]]]], []]
   ]);
 });
@@ -786,4 +787,18 @@ test("steps of one recipe in a row merge into one, keeping each step's notes apa
   const merged = mergeSameCraftSteps(planSteps({ createdAt: 0, guide: guide, doneSteps: [], boughtMaterials: [] }, heroContext()));
   assert.deepEqual(merged.map(function stepOf(planned) { return [planned.indexes, planned.step.from, planned.step.to, planned.step.crafts, planned.parts.length, planned.plans.length]; }), [[[0, 1], 70, 75, 5, 2, 2]]);
   assert.deepEqual(stepMaterials(merged[0]).map(materialOf), [[LINEN, 5, false]]);
+});
+
+test("postage is 30 copper a stack, a mail holds 12 stacks, and unpaid postage counts as still to buy", () => {
+  const character = setUp(SHIRTS_FROM_BOLTS);
+  addMiner("Horde");
+  const guide = buildGuide("Tailoring", 1, 5, { knownRecipeIds: [], canCraft: ANYONE, ownedTools: [] });
+  const saved = { createdAt: 0, guide: guide, doneSteps: [], boughtMaterials: [] };
+  const stage = stageRows(saved, null, character)[0];
+  const mail = stage.groups[0].lines[2];
+  assert.deepEqual([mail.label, mail.cost, mail.postage], ["Mail to Test Hero (your crafter)", 30, 30]);
+  assert.equal(stage.stillToBuy, 8 * 10 + 30);
+  toggleTask(saved, mail.key);
+  assert.equal(stageRows(saved, null, character)[0].stillToBuy, 8 * 10);
+  assert.deepEqual(mailPostage(new Map([[String(LINEN), { count: 250, parts: {} }]])), { stacks: 13, mails: 2, cost: 390 });
 });

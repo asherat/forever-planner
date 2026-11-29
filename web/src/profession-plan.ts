@@ -1,6 +1,6 @@
 import { MADE_EARLIER, SKILL_RANKS, TICKED_PREP, isToolItem, planStepMaterials, professionRecipes, recipeLevels, skillAfterCrafts, skillRankAt, stepCraftCheck, tickedPrepCount, workingOvertimeBonus } from "./profession-guide.ts";
 import type { CraftCheck, GuideLesson, GuideStep, MadeForStep, SkillRank } from "./profession-guide.ts";
-import { aggregatePlans, buyOffer, cheapestRecipeFor, collectNodes } from "./crafting-plan.ts";
+import { aggregatePlans, buyOffer, cheapestRecipeFor, collectNodes, stackSize } from "./crafting-plan.ts";
 import type { CrafterLookup, Plan, PlanNode, Recipe, ShoppingLine, TakingLine } from "./crafting-plan.ts";
 import type { MaterialSource, PrepTick, SavedGuide } from "./types.ts";
 
@@ -653,6 +653,23 @@ function altCraftsOf(plans: Plan[], ownName: string): AltCraft[] {
     }
   }
   return Array.from(crafts.values());
+}
+
+export const POSTAGE_PER_STACK = 30;
+export const ATTACHMENTS_PER_MAIL = 12;
+
+export interface Postage {
+  stacks: number;
+  mails: number;
+  cost: number;
+}
+
+export function mailPostage(items: Map<string, CountedItem>): Postage {
+  let stacks = 0;
+  for (const [key, item] of items) {
+    stacks += Math.ceil(item.count / stackSize(Number(key)));
+  }
+  return { stacks: stacks, mails: Math.ceil(stacks / ATTACHMENTS_PER_MAIL), cost: stacks * POSTAGE_PER_STACK };
 }
 
 export function summedAltCrafts(lists: AltCraft[][]): AltCraft[] {

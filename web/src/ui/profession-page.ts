@@ -16,7 +16,7 @@ import { shortDateTime } from "../dates.ts";
 import type { Tooltip, TooltipLine } from "./upgrade-card.ts";
 import type { RecipeSourceView } from "./recipe-sources.ts";
 import type { ExportLine } from "./shopping-export.ts";
-import { checklistDone, checklistGroups, craftsNote, requirementRows, taskKey, taskLine } from "./profession-checklist.ts";
+import { checklistDone, checklistGroups, craftsNote, requirementRows, taskKey, taskLine, unpaidPostage } from "./profession-checklist.ts";
 import type { CharacterLook, ChecklistGroup, ChecklistLine, LessonRow, MaterialRow, RequirementRow } from "./profession-checklist.ts";
 
 export const PROFESSIONS = ["Alchemy", "Blacksmithing", "Cooking", "Enchanting", "Engineering", "First Aid", "Leatherworking", "Tailoring"];
@@ -1106,7 +1106,7 @@ function stageRow(saved: SavedGuide, planned: PlannedStage, context: CrafterCont
     altCrafts: planned.altCrafts,
     allBought: allBought,
     tickAllLabel: tickAllLabel(allBought),
-    stillToBuy: materials.reduce(addUnboughtCost, 0),
+    stillToBuy: materials.reduce(addUnboughtCost, 0) + unpaidPostage(groups),
     exportName: guide.profession + " " + rank.name,
     toBuy: materials.filter(isNotBoughtRow).map(exportLine),
     hasToBuy: !allBought && materials.length > 0
