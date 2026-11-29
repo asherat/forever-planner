@@ -1,0 +1,331 @@
+import { markRaw } from "vue";
+import "./legacy.ts";
+import { isLuaTable, parseLuaValue } from "./lua.ts";
+import type { LuaTable, LuaValue } from "./lua.ts";
+import { detectTalentSpecs, itemWithSuffix } from "./scoring.ts";
+import { itemById } from "./sources.ts";
+import { characterSlug, findCharacter, saveSettings, state } from "./state.ts";
+import type { Equipment, Item, Snapshot, TalentSpecializations } from "./types.ts";
+
+export const ADDON_SAVED_VARIABLES_FILE = "ForeverPlanner.lua";
+
+const ITEM_LINK = /\|Hitem:([^|]*)\|h\[([^\]]*)\]/;
+const LINK_QUALITY = /\|cnIQ(\d)/;
+const QUALITY_NAMES = ["POOR", "COMMON", "UNCOMMON", "RARE", "EPIC", "LEGENDARY", "ARTIFACT", "HEIRLOOM"];
+const BONUS_COUNT_FIELD = 12;
+
+export interface AddonCharacter {
+  slug: string;
+  displayName: string;
+  savedAt: number;
+  record: LuaTable;
+}
+
+export interface ItemLink {
+  itemId: number;
+  bonusIds: number[];
+  name: string;
+  quality: string;
+}
+
+function tableOf(value: LuaValue | undefined): LuaTable {
+  if (isLuaTable(value)) {
+    return value;
+  }
+  return {};
+}
+
+function numberOf(value: LuaValue | undefined): number {
+  if (typeof value === "number") {
+    return value;
+  }
+  return 0;
+}
+
+function textOf(value: LuaValue | undefined): string {
+  if (typeof value === "string") {
+    return value;
+  }
+  return "";
+}
+
+function listOf(value: LuaValue | undefined): LuaValue[] {
+  const table = tableOf(value);
+  const values: LuaValue[] = [];
+  for (let index = 1; table[String(index)] !== undefined; index += 1) {
+    values.push(table[String(index)]);
+  }
+  return values;
+}
+
+function numbersOf(value: LuaValue | undefined): number[] {
+  const numbers: number[] = [];
+  for (const entry of listOf(value)) {
+    if (typeof entry === "number") {
+      numbers.push(entry);
+    }
+  }
+  return numbers;
+}
+
+function displayNameOf(name: string, surname: string): string {
+  if (surname === "") {
+    return name;
+  }
+  return name + " " + surname;
+}
+
+export function parseAddonSave(text: string): AddonCharacter[] {
+  const start = text.indexOf("{");
+  if (start === -1) {
+    return [];
+  }
+  const database = tableOf(parseLuaValue(text.slice(start)));
+  const characters: AddonCharacter[] = [];
+  const records = tableOf(database.characters);
+  for (const key of Object.keys(records)) {
+    const record = tableOf(records[key]);
+    const identity = tableOf(record.character);
+    const name = textOf(identity.name);
+    if (name === "") {
+      continue;
+    }
+    const surname = textOf(identity.surname);
+    characters.push({
+      slug: characterSlug(name, surname),
+      displayName: displayNameOf(name, surname),
+      savedAt: numberOf(record.savedAt) * 1000,
+      record: record
+    });
+  }
+  return characters;
+}
+
+export function parseItemLink(link: string): ItemLink | null {
+  const match = ITEM_LINK.exec(link);
+  if (match === null) {
+    return null;
+  }
+  const fields = match[1].split(":");
+  const itemId = Number(fields[0]);
+  if (!(itemId > 0)) {
+    return null;
+  }
+  const bonusIds: number[] = [];
+  const bonusCount = Number(fields[BONUS_COUNT_FIELD]) || 0;
+  for (let index = 1; index <= bonusCount; index += 1) {
+    bonusIds.push(Number(fields[BONUS_COUNT_FIELD + index]));
+  }
+  let quality = "COMMON";
+  const qualityMatch = LINK_QUALITY.exec(link);
+  if (qualityMatch !== null && QUALITY_NAMES[Number(qualityMatch[1])]) {
+    quality = QUALITY_NAMES[Number(qualityMatch[1])];
+  }
+  return { itemId: itemId, bonusIds: bonusIds, name: match[2], quality: quality };
+}
+
+function withLinkSuffix(item: Item, bonusIds: number[]): Item {
+  for (const suffix of item.randomSuffixes || []) {
+    if (bonusIds.indexOf(suffix.bonusId) !== -1) {
+      return itemWithSuffix(item, suffix);
+    }
+  }
+  return Object.assign({}, item);
+}
+
+function unknownItem(link: ItemLink): Item {
+  return { id: link.itemId, name: link.name, quality: link.quality, armor: 0, slot: "", stats: {}, itemSubclass: "", effects: [], enchantments: [] };
+}
+
+function battleNetItem(battleNet: Snapshot | null, slotKey: string, itemId: number): Item | null {
+  if (battleNet === null) {
+    return null;
+  }
+  const previous = battleNet.equipment[slotKey];
+  if (previous && previous.id === itemId) {
+    return previous;
+  }
+  return null;
+}
+
+function withIcon(item: Item, iconId: number, previous: Item | null): Item {
+  if (iconId > 0) {
+    item.icon = iconId;
+  } else if (!item.icon && !item.iconName && previous !== null && previous.iconUrl) {
+    item.iconUrl = previous.iconUrl;
+  }
+  return item;
+}
+
+function catalogItem(itemId: number): Item | null {
+  if (!window.FOREVER_ITEMS) {
+    return null;
+  }
+  return itemById(itemId);
+}
+
+function equippedItem(slotKey: string, linkText: string, iconId: number, battleNet: Snapshot | null): Item | null {
+  const link = parseItemLink(linkText);
+  if (link === null) {
+    return null;
+  }
+  const previous = battleNetItem(battleNet, slotKey, link.itemId);
+  const known = catalogItem(link.itemId);
+  let item = unknownItem(link);
+  if (known !== null) {
+    item = withLinkSuffix(known, link.bonusIds);
+  } else if (previous !== null) {
+    item = Object.assign({}, previous);
+  }
+  return withIcon(item, iconId, previous);
+}
+
+function equipmentOf(slots: LuaTable, icons: LuaTable, battleNet: Snapshot | null): Equipment {
+  const equipment: Equipment = {};
+  for (const slotKey of Object.keys(slots)) {
+    const item = equippedItem(slotKey, textOf(slots[slotKey]), numberOf(icons[slotKey]), battleNet);
+    if (item !== null) {
+      equipment[slotKey] = item;
+    }
+  }
+  return equipment;
+}
+
+function talentSpecializations(className: string, talents: LuaTable): TalentSpecializations {
+  const treeNames = window.GAME_RULES.talentTreeOrder[className] || [];
+  const activeGroup = numberOf(talents.activeGroup);
+  const groups: NonNullable<TalentSpecializations["specialization_groups"]> = [];
+  const groupTables = tableOf(talents.groups);
+  for (const groupKey of Object.keys(groupTables)) {
+    const points = listOf(tableOf(groupTables[groupKey]).points);
+    const specializations: { specialization_name: string; spent_points: number }[] = [];
+    for (let column = 0; column < treeNames.length; column += 1) {
+      specializations.push({ specialization_name: treeNames[column], spent_points: numberOf(points[column]) });
+    }
+    groups.push({ is_active: Number(groupKey) === activeGroup, specializations: specializations });
+  }
+  return { specialization_groups: groups };
+}
+
+function professionsOf(value: LuaValue | undefined): Snapshot["professions"] {
+  const professions: Snapshot["professions"] = [];
+  for (const entry of listOf(value)) {
+    const profession = tableOf(entry);
+    professions.push({ name: textOf(profession.name), skillPoints: numberOf(profession.skillPoints), recipeIds: numbersOf(profession.recipeIds) });
+  }
+  return professions;
+}
+
+function reputationTiers(value: LuaValue | undefined): Record<string, number> {
+  const tiers: Record<string, number> = {};
+  const factions = tableOf(value);
+  for (const factionId of Object.keys(factions)) {
+    const reaction = numberOf(tableOf(factions[factionId]).reaction);
+    if (reaction > 0) {
+      tiers[factionId] = reaction - 1;
+    }
+  }
+  return tiers;
+}
+
+function questLogOf(value: LuaValue | undefined): { questId: number; complete: boolean }[] {
+  const quests: { questId: number; complete: boolean }[] = [];
+  for (const entry of listOf(value)) {
+    const quest = tableOf(entry);
+    quests.push({ questId: numberOf(quest.questId), complete: quest.complete === true });
+  }
+  return quests;
+}
+
+function rulesetName(gameRules: LuaTable): string {
+  if (gameRules.pvp === true) {
+    return window.GAME_RULES.pvpRuleset;
+  }
+  return window.GAME_RULES.normalRuleset;
+}
+
+function renderOf(battleNet: Snapshot | null): string | null {
+  if (battleNet !== null && typeof battleNet.render === "string") {
+    return battleNet.render;
+  }
+  return null;
+}
+
+export function addonSnapshot(character: AddonCharacter, battleNet: Snapshot | null): Snapshot {
+  const record = character.record;
+  const identity = tableOf(record.character);
+  const className = textOf(identity.className);
+  return {
+    source: "addon",
+    fetchedAt: new Date(character.savedAt).toISOString(),
+    lastLogout: character.savedAt,
+    level: numberOf(record.level),
+    className: className,
+    raceName: textOf(identity.raceName),
+    faction: textOf(identity.factionName),
+    factionType: textOf(identity.factionGroup).toUpperCase(),
+    ruleset: rulesetName(tableOf(record.gameRules)),
+    equipment: equipmentOf(tableOf(record.equipment), tableOf(record.equipmentIcons), battleNet),
+    professions: professionsOf(record.professions),
+    render: renderOf(battleNet),
+    talentSpecs: detectTalentSpecs(className, talentSpecializations(className, tableOf(record.talents))),
+    reputations: reputationTiers(record.reputations),
+    completedQuestIds: numbersOf(record.completedQuestIds),
+    questLog: questLogOf(record.questLog)
+  };
+}
+
+export function newestAddonCharacters(characters: AddonCharacter[]): AddonCharacter[] {
+  const newestBySlug: Record<string, AddonCharacter> = {};
+  for (const character of characters) {
+    const known = newestBySlug[character.slug];
+    if (known === undefined || character.savedAt > known.savedAt) {
+      newestBySlug[character.slug] = character;
+    }
+  }
+  return Object.values(newestBySlug);
+}
+
+export function usesAddon(): boolean {
+  return state.settings.characterSource === "addon" && state.addonCharacters !== null;
+}
+
+export function addonCharacterFor(slug: string): AddonCharacter | null {
+  if (!usesAddon()) {
+    return null;
+  }
+  for (const character of state.addonCharacters as AddonCharacter[]) {
+    if (character.slug === slug) {
+      return character;
+    }
+  }
+  return null;
+}
+
+function addMissingAddonCharacters(): void {
+  let added = false;
+  for (const character of state.addonCharacters as AddonCharacter[]) {
+    if (findCharacter(character.slug) === null) {
+      state.settings.characters.push({ slug: character.slug, displayName: character.displayName, hiddenItemIds: [] });
+      added = true;
+    }
+  }
+  if (state.settings.selectedCharacterSlug === null && state.settings.characters.length > 0) {
+    state.settings.selectedCharacterSlug = state.settings.characters[0].slug;
+    added = true;
+  }
+  if (added) {
+    saveSettings();
+  }
+}
+
+export function applyCharacterSource(): void {
+  const active: Record<string, Snapshot> = Object.assign({}, state.battleNetSnapshots);
+  if (usesAddon()) {
+    addMissingAddonCharacters();
+    for (const character of state.addonCharacters as AddonCharacter[]) {
+      active[character.slug] = markRaw(addonSnapshot(character, state.battleNetSnapshots[character.slug] || null));
+    }
+  }
+  state.snapshots = active;
+}

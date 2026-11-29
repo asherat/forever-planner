@@ -1,0 +1,467 @@
+local ADDON_VERSION = "0.1.3"
+local DATA_VERSION = 1
+local REFRESH_DELAY_SECONDS = 5
+local CHANGE_DELAY_SECONDS = 2
+local LEGACY_TREE_ID = 1188
+local SECOND_COLUMN_FROM_X = 4000
+local THIRD_COLUMN_FROM_X = 8000
+local SLOT_NAMES = {
+  "HEAD", "NECK", "SHOULDER", "SHIRT", "CHEST", "WAIST", "LEGS", "FEET", "WRIST", "HANDS",
+  "FINGER_1", "FINGER_2", "TRINKET_1", "TRINKET_2", "BACK", "MAIN_HAND", "OFF_HAND", "RANGED", "TABARD"
+}
+local GAME_RULES = {
+  pvp = "PvPRuleset",
+  hardcore = "HardcoreRuleset",
+  roleplay = "RPRuleset",
+  selfFound = "SelfFoundAllowed"
+}
+local LISTENED_EVENTS = {
+  "PLAYER_LOGIN",
+  "PLAYER_ENTERING_WORLD",
+  "PLAYER_EQUIPMENT_CHANGED",
+  "PLAYER_MONEY",
+  "PLAYER_LEVEL_UP",
+  "TRAIT_CONFIG_UPDATED",
+  "SKILL_LINES_CHANGED",
+  "TRADE_SKILL_LIST_UPDATE",
+  "QUEST_LOG_UPDATE",
+  "UPDATE_FACTION",
+  "QUEST_TURNED_IN"
+}
+
+local frame = CreateFrame("Frame")
+local current = nil
+local refreshScheduled = false
+local questLogScheduled = false
+local reputationsScheduled = false
+local rejectedEvents = {}
+
+local function characterKey()
+  local firstName, surname = UnitName("player")
+  if surname and surname ~= "" then
+    return firstName .. "-" .. surname
+  end
+  return firstName
+end
+
+local function attachToSavedVariables()
+  if type(ForeverPlannerDB) ~= "table" or ForeverPlannerDB.dataVersion ~= DATA_VERSION then
+    ForeverPlannerDB = { dataVersion = DATA_VERSION, characters = {} }
+  end
+  ForeverPlannerDB.addonVersion = ADDON_VERSION
+  ForeverPlannerDB.rejectedEvents = rejectedEvents
+  local key = characterKey()
+  ForeverPlannerDB.characters[key] = ForeverPlannerDB.characters[key] or {}
+  current = ForeverPlannerDB.characters[key]
+end
+
+local function update(field, reader)
+  local succeeded, value = pcall(reader)
+  if succeeded and value ~= nil then
+    current[field] = value
+    current.savedAt = time()
+  end
+end
+
+local function identity()
+  local firstName, surname = UnitName("player")
+  local className, classFile = UnitClass("player")
+  local factionGroup, factionName = UnitFactionGroup("player")
+  return {
+    name = firstName,
+    surname = surname or "",
+    guid = UnitGUID("player"),
+    className = className,
+    classFile = classFile,
+    raceName = UnitRace("player"),
+    factionGroup = factionGroup,
+    factionName = factionName
+  }
+end
+
+local function level()
+  local value = UnitLevel("player")
+  if value and value > 0 then
+    return value
+  end
+  return nil
+end
+
+local function gameRules()
+  local active = {}
+  for name, ruleName in pairs(GAME_RULES) do
+    local rule = Enum.GameRule[ruleName]
+    if rule then
+      active[name] = C_GameRules.IsGameRuleActive(rule) == true
+    end
+  end
+  return active
+end
+
+local function money()
+  return GetMoney()
+end
+
+local function equipment()
+  local slots = {}
+  local found = 0
+  for slot, slotName in ipairs(SLOT_NAMES) do
+    local link = GetInventoryItemLink("player", slot)
+    if link then
+      slots[slotName] = link
+      found = found + 1
+    end
+  end
+  if found == 0 then
+    return nil
+  end
+  return slots
+end
+
+local function equipmentIcons()
+  local icons = {}
+  local found = 0
+  for slot, slotName in ipairs(SLOT_NAMES) do
+    local icon = GetInventoryItemTexture("player", slot)
+    if type(icon) == "number" then
+      icons[slotName] = icon
+      found = found + 1
+    end
+  end
+  if found == 0 then
+    return nil
+  end
+  return icons
+end
+
+local function columnOf(positionX)
+  if positionX >= THIRD_COLUMN_FROM_X then
+    return 3
+  end
+  if positionX >= SECOND_COLUMN_FROM_X then
+    return 2
+  end
+  return 1
+end
+
+local function columnPoints(configId)
+  local info = C_Traits.GetConfigInfo(configId)
+  local points = { 0, 0, 0 }
+  for _, nodeId in ipairs(C_Traits.GetTreeNodes(info.treeIDs[1])) do
+    local node = C_Traits.GetNodeInfo(configId, nodeId)
+    if node and node.posX and (node.ranksPurchased or 0) > 0 then
+      local column = columnOf(node.posX)
+      points[column] = points[column] + node.ranksPurchased
+    end
+  end
+  return points
+end
+
+local function talents()
+  local groups = {}
+  for group = 1, GetNumSpecGroups() do
+    local configId = C_SpecializationInfo.GetCombatConfigIDForSpecGroup(group)
+    if configId then
+      groups[group] = { points = columnPoints(configId) }
+    end
+  end
+  if next(groups) == nil then
+    return nil
+  end
+  return { activeGroup = C_SpecializationInfo.GetActiveSpecGroup(), groups = groups }
+end
+
+local function chosenEntryId(node)
+  if node.activeEntry and node.activeEntry.entryID then
+    return node.activeEntry.entryID
+  end
+  if node.entryIDs then
+    return node.entryIDs[1]
+  end
+  return nil
+end
+
+local function perkName(configId, node)
+  local entryId = chosenEntryId(node)
+  if not entryId then
+    return false
+  end
+  local entry = C_Traits.GetEntryInfo(configId, entryId)
+  if not entry or not entry.definitionID then
+    return false
+  end
+  local definition = C_Traits.GetDefinitionInfo(entry.definitionID)
+  if not definition or not definition.spellID then
+    return false
+  end
+  return C_Spell.GetSpellName(definition.spellID) or false
+end
+
+local function legacyPerks()
+  local configId = C_Traits.GetConfigIDByTreeID(LEGACY_TREE_ID)
+  if not configId then
+    return nil
+  end
+  local perks = {}
+  for _, treeId in ipairs(C_Traits.GetConfigInfo(configId).treeIDs) do
+    for _, nodeId in ipairs(C_Traits.GetTreeNodes(treeId)) do
+      local node = C_Traits.GetNodeInfo(configId, nodeId)
+      if node and (node.ranksPurchased or 0) > 0 then
+        perks[nodeId] = { name = perkName(configId, node), rank = node.ranksPurchased, maxRank = node.maxRanks }
+      end
+    end
+  end
+  local points = C_Traits.GetTreeCurrencyInfo(configId, LEGACY_TREE_ID, false)[1]
+  return { perks = perks, pointsSpent = points.spent, pointsEarned = points.maxQuantity }
+end
+
+local function knownProfession(name)
+  for _, profession in ipairs(current.professions or {}) do
+    if profession.name == name then
+      return profession
+    end
+  end
+  return nil
+end
+
+local function professionIndices(...)
+  local indices = {}
+  for position = 1, select("#", ...) do
+    local index = select(position, ...)
+    if index then
+      indices[#indices + 1] = index
+    end
+  end
+  return indices
+end
+
+local function professions()
+  local indices = professionIndices(GetProfessions())
+  if #indices == 0 then
+    return nil
+  end
+  local list = {}
+  for _, index in ipairs(indices) do
+    local name, _, skillLevel, maxSkillLevel, _, _, skillLineId = GetProfessionInfo(index)
+    local previous = knownProfession(name) or {}
+    list[#list + 1] = {
+      name = name,
+      skillLineId = skillLineId,
+      skillPoints = skillLevel,
+      maxSkillPoints = maxSkillLevel,
+      recipeIds = previous.recipeIds,
+      recipesSeenAt = previous.recipesSeenAt
+    }
+  end
+  return list
+end
+
+local function isOwnTradeSkill()
+  if C_TradeSkillUI.IsTradeSkillLinked and C_TradeSkillUI.IsTradeSkillLinked() then
+    return false
+  end
+  if C_TradeSkillUI.IsTradeSkillGuild and C_TradeSkillUI.IsTradeSkillGuild() then
+    return false
+  end
+  if C_TradeSkillUI.IsNPCCrafting and C_TradeSkillUI.IsNPCCrafting() then
+    return false
+  end
+  return true
+end
+
+local function learnedRecipeIds()
+  local recipeIds = {}
+  for _, recipeId in ipairs(C_TradeSkillUI.GetAllRecipeIDs()) do
+    local recipe = C_TradeSkillUI.GetRecipeInfo(recipeId)
+    if recipe and recipe.learned and recipe.skillLineAbilityID then
+      recipeIds[#recipeIds + 1] = recipe.skillLineAbilityID
+    end
+  end
+  return recipeIds
+end
+
+local function recordOpenProfession()
+  if not isOwnTradeSkill() then
+    return
+  end
+  local open = C_TradeSkillUI.GetBaseProfessionInfo()
+  if not open or not open.professionName then
+    return
+  end
+  local recipeIds = learnedRecipeIds()
+  if #recipeIds == 0 then
+    return
+  end
+  local profession = knownProfession(open.professionName)
+  if not profession then
+    current.professions = current.professions or {}
+    profession = { name = open.professionName }
+    current.professions[#current.professions + 1] = profession
+  end
+  profession.skillPoints = open.skillLevel
+  profession.maxSkillPoints = open.maxSkillLevel
+  profession.recipeIds = recipeIds
+  profession.recipesSeenAt = time()
+  current.savedAt = time()
+end
+
+local function reputations()
+  local merged = current.reputations or {}
+  local seen = 0
+  for index = 1, C_Reputation.GetNumFactions() do
+    local faction = C_Reputation.GetFactionDataByIndex(index)
+    if faction and faction.factionID and faction.factionID > 0 and (not faction.isHeader or faction.isHeaderWithRep) then
+      merged[faction.factionID] = { reaction = faction.reaction, standing = faction.currentStanding }
+      seen = seen + 1
+    end
+  end
+  if seen == 0 then
+    return nil
+  end
+  return merged
+end
+
+local function completedQuests()
+  local questIds = C_QuestLog.GetAllCompletedQuestIDs()
+  if not questIds or #questIds == 0 then
+    return nil
+  end
+  return questIds
+end
+
+local function isQuestComplete(questId)
+  if C_QuestLog.IsComplete then
+    return C_QuestLog.IsComplete(questId) == true
+  end
+  return false
+end
+
+local function questLog()
+  local quests = {}
+  for index = 1, C_QuestLog.GetNumQuestLogEntries() do
+    local info = C_QuestLog.GetInfo(index)
+    if info and not info.isHeader and info.questID and info.questID > 0 then
+      quests[#quests + 1] = { questId = info.questID, complete = isQuestComplete(info.questID) }
+    end
+  end
+  return quests
+end
+
+local function rememberTurnIn(questId)
+  if not questId then
+    return
+  end
+  current.completedQuestIds = current.completedQuestIds or {}
+  for _, knownId in ipairs(current.completedQuestIds) do
+    if knownId == questId then
+      return
+    end
+  end
+  current.completedQuestIds[#current.completedQuestIds + 1] = questId
+  current.savedAt = time()
+end
+
+local function rememberLevel(newLevel)
+  if newLevel and newLevel > 0 then
+    current.level = newLevel
+    current.savedAt = time()
+  end
+end
+
+local function refreshAll()
+  update("character", identity)
+  update("level", level)
+  update("gameRules", gameRules)
+  update("money", money)
+  update("equipment", equipment)
+  update("equipmentIcons", equipmentIcons)
+  update("talents", talents)
+  update("legacy", legacyPerks)
+  update("professions", professions)
+  update("reputations", reputations)
+  update("completedQuestIds", completedQuests)
+  update("questLog", questLog)
+end
+
+local function runQuestLogUpdate()
+  questLogScheduled = false
+  update("questLog", questLog)
+end
+
+local function scheduleQuestLogUpdate()
+  if questLogScheduled then
+    return
+  end
+  questLogScheduled = true
+  C_Timer.After(CHANGE_DELAY_SECONDS, runQuestLogUpdate)
+end
+
+local function runReputationsUpdate()
+  reputationsScheduled = false
+  update("reputations", reputations)
+end
+
+local function scheduleReputationsUpdate()
+  if reputationsScheduled then
+    return
+  end
+  reputationsScheduled = true
+  C_Timer.After(CHANGE_DELAY_SECONDS, runReputationsUpdate)
+end
+
+local function runScheduledRefresh()
+  refreshScheduled = false
+  refreshAll()
+end
+
+local function scheduleRefresh()
+  if refreshScheduled then
+    return
+  end
+  refreshScheduled = true
+  C_Timer.After(REFRESH_DELAY_SECONDS, runScheduledRefresh)
+end
+
+local function onEvent(_, event, ...)
+  if event == "PLAYER_LOGIN" then
+    attachToSavedVariables()
+    update("character", identity)
+    update("completedQuestIds", completedQuests)
+  elseif current == nil then
+    return
+  elseif event == "PLAYER_ENTERING_WORLD" then
+    scheduleRefresh()
+  elseif event == "PLAYER_EQUIPMENT_CHANGED" then
+    update("equipment", equipment)
+    update("equipmentIcons", equipmentIcons)
+  elseif event == "PLAYER_MONEY" then
+    update("money", money)
+  elseif event == "PLAYER_LEVEL_UP" then
+    rememberLevel(...)
+  elseif event == "TRAIT_CONFIG_UPDATED" then
+    update("talents", talents)
+    update("legacy", legacyPerks)
+  elseif event == "SKILL_LINES_CHANGED" then
+    update("professions", professions)
+  elseif event == "TRADE_SKILL_LIST_UPDATE" then
+    pcall(recordOpenProfession)
+  elseif event == "QUEST_LOG_UPDATE" then
+    scheduleQuestLogUpdate()
+  elseif event == "UPDATE_FACTION" then
+    scheduleReputationsUpdate()
+  elseif event == "QUEST_TURNED_IN" then
+    rememberTurnIn(...)
+  end
+end
+
+local function listenTo(event)
+  local succeeded, problem = pcall(frame.RegisterEvent, frame, event)
+  if not succeeded then
+    rejectedEvents[event] = tostring(problem)
+  end
+end
+
+frame:SetScript("OnEvent", onEvent)
+for _, event in ipairs(LISTENED_EVENTS) do
+  listenTo(event)
+end

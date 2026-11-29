@@ -1,4 +1,6 @@
 import "./legacy.ts";
+import { ADDON_SAVED_VARIABLES_FILE, applyCharacterSource, newestAddonCharacters, parseAddonSave } from "./addon.ts";
+import type { AddonCharacter } from "./addon.ts";
 import { shortDateTime } from "./dates.ts";
 import type { Inventory, InventoryCharacter } from "./crafting-plan.ts";
 import type { QuestieDetails } from "./questie.ts";
@@ -98,6 +100,20 @@ async function readInventoryFromFolder(folder: FileSystemDirectoryHandle): Promi
   state.inventory = inventory;
 }
 
+async function readAddonFromFolder(folder: FileSystemDirectoryHandle): Promise<void> {
+  const files = await WOW_FOLDER.readSavedVariablesFiles(folder, ADDON_SAVED_VARIABLES_FILE);
+  let characters: AddonCharacter[] = [];
+  for (const file of files) {
+    characters = characters.concat(parseAddonSave(file.text));
+  }
+  if (characters.length === 0) {
+    state.addonCharacters = null;
+  } else {
+    state.addonCharacters = newestAddonCharacters(characters);
+  }
+  applyCharacterSource();
+}
+
 async function readFolderSource(sourceKey: string, reader: FolderReader, folder: FileSystemDirectoryHandle): Promise<void> {
   try {
     await reader(folder);
@@ -107,10 +123,18 @@ async function readFolderSource(sourceKey: string, reader: FolderReader, folder:
       state.questie = null;
     } else if (sourceKey === "tsm") {
       state.tsm = null;
+    } else if (sourceKey === "addon") {
+      state.addonCharacters = null;
+      applyCharacterSource();
     } else {
       state.inventory = null;
     }
   }
+}
+
+export function forgetAddonCharacters(): void {
+  state.addonCharacters = null;
+  applyCharacterSource();
 }
 
 export async function readWowFolder(askPermission: boolean): Promise<void> {
@@ -118,6 +142,7 @@ export async function readWowFolder(askPermission: boolean): Promise<void> {
   if (folder === null) {
     state.wowFolderConnected = false;
     state.questie = null;
+    forgetAddonCharacters();
     await readLegacyTsmFile(askPermission);
     return;
   }
@@ -128,6 +153,7 @@ export async function readWowFolder(askPermission: boolean): Promise<void> {
   const directory = folder as FileSystemDirectoryHandle;
   state.wowFolderConnected = true;
   state.folderErrors = {};
+  await readFolderSource("addon", readAddonFromFolder, directory);
   await readFolderSource("questie", readQuestieFile, directory);
   await readFolderSource("tsm", readTsmFromFolder, directory);
   await readFolderSource("inventory", readInventoryFromFolder, directory);
@@ -152,6 +178,21 @@ export function inventoryStatusText(): string {
     return "Inventory: not found. TSM saves it when a character logs out." + folderErrorText("inventory");
   }
   return "Inventory: " + Object.keys(state.inventory.characters).length + " characters, saved " + shortDateTime(state.inventory.modifiedAt) + ".";
+}
+
+export function addonStatusText(): string {
+  if (state.addonCharacters === null) {
+    return "Forever Planner addon: not found." + folderErrorText("addon");
+  }
+  let newest = 0;
+  for (const character of state.addonCharacters) {
+    newest = Math.max(newest, character.savedAt);
+  }
+  let count = state.addonCharacters.length + " characters";
+  if (state.addonCharacters.length === 1) {
+    count = "1 character";
+  }
+  return "Forever Planner addon: " + count + ", saved " + shortDateTime(newest) + ".";
 }
 
 export function tsmStatusText(): string {

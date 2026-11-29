@@ -1,0 +1,354 @@
+local PROBE_VERSION = "0.4.0"
+local SAMPLE_SIZE = 25
+local EVENTS_LIMIT = 40
+local DELAY_SECONDS = 5
+local LEGACY_TREE_ID = 1188
+local TREE_SCAN_FIRST = 1000
+local TREE_SCAN_LAST = 1400
+local SPEC_GROUPS = 2
+local SECOND_COLUMN_FROM_X = 4000
+local THIRD_COLUMN_FROM_X = 8000
+local LISTENED_EVENTS = {
+  "PLAYER_LOGIN",
+  "PLAYER_ENTERING_WORLD",
+  "QUEST_DETAIL",
+  "QUEST_COMPLETE",
+  "QUEST_ACCEPTED",
+  "QUEST_TURNED_IN"
+}
+
+local results = { probeVersion = PROBE_VERSION, rejectedEvents = {}, loadedAt = time() }
+local frame = CreateFrame("Frame")
+local delayedSnapshotScheduled = false
+
+local function plain(value)
+  if type(value) == "function" or type(value) == "userdata" then
+    return type(value)
+  end
+  return value
+end
+
+local function flat(source)
+  if type(source) ~= "table" then
+    return plain(source)
+  end
+  local copy = {}
+  for name, value in pairs(source) do
+    if type(value) == "table" then
+      copy[name] = "table"
+    else
+      copy[name] = plain(value)
+    end
+  end
+  return copy
+end
+
+local function packed(...)
+  local values = { n = select("#", ...) }
+  for index = 1, values.n do
+    values[index] = flat((select(index, ...)))
+  end
+  return values
+end
+
+local function record(name, check)
+  local succeeded, outcome = pcall(check)
+  if succeeded then
+    results[name] = outcome
+  else
+    results[name] = { error = tostring(outcome) }
+  end
+end
+
+local function firstOf(list, size)
+  local sample = {}
+  for index = 1, math.min(#list, size) do
+    sample[index] = list[index]
+  end
+  return sample
+end
+
+local function resolved(path)
+  local current = _G
+  for part in string.gmatch(path, "[^%.]+") do
+    if type(current) ~= "table" then
+      return nil
+    end
+    current = current[part]
+  end
+  return current
+end
+
+local function called(path, ...)
+  local target = resolved(path)
+  if type(target) ~= "function" then
+    return "missing"
+  end
+  return packed(pcall(target, ...))
+end
+
+local function attachToSavedVariables()
+  if type(ForeverPlannerProbeDB) ~= "table" or ForeverPlannerProbeDB.probeVersion ~= PROBE_VERSION then
+    ForeverPlannerProbeDB = { probeVersion = PROBE_VERSION, characters = {} }
+  end
+  local firstName, surname = UnitName("player")
+  ForeverPlannerProbeDB.characters[tostring(firstName) .. " " .. tostring(surname)] = results
+end
+
+local function character()
+  local firstName, surname = UnitName("player")
+  return {
+    name = firstName,
+    surname = surname or false,
+    level = UnitLevel("player"),
+    class = packed(UnitClass("player"))
+  }
+end
+
+local function chosenEntryId(node)
+  if node.activeEntry and node.activeEntry.entryID then
+    return node.activeEntry.entryID
+  end
+  if node.entryIDs and node.entryIDs[1] then
+    return node.entryIDs[1]
+  end
+  return nil
+end
+
+local function entrySpell(configId, entryId)
+  local entry = C_Traits.GetEntryInfo(configId, entryId)
+  if not entry or not entry.definitionID then
+    return { entryId = entryId, entry = flat(entry) }
+  end
+  local definition = C_Traits.GetDefinitionInfo(entry.definitionID)
+  local spellId = false
+  local spellName = false
+  if definition and definition.spellID then
+    spellId = definition.spellID
+    spellName = C_Spell.GetSpellName(definition.spellID) or false
+  end
+  return { entryId = entryId, maxRanks = entry.maxRanks, spellId = spellId, spellName = spellName }
+end
+
+local function traitNode(configId, nodeId)
+  local node = C_Traits.GetNodeInfo(configId, nodeId)
+  local entryId = chosenEntryId(node)
+  local spell = false
+  if entryId then
+    spell = entrySpell(configId, entryId)
+  end
+  return {
+    id = nodeId,
+    ranksPurchased = node.ranksPurchased,
+    currentRank = node.currentRank,
+    maxRanks = node.maxRanks,
+    posX = node.posX,
+    posY = node.posY,
+    entryCount = #(node.entryIDs or {}),
+    spell = spell
+  }
+end
+
+local function treeCurrencies(configId, treeId)
+  local currencies = {}
+  for index, currency in ipairs(C_Traits.GetTreeCurrencyInfo(configId, treeId, false) or {}) do
+    currencies[index] = flat(currency)
+  end
+  return currencies
+end
+
+local function traitTree(treeId, configId)
+  local nodes = {}
+  for index, nodeId in ipairs(C_Traits.GetTreeNodes(treeId)) do
+    local succeeded, outcome = pcall(traitNode, configId, nodeId)
+    if succeeded then
+      nodes[index] = outcome
+    else
+      nodes[index] = { id = nodeId, error = tostring(outcome) }
+    end
+  end
+  local currenciesRead, currencies = pcall(treeCurrencies, configId, treeId)
+  if not currenciesRead then
+    currencies = { error = tostring(currencies) }
+  end
+  return { treeId = treeId, configId = configId, nodeCount = #nodes, nodes = nodes, currencies = currencies }
+end
+
+local function legacyTrees()
+  local configId = C_Traits.GetConfigIDByTreeID(LEGACY_TREE_ID)
+  local info = C_Traits.GetConfigInfo(configId)
+  local trees = {}
+  for index, treeId in ipairs(info.treeIDs) do
+    trees[index] = traitTree(treeId, configId)
+  end
+  return { configId = configId, config = flat(info), treeIds = firstOf(info.treeIDs, SAMPLE_SIZE), trees = trees }
+end
+
+local function treeScan()
+  local found = {}
+  for treeId = TREE_SCAN_FIRST, TREE_SCAN_LAST do
+    local succeeded, configId = pcall(C_Traits.GetConfigIDByTreeID, treeId)
+    if succeeded and configId then
+      local nodesRead, nodes = pcall(C_Traits.GetTreeNodes, treeId)
+      local nodeCount = false
+      if nodesRead and type(nodes) == "table" then
+        nodeCount = #nodes
+      end
+      found[#found + 1] = { treeId = treeId, configId = configId, nodeCount = nodeCount }
+    end
+  end
+  return found
+end
+
+local function columnOf(positionX)
+  if positionX >= THIRD_COLUMN_FROM_X then
+    return 3
+  end
+  if positionX >= SECOND_COLUMN_FROM_X then
+    return 2
+  end
+  return 1
+end
+
+local function talentColumns(tree)
+  local points = { 0, 0, 0 }
+  local picked = {}
+  for _, node in ipairs(tree.nodes) do
+    local ranks = node.ranksPurchased or 0
+    if ranks > 0 and node.posX then
+      local column = columnOf(node.posX)
+      points[column] = points[column] + ranks
+      local name = "?"
+      if node.spell and node.spell.spellName then
+        name = node.spell.spellName
+      end
+      picked[#picked + 1] = name .. " " .. tostring(ranks)
+    end
+  end
+  return { treeId = tree.treeId, configId = tree.configId, points = points, picked = picked, currencies = tree.currencies }
+end
+
+local function talentGroup(group)
+  local configId = C_SpecializationInfo.GetCombatConfigIDForSpecGroup(group)
+  if not configId then
+    return { configId = false }
+  end
+  local info = C_Traits.GetConfigInfo(configId)
+  return talentColumns(traitTree(info.treeIDs[1], configId))
+end
+
+local function talentGroups()
+  local groups = {
+    active = C_SpecializationInfo.GetActiveSpecGroup(),
+    count = called("GetNumSpecGroups"),
+    activeConfigId = C_ClassTalents.GetActiveConfigID()
+  }
+  for group = 1, SPEC_GROUPS do
+    local succeeded, outcome = pcall(talentGroup, group)
+    if succeeded then
+      groups[group] = outcome
+    else
+      groups[group] = { error = tostring(outcome) }
+    end
+  end
+  return groups
+end
+
+local function loadouts()
+  local specId = C_SpecializationInfo.GetSpecializationInfo(C_SpecializationInfo.GetSpecialization())
+  local configs = {}
+  for index, configId in ipairs(C_ClassTalents.GetConfigIDsBySpecID(specId) or {}) do
+    local info = C_Traits.GetConfigInfo(configId)
+    local name = false
+    if info and info.name then
+      name = info.name
+    end
+    configs[index] = { configId = configId, name = name }
+  end
+  return { specId = specId, configs = configs }
+end
+
+local function rememberEvent(event, ...)
+  results.questEvents = results.questEvents or {}
+  if #results.questEvents < EVENTS_LIMIT then
+    results.questEvents[#results.questEvents + 1] = { event = event, arguments = packed(...) }
+  end
+end
+
+local function rememberTurnIn(questId, experience, money)
+  results.questsTurnedIn = results.questsTurnedIn or {}
+  results.questsTurnedIn[#results.questsTurnedIn + 1] = {
+    questId = questId,
+    experience = experience,
+    money = money,
+    flaggedCompletedNow = C_QuestLog.IsQuestFlaggedCompleted(questId)
+  }
+end
+
+local function questItemLinks(kind, count)
+  local links = {}
+  for index = 1, count do
+    links[index] = GetQuestItemLink(kind, index) or false
+  end
+  return links
+end
+
+local function questDialog()
+  return {
+    questId = GetQuestID(),
+    title = GetTitleText(),
+    choices = questItemLinks("choice", GetNumQuestChoices()),
+    rewards = questItemLinks("reward", GetNumQuestRewards())
+  }
+end
+
+local function recordQuestEvent(event, ...)
+  if event == "QUEST_DETAIL" then
+    record("questOffered", questDialog)
+  elseif event == "QUEST_COMPLETE" then
+    record("questTurnIn", questDialog)
+  elseif event == "QUEST_TURNED_IN" then
+    rememberTurnIn(...)
+  end
+end
+
+local function delayedSnapshot()
+  record("legacyDelayed", legacyTrees)
+  record("talentGroupsDelayed", talentGroups)
+  record("loadoutsDelayed", loadouts)
+  record("treeScanDelayed", treeScan)
+end
+
+local function scheduleDelayedSnapshot()
+  if delayedSnapshotScheduled then
+    return
+  end
+  delayedSnapshotScheduled = true
+  C_Timer.After(DELAY_SECONDS, delayedSnapshot)
+end
+
+local function onEvent(_, event, ...)
+  if event == "PLAYER_LOGIN" then
+    attachToSavedVariables()
+    record("character", character)
+    record("legacyAtLogin", legacyTrees)
+    print("|cff33ff99Forever Planner probe 0.4.0:|r collecting. Stay in game for at least 10 seconds, then log out.")
+  elseif event == "PLAYER_ENTERING_WORLD" then
+    scheduleDelayedSnapshot()
+  else
+    rememberEvent(event, ...)
+    recordQuestEvent(event, ...)
+  end
+end
+
+local function listenTo(event)
+  local succeeded, problem = pcall(frame.RegisterEvent, frame, event)
+  if not succeeded then
+    results.rejectedEvents[event] = tostring(problem)
+  end
+end
+
+frame:SetScript("OnEvent", onEvent)
+for _, event in ipairs(LISTENED_EVENTS) do
+  listenTo(event)
+end

@@ -105,11 +105,14 @@ export interface SavedGuide {
   boughtItemIds?: number[];
 }
 
+export type CharacterSource = "battlenet" | "addon";
+
 export interface Settings {
   region: string;
   characters: Character[];
   selectedCharacterSlug: string | null;
   lookaheadLevels: number;
+  characterSource: CharacterSource;
   [field: string]: unknown;
 }
 
@@ -165,9 +168,11 @@ export interface GameRules {
   classSpecs: Record<string, string[]>;
   specs: Record<string, SpecDefinition>;
   feralSpecs: { cat: string; bear: string };
+  talentTreeOrder: Record<string, string[]>;
   playstyles: Record<string, Playstyle>;
   defaultPlaystyle: string;
   pvpRuleset: string;
+  normalRuleset: string;
   specPresets: Record<string, { unit: string; weights: Weights }>;
   statLabels: Record<string, string>;
   unknownIconId: number;
