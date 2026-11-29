@@ -1930,6 +1930,10 @@ legend {
   font-weight: 600;
 }
 
+.guide-step-no-check {
+  padding-left: 26px;
+}
+
 .guide-step-title {
   display: flex;
   flex-wrap: wrap;

@@ -1,7 +1,7 @@
 import { reactive } from "vue";
 import "../legacy.ts";
-import { COMPARED_SKILLS, MADE_EARLIER, SKILL_RANKS, WORKING_OVERTIME_RANKS, buildGuide, levelingCosts, planStepMaterials, professionRecipes, skillRankAt, stepCraftCheck, stepName, toolCategory, workingOvertimeBonus } from "../profession-guide.ts";
-import type { CraftCheck, Guide, GuideLesson, GuideStep, SkillRank } from "../profession-guide.ts";
+import { COMPARED_SKILLS, MADE_EARLIER, SKILL_RANKS, WORKING_OVERTIME_RANKS, buildGuide, levelingCosts, planStepMaterials, professionRecipes, recipeColor, recipeLevels, skillAfterCrafts, skillRankAt, stepCraftCheck, stepName, toolCategory, workingOvertimeBonus } from "../profession-guide.ts";
+import type { CraftCheck, Guide, GuideLesson, GuideStep, RecipeLevels, SkillRank } from "../profession-guide.ts";
 import { INVENTORY_PLACES, aggregatePlans, collectNodes, craftingItem, includedInventoryCharacters } from "../crafting-plan.ts";
 import type { Plan, Recipe, ShoppingLine, TakingLine } from "../crafting-plan.ts";
 import { placesText, takingPlaces } from "./inventory-text.ts";
@@ -320,10 +320,25 @@ export function skillLine(profession: string, skill: number | null): string {
   return "Battle.net says " + profession + " " + skill + ". Steps up to it are ticked for you.";
 }
 
+export interface PrepRow {
+  key: string;
+  itemId: number;
+  range: string;
+  crafts: string;
+  colorClasses: string;
+  colorText: string;
+  reagents: string;
+  keep: string;
+}
+
 export interface StepRow {
   key: string;
   index: number;
   step: GuideStep;
+  from: number;
+  prep: PrepRow[];
+  colorClasses: string;
+  colorText: string;
   done: boolean;
   craftFirst: string;
   keep: string;
@@ -406,28 +421,93 @@ function recipeTooltip(profession: string, step: GuideStep): Tooltip {
   };
 }
 
-function craftFirstText(plans: Plan[], profession: string): string {
-  const counts = new Map<number, number>();
-  let givesSkill = false;
+interface CraftedComponent {
+  itemId: number;
+  recipe: Recipe;
+  count: number;
+  givesSkill: boolean;
+}
+
+function craftedComponents(plans: Plan[], profession: string): CraftedComponent[] {
+  const components = new Map<number, CraftedComponent>();
   for (const plan of plans) {
+    const isForATool = window.FOREVER_TOOLS.items[plan.entry.itemId] !== undefined;
     for (const node of collectNodes(plan.root, []).reverse()) {
       if (node.recipe !== null && node.craftCount > 0) {
-        counts.set(node.itemId, (counts.get(node.itemId) || 0) + node.craftCount);
-        givesSkill = givesSkill || (node.recipe.profession === profession && window.FOREVER_TOOLS.items[plan.entry.itemId] === undefined);
+        const component = components.get(node.itemId) || { itemId: node.itemId, recipe: node.recipe, count: 0, givesSkill: false };
+        component.count += node.craftCount;
+        component.givesSkill = component.givesSkill || (node.recipe.profession === profession && !isForATool);
+        components.set(node.itemId, component);
       }
     }
   }
-  const parts: string[] = [];
-  counts.forEach(function partOf(count, itemId) {
-    parts.push(count + "× " + craftingItem(itemId).name);
-  });
-  if (parts.length === 0) {
-    return "";
+  return Array.from(components.values());
+}
+
+function colorChipClasses(color: string): string {
+  return "tier-badge skill-chip tier-" + color;
+}
+
+function stepColorText(step: GuideStep): string {
+  if (step.colorTo === undefined || step.colorTo === step.color) {
+    return step.color;
   }
-  if (givesSkill) {
-    return "First craft " + parts.join(", ") + " (gives skill too)";
+  return step.color + " → " + step.colorTo;
+}
+
+function colorRangeText(levels: RecipeLevels, from: number, to: number): string {
+  const first = recipeColor(levels, from);
+  const last = recipeColor(levels, to - 1);
+  if (first === last) {
+    return first;
   }
-  return "First craft " + parts.join(", ");
+  return first + " → " + last;
+}
+
+function prepRow(component: CraftedComponent, levels: RecipeLevels, from: number, to: number, step: GuideStep): PrepRow {
+  return {
+    key: "prep:" + component.itemId,
+    itemId: component.itemId,
+    range: from + " → " + to,
+    crafts: "Craft " + component.count + "×",
+    colorClasses: colorChipClasses(recipeColor(levels, from)),
+    colorText: colorRangeText(levels, from, to),
+    reagents: component.recipe.reagents.map(function reagentLine(reagent) {
+      return reagent[1] * component.count + "× " + craftingItem(reagent[0]).name;
+    }).join(", "),
+    keep: "Keep them for the " + stepName(step.recipeId, step.itemId)
+  };
+}
+
+function skillAfterComponent(component: CraftedComponent, from: number, step: GuideStep, chanceBonus: number): number {
+  const levels = recipeLevels(component.recipe.id);
+  if (!component.givesSkill || levels === null) {
+    return from;
+  }
+  return Math.min(step.to - 1, Math.round(skillAfterCrafts(levels, from, component.count, chanceBonus)));
+}
+
+function splitIntoCraftRows(row: StepRow, components: CraftedComponent[], chanceBonus: number): void {
+  const withoutSkill: string[] = [];
+  let skill = row.step.from;
+  for (const component of components) {
+    const reached = skillAfterComponent(component, skill, row.step, chanceBonus);
+    if (reached > skill) {
+      row.prep.push(prepRow(component, recipeLevels(component.recipe.id) as RecipeLevels, skill, reached, row.step));
+      skill = reached;
+    } else {
+      withoutSkill.push(component.count + "× " + craftingItem(component.itemId).name);
+    }
+  }
+  const levels = recipeLevels(row.step.recipeId);
+  if (skill > row.step.from && levels !== null) {
+    row.colorClasses = colorChipClasses(recipeColor(levels, skill));
+    row.colorText = colorRangeText(levels, skill, row.step.to);
+  }
+  row.from = skill;
+  if (withoutSkill.length > 0) {
+    row.craftFirst = "First craft " + withoutSkill.join(", ");
+  }
 }
 
 function canCraftFor(character: Character | null, profession: string): CraftCheck {
@@ -474,7 +554,7 @@ function addKeptProducts(rowsLeft: StepRow[], consumer: StepRow, plans: Plan[]):
 
 function plannedStepRows(saved: SavedGuide, skill: number | null, character: Character | null): { rows: StepRow[]; plans: Map<number, Plan[]> } {
   const rows: StepRow[] = saved.guide.steps.map(function rowOf(step, index) {
-    return { key: index + ":" + step.recipeId, index: index, step: step, done: isStepDone(saved, step, index, skill), craftFirst: "", keep: "", uses: "", cooldown: cooldownText(saved.guide.profession, step, []), recipe: recipeTooltip(saved.guide.profession, step), tools: toolsText(saved.guide.profession, step) };
+    return { key: index + ":" + step.recipeId, index: index, step: step, from: step.from, prep: [], colorClasses: colorChipClasses(step.color), colorText: stepColorText(step), done: isStepDone(saved, step, index, skill), craftFirst: "", keep: "", uses: "", cooldown: cooldownText(saved.guide.profession, step, []), recipe: recipeTooltip(saved.guide.profession, step), tools: toolsText(saved.guide.profession, step) };
   });
   const rowsLeft = rows.filter(function isLeft(row) {
     return !row.done;
@@ -484,7 +564,7 @@ function plannedStepRows(saved: SavedGuide, skill: number | null, character: Cha
   }), stepCraftCheck(saved.guide.profession, knownRecipeIds(character, saved.guide.profession), canCraftFor(character, saved.guide.profession), Boolean(saved.guide.usesCooldowns)));
   const plans = new Map<number, Plan[]>();
   rowsLeft.forEach(function attach(row, position) {
-    row.craftFirst = craftFirstText(planned[position], saved.guide.profession);
+    splitIntoCraftRows(row, craftedComponents(planned[position], saved.guide.profession), workingOvertimeBonus(saved.guide.workingOvertimeRank));
     row.cooldown = cooldownText(saved.guide.profession, row.step, planned[position]);
     addKeptProducts(rowsLeft, row, planned[position]);
     plans.set(row.index, planned[position]);
