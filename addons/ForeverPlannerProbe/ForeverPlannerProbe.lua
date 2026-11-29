@@ -1,56 +1,39 @@
+local PROBE_VERSION = "0.3.0"
 local SAMPLE_SIZE = 25
-local NAMES_LIMIT = 400
-local TALENTS_PER_TREE_LIMIT = 60
-local LEGACY_SPELL_RANGE_FIRST = 1225000
-local LEGACY_SPELL_RANGE_LAST = 1226000
-local EQUIPMENT_SLOTS_LAST = 19
+local EVENTS_LIMIT = 40
+local DELAY_SECONDS = 5
+local LEGACY_TREE_ID = 1188
 local CHECKED_QUEST_ID = 793
-local CHECKED_FACTION_ID = 76
-
-local CHECKED_FUNCTIONS = {
-  "C_QuestLog.GetNumQuestLogEntries",
-  "C_QuestLog.GetInfo",
-  "C_QuestLog.GetAllCompletedQuestIDs",
-  "C_QuestLog.IsQuestFlaggedCompleted",
-  "C_Reputation.GetNumFactions",
-  "C_Reputation.GetFactionDataByIndex",
-  "C_Reputation.GetFactionDataByID",
-  "GetProfessions",
-  "GetProfessionInfo",
-  "C_TradeSkillUI.GetBaseProfessionInfo",
-  "C_TradeSkillUI.GetAllRecipeIDs",
-  "C_TradeSkillUI.GetRecipeInfo",
-  "C_TradeSkillUI.GetRecipeSchematic",
-  "C_Spell.GetSpellName",
-  "IsPlayerSpell",
-  "C_SpecializationInfo.GetSpecialization",
-  "C_SpecializationInfo.GetSpecializationInfo",
-  "C_SpecializationInfo.GetNumSpecializationsForClassID",
-  "C_SpecializationInfo.GetTalentInfo",
-  "C_SpecializationInfo.GetActiveSpecGroup",
-  "GetTalentInfo",
-  "GetTalentTabInfo",
-  "C_ClassTalents.GetActiveConfigID",
-  "C_Traits.GetConfigInfo",
-  "TooltipDataProcessor.AddTooltipPostCall",
-  "C_TooltipInfo.GetItemByID",
-  "C_Item.GetItemInfo",
-  "GetInventoryItemID",
-  "GetQuestID",
-  "GetQuestItemLink",
-  "GetLootSlotLink",
-  "C_NamePlate.GetNamePlateForUnit",
-  "C_Map.GetBestMapForUnit",
-  "GetNormalizedRealmName",
-  "GetCurrentRegionName",
-  "C_PvP.IsWarModeDesired",
-  "C_GameRules.GetActiveGameMode",
-  "GetZonePVPInfo",
-  "UnitIsPVP"
+local CHECKED_SKILL_LINES = { 129, 164, 165, 171, 182, 185, 186, 197, 202, 333, 356, 393 }
+local CHECKED_GAME_RULES = {
+  "PvPRuleset",
+  "HardcoreRuleset",
+  "RPRuleset",
+  "SelfFoundAllowed",
+  "RequirePvPFlagForPvPKillCredit",
+  "UnflaggedPlayersCanAttackPvPFlaggedPlayers"
+}
+local LISTENED_EVENTS = {
+  "PLAYER_LOGIN",
+  "PLAYER_ENTERING_WORLD",
+  "PLAYER_LOGOUT",
+  "SKILL_LINES_CHANGED",
+  "TRADE_SKILL_SHOW",
+  "TRADE_SKILL_LIST_UPDATE",
+  "CHAT_MSG_SKILL",
+  "QUEST_GREETING",
+  "GOSSIP_SHOW",
+  "QUEST_DETAIL",
+  "QUEST_PROGRESS",
+  "QUEST_COMPLETE",
+  "QUEST_ACCEPTED",
+  "QUEST_TURNED_IN"
 }
 
-local results = { rejectedEvents = {}, loadedAt = time(), probeVersion = "0.2.0" }
+local results = { probeVersion = PROBE_VERSION, rejectedEvents = {}, loadedAt = time() }
 local frame = CreateFrame("Frame")
+local delayedSnapshotScheduled = false
+local skillChangeRecorded = false
 
 local function plain(value)
   if type(value) == "function" or type(value) == "userdata" then
@@ -70,6 +53,17 @@ local function flat(source)
     else
       copy[name] = plain(value)
     end
+  end
+  return copy
+end
+
+local function flatList(list)
+  if type(list) ~= "table" then
+    return plain(list)
+  end
+  local copy = {}
+  for index, value in ipairs(list) do
+    copy[index] = flat(value)
   end
   return copy
 end
@@ -118,18 +112,24 @@ local function called(path, ...)
   return packed(pcall(target, ...))
 end
 
-local function keysMatching(source, pattern)
+local function enumValues(enumName)
+  local source = resolved("Enum." .. enumName)
   if type(source) ~= "table" then
     return "missing"
   end
-  local names = {}
-  for name in pairs(source) do
-    if type(name) == "string" and string.find(name, pattern) then
-      names[#names + 1] = name
-    end
+  local values = {}
+  for name, value in pairs(source) do
+    values[tostring(name)] = plain(value)
   end
-  table.sort(names)
-  return firstOf(names, NAMES_LIMIT)
+  return values
+end
+
+local function attachToSavedVariables()
+  if type(ForeverPlannerProbeDB) ~= "table" or ForeverPlannerProbeDB.probeVersion ~= PROBE_VERSION then
+    ForeverPlannerProbeDB = { probeVersion = PROBE_VERSION, characters = {} }
+  end
+  local firstName, surname = UnitName("player")
+  ForeverPlannerProbeDB.characters[tostring(firstName) .. " " .. tostring(surname)] = results
 end
 
 local function client()
@@ -141,95 +141,156 @@ local function character()
   return {
     name = firstName,
     surname = surname or false,
+    fullName = called("GetUnitName", "player"),
     level = UnitLevel("player"),
     class = packed(UnitClass("player")),
-    race = packed(UnitRace("player")),
-    sex = UnitSex("player"),
-    faction = packed(UnitFactionGroup("player")),
-    guid = UnitGUID("player"),
-    money = GetMoney()
+    guid = UnitGUID("player")
   }
+end
+
+local function gameRules()
+  local rules = {}
+  for _, ruleName in ipairs(CHECKED_GAME_RULES) do
+    local rule = Enum.GameRule[ruleName]
+    rules[ruleName] = {
+      id = rule or false,
+      active = called("C_GameRules.IsGameRuleActive", rule),
+      value = called("C_GameRules.GetGameRuleAsFloat", rule)
+    }
+  end
+  return rules
 end
 
 local function ruleset()
   return {
     realmName = called("GetRealmName"),
-    normalizedRealmName = called("GetNormalizedRealmName"),
-    region = called("GetCurrentRegion"),
-    regionName = called("GetCurrentRegionName"),
-    warModeDesired = called("C_PvP.IsWarModeDesired"),
-    warModeActive = called("C_PvP.IsWarModeActive"),
+    realmId = called("GetRealmID"),
+    nativeRealmId = called("GetNativeRealmID"),
+    experiencePreset = called("C_GameRules.GetForeverExperiencePreset"),
+    experiencePresets = enumValues("ForeverExperiencePreset"),
     gameMode = called("C_GameRules.GetActiveGameMode"),
-    zonePvp = called("GetZonePVPInfo"),
-    playerIsPvp = called("UnitIsPVP", "player"),
-    foreverGlobals = keysMatching(_G, "Forever"),
-    rulesetGlobals = keysMatching(_G, "[Rr]uleset"),
-    realmGlobals = keysMatching(_G, "Realm"),
-    gameRuleEnum = keysMatching(resolved("Enum.GameRule"), ""),
-    ruleEnums = keysMatching(Enum, "[Rr]ule"),
-    foreverEnums = keysMatching(Enum, "Forever")
+    isStandard = called("C_GameRules.IsStandard"),
+    isHardcore = called("C_GameRules.IsHardcoreActive"),
+    selfFoundAllowed = called("C_GameRules.IsSelfFoundAllowed"),
+    rules = gameRules()
   }
 end
 
-local function gear()
-  local slots = {}
-  for slot = 1, EQUIPMENT_SLOTS_LAST do
-    slots[slot] = { id = GetInventoryItemID("player", slot) or false, link = GetInventoryItemLink("player", slot) or false }
+local function chosenEntryId(node)
+  if node.activeEntry and node.activeEntry.entryID then
+    return node.activeEntry.entryID
   end
-  return slots
+  if node.entryIDs and node.entryIDs[1] then
+    return node.entryIDs[1]
+  end
+  return nil
 end
 
-local function specialization()
+local function entrySpell(configId, entryId)
+  local entry = C_Traits.GetEntryInfo(configId, entryId)
+  if not entry or not entry.definitionID then
+    return { entryId = entryId, entry = flat(entry) }
+  end
+  local definition = C_Traits.GetDefinitionInfo(entry.definitionID)
+  local spellId = false
+  local spellName = false
+  local overrideName = false
+  if definition and definition.spellID then
+    spellId = definition.spellID
+    spellName = C_Spell.GetSpellName(definition.spellID) or false
+  end
+  if definition and definition.overrideName then
+    overrideName = definition.overrideName
+  end
   return {
-    active = called("C_SpecializationInfo.GetSpecialization"),
-    activeGroup = called("C_SpecializationInfo.GetActiveSpecGroup"),
-    globalActive = called("GetSpecialization"),
-    globalCount = called("GetNumSpecializations"),
-    globalFirst = called("GetSpecializationInfo", 1),
-    classicTab = called("GetTalentTabInfo", 1),
-    classicTalent = called("GetTalentInfo", 1, 1)
+    entryId = entryId,
+    definitionId = entry.definitionID,
+    maxRanks = entry.maxRanks,
+    spellId = spellId,
+    spellName = spellName,
+    overrideName = overrideName
   }
 end
 
-local function talentsOfTree(tree)
-  local ranks = {}
-  local pointsSpent = 0
-  local first = false
-  for talentIndex = 1, TALENTS_PER_TREE_LIMIT do
-    local info = C_SpecializationInfo.GetTalentInfo({ specializationIndex = tree, talentIndex = talentIndex, target = "player" })
-    if info == nil then
-      break
-    end
-    if not first then
-      first = flat(info)
-    end
-    ranks[talentIndex] = info.rank or false
-    pointsSpent = pointsSpent + (info.rank or 0)
+local function traitNode(configId, nodeId)
+  local node = C_Traits.GetNodeInfo(configId, nodeId)
+  local entryId = chosenEntryId(node)
+  local spell = false
+  if entryId then
+    spell = entrySpell(configId, entryId)
   end
-  return { pointsSpent = pointsSpent, ranks = ranks, firstTalent = first }
+  return {
+    id = nodeId,
+    ranksPurchased = node.ranksPurchased,
+    currentRank = node.currentRank,
+    activeRank = node.activeRank,
+    maxRanks = node.maxRanks,
+    posX = node.posX,
+    posY = node.posY,
+    subTreeId = node.subTreeID or false,
+    isVisible = node.isVisible,
+    entryCount = #(node.entryIDs or {}),
+    spell = spell
+  }
 end
 
-local function talentTrees()
-  local _, _, classId = UnitClass("player")
-  local count = C_SpecializationInfo.GetNumSpecializationsForClassID(classId)
-  local trees = {}
-  for tree = 1, count do
-    trees[tree] = { info = packed(C_SpecializationInfo.GetSpecializationInfo(tree)), talents = talentsOfTree(tree) }
+local function treeCurrencies(configId, treeId)
+  local currencies = {}
+  for index, currency in ipairs(C_Traits.GetTreeCurrencyInfo(configId, treeId, false) or {}) do
+    currencies[index] = flat(currency)
   end
-  return { count = count, trees = trees }
+  return currencies
 end
 
-local function traitConfig()
+local function traitTree(treeId, configId)
+  local nodes = {}
+  for index, nodeId in ipairs(C_Traits.GetTreeNodes(treeId)) do
+    local succeeded, outcome = pcall(traitNode, configId, nodeId)
+    if succeeded then
+      nodes[index] = outcome
+    else
+      nodes[index] = { id = nodeId, error = tostring(outcome) }
+    end
+  end
+  local currenciesRead, currencies = pcall(treeCurrencies, configId, treeId)
+  if not currenciesRead then
+    currencies = { error = tostring(currencies) }
+  end
+  return { treeId = treeId, configId = configId, nodeCount = #nodes, nodes = nodes, currencies = currencies }
+end
+
+local function talentTree()
   local configId = C_ClassTalents.GetActiveConfigID()
-  if not configId then
-    return { configId = false }
-  end
   local info = C_Traits.GetConfigInfo(configId)
-  local treeIds = false
-  if info and info.treeIDs then
-    treeIds = firstOf(info.treeIDs, SAMPLE_SIZE)
+  return traitTree(info.treeIDs[1], configId)
+end
+
+local function legacyTree()
+  return traitTree(LEGACY_TREE_ID, C_Traits.GetConfigIDByTreeID(LEGACY_TREE_ID))
+end
+
+local function summaryOf(tree)
+  local purchasedNodes = 0
+  for _, node in ipairs(tree.nodes) do
+    if (node.ranksPurchased or 0) > 0 then
+      purchasedNodes = purchasedNodes + 1
+    end
   end
-  return { configId = configId, config = flat(info), treeIds = treeIds }
+  return {
+    treeId = tree.treeId,
+    configId = tree.configId,
+    nodeCount = tree.nodeCount,
+    purchasedNodes = purchasedNodes,
+    currencies = tree.currencies
+  }
+end
+
+local function talentSummary()
+  return summaryOf(talentTree())
+end
+
+local function legacySummary()
+  return summaryOf(legacyTree())
 end
 
 local function completedQuests()
@@ -239,23 +300,6 @@ local function completedQuests()
     sample = firstOf(ids, SAMPLE_SIZE),
     brokenAlliancesDone = C_QuestLog.IsQuestFlaggedCompleted(CHECKED_QUEST_ID)
   }
-end
-
-local function questLog()
-  local count = C_QuestLog.GetNumQuestLogEntries()
-  local entries = {}
-  for index = 1, count do
-    entries[index] = flat(C_QuestLog.GetInfo(index))
-  end
-  return { count = count, entries = entries }
-end
-
-local function reputations()
-  local factions = {}
-  for index = 1, C_Reputation.GetNumFactions() do
-    factions[index] = flat(C_Reputation.GetFactionDataByIndex(index))
-  end
-  return { rows = factions, orgrimmar = flat(C_Reputation.GetFactionDataByID(CHECKED_FACTION_ID)) }
 end
 
 local function professions()
@@ -268,58 +312,90 @@ local function professions()
       lines[slot] = false
     end
   end
-  return { indices = indices, lines = lines }
-end
-
-local function legacySpells()
-  local known = {}
-  for spellId = LEGACY_SPELL_RANGE_FIRST, LEGACY_SPELL_RANGE_LAST do
-    if IsPlayerSpell(spellId) then
-      known[#known + 1] = { id = spellId, name = C_Spell.GetSpellName(spellId) or false }
-    end
+  local bySkillLine = {}
+  for _, skillLineId in ipairs(CHECKED_SKILL_LINES) do
+    bySkillLine[skillLineId] = called("C_TradeSkillUI.GetProfessionInfoBySkillLineID", skillLineId)
   end
-  return known
-end
-
-local function availability()
-  local present = {}
-  for _, path in ipairs(CHECKED_FUNCTIONS) do
-    present[path] = resolved(path) ~= nil
-  end
-  return present
-end
-
-local function namespaces()
   return {
-    all = keysMatching(_G, "^C_"),
-    specializationInfo = keysMatching(resolved("C_SpecializationInfo"), ""),
-    classTalents = keysMatching(resolved("C_ClassTalents"), ""),
-    traits = keysMatching(resolved("C_Traits"), ""),
-    gameRules = keysMatching(resolved("C_GameRules"), ""),
-    pvp = keysMatching(resolved("C_PvP"), ""),
-    talentGlobals = keysMatching(_G, "Talent")
+    indices = indices,
+    lines = lines,
+    bySkillLine = bySkillLine,
+    tradeSkillLines = called("C_TradeSkillUI.GetAllProfessionTradeSkillLines")
   }
 end
 
+local function recipeLine(recipeId)
+  local info = C_TradeSkillUI.GetRecipeInfo(recipeId)
+  if not info then
+    return tostring(recipeId) .. ":missing"
+  end
+  local learned = 0
+  if info.learned then
+    learned = 1
+  end
+  return table.concat({
+    tostring(recipeId),
+    tostring(info.skillLineAbilityID),
+    tostring(learned),
+    tostring(info.relativeDifficulty),
+    tostring(info.maxTrivialLevel),
+    tostring(info.numSkillUps)
+  }, ":")
+end
+
 local function tradeSkillWindow()
+  local profession = C_TradeSkillUI.GetBaseProfessionInfo()
+  local professionName = "unknown"
+  if profession and profession.professionName then
+    professionName = profession.professionName
+  end
   local recipeIds = C_TradeSkillUI.GetAllRecipeIDs()
-  local learned = {}
-  local firstLearned = false
-  for _, recipeId in ipairs(recipeIds) do
-    local info = C_TradeSkillUI.GetRecipeInfo(recipeId)
-    if info and info.learned then
-      learned[#learned + 1] = tostring(recipeId) .. ":" .. tostring(info.relativeDifficulty)
-      if not firstLearned then
-        firstLearned = flat(info)
-      end
-    end
+  local recipes = {}
+  for index, recipeId in ipairs(recipeIds) do
+    recipes[index] = recipeLine(recipeId)
   end
   return {
-    profession = flat(C_TradeSkillUI.GetBaseProfessionInfo()),
+    professionName = professionName,
+    profession = flat(profession),
     recipeCount = #recipeIds,
-    learned = learned,
-    firstLearned = firstLearned,
-    listLink = called("C_TradeSkillUI.GetTradeSkillListLink")
+    recipeFormat = "spell:skillLineAbility:learned:relativeDifficulty:maxTrivialLevel:numSkillUps",
+    recipes = recipes
+  }
+end
+
+local function recordTradeSkillWindow()
+  results.tradeSkillWindows = results.tradeSkillWindows or {}
+  local succeeded, outcome = pcall(tradeSkillWindow)
+  if not succeeded then
+    results.tradeSkillWindows.lastError = tostring(outcome)
+    return
+  end
+  if outcome.recipeCount > 0 then
+    results.tradeSkillWindows[outcome.professionName] = outcome
+  end
+end
+
+local function rememberSkillMessage(message)
+  results.skillMessages = results.skillMessages or {}
+  if #results.skillMessages < SAMPLE_SIZE then
+    results.skillMessages[#results.skillMessages + 1] = message
+  end
+end
+
+local function rememberEvent(event, ...)
+  results.questEvents = results.questEvents or {}
+  if #results.questEvents < EVENTS_LIMIT then
+    results.questEvents[#results.questEvents + 1] = { event = event, arguments = packed(...) }
+  end
+end
+
+local function rememberTurnIn(questId, experience, money)
+  results.questsTurnedIn = results.questsTurnedIn or {}
+  results.questsTurnedIn[#results.questsTurnedIn + 1] = {
+    questId = questId,
+    experience = experience,
+    money = money,
+    flaggedCompletedNow = C_QuestLog.IsQuestFlaggedCompleted(questId)
   }
 end
 
@@ -340,98 +416,110 @@ local function questDialog()
   }
 end
 
-local function lootWindow()
-  local links = {}
-  for slot = 1, GetNumLootItems() do
-    links[slot] = GetLootSlotLink(slot) or false
-  end
-  return links
+local function questProgress()
+  return { questId = GetQuestID(), title = GetTitleText() }
 end
 
-local function recordNamePlate(unit)
-  local function namePlateSeen()
-    return { unit = unit, guid = UnitGUID(unit), name = UnitName(unit) }
-  end
-  record("namePlate", namePlateSeen)
+local function questGreeting()
+  return {
+    available = GetNumAvailableQuests(),
+    active = GetNumActiveQuests(),
+    firstAvailableTitle = GetAvailableTitle(1) or false
+  }
 end
 
-local function rememberSkillMessage(message)
-  results.skillMessages = results.skillMessages or {}
-  if #results.skillMessages < SAMPLE_SIZE then
-    results.skillMessages[#results.skillMessages + 1] = message
+local function gossipQuests()
+  return {
+    available = flatList(C_GossipInfo.GetAvailableQuests()),
+    active = flatList(C_GossipInfo.GetActiveQuests())
+  }
+end
+
+local function recordQuestEvent(event, ...)
+  if event == "QUEST_GREETING" then
+    record("questGreeting", questGreeting)
+  elseif event == "GOSSIP_SHOW" then
+    record("gossip", gossipQuests)
+  elseif event == "QUEST_DETAIL" then
+    record("questOffered", questDialog)
+  elseif event == "QUEST_PROGRESS" then
+    record("questProgress", questProgress)
+  elseif event == "QUEST_COMPLETE" then
+    record("questTurnIn", questDialog)
+  elseif event == "QUEST_TURNED_IN" then
+    rememberTurnIn(...)
   end
 end
 
 local function onItemTooltip(tooltip, data)
-  if results.itemTooltip ~= nil then
+  if results.itemTooltip ~= nil or tooltip ~= GameTooltip then
     return
   end
   local function itemTooltipSeen()
-    return { data = flat(data), tooltip = tooltip:GetName() or false }
+    return { data = flat(data), displayedItem = called("TooltipUtil.GetDisplayedItem", tooltip) }
   end
   record("itemTooltip", itemTooltipSeen)
 end
 
-local function onUnitTooltip(tooltip, data)
-  if results.unitTooltip ~= nil then
-    return
-  end
-  local function unitTooltipSeen()
-    return { data = flat(data), tooltip = tooltip:GetName() or false }
-  end
-  record("unitTooltip", unitTooltipSeen)
-end
-
 local function hookTooltips()
   TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Item, onItemTooltip)
-  TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Unit, onUnitTooltip)
   return true
 end
 
-local function snapshot(suffix)
-  record("gear" .. suffix, gear)
-  record("talentTrees" .. suffix, talentTrees)
-  record("completedQuests" .. suffix, completedQuests)
-  record("questLog" .. suffix, questLog)
-  record("reputations" .. suffix, reputations)
-  record("professions" .. suffix, professions)
-  record("legacySpells" .. suffix, legacySpells)
+local function delayedSnapshot()
+  record("rulesetDelayed", ruleset)
+  record("professionsDelayed", professions)
+  record("talentTreeDelayed", talentTree)
+  record("legacyTreeDelayed", legacyTree)
+end
+
+local function scheduleDelayedSnapshot()
+  if delayedSnapshotScheduled then
+    return
+  end
+  delayedSnapshotScheduled = true
+  C_Timer.After(DELAY_SECONDS, delayedSnapshot)
 end
 
 local function snapshotAtLogin()
   record("client", client)
   record("character", character)
-  record("ruleset", ruleset)
-  record("specialization", specialization)
-  record("traitConfig", traitConfig)
-  record("availability", availability)
-  record("namespaces", namespaces)
-  snapshot("AtLogin")
+  record("rulesetAtLogin", ruleset)
+  record("completedQuestsAtLogin", completedQuests)
+  record("professionsAtLogin", professions)
+  record("talentTreeAtLogin", talentSummary)
+  record("legacyTreeAtLogin", legacySummary)
+end
+
+local function snapshotAtLogout()
+  record("completedQuestsAtLogout", completedQuests)
+  record("professionsAtLogout", professions)
+  record("talentTreeAtLogout", talentSummary)
+  record("legacyTreeAtLogout", legacySummary)
+  results.savedAt = time()
 end
 
 local function onEvent(_, event, ...)
   if event == "PLAYER_LOGIN" then
-    ForeverPlannerProbeDB = results
+    attachToSavedVariables()
     snapshotAtLogin()
-    print("|cff33ff99Forever Planner probe 0.2.0:|r data collected. Open a profession window, talk to a quest giver, hover an item and a creature, loot something, then log out so it gets saved.")
+    print("|cff33ff99Forever Planner probe 0.3.0:|r collecting. Open each of your profession windows, talk to a quest giver (accept or hand in a quest if you can), hover an item in your bags, then log out.")
+  elseif event == "PLAYER_ENTERING_WORLD" then
+    scheduleDelayedSnapshot()
+  elseif event == "SKILL_LINES_CHANGED" then
+    if not skillChangeRecorded then
+      skillChangeRecorded = true
+      record("professionsOnSkillChange", professions)
+    end
   elseif event == "TRADE_SKILL_SHOW" or event == "TRADE_SKILL_LIST_UPDATE" then
-    record("tradeSkillWindow", tradeSkillWindow)
+    recordTradeSkillWindow()
   elseif event == "CHAT_MSG_SKILL" then
     rememberSkillMessage(...)
-  elseif event == "QUEST_DETAIL" then
-    record("questOffered", questDialog)
-  elseif event == "QUEST_COMPLETE" then
-    record("questTurnIn", questDialog)
-  elseif event == "LOOT_OPENED" then
-    record("lootWindow", lootWindow)
-  elseif event == "NAME_PLATE_UNIT_ADDED" then
-    if results.namePlate == nil then
-      recordNamePlate(...)
-    end
   elseif event == "PLAYER_LOGOUT" then
-    snapshot("AtLogout")
-    results.savedAt = time()
-    ForeverPlannerProbeDB = results
+    snapshotAtLogout()
+  else
+    rememberEvent(event, ...)
+    recordQuestEvent(event, ...)
   end
 end
 
@@ -443,7 +531,7 @@ local function listenTo(event)
 end
 
 frame:SetScript("OnEvent", onEvent)
-for _, event in ipairs({ "PLAYER_LOGOUT", "PLAYER_LOGIN", "TRADE_SKILL_SHOW", "TRADE_SKILL_LIST_UPDATE", "CHAT_MSG_SKILL", "QUEST_DETAIL", "QUEST_COMPLETE", "LOOT_OPENED", "NAME_PLATE_UNIT_ADDED" }) do
+for _, event in ipairs(LISTENED_EVENTS) do
   listenTo(event)
 end
 record("tooltipHooks", hookTooltips)
