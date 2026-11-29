@@ -207,6 +207,7 @@ test("shows two steps of the same recipe in a row as one, and ticks them togethe
   const saved = { createdAt: 0, guide: guide, doneSteps: [], boughtMaterials: [] };
   const rows = stageRows(saved, null, character)[0].steps;
   assert.deepEqual(rows.map(function row(entry) { return [entry.step.from, entry.step.to, entry.step.crafts, entry.step.cost, entry.indexes]; }), [[70, 75, 5, 50, [0, 1]]]);
+  assert.deepEqual(rows[0].materialTree.map(function itemOf(entry) { return [entry.itemId, entry.count]; }), [[LINEN, "0 / 5 ×"]]);
   toggleSteps(saved, rows[0].indexes);
   assert.deepEqual(saved.doneSteps, [0, 1]);
   assert.equal(guideSummary(saved, stageRows(saved, null, character)).progress, "2 of 2 steps done");
@@ -549,10 +550,26 @@ test("counts the skill from crafting a recipe's own components", () => {
   assert.deepEqual(guide.lessons.map(function lessonOf(lesson) { return lesson.recipeId; }), [1, 5]);
   const stages = stageRows({ createdAt: 0, guide: guide, doneSteps: [], boughtMaterials: [] }, null, character);
   const row = stages[0].steps[0];
-  assert.deepEqual(row.prep.map(function prepOf(prep) { return [prep.range, prep.crafts, prep.itemId, prep.reagents, prep.keep]; }), [["1 → 6", "Craft 5×", BOLT, "10× Linen Cloth", "Keep them for the Recipe 1"]]);
+  assert.deepEqual(row.prep.map(function prepOf(prep) { return [prep.range, prep.crafts, prep.itemId, prep.reagents, prep.keep]; }), [["1 → 6", "5×", BOLT, "10× Linen Cloth", "Keep them for the Recipe 1"]]);
+  assert.deepEqual(describeTree(row.prep[0].materialTree).map(function itemOf(entry) { return [entry.item, entry.count]; }), [[LINEN, "0 / 10 ×"]]);
+  assert.deepEqual(describeTree(row.materialTree).map(function itemOf(entry) { return [entry.item, entry.count, entry.fixed, entry.children.length]; }), [[BOLT, "5 / 5 ×", "Made in the step above", 0]]);
+  assert.equal(row.prep[0].bar.title, "orange 1–6");
+  assert.equal(row.bar.title, "orange 6–11");
   assert.equal(row.from, 6);
   assert.equal(row.craftFirst, "");
   assert.deepEqual(stages[0].materials.map(function row(entry) { return [entry.itemId, entry.quantity]; }), [[LINEN, "10×"]]);
+});
+
+test("a step's skill bar shows how much of it is each colour, with a sharp change between them", () => {
+  const character = setUp({
+    recipes: [{ id: 1, profession: "Tailoring", itemId: 100, quantity: 1, reagents: [[LINEN, 1]] }],
+    levels: { 1: [1, 50, 53, 70] },
+    prices: { [LINEN]: auction(10) }
+  });
+  const guide = buildGuide("Tailoring", 50, 60, { knownRecipeIds: [1], canCraft: ANYONE, ownedTools: [] });
+  const row = stageRows({ createdAt: 0, guide: guide, doneSteps: [], boughtMaterials: [] }, null, character)[0].steps[0];
+  assert.equal(row.bar.title, "yellow 50–53, green 53–60");
+  assert.equal(row.bar.background, "linear-gradient(90deg, var(--bar-yellow) 0.0%, var(--bar-yellow) 30.0%, var(--bar-green) 33.0%, var(--bar-green) 100.0%)");
 });
 
 test("crafts a component it could buy cheaper when the extra skill makes up for it", () => {
