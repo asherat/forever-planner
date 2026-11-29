@@ -1,12 +1,20 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import { buyGroups } from "../ui/profession-page.ts";
-import type { CharacterTaking, ShoppingRow } from "../ui/profession-page.ts";
+import type { CharacterTaking, ShoppingRow, TakingRow } from "../ui/profession-page.ts";
 import CraftingItemLabel from "./CraftingItemLabel.vue";
 import MoneyAmount from "./MoneyAmount.vue";
 import ShoppingCopyButtons from "./ShoppingCopyButtons.vue";
 
-const props = defineProps<{ title: string; total: number; stillToBuy: number; shopping: ShoppingRow[]; otherCharacters: CharacterTaking[] }>();
+const props = defineProps<{ title: string; total: number; stillToBuy: number; shopping: ShoppingRow[]; otherCharacters: CharacterTaking[]; bank: TakingRow[] }>();
+
+const bankLabel = computed(function bankSummary() {
+  return "In your bank (" + props.bank.length + ")";
+});
+
+const hasBank = computed(function anyInBank() {
+  return props.bank.length > 0;
+});
 
 const shoppingGroups = computed(function shoppingByPlace() {
   return buyGroups(props.shopping);
@@ -64,9 +72,19 @@ const hasOtherCharacters = computed(function anyOtherCharacters() {
           <li v-for="row in group.rows" :key="row.key" class="guide-collect">
             <span class="guide-material-name">{{ row.quantity }} <CraftingItemLabel :item-id="row.itemId" /></span>
             <span class="muted guide-collect-places">{{ row.places }}</span>
+            <span v-if="row.note" class="guide-collect-note">{{ row.note }}</span>
           </li>
         </ul>
       </template>
+    </details>
+    <details v-if="hasBank" class="panel summary-details">
+      <summary>{{ bankLabel }}</summary>
+      <ul class="summary-list">
+        <li v-for="row in bank" :key="row.key" class="guide-collect">
+          <span class="guide-material-name">{{ row.quantity }} <CraftingItemLabel :item-id="row.itemId" /></span>
+          <span class="muted guide-collect-places">{{ row.places }}</span>
+        </li>
+      </ul>
     </details>
   </aside>
 </template>

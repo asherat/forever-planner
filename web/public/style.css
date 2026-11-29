@@ -1973,6 +1973,11 @@ legend {
   font-size: var(--text-sm);
 }
 
+.guide-collect-note {
+  font-size: var(--text-sm);
+  color: var(--accent);
+}
+
 .guide-step-done .guide-step-body {
   opacity: 0.55;
 }
