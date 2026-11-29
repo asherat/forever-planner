@@ -365,14 +365,15 @@ test("every line of a stage's checklist can be ticked, and the stage counts what
   assert.equal(stageRows(saved, null, character)[0].progress, "1 of 5 done");
 });
 
-test("a stage starts with what it needs: the skill, what to learn and the tools", () => {
+test("a stage starts with what it needs: what to learn and the tools", () => {
   const character = setUp(SHIRTS_FROM_BOLTS);
   const guide = buildGuide("Tailoring", 1, 5, { knownRecipeIds: [], canCraft: ANYONE, ownedTools: [] });
   const stage = stageRows({ createdAt: 0, guide: guide, doneSteps: [], boughtMaterials: [] }, 1, character)[0];
-  assert.deepEqual(stage.requirements.map(function requirementOf(row) { return [row.text, row.met]; }), [["Tailoring 1", true], ["Learn Recipe 1 (1)", false]]);
+  assert.deepEqual(stage.requirements.map(function requirementOf(row) { return [row.text, row.met]; }), [["Learn Recipe 1 (1)", false]]);
+  assert.equal(stage.hasRequirements, true);
   run("state.snapshots['test-hero'].professions = [{ name: 'Tailoring', skillPoints: 1, recipeIds: [1] }]");
   const known = stageRows({ createdAt: 0, guide: guide, doneSteps: [], boughtMaterials: [] }, 1, character)[0];
-  assert.deepEqual(known.requirements.map(function requirementOf(row) { return [row.text, row.met, row.mark]; }), [["Tailoring 1", true, "✓"], ["Learn Recipe 1 (1)", true, "✓"]]);
+  assert.deepEqual(known.requirements.map(function requirementOf(row) { return [row.text, row.met, row.mark]; }), [["Learn Recipe 1 (1)", true, "✓"]]);
 });
 
 function linesOf(lines) {

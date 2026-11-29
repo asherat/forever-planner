@@ -2,6 +2,10 @@
 
 All notable changes to Forever Planner. Versions follow `vX.Y.Z` tags on `main`; the live site shows the current version in its header.
 
+## v0.108.1 — 2026-11-29
+
+- Professions: a stage no longer lists its starting skill under Needs, and the Needs box is left out when there is nothing else to show.
+
 ## v0.108.0 — 2026-11-29
 
 - Professions: character names are in their class colour, next to their class icon. The dark theme uses the game's colours; the light theme uses darker shades of them so every class stays readable.
