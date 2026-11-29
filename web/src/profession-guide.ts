@@ -202,7 +202,7 @@ export function skillUpChance(levels: RecipeLevels, skill: number, chanceBonus: 
   if (skill < levels[1]) {
     return 1;
   }
-  return Math.min(1, (levels[3] - skill) / (levels[3] - levels[1]) + chanceBonus);
+  return Math.min(1, (levels[3] - skill) / (levels[3] - levels[1]) * (1 + chanceBonus));
 }
 
 export function skillAfterCrafts(levels: RecipeLevels, from: number, crafts: number, chanceBonus: number): number {

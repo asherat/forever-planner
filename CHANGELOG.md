@@ -2,6 +2,10 @@
 
 All notable changes to Forever Planner. Versions follow `vX.Y.Z` tags on `main`; the live site shows the current version in its header.
 
+## v0.112.2 — 2026-11-29
+
+- Professions: Working Overtime now multiplies the skill-up chance (×1.2 at rank 5) instead of adding 20 points, which matches real crafting results much better. Plans with the perk count a few more crafts in yellow and green and switch recipes a little earlier. A plan you already made keeps its counts until you make a new one.
+
 ## v0.112.1 — 2026-11-29
 
 - Professions: a trainer fee or pattern price no longer holds off a switch to a recipe the plan learns anyway, since you pay it either way. First Aid now switches from Linen Bandage to Heavy Linen at 47 instead of 53 (later with Working Overtime), and some plans get a little cheaper.
