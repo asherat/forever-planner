@@ -5,7 +5,7 @@ import { buyOffer, buyOneOffer, crafting, defaultCraftingList, indexRecipes, ven
 import { buildGuide, levelingCosts, recipeColor, skillRankAt, skillUpChance, workingOvertimeBonus } from "../web/src/profession-guide.ts";
 import { exportText } from "../web/src/ui/shopping-export.ts";
 import { madeAboveCount, mailPostage, mergeSameCraftSteps, planSteps, prepMaterials, stepMaterials } from "../web/src/profession-plan.ts";
-import { bankTaking, buyGroups, compareProfessions, comparisonRows, costStillToBuy, guideSummary, otherCharacterTaking, professionChoices, professionOptions, shoppingRows, skipPattern, skippedPatternRows, stageRows, startGuidePage, togglePrep, toggleSteps, toggleTask, unskipPattern } from "../web/src/ui/profession-page.ts";
+import { bankTaking, buyGroups, compareProfessions, comparisonRows, costStillToBuy, guideSummary, otherCharacterTaking, professionChoices, shoppingRows, skipPattern, skippedPatternRows, stageRows, startGuidePage, togglePrep, toggleSteps, toggleTask, unskipPattern } from "../web/src/ui/profession-page.ts";
 
 const LINEN = 2589;
 const WOOL = 2592;
@@ -539,10 +539,6 @@ test("lists only a character's own crafts and the secondary professions once it 
   assert.equal(namesOf(character).length, 8);
   run("state.snapshots['test-hero'].professions.push({ name: 'Skinning', skillPoints: 50 })");
   assert.deepEqual(namesOf(character), ["Leatherworking", "Cooking", "First Aid"]);
-  assert.deepEqual(professionOptions(character).map(function optionOf(option) { return [option.label, option.disabled]; }), [["Leatherworking", false], ["Cooking", false], ["Skinning (gathering)", true], ["First Aid", false]]);
-  run("state.snapshots['test-hero'].professions = [{ name: 'Herbalism', skillPoints: 50 }, { name: 'Skinning', skillPoints: 50 }]");
-  assert.deepEqual(professionOptions(character).map(function optionOf(option) { return [option.label, option.disabled]; }), [["Herbalism (gathering)", true], ["Skinning (gathering)", true], ["Cooking", false], ["First Aid", false]]);
-  assert.equal(professionChoices(character)[0].name, "Cooking");
 });
 
 test("says which trainer teaches a recipe and shows its recipe for one craft", () => {
@@ -602,11 +598,16 @@ test("plans the rod with the step's materials and names the enchant", () => {
   assert.deepEqual(stages[0].materials.map(function row(entry) { return [entry.itemId, entry.quantity]; }), [[DUST, "10×"]]);
 });
 
-test("compares only primary professions, since secondary ones give no legacy points", () => {
+test("compares every primary crafting profession for any character, with the ones it can plan clickable", () => {
   const character = setUp(LINEN_FROM_70_TO_80);
+  run("state.tsm = { prices: state.tsm.prices, scope: 'PvP Horde' }");
   run("state.snapshots['test-hero'].professions = [{ name: 'Leatherworking', skillPoints: 50 }, { name: 'Skinning', skillPoints: 50 }]");
   compareProfessions();
-  assert.deepEqual(comparisonRows(character).map(function nameOf(row) { return row.name; }), ["Leatherworking"]);
+  const rows = comparisonRows(character);
+  assert.deepEqual(rows.map(function nameOf(row) { return row.name; }).sort(), ["Alchemy", "Blacksmithing", "Enchanting", "Engineering", "Leatherworking", "Tailoring"]);
+  assert.deepEqual(rows.filter(function isChoosable(row) { return row.choosable; }).map(function nameOf(row) { return row.name; }), ["Leatherworking"]);
+  run("state.tsm = { prices: state.tsm.prices, scope: 'Normal Alliance' }");
+  assert.deepEqual(comparisonRows(character), []);
 });
 
 const SHIRTS_FROM_OWN_BOLTS = {

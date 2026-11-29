@@ -2,6 +2,11 @@
 
 All notable changes to Forever Planner. Versions follow `vX.Y.Z` tags on `main`; the live site shows the current version in its header.
 
+## v0.112.0 — 2026-11-29
+
+- Professions: "Compare professions" is for everyone now, not per character: it compares every primary crafting profession as a new character would level it (only that profession's own crafts, no Legacy perks), with today's prices on your auction house, so you can tell others which one is cheapest.
+- Professions: the greyed-out gathering professions in the profession list are gone again.
+
 ## v0.111.4 — 2026-11-29
 
 - Professions: a character's gathering professions (Herbalism, Mining, Skinning) show in the profession list greyed out, so it is clear why it can only plan its own crafts.
