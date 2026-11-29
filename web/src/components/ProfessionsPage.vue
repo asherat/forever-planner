@@ -3,7 +3,7 @@ import { computed } from "vue";
 import "../legacy.ts";
 import { dataStatusText } from "../ui/folder-controls.ts";
 import { selectedCharacter, state } from "../state.ts";
-import { MAX_SKILL, WORKING_OVERTIME_CHOICES, characterSkill, chooseCharacter, chooseProfession, compareProfessions, comparisonRows, costStillToBuy, discardGuide, guideForm, guideSummary, hasProfessionsToCompare, makeGuide, otherCharacterTaking, professionChoices, savedGuide, shoppingRows, skillLine, skipPattern, skippedPatternRows, stageRows, toggleBought, toggleStageBought, toggleSteps, unskipPattern } from "../ui/profession-page.ts";
+import { MAX_SKILL, WORKING_OVERTIME_CHOICES, bankTaking, characterSkill, chooseCharacter, chooseProfession, compareProfessions, comparisonRows, costStillToBuy, discardGuide, guideForm, guideSummary, hasProfessionsToCompare, makeGuide, otherCharacterTaking, professionChoices, savedGuide, shoppingRows, skillLine, skipPattern, skippedPatternRows, stageRows, toggleBought, toggleStageBought, toggleSteps, unskipPattern } from "../ui/profession-page.ts";
 import type { StageRow } from "../ui/profession-page.ts";
 import ProfessionComparison from "./ProfessionComparison.vue";
 import ProfessionGuideSidebar from "./ProfessionGuideSidebar.vue";
@@ -82,6 +82,10 @@ const shopping = computed(function shoppingView() {
 
 const otherCharacters = computed(function otherCharactersView() {
   return otherCharacterTaking(stages.value, selectedCharacter());
+});
+
+const bank = computed(function bankView() {
+  return bankTaking(stages.value, selectedCharacter());
 });
 
 const materialsCost = computed(function costLeft() {
@@ -192,6 +196,6 @@ function discard(): void {
       <ProfessionGuideStage v-for="stage in stages" :key="stage.key" :stage="stage" @toggle-step="stepToggled" @toggle-bought="materialToggled" @toggle-all="stageToggled(stage)" @skip-pattern="patternSkipped" />
       <div><button type="button" class="link" @click="discard">Remove this plan</button></div>
     </div>
-    <ProfessionGuideSidebar :title="summary.title" :total="summary.total" :still-to-buy="materialsCost" :shopping="shopping" :other-characters="otherCharacters" />
+    <ProfessionGuideSidebar :title="summary.title" :total="summary.total" :still-to-buy="materialsCost" :shopping="shopping" :other-characters="otherCharacters" :bank="bank" />
   </section>
 </template>

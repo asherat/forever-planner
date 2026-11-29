@@ -3,7 +3,7 @@ import "../legacy.ts";
 import { COMPARED_SKILLS, MADE_EARLIER, SKILL_RANKS, WORKING_OVERTIME_RANKS, buildGuide, levelingCosts, planStepMaterials, professionRecipes, recipeColor, recipeLevels, skillAfterCrafts, skillRankAt, stepCraftCheck, stepName, toolCategory, workingOvertimeBonus } from "../profession-guide.ts";
 import type { CraftCheck, Guide, GuideLesson, GuideStep, RecipeLevels, SkillRank } from "../profession-guide.ts";
 import { INVENTORY_PLACES, aggregatePlans, collectNodes, craftingItem, includedInventoryCharacters } from "../crafting-plan.ts";
-import type { Plan, Recipe, ShoppingLine, TakingLine } from "../crafting-plan.ts";
+import type { CrafterLookup, Plan, Recipe, ShoppingLine, TakingLine } from "../crafting-plan.ts";
 import { placesText, takingPlaces } from "./inventory-text.ts";
 import { readWowFolder } from "../folder-data.ts";
 import { knowsRecipe, professionOf, saveSettings, selectedCharacter, setStatus, snapshotOf, state } from "../state.ts";
@@ -644,6 +644,16 @@ function crafterElsewhere(character: Character | null, profession: string, recip
   return otherCrafter(character, recipe);
 }
 
+function craftersFor(character: Character | null, profession: string): CrafterLookup {
+  return function crafterOf(recipe: Recipe): string | null {
+    const crafter = crafterElsewhere(character, profession, recipe);
+    if (crafter === null) {
+      return null;
+    }
+    return crafter.displayName;
+  };
+}
+
 function canCraftFor(character: Character | null, profession: string): CraftCheck {
   return function canCraft(recipe: Recipe): boolean {
     return craftsItself(character, profession, recipe) || otherCrafter(character, recipe) !== null;
@@ -694,7 +704,7 @@ function plannedStepRows(saved: SavedGuide, skill: number | null, character: Cha
   });
   const planned = planStepMaterials(rowsLeft.map(function stepOf(row) {
     return row.step;
-  }), stepCraftCheck(saved.guide.profession, knownRecipeIds(character, saved.guide.profession), canCraftFor(character, saved.guide.profession), Boolean(saved.guide.usesCooldowns), skippedRecipesOf(saved)));
+  }), stepCraftCheck(saved.guide.profession, knownRecipeIds(character, saved.guide.profession), canCraftFor(character, saved.guide.profession), Boolean(saved.guide.usesCooldowns), skippedRecipesOf(saved)), craftersFor(character, saved.guide.profession));
   const plans = new Map<number, Plan[]>();
   rowsLeft.forEach(function attach(row, position) {
     splitIntoCraftRows(row, craftedComponents(planned[position], saved.guide.profession), workingOvertimeBonus(saved.guide.workingOvertimeRank), character, saved.guide.profession);
@@ -809,14 +819,51 @@ export interface TakingRow {
   key: string;
   itemId: number;
   character: string;
+  recipient: string;
   count: number;
   placeCounts: Record<string, number>;
   quantity: string;
   places: string;
+  note: string;
+}
+
+export interface AltCraft {
+  crafter: string;
+  itemId: number;
+  crafts: number;
+  buys: Record<string, number>;
+}
+
+function recipientText(recipient: string): string {
+  if (recipient === "") {
+    return "";
+  }
+  return ", to " + recipient;
 }
 
 function takingRow(line: TakingLine): TakingRow {
-  return { key: line.character + "|" + line.itemId, itemId: line.itemId, character: line.character, count: line.count, placeCounts: line.places, quantity: line.count + "×", places: takingPlaces(line) };
+  return { key: line.character + "|" + line.itemId + "|" + line.recipient, itemId: line.itemId, character: line.character, recipient: line.recipient, count: line.count, placeCounts: line.places, quantity: line.count + "×", places: takingPlaces(line) + recipientText(line.recipient), note: "" };
+}
+
+function altCraftsOf(plans: Plan[], ownName: string): AltCraft[] {
+  const crafts = new Map<string, AltCraft>();
+  for (const plan of plans) {
+    for (const node of collectNodes(plan.root, [])) {
+      if (node.crafter === null || node.crafter === ownName || node.craftCount === 0) {
+        continue;
+      }
+      const key = node.crafter + "|" + node.itemId;
+      const craft = crafts.get(key) || { crafter: node.crafter, itemId: node.itemId, crafts: 0, buys: {} };
+      craft.crafts += node.craftCount;
+      for (const child of node.children) {
+        if (child.buyQuantity > 0) {
+          craft.buys[child.itemId] = (craft.buys[child.itemId] || 0) + child.buyQuantity;
+        }
+      }
+      crafts.set(key, craft);
+    }
+  }
+  return Array.from(crafts.values());
 }
 
 function isFromACharacter(line: TakingLine): boolean {
@@ -863,6 +910,7 @@ export interface StageRow {
   hasMaterials: boolean;
   taking: TakingRow[];
   hasTaking: boolean;
+  altCrafts: AltCraft[];
   allBought: boolean;
   tickAllLabel: string;
   stillToBuy: number;
@@ -965,6 +1013,7 @@ export function stageRows(saved: SavedGuide, skill: number | null, character: Ch
       hasMaterials: materials.length > 0,
       taking: taking,
       hasTaking: taking.length > 0,
+      altCrafts: altCraftsOf(stagePlans, nameOf(character)),
       allBought: allBought,
       tickAllLabel: tickAllLabel(allBought),
       stillToBuy: materials.reduce(addUnboughtCost, 0),
@@ -1046,34 +1095,108 @@ function summedTakingRow(known: TakingRow | undefined, row: TakingRow): TakingRo
     count += known.count;
     placeCounts = addPlaceCounts(known.placeCounts, row.placeCounts);
   }
-  return { key: row.key, itemId: row.itemId, character: row.character, count: count, placeCounts: placeCounts, quantity: count + "×", places: placesText(placeCounts) };
+  return { key: row.key, itemId: row.itemId, character: row.character, recipient: row.recipient, count: count, placeCounts: placeCounts, quantity: count + "×", places: placesText(placeCounts) + recipientText(row.recipient), note: row.note };
 }
 
 function compareByCharacter(first: CharacterTaking, second: CharacterTaking): number {
   return first.character.localeCompare(second.character);
 }
 
-export function otherCharacterTaking(stages: StageRow[], character: Character | null): CharacterTaking[] {
-  let ownName = "";
-  if (character !== null) {
-    ownName = character.displayName;
+function nameOf(character: Character | null): string {
+  if (character === null) {
+    return "";
   }
-  const byCharacter = new Map<string, Map<number, TakingRow>>();
+  return character.displayName;
+}
+
+function summedAltCrafts(stages: StageRow[]): AltCraft[] {
+  const summed = new Map<string, AltCraft>();
   for (const stage of stages) {
-    for (const row of stage.taking) {
-      if (row.character === ownName) {
-        continue;
+    for (const craft of stage.altCrafts) {
+      const key = craft.crafter + "|" + craft.itemId;
+      const known = summed.get(key) || { crafter: craft.crafter, itemId: craft.itemId, crafts: 0, buys: {} };
+      known.crafts += craft.crafts;
+      for (const itemId of Object.keys(craft.buys)) {
+        known.buys[itemId] = (known.buys[itemId] || 0) + craft.buys[itemId];
       }
-      const items = byCharacter.get(row.character) || new Map<number, TakingRow>();
-      items.set(row.itemId, summedTakingRow(items.get(row.itemId), row));
-      byCharacter.set(row.character, items);
+      summed.set(key, known);
     }
   }
+  return Array.from(summed.values());
+}
+
+function altCraftNote(craft: AltCraft, hasStock: boolean): string {
+  let note = "craft " + craft.crafts;
+  if (hasStock) {
+    note += " more";
+  } else {
+    note += "× " + craftingItem(craft.itemId).name;
+  }
+  for (const itemId of Object.keys(craft.buys)) {
+    note += ", buy " + craft.buys[itemId] + "× " + craftingItem(Number(itemId)).name;
+  }
+  return note;
+}
+
+function addAltCraft(rows: Map<string, TakingRow>, craft: AltCraft): void {
+  const key = craft.crafter + "|" + craft.itemId + "|";
+  const sent = rows.get(key);
+  if (sent !== undefined) {
+    sent.note = altCraftNote(craft, true);
+    return;
+  }
+  rows.set(key, { key: key, itemId: craft.itemId, character: craft.crafter, recipient: "", count: 0, placeCounts: {}, quantity: "", places: "", note: altCraftNote(craft, false) });
+}
+
+export function otherCharacterTaking(stages: StageRow[], character: Character | null): CharacterTaking[] {
+  const ownName = nameOf(character);
+  const byCharacter = new Map<string, Map<string, TakingRow>>();
+  for (const stage of stages) {
+    for (const row of stage.taking) {
+      if (row.character === ownName && row.recipient === "") {
+        continue;
+      }
+      const rows = byCharacter.get(row.character) || new Map<string, TakingRow>();
+      rows.set(row.key, summedTakingRow(rows.get(row.key), row));
+      byCharacter.set(row.character, rows);
+    }
+  }
+  for (const craft of summedAltCrafts(stages)) {
+    const rows = byCharacter.get(craft.crafter) || new Map<string, TakingRow>();
+    addAltCraft(rows, craft);
+    byCharacter.set(craft.crafter, rows);
+  }
   const groups: CharacterTaking[] = [];
-  byCharacter.forEach(function groupOf(items, name) {
-    groups.push({ key: name, character: name, rows: Array.from(items.values()) });
+  byCharacter.forEach(function groupOf(rows, name) {
+    groups.push({ key: name, character: name, rows: Array.from(rows.values()) });
   });
   return groups.sort(compareByCharacter);
+}
+
+export function bankTaking(stages: StageRow[], character: Character | null): TakingRow[] {
+  const ownName = nameOf(character);
+  const rows = new Map<string, TakingRow>();
+  for (const stage of stages) {
+    for (const row of stage.taking) {
+      if (row.character === ownName && row.recipient === "") {
+        rows.set(row.key, summedTakingRow(rows.get(row.key), row));
+      }
+    }
+  }
+  const inBank: TakingRow[] = [];
+  for (const row of rows.values()) {
+    const placeCounts: Record<string, number> = {};
+    for (const place of ["bank", "mail"]) {
+      if (row.placeCounts[place]) {
+        placeCounts[place] = row.placeCounts[place];
+      }
+    }
+    const count = (placeCounts.bank || 0) + (placeCounts.mail || 0);
+    if (count > 0) {
+      inBank.push(Object.assign({}, row, { count: count, placeCounts: placeCounts, quantity: count + "×", places: placesText(placeCounts) }));
+    }
+  }
+  return inBank;
 }
 
 function addStageStillToBuy(total: number, stage: StageRow): number {
