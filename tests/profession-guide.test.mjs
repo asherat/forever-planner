@@ -630,6 +630,7 @@ test("counts the skill from crafting a recipe's own components", () => {
   assert.deepEqual(describeTree(row.materialTree).map(function itemOf(entry) { return [entry.item, entry.count, entry.fixed, entry.children.length]; }), [[BOLT, "5 / 5 ×", "Made in the step above", 0]]);
   assert.equal(row.prep[0].bar.title, "orange 1–6");
   assert.equal(row.bar.title, "orange 6–11");
+  assert.equal(row.craftsText, "5×");
   assert.equal(row.from, 6);
   assert.deepEqual(row.firstCrafts, []);
   assert.deepEqual(stages[0].materials.map(function row(entry) { return [entry.itemId, entry.quantity]; }), [[LINEN, "10×"]]);
@@ -666,6 +667,8 @@ test("a step's skill bar shows how much of it is each colour, with a sharp chang
   const guide = buildGuide("Tailoring", 50, 60, { knownRecipeIds: [1], canCraft: ANYONE, ownedTools: [] });
   const row = stageRows({ createdAt: 0, guide: guide, doneSteps: [], boughtMaterials: [] }, null, character)[0].steps[0];
   assert.equal(row.bar.title, "yellow 50–53, green 53–60");
+  assert.equal(row.craftsText, "about " + row.step.crafts + "×");
+  assert.match(row.craftsHint, /craft until you reach 60/);
   assert.equal(row.bar.background, "linear-gradient(90deg, var(--bar-yellow) 0.0%, var(--bar-yellow) 30.0%, var(--bar-green) 33.0%, var(--bar-green) 100.0%)");
 });
 
