@@ -2,6 +2,10 @@
 
 All notable changes to Forever Planner. Versions follow `vX.Y.Z` tags on `main`; the live site shows the current version in its header.
 
+## v0.107.0 — 2026-11-29
+
+- Professions: character names show their class icon in the stage checklist, in "From your other characters" and in the "who has it" hover on materials.
+
 ## v0.106.0 — 2026-11-29
 
 - Professions: each stage is now a numbered checklist in the order you play it, like gw2.app's crafting steps. It starts with what the stage needs (skill, training, recipes, tools, ticked when you have them), then each character to log into (collect the mail, buy, craft, mail), then your crafter at the auction house and vendor (with the patterns), at the bank and mailbox, and last the crafting steps. Every line can be ticked, and the stage counts what's done. Patterns you already know count as done.

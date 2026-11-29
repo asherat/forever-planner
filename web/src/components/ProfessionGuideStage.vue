@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { StageRow } from "../ui/profession-page.ts";
 import type { PrepTick } from "../types.ts";
+import ClassIcon from "./ClassIcon.vue";
 import MoneyAmount from "./MoneyAmount.vue";
 import ProfessionGuideChecklistGroup from "./ProfessionGuideChecklistGroup.vue";
 import ProfessionGuideChecklistLine from "./ProfessionGuideChecklistLine.vue";
@@ -52,7 +53,7 @@ function patternSkipped(recipeId: number): void {
     <ProfessionGuideChecklistGroup v-for="group in stage.groups" :key="group.key" :group="group" :tick-all-label="stage.tickAllLabel" :has-materials="stage.hasMaterials" :export-name="stage.exportName" :to-buy="stage.toBuy" :has-to-buy="stage.hasToBuy" @toggle-bought="materialToggled" @toggle-task="taskToggled" @toggle-all="allToggled" @skip-pattern="patternSkipped" />
     <div class="guide-group-head guide-craft-head">
       <span class="guide-group-number">{{ stage.craftNumber }}</span>
-      <h3>{{ stage.craftTitle }}</h3>
+      <h3 class="guide-group-title"><ClassIcon :url="stage.craftIcon" />{{ stage.craftTitle }}</h3>
     </div>
     <ol class="crafting-list guide-steps">
       <template v-for="row in stage.steps" :key="row.key">
