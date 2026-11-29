@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { resetPlanner, run } from "./helpers/realm.mjs";
 import { crafting, defaultCraftingList, indexRecipes } from "../web/src/crafting-plan.ts";
-import { buildGuide, levelingCosts, recipeColor, skillRankAt, skillUpChance } from "../web/src/profession-guide.ts";
+import { buildGuide, levelingCosts, recipeColor, skillRankAt, skillUpChance, workingOvertimeBonus } from "../web/src/profession-guide.ts";
 import { exportText } from "../web/src/ui/shopping-export.ts";
 import { buyGroups, compareProfessions, comparisonRows, costStillToBuy, otherCharacterTaking, professionChoices, shoppingRows, stageRows, startGuidePage } from "../web/src/ui/profession-page.ts";
 
@@ -51,14 +51,37 @@ function auction(copper) {
 
 test("a recipe is a sure skill-up while orange and fades to nothing at grey", () => {
   const levels = [1, 25, 37, 50];
-  assert.equal(skillUpChance(levels, 10), 1);
-  assert.equal(skillUpChance(levels, 25), 1);
-  assert.equal(skillUpChance(levels, 40), 0.4);
-  assert.equal(skillUpChance(levels, 50), 0);
+  assert.equal(skillUpChance(levels, 10, 0), 1);
+  assert.equal(skillUpChance(levels, 25, 0), 1);
+  assert.equal(skillUpChance(levels, 40, 0), 0.4);
+  assert.equal(skillUpChance(levels, 50, 0), 0);
   assert.equal(recipeColor(levels, 24), "orange");
   assert.equal(recipeColor(levels, 30), "yellow");
   assert.equal(recipeColor(levels, 45), "green");
   assert.equal(recipeColor(levels, 50), "grey");
+});
+
+test("Working Overtime adds 4% a rank to a yellow or green recipe, never past sure and never to a grey one", () => {
+  const levels = [1, 25, 37, 50];
+  assert.equal(workingOvertimeBonus(5), 0.2);
+  assert.equal(Math.round(skillUpChance(levels, 40, workingOvertimeBonus(5)) * 100), 60);
+  assert.equal(skillUpChance(levels, 26, workingOvertimeBonus(5)), 1);
+  assert.equal(skillUpChance(levels, 50, workingOvertimeBonus(5)), 0);
+});
+
+test("a plan made with Working Overtime counts fewer crafts for the same skill", () => {
+  const linenOnly = {
+    recipes: [{ id: 1, profession: "Tailoring", itemId: 100, quantity: 1, reagents: [[LINEN, 1]] }],
+    levels: { 1: [1, 10, 15, 20] },
+    prices: { [LINEN]: auction(10) }
+  };
+  setUp(linenOnly);
+  const plain = buildGuide("Tailoring", 10, 19, { knownRecipeIds: [], canCraft: ANYONE, ownedTools: [] });
+  setUp(linenOnly);
+  const perked = buildGuide("Tailoring", 10, 19, { knownRecipeIds: [], canCraft: ANYONE, ownedTools: [], workingOvertimeRank: 5 });
+  assert.equal(perked.workingOvertimeRank, 5);
+  assert.ok(perked.steps[0].crafts < plain.steps[0].crafts);
+  assert.ok(perked.total < plain.total);
 });
 
 test("levels with the cheapest recipe per skill point and counts the expected crafts", () => {
@@ -232,7 +255,7 @@ test("crafts a cheaper material first and buys its materials instead", () => {
   run("state.snapshots['test-hero'].professions = [{ name: 'Mining', skillPoints: 50, recipeIds: [] }]");
   const guide = buildGuide("Tailoring", 1, 5, { knownRecipeIds: [], canCraft: ANYONE, ownedTools: [] });
   const stages = stageRows({ createdAt: 0, guide: guide, doneSteps: [], boughtMaterials: [] }, null, character);
-  assert.equal(stages[0].steps[0].craftFirst, "Craft first: 4× Bolt of Linen Cloth");
+  assert.equal(stages[0].steps[0].craftFirst, "First craft 4× Bolt of Linen Cloth");
   assert.deepEqual(stages[0].materials.map(function row(entry) { return [entry.itemId, entry.quantity]; }), [[LINEN, "8×"]]);
 });
 
@@ -251,7 +274,7 @@ test("adds up what a profession costs up to each trainer rank, and none past whe
     levels: { 1: [1, 250, 260, 270] },
     prices: { [LINEN]: auction(10) }
   });
-  assert.deepEqual(levelingCosts("Tailoring", ANYONE), [1490, 2240, null]);
+  assert.deepEqual(levelingCosts("Tailoring", ANYONE, false, 0), [1490, 2240, null]);
 });
 
 function namesOf(character) {
@@ -319,7 +342,7 @@ test("plans the rod with the step's materials and names the enchant", () => {
   const guide = buildGuide("Enchanting", 1, 10, { knownRecipeIds: [], canCraft: ANYONE, ownedTools: [] });
   const stages = stageRows({ createdAt: 0, guide: guide, doneSteps: [], boughtMaterials: [] }, null, character);
   const step = stages[0].steps[0];
-  assert.equal(step.craftFirst, "Craft first: 1× Runed Copper Rod");
+  assert.equal(step.craftFirst, "First craft 1× Runed Copper Rod");
   assert.equal(step.tools, "Needs: Runed Copper Rod");
   assert.equal(step.recipe.title, "Enchant Bracer - Minor Health");
   assert.equal(step.recipe.subtitle, "One enchant takes:");
@@ -353,7 +376,7 @@ test("counts the skill from crafting a recipe's own components", () => {
   assert.equal(guide.total, 5 * 20);
   assert.deepEqual(guide.lessons.map(function lessonOf(lesson) { return lesson.recipeId; }), [1, 5]);
   const stages = stageRows({ createdAt: 0, guide: guide, doneSteps: [], boughtMaterials: [] }, null, character);
-  assert.equal(stages[0].steps[0].craftFirst, "Craft first, for skill too: 5× Bolt of Linen Cloth");
+  assert.equal(stages[0].steps[0].craftFirst, "First craft 5× Bolt of Linen Cloth (gives skill too)");
   assert.deepEqual(stages[0].materials.map(function row(entry) { return [entry.itemId, entry.quantity]; }), [[LINEN, "10×"]]);
 });
 

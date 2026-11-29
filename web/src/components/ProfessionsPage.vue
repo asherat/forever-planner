@@ -3,7 +3,7 @@ import { computed } from "vue";
 import "../legacy.ts";
 import { dataStatusText } from "../ui/folder-controls.ts";
 import { selectedCharacter, state } from "../state.ts";
-import { MAX_SKILL, characterSkill, chooseCharacter, chooseProfession, compareProfessions, comparisonRows, costStillToBuy, discardGuide, guideForm, guideSummary, hasProfessionsToCompare, makeGuide, otherCharacterTaking, professionChoices, savedGuide, shoppingRows, skillLine, stageRows, toggleBought, toggleStageBought, toggleStep } from "../ui/profession-page.ts";
+import { MAX_SKILL, WORKING_OVERTIME_CHOICES, characterSkill, chooseCharacter, chooseProfession, compareProfessions, comparisonRows, costStillToBuy, discardGuide, guideForm, guideSummary, hasProfessionsToCompare, makeGuide, otherCharacterTaking, professionChoices, savedGuide, shoppingRows, skillLine, stageRows, toggleBought, toggleStageBought, toggleStep } from "../ui/profession-page.ts";
 import type { StageRow } from "../ui/profession-page.ts";
 import ProfessionComparison from "./ProfessionComparison.vue";
 import ProfessionGuideSidebar from "./ProfessionGuideSidebar.vue";
@@ -129,7 +129,7 @@ function discard(): void {
     <p class="muted">The cheapest way to level a profession at today's prices.</p>
     <details class="page-help">
       <summary>How the plan works</summary>
-      <p class="muted">Orange recipes always give a skill point; yellow and green ones give one less often, so the plan counts the extra crafts. Crafting a recipe's own components gives skill too. Each trainer rank has its own recipes to learn and materials to buy.</p>
+      <p class="muted">Orange recipes always give a skill point; yellow and green ones give one less often, so the plan counts the extra crafts. The Working Overtime Legacy perk raises that chance by 4% a rank; pick your rank and the plan counts fewer crafts. Crafting a recipe's own components gives skill too. Each trainer rank has its own recipes to learn and materials to buy.</p>
     </details>
     <p class="muted page-data-status">{{ status.text }}</p>
   </header>
@@ -148,6 +148,11 @@ function discard(): void {
     <label>From skill <input v-model.number="guideForm.from" type="number" min="1" :max="MAX_SKILL - 1"></label>
     <label>To skill <input v-model.number="guideForm.to" type="number" min="2" :max="MAX_SKILL"></label>
     <label class="checkbox-line guide-form-option"><input v-model="guideForm.usesCooldowns" type="checkbox"> Craft recipes with a cooldown myself (transmutes, Mooncloth) instead of buying what they make</label>
+    <label>Working Overtime (Legacy perk)
+      <select v-model.number="guideForm.workingOvertimeRank">
+        <option v-for="choice in WORKING_OVERTIME_CHOICES" :key="choice.rank" :value="choice.rank">{{ choice.label }}</option>
+      </select>
+    </label>
     <button type="button" class="primary" :disabled="hasNoPrices" @click="makeGuide">{{ makeLabel }}</button>
     <button v-if="canCompare" type="button" :disabled="hasNoPrices" @click="compareProfessions">Compare professions</button>
     <p class="muted guide-form-note">{{ skillText }}</p>

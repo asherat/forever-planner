@@ -2,6 +2,11 @@
 
 All notable changes to Forever Planner. Versions follow `vX.Y.Z` tags on `main`; the live site shows the current version in its header.
 
+## v0.95.0 — 2026-11-29
+
+- Professions: a step that needs something made first now says so in order: "First craft 18× Coarse Blasting Powder (gives skill too)", then "Then craft 6× Coarse Dynamite". It used to be a "Craft first" note at the bottom of the step, which read as if you were told too late.
+- Professions: pick your rank of the Working Overtime Legacy perk (4% more skill-up chance a rank, up to 20% at rank 5) and the plan counts fewer crafts on yellow and green recipes. It's remembered per character.
+
 ## v0.94.0 — 2026-11-29
 
 - Professions: every buy list says where to buy, "On the auction house" or "From a vendor", in each rank and in "Everything still to buy".

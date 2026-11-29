@@ -91,6 +91,7 @@ export interface Character {
   maxGoldPerUpgrade?: number | null;
   route?: SavedRoute;
   professionGuides?: Record<string, SavedGuide>;
+  workingOvertimeRank?: number;
   [field: string]: unknown;
 }
 
