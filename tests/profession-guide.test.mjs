@@ -64,10 +64,10 @@ test("a recipe is a sure skill-up while orange and fades to nothing at grey", ()
   assert.equal(recipeColor(levels, 50), "grey");
 });
 
-test("Working Overtime adds 4% a rank to a yellow or green recipe, never past sure and never to a grey one", () => {
+test("Working Overtime raises a yellow or green recipe's chance by 4% of itself a rank, never past sure and never on a grey one", () => {
   const levels = [1, 25, 37, 50];
   assert.equal(workingOvertimeBonus(5), 0.2);
-  assert.equal(Math.round(skillUpChance(levels, 40, workingOvertimeBonus(5)) * 100), 60);
+  assert.equal(Math.round(skillUpChance(levels, 40, workingOvertimeBonus(5)) * 100), 48);
   assert.equal(skillUpChance(levels, 26, workingOvertimeBonus(5)), 1);
   assert.equal(skillUpChance(levels, 50, workingOvertimeBonus(5)), 0);
 });
