@@ -695,6 +695,23 @@ test("a step's skill bar shows how much of it is each colour, with a sharp chang
   assert.equal(row.bar.background, "linear-gradient(90deg, var(--bar-yellow) 0.0%, var(--bar-yellow) 30.0%, var(--bar-green) 33.0%, var(--bar-green) 100.0%)");
 });
 
+test("hovering a step's skill bar shows where its recipe turns each colour and how long every craft is a point", () => {
+  const character = setUp({
+    recipes: [{ id: 1, profession: "Tailoring", itemId: 100, quantity: 1, reagents: [[LINEN, 1]] }],
+    levels: { 1: [1, 50, 53, 70] },
+    prices: { [LINEN]: auction(10) }
+  });
+  function barOf(rank) {
+    const guide = buildGuide("Tailoring", 50, 60, { knownRecipeIds: [1], canCraft: ANYONE, ownedTools: [], workingOvertimeRank: rank });
+    return stageRows({ createdAt: 0, guide: guide, doneSteps: [], boughtMaterials: [] }, null, character)[0].steps[0].bar;
+  }
+  const plain = barOf(0);
+  assert.equal(plain.name, "Recipe 1");
+  assert.deepEqual(plain.ranges.map(function rangeOf(range) { return [range.name, range.range, range.classes.includes("tooltip-irrelevant")]; }), [["Orange", "1 – 49", true], ["Yellow", "50 – 52", false], ["Green", "53 – 69", false], ["Grey", "from 70", true]]);
+  assert.equal(plain.sureText, "Every craft gives a point from 1 to 50");
+  assert.equal(barOf(5).sureText, "Every craft gives a point from 1 to 53 (with Working Overtime)");
+});
+
 test("an odd point after crafting a recipe with its own component takes one more of the cheapest orange craft, not another pair", () => {
   const character = setUp(SHIRTS_FROM_OWN_BOLTS);
   const guide = buildGuide("Tailoring", 1, 12, { knownRecipeIds: [], canCraft: ANYONE, ownedTools: [] });
