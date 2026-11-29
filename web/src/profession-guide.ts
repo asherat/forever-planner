@@ -1,5 +1,5 @@
 import "./legacy.ts";
-import type { CrafterLookup, CraftingEntry, Plan, PlanMode, Recipe, StockPool } from "./crafting-plan.ts";
+import type { CraftingEntry, Plan, PlanMode, PlanOptions, Recipe, StockPool } from "./crafting-plan.ts";
 import { MAX_RECIPE_DEPTH, buyOffer, buyOneOffer, cheapestRecipeFor, clearMarketCache, collectNodes, createStockPool, isCheaperToCraft, marketCost, planEntries } from "./crafting-plan.ts";
 
 export type RecipeLevels = [number, number, number, number];
@@ -686,10 +686,10 @@ function keepProducts(pool: StockPool, step: GuideStep, position: number): void 
   pool.set(step.itemId, holdings);
 }
 
-function planSteps(steps: GuideStep[], overrides: Record<string, PlanMode>[], crafters: CrafterLookup | undefined): Plan[][] {
+function planSteps(steps: GuideStep[], overrides: Record<string, PlanMode>[], options: PlanOptions | undefined): Plan[][] {
   const pool = createStockPool();
   return steps.map(function planned(step, position) {
-    const plans = planEntries(stepEntries(step), pool, overrides[position], crafters);
+    const plans = planEntries(stepEntries(step), pool, overrides[position], options);
     keepProducts(pool, step, position);
     return plans;
   });
@@ -710,7 +710,7 @@ function buyInstead(planned: Plan[][], steps: GuideStep[], canCraft: StepCraftCh
   return hasChanged;
 }
 
-export function planStepMaterials(steps: GuideStep[], canCraft: StepCraftCheck, crafters?: CrafterLookup): Plan[][] {
+export function planStepMaterials(steps: GuideStep[], canCraft: StepCraftCheck, options?: PlanOptions): Plan[][] {
   clearMarketCache();
   const overrides = steps.map(function craftedForPoints(step): Record<string, PlanMode> {
     const modes: Record<string, PlanMode> = {};
@@ -719,12 +719,12 @@ export function planStepMaterials(steps: GuideStep[], canCraft: StepCraftCheck, 
     }
     return modes;
   });
-  let planned = planSteps(steps, overrides, crafters);
+  let planned = planSteps(steps, overrides, options);
   for (let round = 0; round < MAX_RECIPE_DEPTH; round += 1) {
     if (!buyInstead(planned, steps, canCraft, overrides)) {
       break;
     }
-    planned = planSteps(steps, overrides, crafters);
+    planned = planSteps(steps, overrides, options);
   }
   return planned;
 }

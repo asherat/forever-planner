@@ -97,12 +97,15 @@ export interface Character {
   [field: string]: unknown;
 }
 
+export type MaterialSource = "ah" | "vendor" | "craft";
+
 export interface SavedGuide {
   createdAt: number;
   guide: Guide;
   doneSteps: number[];
   boughtMaterials: string[];
   boughtItemIds?: number[];
+  materialChoices?: Record<string, MaterialSource>;
 }
 
 export type CharacterSource = "battlenet" | "addon";

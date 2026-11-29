@@ -397,6 +397,40 @@ test("an alt crafts with its own stock, another alt mails it the rest, the rest 
   ]);
 });
 
+function describeTree(rows) {
+  return rows.map(function rowOf(row) {
+    return {
+      item: row.itemId,
+      count: row.count,
+      status: row.status,
+      fixed: row.fixedSource,
+      options: row.options.map(function optionOf(option) { return [option.label, option.cost, option.classes]; }),
+      children: describeTree(row.children)
+    };
+  });
+}
+
+test("each step shows where its materials come from, and a chosen source is used for the whole plan", () => {
+  const inventory = inventoryOf({ "Test Hero": { bank: { [BOLT]: 1 } } });
+  const character = setUp(Object.assign({ inventory: inventory }, SHIRTS_FROM_BOLTS));
+  addMiner("Horde");
+  const guide = buildGuide("Tailoring", 1, 5, { knownRecipeIds: [], canCraft: ANYONE, ownedTools: [] });
+  const saved = { createdAt: 0, guide: guide, doneSteps: [], boughtMaterials: [] };
+  assert.deepEqual(describeTree(stageRows(saved, null, character)[0].steps[0].materialTree), [{
+    item: BOLT, count: "1 / 4 ×", status: "material-row material-partial", fixed: "",
+    options: [["AH", 300, "material-source"], ["Craft · Alt Smith", 60, "material-source material-source-chosen material-source-recommended"]],
+    children: [{ item: LINEN, count: "0 / 6 ×", status: "material-row material-none", fixed: "", options: [["AH", 60, "material-source material-source-chosen material-source-recommended"]], children: [] }]
+  }]);
+  saved.materialChoices = { [BOLT]: "ah" };
+  const stages = stageRows(saved, null, character);
+  assert.deepEqual(describeTree(stages[0].steps[0].materialTree), [{
+    item: BOLT, count: "1 / 4 ×", status: "material-row material-partial", fixed: "",
+    options: [["AH", 300, "material-source material-source-chosen"], ["Craft · Alt Smith", 60, "material-source material-source-recommended"]],
+    children: []
+  }]);
+  assert.deepEqual(stages[0].materials.map(function row(entry) { return [entry.itemId, entry.quantity]; }), [[BOLT, "3×"]]);
+});
+
 test("a character of the other faction can't craft for you", () => {
   const character = setUp(SHIRTS_FROM_BOLTS);
   addMiner("Alliance");

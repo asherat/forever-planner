@@ -2,6 +2,10 @@
 
 All notable changes to Forever Planner. Versions follow `vX.Y.Z` tags on `main`; the live site shows the current version in its header.
 
+## v0.102.0 — 2026-11-29
+
+- Professions: every step has "Where the materials come from", a tree in the style of gw2.app's crafting calculator. Each material shows how many your characters have of how many you need (green when you have them all, orange when you have some), and how to get the rest: on the auction house, from a vendor, or crafted by one of your characters, with the price of each. The recommended way has a green border; click another and it's used for that material in the whole plan. Hover the count to see which of your characters has them, and where.
+
 ## v0.101.0 — 2026-11-29
 
 - Professions: each stage starts with one card per character, in the order you play it. First anyone who has to mail something to another character, then each character that crafts for you (what to get or buy first, what to craft, what to send to whom), and last your crafter: what to buy, what's in your bank and what's in your bags. Log in once with each character, and you have everything for that stage.

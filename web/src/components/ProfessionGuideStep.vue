@@ -4,12 +4,18 @@ import "../legacy.ts";
 import { craftingItem } from "../crafting-plan.ts";
 import { stepName } from "../profession-guide.ts";
 import type { GuideStep } from "../profession-guide.ts";
+import type { MaterialTreeRow } from "../ui/profession-page.ts";
 import type { Tooltip } from "../ui/upgrade-card.ts";
 import ComparisonTooltip from "./ComparisonTooltip.vue";
 import CraftingItemLabel from "./CraftingItemLabel.vue";
 import MoneyAmount from "./MoneyAmount.vue";
+import ProfessionGuideMaterialTree from "./ProfessionGuideMaterialTree.vue";
 
-const props = defineProps<{ step: GuideStep; from: number; colorClasses: string; colorText: string; done: boolean; craftFirst: string; keep: string; uses: string; cooldown: string; recipe: Tooltip; tools: string }>();
+const props = defineProps<{ step: GuideStep; from: number; colorClasses: string; colorText: string; done: boolean; craftFirst: string; keep: string; uses: string; cooldown: string; recipe: Tooltip; tools: string; materialTree: MaterialTreeRow[] }>();
+
+const hasMaterialTree = computed(function materialTreeShown() {
+  return props.materialTree.length > 0;
+});
 const emit = defineEmits<{ toggle: [] }>();
 
 const knownItemId = computed(function knownItem() {
@@ -68,6 +74,10 @@ function toggled(): void {
         <span class="guide-step-cost"><MoneyAmount :copper="step.cost" /></span>
       </div>
       <p class="muted guide-step-reagents">{{ reagents }}</p>
+      <details v-if="hasMaterialTree" class="guide-step-materials">
+        <summary>Where the materials come from</summary>
+        <ProfessionGuideMaterialTree :rows="materialTree" />
+      </details>
       <p v-if="tools" class="muted guide-step-reagents">{{ tools }}</p>
       <p v-if="cooldown" class="guide-step-reagents verdict-bad">{{ cooldown }}</p>
       <p v-if="uses" class="muted guide-step-reagents">{{ uses }}</p>

@@ -88,6 +88,7 @@ export interface PlanNode {
   auctionTotal: number | null;
   craftTotal: number | null;
   crafter: string | null;
+  recommended: PlanMode;
   stockOwner: string | null;
 }
 
@@ -96,6 +97,13 @@ export type CrafterLookup = (recipe: Recipe) => string | null;
 function noOtherCrafter(): string | null {
   return null;
 }
+
+export interface PlanOptions {
+  crafters: CrafterLookup;
+  restChoices: Record<string, PlanMode>;
+}
+
+const DEFAULT_PLAN_OPTIONS: PlanOptions = { crafters: noOtherCrafter, restChoices: {} };
 
 export interface Plan {
   entry: CraftingEntry;
@@ -506,18 +514,19 @@ function emptyNode(itemId: number, quantity: number, available: number, mode: Pl
     auctionTotal: null,
     craftTotal: null,
     crafter: null,
+    recommended: mode,
     stockOwner: null
   };
 }
 
-function craftRemainder(node: PlanNode, remaining: number, pool: StockPool, overrides: Record<string, PlanMode>, depth: number, path: number[], crafters: CrafterLookup): void {
+function craftRemainder(node: PlanNode, remaining: number, pool: StockPool, overrides: Record<string, PlanMode>, depth: number, path: number[], options: PlanOptions): void {
   const recipe = anyRecipe(node.itemId, depth, path) as Recipe;
   node.recipe = recipe;
   node.craftCount = Math.ceil(remaining / recipe.quantity);
-  node.crafter = crafters(recipe) || node.stockOwner;
+  node.crafter = options.crafters(recipe) || node.stockOwner;
   const nextPath = path.concat([node.itemId]);
   for (const reagent of recipe.reagents) {
-    const child = planNode(reagent[0], reagent[1] * node.craftCount, pool, overrides, depth + 1, nextPath, crafters, node.crafter);
+    const child = planNode(reagent[0], reagent[1] * node.craftCount, pool, overrides, depth + 1, nextPath, options, node.crafter);
     node.children.push(child);
     node.cost += child.cost;
     node.missingPrice = node.missingPrice || child.missingPrice;
@@ -534,7 +543,15 @@ function isWholeBatchDearerThanBuying(itemId: number, quantity: number, depth: n
   return offer.price * quantity < cheapest.unitCost * cheapest.recipe.quantity * batches;
 }
 
-function planNode(itemId: number, quantity: number, pool: StockPool, overrides: Record<string, PlanMode>, depth: number, path: number[], crafters: CrafterLookup, owner: string | null): PlanNode {
+function followsChoice(itemId: number, overrides: Record<string, PlanMode>, options: PlanOptions, depth: number, path: number[]): boolean {
+  const chosen = options.restChoices[itemId];
+  if (overrides[itemId] !== undefined || chosen === undefined) {
+    return false;
+  }
+  return chosen !== "craft" || anyRecipe(itemId, depth, path) !== null;
+}
+
+function planNode(itemId: number, quantity: number, pool: StockPool, overrides: Record<string, PlanMode>, depth: number, path: number[], options: PlanOptions, owner: string | null): PlanNode {
   const available = stockAvailable(pool, itemId);
   let mode = overrides[itemId] || defaultMode(itemId, available, depth, path);
   if (mode === "craft" && anyRecipe(itemId, depth, path) === null) {
@@ -542,6 +559,8 @@ function planNode(itemId: number, quantity: number, pool: StockPool, overrides: 
   }
   const node = emptyNode(itemId, quantity, available, mode, anyRecipe(itemId, depth, path) !== null);
   node.stockOwner = owner;
+  node.recommended = remainderMode(itemId, depth, path);
+  const isChosen = followsChoice(itemId, overrides, options, depth, path);
   node.vendorTotal = totalFor(vendorOffer(itemId), quantity);
   node.auctionTotal = totalFor(auctionOffer(itemId), quantity);
   const cheapest = cheapestRecipe(itemId, depth, path);
@@ -558,17 +577,20 @@ function planNode(itemId: number, quantity: number, pool: StockPool, overrides: 
   if (mode === "own") {
     howToGetRest = remainderMode(itemId, depth, path);
   }
+  if (isChosen) {
+    howToGetRest = options.restChoices[itemId];
+  }
   if (remaining === 0) {
     return node;
   }
-  if (howToGetRest === "craft" && overrides[itemId] === undefined && isWholeBatchDearerThanBuying(itemId, remaining, depth, path)) {
+  if (howToGetRest === "craft" && overrides[itemId] === undefined && !isChosen && isWholeBatchDearerThanBuying(itemId, remaining, depth, path)) {
     howToGetRest = "buy";
     if (node.mode === "craft") {
       node.mode = "buy";
     }
   }
   if (howToGetRest === "craft") {
-    craftRemainder(node, remaining, pool, overrides, depth, path, crafters);
+    craftRemainder(node, remaining, pool, overrides, depth, path, options);
     return node;
   }
   node.buyQuantity = remaining;
@@ -581,14 +603,14 @@ function planNode(itemId: number, quantity: number, pool: StockPool, overrides: 
   return node;
 }
 
-function planEntry(entry: CraftingEntry, pool: StockPool, overrides: Record<string, PlanMode>, crafters: CrafterLookup): Plan {
-  const root = planNode(entry.itemId, entry.quantity, pool, overrides, 0, [], crafters, null);
+function planEntry(entry: CraftingEntry, pool: StockPool, overrides: Record<string, PlanMode>, options: PlanOptions): Plan {
+  const root = planNode(entry.itemId, entry.quantity, pool, overrides, 0, [], options, null);
   return { entry: entry, root: root, readyMadeCost: totalFor(buyOffer(entry.itemId), entry.quantity) };
 }
 
-export function planEntries(entries: CraftingEntry[], pool: StockPool, overrides: Record<string, PlanMode>, crafters: CrafterLookup = noOtherCrafter): Plan[] {
+export function planEntries(entries: CraftingEntry[], pool: StockPool, overrides: Record<string, PlanMode>, options: PlanOptions = DEFAULT_PLAN_OPTIONS): Plan[] {
   return entries.map(function planned(entry) {
-    return planEntry(entry, pool, overrides, crafters);
+    return planEntry(entry, pool, overrides, options);
   });
 }
 
@@ -601,7 +623,7 @@ export function planList(): Plan[] {
     if (!crafting.list.sharesMaterials) {
       pool = createStockPool();
     }
-    plans.push(planEntry(entry, pool, crafting.list.overrides, noOtherCrafter));
+    plans.push(planEntry(entry, pool, crafting.list.overrides, DEFAULT_PLAN_OPTIONS));
   }
   return plans;
 }
