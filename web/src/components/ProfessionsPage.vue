@@ -3,7 +3,7 @@ import { computed } from "vue";
 import "../legacy.ts";
 import { dataStatusText } from "../ui/folder-controls.ts";
 import { selectedCharacter, state } from "../state.ts";
-import { MAX_SKILL, WORKING_OVERTIME_CHOICES, bankTaking, characterSkill, chooseCharacter, chooseProfession, compareProfessions, comparisonRows, costStillToBuy, discardGuide, guideForm, guideSummary, hasProfessionsToCompare, makeGuide, otherCharacterTaking, professionChoices, savedGuide, shoppingRows, skillLine, skipPattern, skippedPatternRows, stageRows, toggleBought, togglePrep, toggleStageBought, toggleSteps, toggleTask, unskipPattern } from "../ui/profession-page.ts";
+import { BARTERING_CHOICES, MAX_SKILL, WORKING_OVERTIME_CHOICES, bankTaking, characterBarteringRank, characterSkill, chooseBarteringRank, chooseCharacter, chooseProfession, compareProfessions, comparisonRows, costStillToBuy, discardGuide, guideForm, guideSummary, hasProfessionsToCompare, makeGuide, otherCharacterTaking, professionChoices, savedGuide, shoppingRows, skillLine, skipPattern, skippedPatternRows, stageRows, toggleBought, togglePrep, toggleStageBought, toggleSteps, toggleTask, unskipPattern } from "../ui/profession-page.ts";
 import type { StageRow } from "../ui/profession-page.ts";
 import type { PrepTick } from "../types.ts";
 import ProfessionComparison from "./ProfessionComparison.vue";
@@ -27,6 +27,14 @@ const selectedSlug = computed(function selectedSlugView() {
 const professions = computed(function professionOptions() {
   return professionChoices(selectedCharacter());
 });
+
+const barteringRank = computed(function barteringRankView() {
+  return characterBarteringRank(selectedCharacter());
+});
+
+function barteringChosen(event: Event): void {
+  chooseBarteringRank(Number((event.target as HTMLSelectElement).value) || 0);
+}
 
 const skill = computed(function currentSkill() {
   return characterSkill(selectedCharacter(), guideForm.profession);
@@ -191,6 +199,11 @@ function discard(): void {
     <label>Working Overtime (Legacy perk)
       <select v-model.number="guideForm.workingOvertimeRank">
         <option v-for="choice in WORKING_OVERTIME_CHOICES" :key="choice.rank" :value="choice.rank">{{ choice.label }}</option>
+      </select>
+    </label>
+    <label>Bartering (Legacy perk)
+      <select :value="barteringRank" @change="barteringChosen">
+        <option v-for="choice in BARTERING_CHOICES" :key="choice.rank" :value="choice.rank">{{ choice.label }}</option>
       </select>
     </label>
     <button type="button" class="primary" :disabled="hasNoPrices" @click="makeGuide">{{ makeLabel }}</button>

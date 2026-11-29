@@ -19,14 +19,13 @@ test("prefers the vendor unless the auction house is clearly cheaper", () => {
   assert.equal(preferredOffer(vendor, null).where, "vendor");
 });
 
-test("applies five percent per Bartering rank, the gear page using the saved rank", () => {
-  localStorage.clear();
+test("applies five percent per Bartering rank, using the selected character's rank", () => {
+  const { character } = resetPlanner();
   assert.equal(vendorDiscountRate(0), 0);
   assert.equal(Math.round(vendorDiscountRate(2) * 100), 10);
   assert.equal(savedBarteringRank(), 0);
-  localStorage.setItem("foreverPlanner.crafting", JSON.stringify({ barteringRank: 2 }));
+  character.barteringRank = 2;
   assert.equal(savedBarteringRank(), 2);
-  localStorage.clear();
 });
 
 test("only counts vendors that are friendly to the character's faction", () => {
