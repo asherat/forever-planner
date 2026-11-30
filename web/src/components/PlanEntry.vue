@@ -61,6 +61,13 @@ const unknownText = computed(function noSourceText() {
   return "";
 });
 
+const entryClasses = computed(function planEntryClasses() {
+  if (props.entry.offPathNote) {
+    return "plan-entry plan-entry-off-path";
+  }
+  return "plan-entry";
+});
+
 const removeLabel = computed(function removeText() {
   return "Remove " + props.entry.item.name + " from your plan";
 });
@@ -71,12 +78,13 @@ function remove(): void {
 </script>
 
 <template>
-  <li class="plan-entry">
+  <li :class="entryClasses">
     <div class="plan-entry-header">
       <ItemIcon :item="entry.item" size="icon-small" />
       <span class="plan-entry-name"><WowheadLink :item="entry.item" /><span class="muted">{{ slotText }}</span></span>
       <button type="button" class="cart-remove" :aria-label="removeLabel" @click="remove">×</button>
     </div>
+    <div v-if="entry.offPathNote" class="option-off-path-note">{{ entry.offPathNote }}</div>
     <QuestSteps v-if="quest" :quest-id="quest.questId" :quest-name="quest.name" :snapshot="snapshot" />
     <ul v-else-if="sourceLine" class="sources"><SourceLine :source="sourceLine" /></ul>
     <div v-if="hasPrice" class="plan-entry-price">{{ priceLabel }}<MoneyAmount :copper="price" /></div>

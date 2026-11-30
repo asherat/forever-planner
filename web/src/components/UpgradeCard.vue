@@ -6,7 +6,7 @@ import { firstCraftSource, itemDungeons, itemReputationRequirement, meetsReputat
 import type { Candidate, Character, SlotDefinition, Snapshot } from "../types.ts";
 import { hideItem, skipDungeon } from "../ui/not-interested.ts";
 import { isPicked, togglePick } from "../ui/gear-plan.ts";
-import { auctionOnlyText, comparisonTooltip, gainText, optionSubtitle, priceParts, routeBadge } from "../ui/upgrade-card.ts";
+import { auctionOnlyText, comparisonTooltip, gainText, offPathText, optionSubtitle, priceParts, routeBadge } from "../ui/upgrade-card.ts";
 import ComparisonTooltip from "./ComparisonTooltip.vue";
 import ItemIcon from "./ItemIcon.vue";
 import MoneyAmount from "./MoneyAmount.vue";
@@ -15,7 +15,14 @@ import WowheadLink from "./WowheadLink.vue";
 
 const MAX_SOURCES_SHOWN = 2;
 
-const props = defineProps<{ label: string; candidate: Candidate; character: Character; snapshot: Snapshot; slotDefinition: SlotDefinition }>();
+const props = defineProps<{ label: string; candidate: Candidate; character: Character; snapshot: Snapshot; slotDefinition: SlotDefinition; offPath?: boolean }>();
+
+const offPathNote = computed(function offPathMessage() {
+  if (!props.offPath) {
+    return "";
+  }
+  return offPathText(props.candidate.item, props.snapshot, props.character);
+});
 
 const item = computed(function candidateItem() {
   return props.candidate.item;
@@ -95,6 +102,9 @@ const picked = computed(function isThisPicked() {
 });
 
 const cardClasses = computed(function cardClass() {
+  if (props.offPath) {
+    return "option option-off-path";
+  }
   if (picked.value) {
     return "option picked";
   }
@@ -102,6 +112,9 @@ const cardClasses = computed(function cardClass() {
 });
 
 const pickLabel = computed(function pickText() {
+  if (props.offPath) {
+    return "Remove from plan";
+  }
   if (picked.value) {
     return "Picked ✓";
   }
@@ -150,6 +163,7 @@ const skippers = computed(function dungeonSkippers() {
       <ComparisonTooltip :tooltip="tooltip" extra-class="tooltip-comparison" />
     </div>
     <div class="gains"><span :class="gain.className">{{ gain.text }}</span></div>
+    <div v-if="offPathNote" class="option-off-path-note">{{ offPathNote }}</div>
     <div v-if="suffixNote" class="option-note">{{ suffixNote }}</div>
     <div v-if="badge" :class="badge.className">{{ badge.text }}</div>
     <div v-if="reputationNote" class="option-requirement">{{ reputationNote }}</div>
@@ -167,9 +181,12 @@ const skippers = computed(function dungeonSkippers() {
       </template>
     </div>
     <div class="option-actions">
-      <button type="button" class="pick-button" :aria-pressed="picked" @click="pick">{{ pickLabel }}</button>
-      <button type="button" class="link" @click="notInterested">Not interested</button>
-      <button v-for="skipper in skippers" :key="skipper.name" type="button" class="link" @click="skipper.skip">{{ skipper.label }}</button>
+      <button v-if="offPath" type="button" class="pick-button" @click="pick">{{ pickLabel }}</button>
+      <template v-else>
+        <button type="button" class="pick-button" :aria-pressed="picked" @click="pick">{{ pickLabel }}</button>
+        <button type="button" class="link" @click="notInterested">Not interested</button>
+        <button v-for="skipper in skippers" :key="skipper.name" type="button" class="link" @click="skipper.skip">{{ skipper.label }}</button>
+      </template>
     </div>
   </div>
 </template>

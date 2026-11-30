@@ -53,6 +53,22 @@ function isZoneLeg(leg: RouteLeg): boolean {
   return !leg.dungeon;
 }
 
+export function isOffPath(item: Item, snapshot: Snapshot, character: Character): boolean {
+  return isRouteActive(character) && routeAvailability(item, snapshot, character) === null;
+}
+
+export function offPathCandidates(slotDefinition: SlotDefinition, snapshot: Snapshot, character: Character, plannedItems: Item[]): Candidate[] {
+  const weights = characterWeights(character);
+  const candidates: Candidate[] = [];
+  for (const item of plannedItems) {
+    if (isOffPath(item, snapshot, character)) {
+      const gain = itemScore(item, weights, slotDefinition.key) - comparisonBaseline(slotDefinition, snapshot, item, weights);
+      candidates.push({ item: item, availableLevel: itemUsableLevel(item, snapshot), routeLeg: null, gain: Math.round(gain * 10) / 10 });
+    }
+  }
+  return candidates.sort(compareCandidates);
+}
+
 export function isFreeOnRoute(item: Item, snapshot: Snapshot, character: Character): boolean {
   for (const source of obtainableSources(item, snapshot)) {
     if (isFreeSource(source) && legsForSource(character, snapshot, source).some(isZoneLeg)) {

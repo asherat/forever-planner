@@ -1347,6 +1347,16 @@ legend {
   box-shadow: 0 0 0 2px var(--accent);
 }
 
+.option.option-off-path {
+  border-color: var(--gain-negative);
+  box-shadow: 0 0 0 1px var(--gain-negative);
+}
+
+.option-off-path-note {
+  color: var(--gain-negative);
+  font-size: var(--text-sm);
+}
+
 .pick-button {
   padding: 2px 12px;
   font-size: var(--text-md);
@@ -1704,6 +1714,13 @@ legend {
 .plan-entry:last-child {
   border-bottom: none;
   padding-bottom: 0;
+}
+
+.plan-entry.plan-entry-off-path,
+.plan-entry.plan-entry-off-path:last-child {
+  border: 1px solid var(--gain-negative);
+  border-radius: var(--radius);
+  padding: 6px 8px;
 }
 
 .plan-entry-header {

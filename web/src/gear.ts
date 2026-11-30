@@ -4,8 +4,9 @@ import { shortDateTime } from "./dates.ts";
 import { readWowFolder, useFolderScope } from "./folder-data.ts";
 import type { PriceScope } from "./crafting-plan.ts";
 import { enableMapPopovers } from "./map-popover.ts";
+import { dropFinishedZones } from "./route.ts";
 import { clearSourceCache } from "./sources.ts";
-import { loadState, selectedCharacter, setStatus, state } from "./state.ts";
+import { loadState, saveSettings, selectedCharacter, setStatus, state } from "./state.ts";
 import { queueTooltipChecks, runTooltipChecks } from "./tooltip-checks.ts";
 import type { PairedUpgradeOptions, UpgradeOptions } from "./types.ts";
 import { moveOldListsIntoPlans } from "./ui/gear-plan.ts";
@@ -33,6 +34,9 @@ export function render(): void {
     return;
   }
   const snapshot = state.snapshots[character.slug];
+  if (dropFinishedZones(character, snapshot).length > 0) {
+    saveSettings();
+  }
   const optionsBySlot: Record<string, UpgradeOptions> = {};
   const allOptions: (UpgradeOptions | PairedUpgradeOptions)[] = [];
   const handledPairs = new Set<string>();
