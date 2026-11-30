@@ -2,6 +2,10 @@
 
 All notable changes to Forever Planner. Versions follow `vX.Y.Z` tags on `main`; the live site shows the current version in its header.
 
+## v0.117.1 — 2026-11-30
+
+- Every page now ends with a short footer: the game data comes from Blizzard's Battle.net API, the planner isn't affiliated with Blizzard, and a Privacy section says what stays on your PC.
+
 ## v0.117.0 — 2026-11-30
 
 - No more Battle.net key: characters come only from the Forever Planner addon, so nobody needs a developer account. The Battle.net settings, adding characters by name and the "Character data from" choice are gone, and the stored client ID and secret are deleted from your browser.
