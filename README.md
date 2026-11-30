@@ -64,7 +64,7 @@ It runs entirely in your browser. There is no server: your browser talks to Batt
    - auction prices and your characters' bags, bank and mail from [TradeSkillMaster](https://tradeskillmaster.com/).
 
    The planner only reads these files. WoW saves bag contents when a character logs out.
-6. Experimental, without a Battle.net key: copy `addons/ForeverPlanner` from this repository into `_forever_/Interface/AddOns`, play a character, connect your WoW folder (step 5) and choose **Settings → Characters → Character data from → Forever Planner addon**. Every character that logged in with the addon appears by itself. Known recipes update when you open that profession's window in game.
+6. Experimental, without a Battle.net key: copy `addons/ForeverPlanner` from this repository into `_forever_/Interface/AddOns`, play a character, connect your WoW folder (step 5) and choose **Settings → Characters → Character data from → Forever Planner addon**. Every character that logged in with the addon appears by itself. Known recipes update when you open that profession's window in game. The addon also saves the stats of what you wear, so gear the planner's own item data doesn't have (plain world drops) still counts right.
 
 ## Privacy
 
