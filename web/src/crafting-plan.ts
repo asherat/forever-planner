@@ -102,10 +102,11 @@ export interface PlanOptions {
   crafterName: string;
   crafters: CrafterLookup;
   restChoices: Record<string, PlanMode>;
+  ignoredCharacters: string[];
 }
 
 function defaultPlanOptions(crafterName: string): PlanOptions {
-  return { crafterName: crafterName, crafters: noOtherCrafter, restChoices: {} };
+  return { crafterName: crafterName, crafters: noOtherCrafter, restChoices: {}, ignoredCharacters: [] };
 }
 
 export interface Plan {
@@ -411,9 +412,16 @@ function sendersFirst(holdings: Holding[], first: string): Holding[] {
   return holdings.slice().sort(compareSenders);
 }
 
-export function createStockPool(crafterName: string): StockPool {
+function isIgnoredCharacter(name: string, crafterName: string, ignoredCharacters: string[]): boolean {
+  return name !== crafterName && ignoredCharacters.indexOf(name) !== -1;
+}
+
+export function createStockPool(crafterName: string, ignoredCharacters: string[]): StockPool {
   const pool: StockPool = new Map();
   for (const character of includedInventoryCharacters()) {
+    if (isIgnoredCharacter(character.name, crafterName, ignoredCharacters)) {
+      continue;
+    }
     for (const place of INVENTORY_PLACES) {
       for (const itemId of Object.keys(character[place])) {
         const numericId = Number(itemId);
@@ -606,12 +614,12 @@ export function planEntries(entries: CraftingEntry[], pool: StockPool, overrides
 export function planList(crafterName: string): Plan[] {
   crafting.marketCache.clear();
   const options = defaultPlanOptions(crafterName);
-  const sharedPool = createStockPool(crafterName);
+  const sharedPool = createStockPool(crafterName, options.ignoredCharacters);
   const plans: Plan[] = [];
   for (const entry of crafting.list.entries) {
     let pool = sharedPool;
     if (!crafting.list.sharesMaterials) {
-      pool = createStockPool(crafterName);
+      pool = createStockPool(crafterName, options.ignoredCharacters);
     }
     plans.push(planEntry(entry, pool, crafting.list.overrides, options));
   }

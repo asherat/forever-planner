@@ -880,7 +880,7 @@ export function tickedPrepCount(node: PlanNode): number {
 }
 
 function planSteps(steps: GuideStep[], overrides: Record<string, PlanMode>[], options: PlanOptions, made: MadeForStep[]): Plan[][] {
-  const pool = createStockPool(options.crafterName);
+  const pool = createStockPool(options.crafterName, options.ignoredCharacters);
   return steps.map(function planned(step, position) {
     addMadeForStep(pool, made, position);
     const plans = planEntries(stepEntries(step), pool, overrides[position], options);

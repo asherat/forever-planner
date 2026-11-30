@@ -2366,6 +2366,24 @@ legend {
   gap: 6px;
 }
 
+.guide-character-toggle {
+  display: flex;
+  cursor: pointer;
+}
+
+.guide-character-toggle input {
+  margin: 0;
+}
+
+.guide-character-ignored strong {
+  color: var(--muted);
+}
+
+.guide-character-hint {
+  margin: 4px 0 6px;
+  font-size: var(--text-xs);
+}
+
 .guide-step-done .guide-step-body {
   opacity: 0.55;
 }

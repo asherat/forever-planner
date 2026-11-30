@@ -10,6 +10,7 @@ export interface CrafterContext {
   knownRecipeIds: number[];
   canCraft: CraftCheck;
   crafterElsewhere: CrafterLookup;
+  ignoredCharacters: string[];
 }
 
 export interface PrepPart {
@@ -299,7 +300,7 @@ export function planSteps(saved: SavedGuide, context: CrafterContext): PlannedSt
   const craftCheck = stepCraftCheck(profession, context.knownRecipeIds, context.canCraft, Boolean(saved.guide.usesCooldowns), skippedRecipesOf(saved));
   const planned = planStepMaterials(stepsLeft.map(function guideStepOf(entry) {
     return entry.step;
-  }), craftCheck, { crafterName: context.name, crafters: context.crafterElsewhere, restChoices: saved.materialChoices || {} }, madeForSteps(saved, stepsLeft));
+  }), craftCheck, { crafterName: context.name, crafters: context.crafterElsewhere, restChoices: saved.materialChoices || {}, ignoredCharacters: context.ignoredCharacters }, madeForSteps(saved, stepsLeft));
   const chanceBonus = workingOvertimeBonus(saved.guide.workingOvertimeRank);
   stepsLeft.forEach(function attach(entry, position) {
     splitOffComponents(entry, tickedComponents(saved, entry.index).concat(craftedComponents(planned[position], profession)), chanceBonus, context);

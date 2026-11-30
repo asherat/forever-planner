@@ -3,7 +3,7 @@ import { computed } from "vue";
 import "../legacy.ts";
 import { dataStatusText } from "../ui/folder-controls.ts";
 import { listedCharacters, selectedCharacter, state } from "../state.ts";
-import { BARTERING_CHOICES, MAX_SKILL, WORKING_OVERTIME_CHOICES, characterBarteringRank, characterSkill, chooseBarteringRank, chooseCharacter, chooseProfession, discardGuide, guideForm, makeGuide, professionChoices, savedGuide, skillLine, skipPattern, skippedPatternRows, toggleBought, togglePrep, toggleSteps, toggleTask, unskipPattern } from "../ui/profession-page.ts";
+import { BARTERING_CHOICES, MAX_SKILL, WORKING_OVERTIME_CHOICES, characterBarteringRank, characterSkill, chooseBarteringRank, chooseCharacter, chooseProfession, discardGuide, guideForm, makeGuide, professionChoices, savedGuide, ignoredCharactersOf, skillLine, skipPattern, skippedPatternRows, toggleBought, toggleIgnoredCharacter, togglePrep, toggleSteps, toggleTask, unskipPattern } from "../ui/profession-page.ts";
 import { compareProfessions, comparison, comparisonRows } from "../ui/profession-comparison.ts";
 import { bankTaking, costStillToBuy, guideSummary, otherCharacterTaking, shoppingRows, stageRows, toggleStageBought } from "../ui/profession-stage-rows.ts";
 import type { StageRow } from "../ui/profession-stage-rows.ts";
@@ -50,6 +50,12 @@ const saved = computed(function savedPlan() {
   return savedGuide(selectedCharacter(), guideForm.profession);
 });
 
+function characterToggled(name: string): void {
+  if (saved.value !== null) {
+    toggleIgnoredCharacter(saved.value, name);
+  }
+}
+
 const hasNoPrices = computed(function pricesMissing() {
   return state.tsm === null || state.tsm.scope === null;
 });
@@ -88,7 +94,7 @@ const shopping = computed(function shoppingView() {
 });
 
 const otherCharacters = computed(function otherCharactersView() {
-  return otherCharacterTaking(stages.value, selectedCharacter());
+  return otherCharacterTaking(stages.value, selectedCharacter(), ignoredCharactersOf(saved.value));
 });
 
 const bank = computed(function bankView() {
@@ -220,6 +226,6 @@ function discard(): void {
       <ProfessionGuideStage v-for="stage in stages" :key="stage.key" :stage="stage" @toggle-step="stepToggled" @toggle-prep="prepToggled" @toggle-bought="materialToggled" @toggle-task="taskToggled" @toggle-all="stageToggled(stage)" @skip-pattern="patternSkipped" />
       <div><button type="button" class="link" @click="discard">Remove this plan</button></div>
     </div>
-    <ProfessionGuideSidebar :title="summary.title" :total="summary.total" :still-to-buy="materialsCost" :shopping="shopping" :other-characters="otherCharacters" :bank="bank" />
+    <ProfessionGuideSidebar :title="summary.title" :total="summary.total" :still-to-buy="materialsCost" :shopping="shopping" :other-characters="otherCharacters" :bank="bank" @toggle-character="characterToggled" />
   </section>
 </template>

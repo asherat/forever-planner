@@ -217,9 +217,16 @@ function sourceOption(option: MaterialOption): SourceOption {
   return { key: option.source, source: option.source, label: optionLabel(option), cost: option.cost, classes: classes };
 }
 
-function ownersTooltip(itemId: number): Tooltip {
+function isLeftOut(name: string, context: CrafterContext): boolean {
+  return name !== context.name && context.ignoredCharacters.indexOf(name) !== -1;
+}
+
+function ownersTooltip(itemId: number, context: CrafterContext): Tooltip {
   const lines: TooltipLine[] = [];
   for (const owner of includedInventoryCharacters()) {
+    if (isLeftOut(owner.name, context)) {
+      continue;
+    }
     const counts: Record<string, number> = {};
     for (const place of INVENTORY_PLACES) {
       const count = owner[place][itemId];
@@ -260,7 +267,7 @@ function fixedSourceText(node: PlanNode, options: SourceOption[], profession: st
   return "No price";
 }
 
-function madeAboveRow(node: PlanNode, key: string): MaterialTreeRow {
+function madeAboveRow(node: PlanNode, key: string, context: CrafterContext): MaterialTreeRow {
   const made = madeAboveCount(node);
   const have = node.ownUsed + node.craftCount;
   let fixedSource = "Made in the step above";
@@ -274,7 +281,7 @@ function madeAboveRow(node: PlanNode, key: string): MaterialTreeRow {
     status: materialStatus(have, node.quantity),
     fixedSource: fixedSource,
     options: [],
-    owners: ownersTooltip(node.itemId),
+    owners: ownersTooltip(node.itemId, context),
     children: [],
     hasChildren: false
   };
@@ -283,7 +290,7 @@ function madeAboveRow(node: PlanNode, key: string): MaterialTreeRow {
 function materialTreeRow(material: MaterialNode, context: CrafterContext, profession: string, key: string): MaterialTreeRow {
   const node = material.node;
   if (material.madeAbove) {
-    return madeAboveRow(node, key);
+    return madeAboveRow(node, key, context);
   }
   const options = materialOptions(node, context, profession).map(sourceOption);
   const children = material.children.map(function childRow(child, index) {
@@ -296,7 +303,7 @@ function materialTreeRow(material: MaterialNode, context: CrafterContext, profes
     status: materialStatus(node.ownUsed, node.quantity),
     fixedSource: fixedSourceText(node, options, profession),
     options: options,
-    owners: ownersTooltip(node.itemId),
+    owners: ownersTooltip(node.itemId, context),
     children: children,
     hasChildren: children.length > 0
   };
