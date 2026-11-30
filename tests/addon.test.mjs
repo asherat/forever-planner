@@ -110,6 +110,58 @@ test("turns an addon save into a planner snapshot", () => {
   assert.equal(CATALOG[0].name, "Buccaneer's Boots");
 });
 
+const STAFF_LINK = "|cnIQ2:|Hitem:400::::::::44:1484::11:::::::|h[Old Staff]|h|r";
+const CLOAK_LINK = "|cnIQ2:|Hitem:200::::::::44:1484::1::1:28:5245:::::|h[Hawk Cloak]|h|r";
+
+function detailLines(slotKey, link, fields, stats) {
+  const lines = ["[\"" + slotKey + "\"] = {", "[\"link\"] = \"" + link + "\","];
+  for (const name of Object.keys(fields)) {
+    lines.push("[\"" + name + "\"] = " + JSON.stringify(fields[name]) + ",");
+  }
+  lines.push("[\"stats\"] = {");
+  for (const name of Object.keys(stats)) {
+    lines.push("[\"" + name + "\"] = " + stats[name] + ",");
+  }
+  lines.push("},", "},");
+  return lines;
+}
+
+function heroWithDetails() {
+  const record = heroRecord("Test", "true").map(function withStaff(line) {
+    if (line.startsWith("[\"SHIRT\"]")) {
+      return line + "\n[\"MAIN_HAND\"] = \"" + STAFF_LINK + "\",";
+    }
+    return line;
+  });
+  const details = ["[\"equipmentDetails\"] = {"].concat(
+    detailLines("BACK", CLOAK_LINK, { name: "Hawk Cloak", quality: 2, itemLevel: 35, requiredLevel: 30, itemType: "Armor", itemSubType: "Cloth", equipLocation: "INVTYPE_CLOAK" }, { ITEM_MOD_STRENGTH_SHORT: 3, RESISTANCE0_NAME: 23, ITEM_MOD_AGILITY_SHORT: 7 }),
+    detailLines("MAIN_HAND", STAFF_LINK, { name: "Old Staff", quality: 2, itemLevel: 30, requiredLevel: 25, itemType: "Weapon", itemSubType: "Staves", equipLocation: "INVTYPE_2HWEAPON" }, { ITEM_MOD_DAMAGE_PER_SECOND_SHORT: 15.17241382598877, ITEM_MOD_SHADOW_DAMAGE_DONE_SHORT: 6, ITEM_MOD_SPELL_POWER_SHORT: 26, RESISTANCE5_NAME: 5 }),
+    detailLines("SHIRT", "|cnIQ1:|Hitem:301::::::::44:1484::75:::::::|h[Other Shirt]|h|r", { name: "Other Shirt", quality: 1, equipLocation: "INVTYPE_BODY" }, { ITEM_MOD_STAMINA_SHORT: 9 }),
+    ["},"]
+  );
+  return record.slice(0, -1).concat(details, record.slice(-1));
+}
+
+test("gear the planner's item data lacks gets the stats the addon read in game", () => {
+  resetPlanner(CATALOG);
+  const battleNet = { equipment: { BACK: { id: 200, name: "Hawk Cloak", stats: { AGILITY: 1 } } }, render: null };
+  const character = parseAddonSave(savedFile([heroWithDetails()]))[0];
+  const snapshot = addonSnapshot(character, battleNet);
+  const cloak = snapshot.equipment.BACK;
+  assert.deepEqual(cloak.stats, { STRENGTH: 3, AGILITY: 7 });
+  assert.equal(cloak.armor, 23);
+  assert.equal(cloak.slot, "CLOAK");
+  assert.equal(cloak.itemSubclass, "Cloth");
+  assert.equal(cloak.quality, "UNCOMMON");
+  assert.equal(cloak.requiredLevel, 30);
+  const staff = snapshot.equipment.MAIN_HAND;
+  assert.equal(staff.slot, "TWOHWEAPON");
+  assert.deepEqual(staff.weapon, { damagePerSecond: 15.17 });
+  assert.deepEqual(staff.stats, { BONUS_STAT_SHADOW_DAMAGE_DONE: 6, SPELL_POWER: 26 });
+  assert.deepEqual(snapshot.equipment.SHIRT.stats, {});
+  assert.deepEqual(snapshot.equipment.FEET.stats, { INTELLECT: 4, SPIRIT: 4 });
+});
+
 test("a character without the PvP rule gets the normal ruleset", () => {
   resetPlanner(CATALOG);
   const character = parseAddonSave(savedFile([heroRecord("Test", "false")]))[0];

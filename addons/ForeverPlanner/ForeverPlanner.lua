@@ -1,4 +1,4 @@
-local ADDON_VERSION = "0.1.3"
+local ADDON_VERSION = "0.2.0"
 local DATA_VERSION = 1
 local REFRESH_DELAY_SECONDS = 5
 local CHANGE_DELAY_SECONDS = 2
@@ -34,6 +34,7 @@ local current = nil
 local refreshScheduled = false
 local questLogScheduled = false
 local reputationsScheduled = false
+local equipmentDetailsScheduled = false
 local rejectedEvents = {}
 
 local function characterKey()
@@ -132,6 +133,53 @@ local function equipmentIcons()
     return nil
   end
   return icons
+end
+
+local function itemDetails(link)
+  local name, _, quality, itemLevel, requiredLevel, itemType, itemSubType, _, equipLocation = C_Item.GetItemInfo(link)
+  if not name then
+    return nil
+  end
+  local stats = {}
+  for statKey, amount in pairs(C_Item.GetItemStats(link) or {}) do
+    if type(amount) == "number" then
+      stats[statKey] = amount
+    end
+  end
+  return {
+    link = link,
+    name = name,
+    quality = quality,
+    itemLevel = itemLevel,
+    requiredLevel = requiredLevel,
+    itemType = itemType,
+    itemSubType = itemSubType,
+    equipLocation = equipLocation,
+    stats = stats
+  }
+end
+
+local function equipmentDetails()
+  local previous = current.equipmentDetails or {}
+  local details = {}
+  local found = 0
+  for slot, slotName in ipairs(SLOT_NAMES) do
+    local link = GetInventoryItemLink("player", slot)
+    if link then
+      local read = itemDetails(link)
+      if read == nil and previous[slotName] and previous[slotName].link == link then
+        read = previous[slotName]
+      end
+      if read then
+        details[slotName] = read
+        found = found + 1
+      end
+    end
+  end
+  if found == 0 then
+    return nil
+  end
+  return details
 end
 
 local function columnOf(positionX)
@@ -375,6 +423,7 @@ local function refreshAll()
   update("money", money)
   update("equipment", equipment)
   update("equipmentIcons", equipmentIcons)
+  update("equipmentDetails", equipmentDetails)
   update("talents", talents)
   update("legacy", legacyPerks)
   update("professions", professions)
@@ -394,6 +443,19 @@ local function scheduleQuestLogUpdate()
   end
   questLogScheduled = true
   C_Timer.After(CHANGE_DELAY_SECONDS, runQuestLogUpdate)
+end
+
+local function runEquipmentDetailsUpdate()
+  equipmentDetailsScheduled = false
+  update("equipmentDetails", equipmentDetails)
+end
+
+local function scheduleEquipmentDetailsUpdate()
+  if equipmentDetailsScheduled then
+    return
+  end
+  equipmentDetailsScheduled = true
+  C_Timer.After(CHANGE_DELAY_SECONDS, runEquipmentDetailsUpdate)
 end
 
 local function runReputationsUpdate()
@@ -434,6 +496,7 @@ local function onEvent(_, event, ...)
   elseif event == "PLAYER_EQUIPMENT_CHANGED" then
     update("equipment", equipment)
     update("equipmentIcons", equipmentIcons)
+    scheduleEquipmentDetailsUpdate()
   elseif event == "PLAYER_MONEY" then
     update("money", money)
   elseif event == "PLAYER_LEVEL_UP" then
