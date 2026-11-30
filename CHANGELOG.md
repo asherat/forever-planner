@@ -2,6 +2,13 @@
 
 All notable changes to Forever Planner. Versions follow `vX.Y.Z` tags on `main`; the live site shows the current version in its header.
 
+## v0.117.0 — 2026-11-30
+
+- No more Battle.net key: characters come only from the Forever Planner addon, so nobody needs a developer account. The Battle.net settings, adding characters by name and the "Character data from" choice are gone, and the stored client ID and secret are deleted from your browser.
+- The setup panel now walks you through it: get the addon, play your characters, connect your WoW folder.
+- Your portrait still shows: it's the armory's public picture, found from the addon's character ID. A character the armory hasn't drawn yet shows its class icon instead.
+- The planner remembers your characters between visits, so the page isn't empty while Chrome waits for you to allow the WoW folder again.
+
 ## v0.116.0 — 2026-11-30
 
 - Addon 0.2.0: it also saves the stats of what you wear. The planner uses them for gear its own item data doesn't have (plain world drops like Hawkeye's Cloak), which counted as having no stats without a Battle.net key and made every upgrade for that slot look much bigger. Update the addon folder and play each character once (or /reload).

@@ -18,7 +18,6 @@ const tabs = computed(function tabsView() {
 const hidden = computed(function hiddenPanels() {
   return {
     characters: settingsForm.tab !== "characters",
-    battlenet: settingsForm.tab !== "battlenet",
     folder: settingsForm.tab !== "folder",
     backup: settingsForm.tab !== "backup"
   };
@@ -56,29 +55,12 @@ function fileChosen(event: Event): void {
           <SettingsCharacters />
         </section>
 
-        <section id="settings-panel-battlenet" role="tabpanel" aria-labelledby="settings-tab-battlenet" class="settings-panel" :hidden="hidden.battlenet">
-          <p class="muted">Create a client at <a href="https://develop.battle.net/access/clients" target="_blank" rel="noopener">develop.battle.net</a>. It stays in this browser and is only sent to Battle.net.</p>
-          <div class="settings-grid">
-            <label for="client-id-input">Client ID</label>
-            <input id="client-id-input" v-model="settingsForm.clientId" autocomplete="off" spellcheck="false">
-            <label for="client-secret-input">Client secret</label>
-            <input id="client-secret-input" v-model="settingsForm.clientSecret" class="masked-input" autocomplete="off" spellcheck="false">
-            <label for="region-select">Region</label>
-            <select id="region-select" v-model="settingsForm.region">
-              <option value="eu">EU</option>
-              <option value="us">US</option>
-              <option value="kr">KR</option>
-              <option value="tw">TW</option>
-            </select>
-          </div>
-        </section>
-
         <section id="settings-panel-folder" role="tabpanel" aria-labelledby="settings-tab-folder" class="settings-panel" :hidden="hidden.folder">
           <SettingsFolder />
         </section>
 
         <section id="settings-panel-backup" role="tabpanel" aria-labelledby="settings-tab-backup" class="settings-panel" :hidden="hidden.backup">
-          <p class="muted">Saves your characters, leveling paths and hidden items to a file. The client secret is never included.</p>
+          <p class="muted">Saves your characters' leveling paths, gear plans and hidden items to a file.</p>
           <div class="inline-fields">
             <button id="export-button" type="button" @click="exportSettings">Save settings file</button>
             <label class="file-button">Load settings file<input id="import-input" type="file" accept="application/json" @change="fileChosen"></label>

@@ -1,4 +1,4 @@
-import { markRaw, reactive, shallowRef } from "vue";
+import { reactive, shallowRef } from "vue";
 import type { AddonCharacter } from "./addon.ts";
 import type { Inventory } from "./crafting-plan.ts";
 import type { QuestieDetails } from "./questie.ts";
@@ -6,9 +6,8 @@ import type { TsmPrices } from "./tsm.ts";
 import type { Character, PairedUpgradeOptions, ReputationRequirement, Settings, Snapshot, UpgradeOptions } from "./types.ts";
 
 export const STORAGE_KEYS = {
-  credentials: "foreverPlanner.credentials",
   settings: "foreverPlanner.settings",
-  snapshots: "foreverPlanner.snapshots",
+  addonCharacters: "foreverPlanner.addonCharacters",
   tooltipRequirements: "foreverPlanner.tooltipRequirements",
   crafting: "foreverPlanner.crafting",
   craftingCart: "foreverPlanner.craftingCart"
@@ -17,11 +16,7 @@ export const STORAGE_KEYS = {
 export const DEFAULT_LOOKAHEAD_LEVELS = 3;
 export const MAX_LOOKAHEAD_LEVELS = 10;
 export const REGIONS = ["eu", "us", "kr", "tw"];
-
-export interface Credentials {
-  clientId: string;
-  clientSecret: string;
-}
+const BATTLE_NET_STORAGE_KEYS = ["foreverPlanner.credentials", "foreverPlanner.snapshots"];
 
 export interface TooltipRequirement {
   reputations: ReputationRequirement[];
@@ -30,13 +25,9 @@ export interface TooltipRequirement {
 }
 
 export interface PlannerState {
-  credentials: Credentials;
   settings: Settings;
   snapshots: Record<string, Snapshot>;
-  battleNetSnapshots: Record<string, Snapshot>;
   addonCharacters: AddonCharacter[] | null;
-  accessToken: string | null;
-  accessTokenExpiresAt: number;
   tsm: TsmPrices | null;
   questie: QuestieDetails | null;
   inventory: Inventory | null;
@@ -53,19 +44,14 @@ export function defaultSettings(): Settings {
     characters: [],
     selectedCharacterSlug: null,
     lookaheadLevels: DEFAULT_LOOKAHEAD_LEVELS,
-    characterSource: "battlenet",
     hiddenItemIds: []
   };
 }
 
 export const state: PlannerState = reactive({
-  credentials: { clientId: "", clientSecret: "" },
   settings: defaultSettings(),
   snapshots: {},
-  battleNetSnapshots: {},
   addonCharacters: shallowRef(null),
-  accessToken: null,
-  accessTokenExpiresAt: 0,
   tsm: shallowRef(null),
   questie: shallowRef(null),
   inventory: shallowRef(null),
@@ -102,12 +88,27 @@ export function writeStorage(key: string, value: unknown): void {
   }
 }
 
+export function forgetStorage(key: string): void {
+  try {
+    window.localStorage.removeItem(key);
+  } catch {
+    return;
+  }
+}
+
 export function saveSettings(): void {
   writeStorage(STORAGE_KEYS.settings, state.settings);
 }
 
-export function saveSnapshots(): void {
-  writeStorage(STORAGE_KEYS.snapshots, state.battleNetSnapshots);
+function forgetBattleNetData(): void {
+  for (const key of BATTLE_NET_STORAGE_KEYS) {
+    forgetStorage(key);
+  }
+  const settings = state.settings as Settings & { characterSource?: string };
+  if (settings.characterSource !== undefined) {
+    delete settings.characterSource;
+    saveSettings();
+  }
 }
 
 function moveSharedHiddenItemsToCharacters(): void {
@@ -122,18 +123,10 @@ function moveSharedHiddenItemsToCharacters(): void {
   saveSettings();
 }
 
-function rawSnapshots(snapshots: Record<string, Snapshot>): Record<string, Snapshot> {
-  for (const slug of Object.keys(snapshots)) {
-    snapshots[slug] = markRaw(snapshots[slug]);
-  }
-  return snapshots;
-}
-
 export function loadState(): void {
-  state.credentials = readStorage(STORAGE_KEYS.credentials, { clientId: "", clientSecret: "" });
   state.settings = Object.assign(defaultSettings(), readStorage(STORAGE_KEYS.settings, {}));
-  state.battleNetSnapshots = rawSnapshots(readStorage(STORAGE_KEYS.snapshots, {}));
-  state.snapshots = Object.assign({}, state.battleNetSnapshots);
+  state.snapshots = {};
+  forgetBattleNetData();
   state.tooltipRequirements = readStorage(STORAGE_KEYS.tooltipRequirements, {});
   moveSharedHiddenItemsToCharacters();
 }
@@ -153,6 +146,12 @@ export function findCharacter(slug: string | null): Character | null {
 
 export function selectedCharacter(): Character | null {
   return findCharacter(state.settings.selectedCharacterSlug);
+}
+
+export function listedCharacters(): Character[] {
+  return state.settings.characters.filter(function hasAddonData(character) {
+    return Boolean(state.snapshots[character.slug]);
+  });
 }
 
 export function addonPerkRank(slug: string, perkName: string): number | null {

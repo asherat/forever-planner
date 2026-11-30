@@ -2,7 +2,7 @@
 import { computed } from "vue";
 import "../legacy.ts";
 import { dataStatusText } from "../ui/folder-controls.ts";
-import { selectedCharacter, state } from "../state.ts";
+import { listedCharacters, selectedCharacter, state } from "../state.ts";
 import { BARTERING_CHOICES, MAX_SKILL, WORKING_OVERTIME_CHOICES, characterBarteringRank, characterSkill, chooseBarteringRank, chooseCharacter, chooseProfession, discardGuide, guideForm, makeGuide, professionChoices, savedGuide, skillLine, skipPattern, skippedPatternRows, toggleBought, togglePrep, toggleSteps, toggleTask, unskipPattern } from "../ui/profession-page.ts";
 import { compareProfessions, comparison, comparisonRows } from "../ui/profession-comparison.ts";
 import { bankTaking, costStillToBuy, guideSummary, otherCharacterTaking, shoppingRows, stageRows, toggleStageBought } from "../ui/profession-stage-rows.ts";
@@ -17,7 +17,7 @@ const status = computed(function dataStatus() {
 });
 
 const characters = computed(function characterChoices() {
-  return state.settings.characters.map(function optionOf(character) {
+  return listedCharacters().map(function optionOf(character) {
     return { slug: character.slug, name: character.displayName };
   });
 });

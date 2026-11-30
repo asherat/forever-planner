@@ -1,8 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { resetPlanner, run } from "./helpers/realm.mjs";
-import { addonSnapshot, applyCharacterSource, parseAddonSave, parseItemLink } from "../web/src/addon.ts";
-import { barteringRankOf, choosePerkRank, workingOvertimeRankOf } from "../web/src/state.ts";
+import { addonSnapshot, applyAddonCharacters, parseAddonSave, parseItemLink, rememberAddonCharacters, restoreAddonCharacters } from "../web/src/addon.ts";
+import { barteringRankOf, choosePerkRank, listedCharacters, workingOvertimeRankOf } from "../web/src/state.ts";
 
 const SUFFIX_BOOTS_LINK = "|cnIQ2:|Hitem:100:8204:::::::28:1482::1:1:12720:1:28:5249:::::|h[Buccaneer's Boots]|h|r";
 
@@ -23,6 +23,7 @@ function heroRecord(name, pvp) {
     "[\"character\"] = {",
     "[\"name\"] = \"" + name + "\",",
     "[\"surname\"] = \"Hero\",",
+    "[\"guid\"] = \"Player-6942-005DF8DC\",",
     "[\"className\"] = \"Druid\",",
     "[\"classFile\"] = \"DRUID\",",
     "[\"raceName\"] = \"Tauren\",",
@@ -83,9 +84,8 @@ test("reads the characters of a CRLF saved variables file", () => {
 
 test("turns an addon save into a planner snapshot", () => {
   resetPlanner(CATALOG);
-  const battleNet = { equipment: { BACK: { id: 200, name: "Hawk Cloak", stats: { AGILITY: 5 }, iconUrl: "https://render.example/cloak.jpg" } }, render: "https://render.example/hero.png" };
   const character = parseAddonSave(savedFile([heroRecord("Test", "true")]))[0];
-  const snapshot = addonSnapshot(character, battleNet);
+  const snapshot = addonSnapshot(character);
   assert.equal(snapshot.source, "addon");
   assert.equal(snapshot.level, 44);
   assert.equal(snapshot.className, "Druid");
@@ -93,13 +93,12 @@ test("turns an addon save into a planner snapshot", () => {
   assert.equal(snapshot.factionType, "HORDE");
   assert.equal(snapshot.ruleset, "PvP");
   assert.equal(snapshot.lastLogout, 1795956253000);
-  assert.equal(snapshot.render, "https://render.example/hero.png");
+  assert.equal(snapshot.render, "https://render.worldofwarcraft.com/forever-eu/character/220/6158556-main-raw.png");
   assert.deepEqual(snapshot.equipment.FEET.stats, { INTELLECT: 4, SPIRIT: 4 });
   assert.equal(snapshot.equipment.FEET.name, "Buccaneer's Boots of the Owl");
   assert.equal(snapshot.equipment.FEET.icon, 132539);
-  assert.deepEqual(snapshot.equipment.BACK.stats, { AGILITY: 5 });
-  assert.equal(snapshot.equipment.BACK.iconUrl, "https://render.example/cloak.jpg");
-  assert.equal(battleNet.equipment.BACK.icon, undefined);
+  assert.deepEqual(snapshot.equipment.BACK.stats, {});
+  assert.equal(snapshot.equipment.BACK.name, "Hawk Cloak");
   assert.equal(snapshot.equipment.SHIRT.id, 300);
   assert.deepEqual(snapshot.equipment.SHIRT.stats, {});
   assert.deepEqual(snapshot.talentSpecs, ["druid-feral-cat", "druid-restoration"]);
@@ -144,9 +143,8 @@ function heroWithDetails() {
 
 test("gear the planner's item data lacks gets the stats the addon read in game", () => {
   resetPlanner(CATALOG);
-  const battleNet = { equipment: { BACK: { id: 200, name: "Hawk Cloak", stats: { AGILITY: 1 } } }, render: null };
   const character = parseAddonSave(savedFile([heroWithDetails()]))[0];
-  const snapshot = addonSnapshot(character, battleNet);
+  const snapshot = addonSnapshot(character);
   const cloak = snapshot.equipment.BACK;
   assert.deepEqual(cloak.stats, { STRENGTH: 3, AGILITY: 7 });
   assert.equal(cloak.armor, 23);
@@ -165,25 +163,45 @@ test("gear the planner's item data lacks gets the stats the addon read in game",
 test("a character without the PvP rule gets the normal ruleset", () => {
   resetPlanner(CATALOG);
   const character = parseAddonSave(savedFile([heroRecord("Test", "false")]))[0];
-  assert.equal(addonSnapshot(character, null).ruleset, "Normal");
+  assert.equal(addonSnapshot(character).ruleset, "Normal");
 });
 
-test("the addon setting lays addon saves over Battle.net and adds the characters it finds", () => {
+test("characters come only from the addon saves, are added by themselves, and are remembered for the next visit", () => {
   const { state } = resetPlanner(CATALOG);
-  state.addonCharacters = parseAddonSave(savedFile([heroRecord("Test", "true"), heroRecord("Other", "false")]));
-  applyCharacterSource();
-  assert.equal(state.snapshots["test-hero"].source, undefined);
-  assert.equal(state.settings.characters.length, 1);
-  state.settings.characterSource = "addon";
-  applyCharacterSource();
+  function namesOf(characters) {
+    return characters.map(function nameOf(character) { return character.displayName; });
+  }
+  state.settings.characters.push({ slug: "old-hero", displayName: "Old Hero", hiddenItemIds: [] });
+  state.settings.selectedCharacterSlug = "old-hero";
+  rememberAddonCharacters(parseAddonSave(savedFile([heroRecord("Test", "true"), heroRecord("Other", "false")])));
   assert.equal(state.snapshots["test-hero"].source, "addon");
   assert.equal(state.snapshots["other-hero"].ruleset, "Normal");
-  assert.deepEqual(state.settings.characters.map((character) => character.displayName), ["Test Hero", "Other Hero"]);
-  assert.equal(state.battleNetSnapshots["test-hero"].ruleset, "Normal");
-  state.settings.characterSource = "battlenet";
-  applyCharacterSource();
-  assert.equal(state.snapshots["test-hero"].source, undefined);
-  assert.equal(run("state.snapshots['other-hero']"), undefined);
+  assert.equal(state.snapshots["old-hero"], undefined);
+  assert.deepEqual(namesOf(state.settings.characters), ["Test Hero", "Old Hero", "Other Hero"]);
+  assert.deepEqual(namesOf(listedCharacters()), ["Test Hero", "Other Hero"]);
+  assert.equal(state.settings.selectedCharacterSlug, "test-hero");
+  state.addonCharacters = null;
+  applyAddonCharacters();
+  assert.deepEqual(namesOf(listedCharacters()), []);
+  restoreAddonCharacters();
+  assert.deepEqual(namesOf(listedCharacters()), ["Test Hero", "Other Hero"]);
+  rememberAddonCharacters(null);
+  state.addonCharacters = null;
+  restoreAddonCharacters();
+  assert.deepEqual(namesOf(listedCharacters()), []);
+  assert.equal(run("localStorage.getItem('foreverPlanner.addonCharacters')"), null);
+});
+
+test("forgets the old Battle.net client secret and profiles when the planner starts", () => {
+  run("localStorage.setItem('foreverPlanner.credentials', JSON.stringify({ clientId: 'id', clientSecret: 'secret' }))");
+  run("localStorage.setItem('foreverPlanner.snapshots', '{}')");
+  run("localStorage.setItem('foreverPlanner.settings', JSON.stringify({ characters: [], characterSource: 'addon' }))");
+  run("loadState()");
+  assert.equal(run("localStorage.getItem('foreverPlanner.credentials')"), null);
+  assert.equal(run("localStorage.getItem('foreverPlanner.snapshots')"), null);
+  assert.equal(run("state.settings.characterSource"), undefined);
+  assert.equal(JSON.parse(run("localStorage.getItem('foreverPlanner.settings')")).characterSource, undefined);
+  run("localStorage.clear()");
 });
 
 test("reads the legacy perks the addon saved, and a pick of your own counts only when it differs", () => {
