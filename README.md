@@ -48,7 +48,7 @@ It runs entirely in your browser. There is no server: your browser talks to Batt
 - Expert and Artisan recipes and rank training name the trainer you need (like "Artisan Leatherworker: Una in Thunder Bluff"), linked to Wowhead and the map, when Questie is connected. Hover a step's item to see its recipe for one craft.
 - "Compare professions" shows what every primary crafting profession costs a new character to level to 150, 225 and 300 from scratch on your auction house, cheapest first (secondary ones give no legacy points). A character with two primary professions can only plan its own, plus Cooking and First Aid.
 - Each stage is a numbered checklist in the order you play it: first what it needs (training, recipes, tools), then each other character to log into (collect, buy, craft, mail), then your crafter at the auction house and vendor, at the bank and mailbox, and finally the crafting steps.
-- Your plan is saved per character and profession. Tick every line as you go and come back later; steps below your skill and patterns you know tick themselves after a Refresh.
+- Your plan is saved per character and profession. Tick every line as you go and come back later; steps below your skill and patterns you know tick themselves after a Refresh, and From skill moves up to your current skill (a /reload in game saves it for the addon).
 - Tools count: enchants need the right rod and smithing needs a Blacksmith Hammer. The plan gets each tool at the first step that needs it (crafting a rod, buying a hammer), and skips tools you already have.
 
 ## Setup
