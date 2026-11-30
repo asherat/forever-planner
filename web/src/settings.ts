@@ -40,9 +40,6 @@ export function validatedSettings(imported: unknown): Settings | null {
     settings.region = imported.region as string;
   }
   settings.lookaheadLevels = clampedLookahead(imported.lookaheadLevels);
-  if (imported.characterSource === "addon") {
-    settings.characterSource = "addon";
-  }
   for (const candidate of imported.characters) {
     const character = validatedCharacter(candidate);
     if (character === null) {

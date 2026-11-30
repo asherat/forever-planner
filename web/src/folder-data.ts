@@ -1,5 +1,5 @@
 import "./legacy.ts";
-import { ADDON_SAVED_VARIABLES_FILE, applyCharacterSource, newestAddonCharacters, parseAddonSave } from "./addon.ts";
+import { ADDON_SAVED_VARIABLES_FILE, newestAddonCharacters, parseAddonSave, rememberAddonCharacters } from "./addon.ts";
 import type { AddonCharacter } from "./addon.ts";
 import { shortDateTime } from "./dates.ts";
 import type { Inventory, InventoryCharacter } from "./crafting-plan.ts";
@@ -107,11 +107,10 @@ async function readAddonFromFolder(folder: FileSystemDirectoryHandle): Promise<v
     characters = characters.concat(parseAddonSave(file.text));
   }
   if (characters.length === 0) {
-    state.addonCharacters = null;
+    rememberAddonCharacters(null);
   } else {
-    state.addonCharacters = newestAddonCharacters(characters);
+    rememberAddonCharacters(newestAddonCharacters(characters));
   }
-  applyCharacterSource();
 }
 
 async function readFolderSource(sourceKey: string, reader: FolderReader, folder: FileSystemDirectoryHandle): Promise<void> {
@@ -124,8 +123,7 @@ async function readFolderSource(sourceKey: string, reader: FolderReader, folder:
     } else if (sourceKey === "tsm") {
       state.tsm = null;
     } else if (sourceKey === "addon") {
-      state.addonCharacters = null;
-      applyCharacterSource();
+      return;
     } else {
       state.inventory = null;
     }
@@ -133,8 +131,7 @@ async function readFolderSource(sourceKey: string, reader: FolderReader, folder:
 }
 
 export function forgetAddonCharacters(): void {
-  state.addonCharacters = null;
-  applyCharacterSource();
+  rememberAddonCharacters(null);
 }
 
 export async function readWowFolder(askPermission: boolean): Promise<void> {
@@ -182,7 +179,7 @@ export function inventoryStatusText(): string {
 
 export function addonStatusText(): string {
   if (state.addonCharacters === null) {
-    return "Forever Planner addon: not found." + folderErrorText("addon");
+    return "Forever Planner addon: no saves yet. Install it and play a character." + folderErrorText("addon");
   }
   let newest = 0;
   for (const character of state.addonCharacters) {

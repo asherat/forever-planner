@@ -4,7 +4,7 @@ A gear, leveling and crafting planner for World of Warcraft: Forever characters.
 
 **Use it:** https://asherat.github.io/forever-planner/
 
-It runs entirely in your browser. There is no server: your browser talks to Battle.net with your own API client, and reads local addon files only when you allow it.
+It runs entirely in your browser. There is no server and no account to set up: a small addon saves your characters in game, and the planner reads them from your WoW folder only when you allow it.
 
 ## What it does
 
@@ -55,23 +55,21 @@ It runs entirely in your browser. There is no server: your browser talks to Batt
 
 ## Setup
 
-1. Create a Battle.net API client at https://develop.battle.net/access/clients (any name; redirect URL `http://localhost`).
-2. Open the planner, go to **Settings** and paste the client ID and secret. They are stored only in this browser and sent only to Battle.net.
-3. Add your characters. Characters appear on Battle.net from level 10, after you log out.
-4. Log out in game, then press **Refresh**.
-5. Optional, on the PC where WoW is installed (Chrome or Edge): **Settings → Connect WoW folder** and pick your `World of Warcraft` or `_forever_` folder. This adds:
+1. Install the Forever Planner addon: copy the [`ForeverPlanner`](https://github.com/asherat/forever-planner/tree/main/addons/ForeverPlanner) folder into `_forever_\Interface\AddOns`.
+2. Log in with each character you want to plan. The addon saves it a few seconds after the loading screen: gear (with the stats of what you wear), talents, Legacy perks, professions, reputations and quests. Known recipes update when you open that profession's window.
+3. Open the planner in Chrome or Edge on the PC where WoW is installed and connect your WoW folder (the setup steps on the page, or **Settings → WoW folder**). Pick your `World of Warcraft` or `_forever_` folder. Every character you played with the addon appears by itself. The planner also reads:
    - item sources (drops, vendors, quests) from the [Questie](https://www.curseforge.com/wow/addons/questie) addon,
    - auction prices and your characters' bags, bank and mail from [TradeSkillMaster](https://tradeskillmaster.com/).
 
-   The planner only reads these files. WoW saves bag contents when a character logs out.
-6. Experimental, without a Battle.net key: copy `addons/ForeverPlanner` from this repository into `_forever_/Interface/AddOns`, play a character, connect your WoW folder (step 5) and choose **Settings → Characters → Character data from → Forever Planner addon**. Every character that logged in with the addon appears by itself. Known recipes update when you open that profession's window in game. The addon also saves the stats of what you wear, so gear the planner's own item data doesn't have (plain world drops) still counts right.
+   It only reads these files. WoW saves addon data and bag contents on /reload and when a character logs out.
+4. After playing: /reload or log out, then press **Refresh**.
 
 ## Privacy
 
-- Your Battle.net client secret stays in your browser's storage and is only sent to Battle.net to get an access token.
 - Files from your WoW folder are read in the browser and never uploaded.
 - To find reputation requirements that Battle.net leaves out, the planner looks up item tooltips on Wowhead. Only item numbers are sent.
-- Settings (characters, leveling path, hidden items) live in your browser. **Settings → Backup** saves them to a file; the client secret is never included.
+- Settings (characters, leveling path, hidden items) live in your browser. **Settings → Backup** saves them to a file.
+- The character portrait is the armory's public picture of your character, loaded from Blizzard's render server.
 
 ## Data sources and credits
 

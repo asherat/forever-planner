@@ -6,6 +6,7 @@ import type { PriceScope } from "./crafting-plan.ts";
 import { enableMapPopovers } from "./map-popover.ts";
 import { dropFinishedZones } from "./route.ts";
 import { clearSourceCache } from "./sources.ts";
+import { restoreAddonCharacters } from "./addon.ts";
 import { loadState, saveSettings, selectedCharacter, setStatus, state } from "./state.ts";
 import { queueTooltipChecks, runTooltipChecks } from "./tooltip-checks.ts";
 import type { PairedUpgradeOptions, UpgradeOptions } from "./types.ts";
@@ -28,9 +29,6 @@ export function render(): void {
   clearSourceCache();
   const character = selectedCharacter();
   if (character === null || !state.snapshots[character.slug]) {
-    if (character !== null) {
-      setStatus("Press Refresh to load " + character.displayName + ".", "info");
-    }
     return;
   }
   const snapshot = state.snapshots[character.slug];
@@ -120,6 +118,7 @@ export function startGearPage(): void {
   observeRanking(queueTooltipChecks);
   enableMapPopovers();
   loadState();
+  restoreAddonCharacters();
   moveOldListsIntoPlans();
   if (!window.FOREVER_ITEMS) {
     setStatus("Game data is missing (web/data/items.js). Pull the latest version of the planner.", "error");
@@ -127,7 +126,4 @@ export function startGearPage(): void {
   }
   render();
   readWowFolder(false).then(renderAfterFolder).catch(handleTsmStartupError);
-  if (state.settings.characters.length === 0) {
-    setStatus("Open Settings to add your API client and a character.", "info");
-  }
 }

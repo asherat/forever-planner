@@ -207,10 +207,6 @@ button:disabled {
 .coin-silver { background: radial-gradient(circle at 35% 35%, #ffffff, #b8bec7 60%, #6d737c); }
 .coin-copper { background: radial-gradient(circle at 35% 35%, #f6b48a, #b86b3a 60%, #6e3a1b); }
 
-.masked-input {
-  -webkit-text-security: disc;
-}
-
 .muted {
   color: var(--muted);
 }
@@ -361,6 +357,27 @@ button:disabled {
 
 .render-missing::before {
   display: none;
+}
+
+.render-check {
+  display: none;
+}
+
+.render-class-icon {
+  position: absolute;
+  left: 50%;
+  top: 45%;
+  width: 96px;
+  height: 96px;
+  transform: translate(-50%, -50%);
+  border: 3px solid var(--border);
+  border-radius: 50%;
+}
+
+.setup-steps {
+  display: grid;
+  gap: 8px;
+  padding-left: 22px;
 }
 
 .paperdoll .icon-empty {
@@ -1314,18 +1331,6 @@ legend {
 }
 
 
-.found-characters {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  align-items: center;
-}
-
-.found-characters p {
-  margin: 0;
-  width: 100%;
-}
-
 .inventory-account {
   margin: 6px 0 0;
   font-weight: 600;
@@ -1568,7 +1573,7 @@ legend {
 
 .character-list .character-row {
   display: grid;
-  grid-template-columns: minmax(0, auto) minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, auto) minmax(0, 1fr);
   align-items: center;
   gap: 4px 10px;
   padding: 6px 8px;
@@ -1581,25 +1586,6 @@ legend {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.character-remove {
-  border: none;
-  background: none;
-  padding: 0 6px;
-  font-size: 1.1rem;
-  color: var(--muted);
-}
-
-.add-character {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
-  gap: 8px;
-}
-
-.found-characters button {
-  font-size: var(--text-sm);
-  padding: 4px 10px;
 }
 
 .folder-status {
@@ -1633,18 +1619,6 @@ legend {
 }
 
 @media (max-width: 480px) {
-  .add-character {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  }
-
-  .add-character input {
-    min-width: 0;
-  }
-
-  .add-character button {
-    grid-column: 1 / -1;
-  }
-
   .settings-tabs {
     padding: 0 8px;
   }

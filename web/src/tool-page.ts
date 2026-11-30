@@ -9,6 +9,7 @@ import { TSM } from "./tsm.ts";
 import { readWowFolder, useFolderScope } from "./folder-data.ts";
 import { enableMapPopovers } from "./map-popover.ts";
 import * as plannerState from "./state.ts";
+import { restoreAddonCharacters } from "./addon.ts";
 import { loadState, setStatus } from "./state.ts";
 import { WOW_FOLDER } from "./wow-folder.ts";
 import { useAfterFolderRead } from "./ui/folder-controls.ts";
@@ -41,6 +42,7 @@ export function startToolPage(page: Component, mountSelector: string, startPage:
   exposeForDebugging({ currentPriceScope: currentPriceScope, questieItemIds: questieItemIds, questieQuestIds: questieQuestIds });
   enableMapPopovers();
   loadState();
+  restoreAddonCharacters();
   loadCraftingList();
   indexRecipes();
   startPage();
