@@ -5,7 +5,7 @@ import { buyOffer, buyOneOffer, crafting, defaultCraftingList, indexRecipes, ven
 import { buildGuide, levelingCosts, recipeColor, skillRankAt, skillUpChance, workingOvertimeBonus } from "../web/src/profession-guide.ts";
 import { exportText } from "../web/src/ui/shopping-export.ts";
 import { madeAboveCount, mailPostage, mergeSameCraftSteps, planSteps, prepMaterials, stepMaterials } from "../web/src/profession-plan.ts";
-import { professionChoices, skipPattern, skippedPatternRows, startGuidePage, togglePrep, toggleSteps, toggleTask, unskipPattern } from "../web/src/ui/profession-page.ts";
+import { ignoredCharactersOf, professionChoices, skipPattern, skippedPatternRows, startGuidePage, toggleIgnoredCharacter, togglePrep, toggleSteps, toggleTask, unskipPattern } from "../web/src/ui/profession-page.ts";
 import { compareProfessions, comparisonRows } from "../web/src/ui/profession-comparison.ts";
 import { bankTaking, buyGroups, costStillToBuy, guideSummary, otherCharacterTaking, shoppingRows, stageRows } from "../web/src/ui/profession-stage-rows.ts";
 
@@ -285,11 +285,33 @@ test("lists what to collect from each other character once, summed over the stag
   const character = setUp(Object.assign({ inventory: alt({ [LINEN]: 7 }) }, LINEN_FROM_70_TO_80));
   const guide = buildGuide("Tailoring", 70, 80, { knownRecipeIds: [], canCraft: ANYONE, ownedTools: [] });
   const stages = stageRows({ createdAt: 0, guide: guide, doneSteps: [], boughtMaterials: [] }, null, character);
-  const groups = otherCharacterTaking(stages, character);
+  const groups = otherCharacterTaking(stages, character, []);
   assert.deepEqual(groups.map(function nameOf(group) { return group.character; }), ["Alt"]);
   assert.deepEqual(groups[0].rows.map(function row(entry) { return [entry.itemId, entry.quantity, entry.places]; }), [[LINEN, "7×", "7 in bags"]]);
   character.displayName = "Alt";
-  assert.deepEqual(otherCharacterTaking(stages, character), []);
+  assert.deepEqual(otherCharacterTaking(stages, character, []), []);
+});
+
+test("a character left out of a plan isn't used, shows as ignored, and the plan buys instead", () => {
+  const character = setUp(Object.assign({ inventory: alt({ [LINEN]: 7 }) }, LINEN_FROM_70_TO_80));
+  const guide = buildGuide("Tailoring", 70, 80, { knownRecipeIds: [], canCraft: ANYONE, ownedTools: [] });
+  const saved = { createdAt: 0, guide: guide, doneSteps: [], boughtMaterials: [], ignoredCharacters: ["Alt"] };
+  const stages = stageRows(saved, null, character);
+  assert.deepEqual(stages[0].taking, []);
+  assert.deepEqual(stages[0].materials.map(function row(entry) { return [entry.itemId, entry.quantity]; }), [[LINEN, "5×"]]);
+  assert.deepEqual(otherCharacterTaking(stages, character, ignoredCharactersOf(saved)).map(function groupOf(group) { return [group.character, group.included, group.rows.length]; }), [["Alt", false, 0]]);
+  toggleIgnoredCharacter(saved, "Alt");
+  assert.deepEqual(saved.ignoredCharacters, []);
+  const restored = stageRows(saved, null, character);
+  assert.equal(restored[0].taking[0].character, "Alt");
+  assert.deepEqual(otherCharacterTaking(restored, character, ignoredCharactersOf(saved)).map(function groupOf(group) { return [group.character, group.included]; }), [["Alt", true]]);
+});
+
+test("your crafter's own stock stays in even when its name is on the ignored list", () => {
+  const character = setUp(Object.assign({ inventory: inventoryOf({ "Test Hero": { bags: { [LINEN]: 7 } } }) }, LINEN_FROM_70_TO_80));
+  const guide = buildGuide("Tailoring", 70, 80, { knownRecipeIds: [], canCraft: ANYONE, ownedTools: [] });
+  const stages = stageRows({ createdAt: 0, guide: guide, doneSteps: [], boughtMaterials: [], ignoredCharacters: ["Test Hero"] }, null, character);
+  assert.equal(stages[0].hasMaterials, false);
 });
 
 test("groups a buy list by where to buy, and leaves out a place with nothing to buy", () => {
@@ -437,7 +459,7 @@ test("an alt crafting bars says how many crafts and how many bars they make, mak
   assert.deepEqual(alt.lines.filter(function isCraft(line) { return line.label === "Craft"; }).map(function lineOf(line) { return [line.items[0].quantity, line.items[0].itemId, line.note]; }), [["2×", DUST, "for the Bolt of Linen Cloth"], ["2×", BOLT, "makes 4, 2 per craft"]]);
   const mail = alt.lines.find(function isMail(line) { return line.label.startsWith("Mail to"); });
   assert.deepEqual([mail.labelStart, mail.person, mail.personClass, mail.labelEnd], ["Mail to ", "Test Hero", "class-name class-name-druid", " (your crafter)"]);
-  assert.equal(otherCharacterTaking(stages, character)[0].rows.find(function isBolt(row) { return row.itemId === BOLT; }).note, "craft 2× Bolt of Linen Cloth (makes 4, 2 per craft), buy 2× Linen Cloth");
+  assert.equal(otherCharacterTaking(stages, character, [])[0].rows.find(function isBolt(row) { return row.itemId === BOLT; }).note, "craft 2× Bolt of Linen Cloth (makes 4, 2 per craft), buy 2× Linen Cloth");
 });
 
 function linesOf(lines) {
@@ -485,7 +507,7 @@ test("an alt crafts with its own stock, another alt mails it the rest, the rest 
     ["Other", [["1×", LINEN, "1 in bags, to Alt Smith", ""]]],
     ["Alt Smith", [["2×", BOLT, "2 in bank", "craft 1 more, buy 1× Linen Cloth"]]]
   ];
-  assert.deepEqual(describe(otherCharacterTaking(stages, character)), expected);
+  assert.deepEqual(describe(otherCharacterTaking(stages, character, [])), expected);
   assert.deepEqual(bankTaking(stages, character).map(function rowOf(row) { return [row.quantity, row.itemId, row.places]; }), [["1×", BOLT, "1 in bank"]]);
   assert.deepEqual(describeGroups(stages[0].groups), [
     [1, "Other", "log in, mail", [["Mail to Alt Smith", "postage for 1 stack", [["1×", LINEN, "1 in bags"]]]], []],
@@ -821,7 +843,7 @@ function nobodyElse() {
 }
 
 function heroContext() {
-  return { name: "Test Hero", skill: null, knownRecipeIds: [], canCraft: ANYONE, crafterElsewhere: nobodyElse };
+  return { name: "Test Hero", skill: null, knownRecipeIds: [], canCraft: ANYONE, crafterElsewhere: nobodyElse, ignoredCharacters: [] };
 }
 
 function prepOf(part) {

@@ -13,7 +13,7 @@ import type { RecipeSourceView } from "./recipe-sources.ts";
 import type { ExportLine } from "./shopping-export.ts";
 import { checklistDone, checklistGroups, craftsNote, requirementRows, unpaidPostage } from "./profession-checklist.ts";
 import type { CharacterLook, ChecklistGroup, ChecklistLine, LessonRow, MaterialRow, RequirementRow } from "./profession-checklist.ts";
-import { boughtKey, characterLook, crafterContext, nameOf } from "./profession-page.ts";
+import { boughtKey, characterLook, crafterContext, ignoredCharactersOf, nameOf } from "./profession-page.ts";
 import type { LearnRow, StepRow } from "./profession-step-rows.ts";
 import { attachLearnRows, learnRows, stepRow } from "./profession-step-rows.ts";
 
@@ -285,7 +285,7 @@ function stageRow(saved: SavedGuide, planned: PlannedStage, context: CrafterCont
 }
 
 export function stageRows(saved: SavedGuide, skill: number | null, character: Character | null): StageRow[] {
-  const context = crafterContext(character, saved.guide.profession, skill);
+  const context = crafterContext(character, saved.guide.profession, skill, ignoredCharactersOf(saved));
   const rows: StageRow[] = [];
   let nextNumber = 1;
   for (const planned of planStages(saved, context)) {
@@ -350,6 +350,7 @@ export interface CharacterTaking {
   character: string;
   look: CharacterLook;
   rows: TakingRow[];
+  included: boolean;
 }
 
 function sendsToAnAlt(row: TakingRow): boolean {
@@ -405,7 +406,15 @@ function addAltCraft(rows: Map<string, TakingRow>, craft: AltCraft): void {
   rows.set(key, { key: key, itemId: craft.itemId, character: craft.crafter, recipient: "", count: 0, placeCounts: {}, quantity: "", places: "", note: altCraftNote(craft, false) });
 }
 
-export function otherCharacterTaking(stages: StageRow[], character: Character | null): CharacterTaking[] {
+function ignoredGroup(name: string): CharacterTaking {
+  return { key: name, character: name, look: characterLook(name), rows: [], included: false };
+}
+
+function compareNames(first: string, second: string): number {
+  return first.localeCompare(second);
+}
+
+export function otherCharacterTaking(stages: StageRow[], character: Character | null, ignored: string[]): CharacterTaking[] {
   const ownName = nameOf(character);
   const byCharacter = new Map<string, Map<string, TakingRow>>();
   for (const row of summedTakingRows(stages)) {
@@ -423,9 +432,9 @@ export function otherCharacterTaking(stages: StageRow[], character: Character | 
   }
   const groups: CharacterTaking[] = [];
   byCharacter.forEach(function groupOf(rows, name) {
-    groups.push({ key: name, character: name, look: characterLook(name), rows: Array.from(rows.values()) });
+    groups.push({ key: name, character: name, look: characterLook(name), rows: Array.from(rows.values()), included: true });
   });
-  return groups.sort(compareByCharacter);
+  return groups.sort(compareByCharacter).concat(ignored.slice().sort(compareNames).map(ignoredGroup));
 }
 
 export function bankTaking(stages: StageRow[], character: Character | null): TakingRow[] {

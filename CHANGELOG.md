@@ -2,6 +2,10 @@
 
 All notable changes to Forever Planner. Versions follow `vX.Y.Z` tags on `main`; the live site shows the current version in its header.
 
+## v0.118.0 — 2026-11-30
+
+- Professions: each character under "From your other characters" has a tick box. Untick one to leave it out of that plan: its materials aren't used and it crafts nothing for you, so the plan buys instead. The choice is saved with the plan and doesn't affect that character's own plans.
+
 ## v0.117.1 — 2026-11-30
 
 - Every page now ends with a short footer: the game data comes from Blizzard's Battle.net API, the planner isn't affiliated with Blizzard, and a Privacy section says what stays on your PC.
