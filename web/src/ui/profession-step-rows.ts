@@ -1,0 +1,550 @@
+import "../legacy.ts";
+import { recipeColor, recipeLevels, skillUpChance, stepName, workingOvertimeBonus } from "../profession-guide.ts";
+import type { GuideLesson, GuideStep, RecipeColor, RecipeLevels, SkillRank } from "../profession-guide.ts";
+import { INVENTORY_PLACES, craftingItem, includedInventoryCharacters } from "../crafting-plan.ts";
+import type { PlanNode } from "../crafting-plan.ts";
+import { isCraftedInThisPlan, madeAboveCount, materialOptions, prepMaterials, recipeById, stepMaterials } from "../profession-plan.ts";
+import type { Cooldowns, CraftCount, CraftRun, CrafterContext, KeptFor, MaterialNode, MaterialOption, PlannedStep, PrepPart, StepPart } from "../profession-plan.ts";
+import { placesText } from "./inventory-text.ts";
+import type { MaterialSource, PrepTick, SavedGuide } from "../types.ts";
+import { trainerSource } from "./recipe-sources.ts";
+import { classIconUrl, qualityClass } from "../prices.ts";
+import type { Tooltip, TooltipLine } from "./upgrade-card.ts";
+import type { RecipeSourceView } from "./recipe-sources.ts";
+import { craftsNote, isTaskDone, taskKey, taskLine } from "./profession-checklist.ts";
+import type { ChecklistItem, ChecklistLine } from "./profession-checklist.ts";
+import { nameClassOf } from "./profession-page.ts";
+
+export interface SkillRange {
+  key: string;
+  name: string;
+  range: string;
+  classes: string;
+  dotClasses: string;
+}
+
+export interface SkillBar {
+  background: string;
+  title: string;
+  name: string;
+  ranges: SkillRange[];
+  sureText: string;
+}
+
+export interface PrepRow {
+  key: string;
+  itemId: number;
+  range: string;
+  crafts: string;
+  bar: SkillBar;
+  reagents: string;
+  keep: string;
+  materialTree: MaterialTreeRow[];
+  done: boolean;
+  tick: PrepTick;
+}
+
+interface ColorRun {
+  color: string;
+  from: number;
+  to: number;
+}
+
+function colorRuns(levels: RecipeLevels | null, from: number, to: number, fallbackColor: string): ColorRun[] {
+  if (levels === null) {
+    return [{ color: fallbackColor, from: from, to: to }];
+  }
+  const runs: ColorRun[] = [];
+  for (let skill = from; skill < to; skill += 1) {
+    const color = recipeColor(levels, skill);
+    const last = runs[runs.length - 1];
+    if (last !== undefined && last.color === color) {
+      last.to = skill + 1;
+    } else {
+      runs.push({ color: color, from: skill, to: skill + 1 });
+    }
+  }
+  if (runs.length === 0) {
+    runs.push({ color: fallbackColor, from: from, to: to });
+  }
+  return runs;
+}
+
+const BAR_BLEND_PERCENT = 3;
+
+const COLOR_NAMES: Record<RecipeColor, string> = { orange: "Orange", yellow: "Yellow", green: "Green", grey: "Grey" };
+
+function skillRange(color: RecipeColor, start: number, end: number | null, from: number, to: number): SkillRange {
+  let range = "from " + start;
+  let isInStep = start < to;
+  if (end !== null) {
+    range = start + " – " + end;
+    isInStep = start < to && end >= from;
+  }
+  let classes = "tooltip-line skill-range";
+  if (!isInStep) {
+    classes += " tooltip-irrelevant";
+  }
+  return { key: color, name: COLOR_NAMES[color], range: range, classes: classes, dotClasses: "skill-dot skill-dot-" + color };
+}
+
+function skillRanges(levels: RecipeLevels | null, from: number, to: number): SkillRange[] {
+  if (levels === null) {
+    return [];
+  }
+  const ranges: SkillRange[] = [];
+  const colors: RecipeColor[] = ["orange", "yellow", "green"];
+  colors.forEach(function addRange(color, index) {
+    const start = levels[index];
+    const next = levels[index + 1];
+    if (next > start) {
+      ranges.push(skillRange(color, start, next - 1, from, to));
+    }
+  });
+  ranges.push(skillRange("grey", levels[3], null, from, to));
+  return ranges;
+}
+
+function sureText(levels: RecipeLevels | null, chanceBonus: number): string {
+  if (levels === null) {
+    return "";
+  }
+  let end = levels[0] - 1;
+  while (end + 1 < levels[3] && skillUpChance(levels, end + 1, chanceBonus) >= 1) {
+    end += 1;
+  }
+  if (end < levels[0]) {
+    return "";
+  }
+  let text = "Every craft gives a point from " + levels[0] + " to " + end;
+  if (end === levels[0]) {
+    text = "Every craft gives a point at " + end;
+  }
+  if (end > levels[1]) {
+    text += " (with Working Overtime)";
+  }
+  return text;
+}
+
+function skillBar(levels: RecipeLevels | null, from: number, to: number, fallbackColor: string, name: string, chanceBonus: number): SkillBar {
+  const runs = colorRuns(levels, from, to, fallbackColor);
+  const total = Math.max(1, to - from);
+  const stops: string[] = [];
+  const titles: string[] = [];
+  runs.forEach(function addRun(run, index) {
+    const start = ((run.from - from) / total) * 100;
+    const end = ((run.to - from) / total) * 100;
+    let blend = 0;
+    if (index > 0) {
+      blend = BAR_BLEND_PERCENT;
+    }
+    stops.push("var(--bar-" + run.color + ") " + Math.min(end, start + blend).toFixed(1) + "%");
+    stops.push("var(--bar-" + run.color + ") " + end.toFixed(1) + "%");
+    titles.push(run.color + " " + run.from + "–" + run.to);
+  });
+  return { background: "linear-gradient(90deg, " + stops.join(", ") + ")", title: titles.join(", "), name: name, ranges: skillRanges(levels, from, to), sureText: sureText(levels, chanceBonus) };
+}
+
+export interface LearnRow {
+  key: string;
+  tickKey: string;
+  range: string;
+  learnable: string;
+  items: ChecklistItem[];
+  names: string;
+  cost: number;
+  source: RecipeSourceView | null;
+  done: boolean;
+}
+
+export interface StepRow {
+  key: string;
+  index: number;
+  indexes: number[];
+  step: GuideStep;
+  from: number;
+  craftsText: string;
+  craftsHint: string;
+  learn: LearnRow[];
+  prep: PrepRow[];
+  bar: SkillBar;
+  done: boolean;
+  firstCrafts: ChecklistLine[];
+  keep: string;
+  uses: string;
+  cooldown: string;
+  recipe: Tooltip;
+  materialTree: MaterialTreeRow[];
+}
+
+export interface SourceOption {
+  key: string;
+  source: MaterialSource;
+  label: string;
+  cost: number;
+  classes: string;
+}
+
+export interface MaterialTreeRow {
+  key: string;
+  itemId: number;
+  count: string;
+  status: string;
+  fixedSource: string;
+  options: SourceOption[];
+  owners: Tooltip;
+  children: MaterialTreeRow[];
+  hasChildren: boolean;
+}
+
+const SOURCE_LABELS: Record<MaterialSource, string> = { vendor: "Vendor", ah: "AH", craft: "Craft" };
+
+function optionLabel(option: MaterialOption): string {
+  if (option.crafter === null) {
+    return SOURCE_LABELS[option.source];
+  }
+  return "Craft · " + option.crafter;
+}
+
+function sourceOption(option: MaterialOption): SourceOption {
+  let classes = "material-source";
+  if (option.chosen) {
+    classes += " material-source-chosen";
+  }
+  if (option.recommended) {
+    classes += " material-source-recommended";
+  }
+  return { key: option.source, source: option.source, label: optionLabel(option), cost: option.cost, classes: classes };
+}
+
+function ownersTooltip(itemId: number): Tooltip {
+  const lines: TooltipLine[] = [];
+  for (const owner of includedInventoryCharacters()) {
+    const counts: Record<string, number> = {};
+    for (const place of INVENTORY_PLACES) {
+      const count = owner[place][itemId];
+      if (count) {
+        counts[place] = count;
+      }
+    }
+    if (Object.keys(counts).length > 0) {
+      lines.push({ className: "owner-line", iconUrl: classIconUrl(owner.classKey), name: owner.name, nameClass: nameClassOf(owner.classKey), text: ": " + placesText(counts) });
+    }
+  }
+  if (lines.length === 0) {
+    lines.push({ className: "muted", text: "None of your characters has any." });
+  }
+  return { title: craftingItem(itemId).name, titleClass: "", subtitle: "Owned by your characters", lines: lines };
+}
+
+function materialStatus(owned: number, needed: number): string {
+  if (owned >= needed) {
+    return "material-row material-complete";
+  }
+  if (owned > 0) {
+    return "material-row material-partial";
+  }
+  return "material-row material-none";
+}
+
+function fixedSourceText(node: PlanNode, options: SourceOption[], profession: string): string {
+  if (node.quantity - node.ownUsed <= 0) {
+    return "Owned";
+  }
+  if (isCraftedInThisPlan(node, profession)) {
+    return "You craft it";
+  }
+  if (options.length > 0) {
+    return "";
+  }
+  return "No price";
+}
+
+function madeAboveRow(node: PlanNode, key: string): MaterialTreeRow {
+  const made = madeAboveCount(node);
+  const have = node.ownUsed + node.craftCount;
+  let fixedSource = "Made in the step above";
+  if (have > made) {
+    fixedSource = made + " made in the step above";
+  }
+  return {
+    key: key,
+    itemId: node.itemId,
+    count: have + " / " + node.quantity + " ×",
+    status: materialStatus(have, node.quantity),
+    fixedSource: fixedSource,
+    options: [],
+    owners: ownersTooltip(node.itemId),
+    children: [],
+    hasChildren: false
+  };
+}
+
+function materialTreeRow(material: MaterialNode, context: CrafterContext, profession: string, key: string): MaterialTreeRow {
+  const node = material.node;
+  if (material.madeAbove) {
+    return madeAboveRow(node, key);
+  }
+  const options = materialOptions(node, context, profession).map(sourceOption);
+  const children = material.children.map(function childRow(child, index) {
+    return materialTreeRow(child, context, profession, key + "." + index);
+  });
+  return {
+    key: key,
+    itemId: node.itemId,
+    count: node.ownUsed + " / " + node.quantity + " ×",
+    status: materialStatus(node.ownUsed, node.quantity),
+    fixedSource: fixedSourceText(node, options, profession),
+    options: options,
+    owners: ownersTooltip(node.itemId),
+    children: children,
+    hasChildren: children.length > 0
+  };
+}
+
+function materialTreeRows(materials: MaterialNode[], context: CrafterContext, profession: string, keyPrefix: string): MaterialTreeRow[] {
+  return materials.map(function rowOf(material) {
+    return materialTreeRow(material, context, profession, keyPrefix + material.group);
+  });
+}
+
+const COOLDOWN_UNITS: [number, string][] = [[86400, "day"], [3600, "hour"], [60, "minute"]];
+
+function durationText(seconds: number): string {
+  for (const unit of COOLDOWN_UNITS) {
+    if (seconds >= unit[0]) {
+      const amount = Math.round(seconds / unit[0]);
+      if (amount === 1) {
+        return "1 " + unit[1];
+      }
+      return amount + " " + unit[1] + "s";
+    }
+  }
+  return seconds + " seconds";
+}
+
+function cooldownText(cooldowns: Cooldowns): string {
+  if (cooldowns.crafts === 0) {
+    return "";
+  }
+  return "Cooldowns: " + cooldowns.crafts + " crafts here have one, about " + durationText(cooldowns.waiting - cooldowns.longest) + " of waiting in all";
+}
+
+function recipeTooltip(profession: string, step: GuideStep): Tooltip {
+  const recipe = recipeById(profession, step.recipeId);
+  let makes = 1;
+  if (recipe !== null) {
+    makes = recipe.quantity;
+  }
+  let subtitle = "One craft makes " + makes + " and takes:";
+  let titleClass = "";
+  if (step.itemId === null) {
+    subtitle = "One enchant takes:";
+  } else {
+    titleClass = qualityClass(craftingItem(step.itemId).quality);
+  }
+  return {
+    title: stepName(step.recipeId, step.itemId),
+    titleClass: titleClass,
+    subtitle: subtitle,
+    lines: step.reagents.map(function lineOf(reagent) {
+      return { className: "", text: reagent[1] + "× " + craftingItem(reagent[0]).name };
+    })
+  };
+}
+
+function countsText(counts: CraftCount[]): string {
+  return counts.map(function countText(entry) {
+    return entry.count + "× " + craftingItem(entry.itemId).name;
+  }).join(", ");
+}
+
+function prepRow(part: PrepPart, planned: PlannedStep, context: CrafterContext, profession: string, chanceBonus: number): PrepRow {
+  const levels = recipeLevels(part.recipe.id) as RecipeLevels;
+  return {
+    key: "prep:" + part.itemId + ":" + part.ticked,
+    itemId: part.itemId,
+    range: part.from + " → " + part.to,
+    crafts: part.count + "×",
+    bar: skillBar(levels, part.from, part.to, recipeColor(levels, part.from), stepName(part.recipe.id, part.itemId), chanceBonus),
+    reagents: part.recipe.reagents.map(function reagentLine(reagent) {
+      return reagent[1] * part.count + "× " + craftingItem(reagent[0]).name;
+    }).join(", "),
+    keep: "Keep them for the " + stepName(planned.step.recipeId, planned.step.itemId),
+    materialTree: materialTreeRows(prepMaterials(planned, part.itemId), context, profession, "prep:" + part.itemId + ":"),
+    done: part.ticked,
+    tick: part.tick
+  };
+}
+
+function stepRange(step: GuideStep): string {
+  return step.from + " → " + step.to;
+}
+
+function keptText(part: StepPart): string {
+  if (part.kept.length === 0) {
+    return "";
+  }
+  return "Keep " + part.kept.map(function noteOf(entry: KeptFor) {
+    return entry.count + " for " + stepName(entry.step.recipeId, entry.step.itemId) + " (" + stepRange(entry.step) + ")";
+  }).join(", ");
+}
+
+function usedText(part: StepPart): string {
+  if (part.used.length === 0) {
+    return "";
+  }
+  return "Uses " + countsText(part.used) + " you made earlier";
+}
+
+function partCooldownText(part: StepPart): string {
+  return cooldownText(part.cooldowns);
+}
+
+function firstCraftLines(saved: SavedGuide, rankName: string, planned: PlannedStep): ChecklistLine[] {
+  return planned.firstCrafts.map(function lineOf(craft: CraftRun) {
+    const note = [craftsNote(craft.crafts, craft.made), "no skill"].filter(Boolean).join(", ");
+    return taskLine(saved, taskKey(rankName, ["first", planned.index, craft.itemId]), "First craft", note, [{ key: "first|" + craft.itemId, itemId: craft.itemId, quantity: craft.crafts + "×", detail: "" }]);
+  });
+}
+
+function joinedNotes(first: string, second: string): string {
+  if (first === "" || second === "") {
+    return first + second;
+  }
+  return first + ". " + second;
+}
+
+function joinedPartNotes(parts: StepPart[], textOf: (part: StepPart) => string): string {
+  return parts.map(textOf).reduce(joinedNotes);
+}
+
+function isSure(saved: SavedGuide, planned: PlannedStep): boolean {
+  const levels = recipeLevels(planned.step.recipeId);
+  if (levels === null) {
+    return false;
+  }
+  const bonus = workingOvertimeBonus(saved.guide.workingOvertimeRank);
+  for (let skill = planned.from; skill < planned.step.to; skill += 1) {
+    if (skillUpChance(levels, skill, bonus) < 1) {
+      return false;
+    }
+  }
+  return true;
+}
+
+function craftsText(saved: SavedGuide, planned: PlannedStep): string {
+  if (isSure(saved, planned)) {
+    return planned.step.crafts + "×";
+  }
+  return "about " + planned.step.crafts + "×";
+}
+
+function craftsHint(saved: SavedGuide, planned: PlannedStep): string {
+  if (isSure(saved, planned)) {
+    return "Every craft gives a point";
+  }
+  return "Yellow and green crafts don't always give a point: this is the average, craft until you reach " + planned.step.to;
+}
+
+export function stepRow(saved: SavedGuide, rankName: string, planned: PlannedStep, context: CrafterContext): StepRow {
+  const profession = saved.guide.profession;
+  const step = planned.step;
+  const chanceBonus = workingOvertimeBonus(saved.guide.workingOvertimeRank);
+  return {
+    key: planned.index + ":" + step.recipeId,
+    index: planned.index,
+    indexes: planned.indexes,
+    step: step,
+    from: planned.from,
+    craftsText: craftsText(saved, planned),
+    craftsHint: craftsHint(saved, planned),
+    learn: [],
+    prep: planned.prep.map(function rowOf(part) {
+      return prepRow(part, planned, context, profession, chanceBonus);
+    }),
+    bar: skillBar(recipeLevels(step.recipeId), planned.from, step.to, step.color, stepName(step.recipeId, step.itemId), chanceBonus),
+    done: planned.done,
+    firstCrafts: firstCraftLines(saved, rankName, planned),
+    keep: joinedPartNotes(planned.parts, keptText),
+    uses: joinedPartNotes(planned.parts, usedText),
+    cooldown: joinedPartNotes(planned.parts, partCooldownText),
+    recipe: recipeTooltip(profession, step),
+    materialTree: materialTreeRows(stepMaterials(planned), context, profession, "step:")
+  };
+}
+
+function isCraftingItem(lesson: GuideLesson): boolean {
+  return lesson.itemId !== null && Boolean(window.FOREVER_CRAFTING_ITEMS[lesson.itemId]);
+}
+
+function isNotCraftingItem(lesson: GuideLesson): boolean {
+  return !isCraftingItem(lesson);
+}
+
+function learnableText(lessons: GuideLesson[], at: number): string {
+  let earliest = at;
+  for (const lesson of lessons) {
+    const levels = recipeLevels(lesson.recipeId);
+    if (levels !== null) {
+      earliest = Math.min(earliest, levels[0]);
+    }
+  }
+  if (earliest >= at) {
+    return "";
+  }
+  return "learnable from " + earliest;
+}
+
+function learnRow(saved: SavedGuide, rank: SkillRank, at: number, lessons: GuideLesson[], knownRecipeIds: number[]): LearnRow {
+  const tickKey = taskKey(rank.name, ["learn", at]);
+  const isKnown = lessons.every(function known(lesson) {
+    return knownRecipeIds.indexOf(lesson.recipeId) !== -1;
+  });
+  return {
+    key: "learn:" + at,
+    tickKey: tickKey,
+    range: "at " + at,
+    learnable: learnableText(lessons, at),
+    items: lessons.filter(isCraftingItem).map(function itemOf(lesson) {
+      return { key: "learn|" + lesson.recipeId, itemId: lesson.itemId as number, quantity: "", detail: "" };
+    }),
+    names: lessons.filter(isNotCraftingItem).map(function nameOf(lesson) {
+      return stepName(lesson.recipeId, lesson.itemId);
+    }).join(", "),
+    cost: lessons.reduce(addLessonFee, 0),
+    source: trainerSource(saved.guide.profession, rank.name),
+    done: isKnown || isTaskDone(saved, tickKey)
+  };
+}
+
+export function learnRows(saved: SavedGuide, rank: SkillRank, lessons: GuideLesson[], knownRecipeIds: number[]): LearnRow[] {
+  const bySkill = new Map<number, GuideLesson[]>();
+  for (const lesson of lessons) {
+    bySkill.set(lesson.learnAt, (bySkill.get(lesson.learnAt) || []).concat([lesson]));
+  }
+  return Array.from(bySkill.keys()).sort(compareNumbers).map(function rowOf(at) {
+    return learnRow(saved, rank, at, bySkill.get(at) as GuideLesson[], knownRecipeIds);
+  });
+}
+
+function compareNumbers(first: number, second: number): number {
+  return first - second;
+}
+
+export function attachLearnRows(steps: StepRow[], rows: LearnRow[]): void {
+  if (steps.length === 0) {
+    return;
+  }
+  for (const row of rows) {
+    const at = Number(row.key.slice("learn:".length));
+    const step = steps.find(function reaches(entry) {
+      return entry.step.to > at;
+    }) || steps[steps.length - 1];
+    step.learn.push(row);
+  }
+}
+
+function addLessonFee(total: number, lesson: GuideLesson): number {
+  return total + lesson.cost;
+}

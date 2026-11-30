@@ -4,7 +4,7 @@ import "../legacy.ts";
 import { craftingItem } from "../crafting-plan.ts";
 import { stepName } from "../profession-guide.ts";
 import type { GuideStep } from "../profession-guide.ts";
-import type { MaterialTreeRow, SkillBar } from "../ui/profession-page.ts";
+import type { MaterialTreeRow, SkillBar } from "../ui/profession-step-rows.ts";
 import type { Tooltip } from "../ui/upgrade-card.ts";
 import ComparisonTooltip from "./ComparisonTooltip.vue";
 import CraftingItemLabel from "./CraftingItemLabel.vue";

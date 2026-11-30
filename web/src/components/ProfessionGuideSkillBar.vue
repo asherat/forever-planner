@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from "vue";
-import type { SkillBar } from "../ui/profession-page.ts";
+import type { SkillBar } from "../ui/profession-step-rows.ts";
 
 const props = defineProps<{ bar: SkillBar }>();
 

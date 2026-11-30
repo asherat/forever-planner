@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from "vue";
-import type { PrepRow } from "../ui/profession-page.ts";
+import type { PrepRow } from "../ui/profession-step-rows.ts";
 import CraftingItemLabel from "./CraftingItemLabel.vue";
 import ProfessionGuideMaterialTree from "./ProfessionGuideMaterialTree.vue";
 import ProfessionGuideSkillBar from "./ProfessionGuideSkillBar.vue";

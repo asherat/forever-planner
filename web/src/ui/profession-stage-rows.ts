@@ -1,0 +1,492 @@
+import { needsRankTraining, rankTrainingCost, stepName, toolCategory } from "../profession-guide.ts";
+import type { Guide, GuideLesson, SkillRank } from "../profession-guide.ts";
+import { craftingItem } from "../crafting-plan.ts";
+import type { ShoppingLine, TakingLine } from "../crafting-plan.ts";
+import { planStages, recipeById, summedAltCrafts, summedTaking } from "../profession-plan.ts";
+import type { AltCraft, CrafterContext, PlannedStage, PlannedStep } from "../profession-plan.ts";
+import { placesText } from "./inventory-text.ts";
+import { saveSettings } from "../state.ts";
+import type { Character, SavedGuide } from "../types.ts";
+import { recipeSource, trainerSource } from "./recipe-sources.ts";
+import { shortDateTime } from "../dates.ts";
+import type { RecipeSourceView } from "./recipe-sources.ts";
+import type { ExportLine } from "./shopping-export.ts";
+import { checklistDone, checklistGroups, craftsNote, requirementRows, unpaidPostage } from "./profession-checklist.ts";
+import type { CharacterLook, ChecklistGroup, ChecklistLine, LessonRow, MaterialRow, RequirementRow } from "./profession-checklist.ts";
+import { boughtKey, characterLook, crafterContext, nameOf } from "./profession-page.ts";
+import type { LearnRow, StepRow } from "./profession-step-rows.ts";
+import { attachLearnRows, learnRows, stepRow } from "./profession-step-rows.ts";
+
+function stageTools(profession: string, steps: PlannedStep[]): { name: string; owned: boolean }[] {
+  const needed: number[] = [];
+  const obtained: number[] = [];
+  for (const planned of steps) {
+    const recipe = recipeById(profession, planned.step.recipeId);
+    for (const categoryId of (recipe && recipe.tools) || []) {
+      if (needed.indexOf(categoryId) === -1) {
+        needed.push(categoryId);
+      }
+    }
+    obtained.push(...(planned.step.tools || []));
+  }
+  return needed.map(function toolOf(categoryId) {
+    return { name: toolCategory(categoryId).name, owned: obtained.indexOf(categoryId) === -1 };
+  });
+}
+
+function lessonRow(profession: string, lesson: GuideLesson): LessonRow {
+  const recipe = recipeById(profession, lesson.recipeId);
+  let source: RecipeSourceView = { text: "", lines: [] };
+  if (recipe !== null) {
+    source = recipeSource(recipe, false);
+  }
+  return { key: lesson.recipeId, name: stepName(lesson.recipeId, lesson.itemId), where: "from skill " + lesson.learnAt, cost: lesson.cost, hasCost: lesson.cost > 0, source: source };
+}
+
+function buyerSuffix(buyer: string): string {
+  if (buyer === "") {
+    return "";
+  }
+  return ":" + buyer;
+}
+
+function materialRow(saved: SavedGuide, rank: SkillRank, line: ShoppingLine): MaterialRow {
+  const key = boughtKey(rank, line.itemId) + buyerSuffix(line.buyer);
+  return { key: key, itemId: line.itemId, inputId: "material-" + rank.name + "-" + line.itemId + buyerSuffix(line.buyer).replace(/\W/g, "-"), count: line.quantity, quantity: line.quantity + "×", cost: line.cost, hasPrice: line.offer !== null, fromVendor: line.offer !== null && line.offer.where === "vendor", bought: saved.boughtMaterials.indexOf(key) !== -1, buyer: line.buyer };
+}
+
+export interface BuyGroup<Row> {
+  key: string;
+  label: string;
+  rows: Row[];
+}
+
+function isVendorBuy(row: { fromVendor: boolean }): boolean {
+  return row.fromVendor;
+}
+
+function isAuctionBuy(row: { fromVendor: boolean }): boolean {
+  return !row.fromVendor;
+}
+
+function hasRows(group: BuyGroup<unknown>): boolean {
+  return group.rows.length > 0;
+}
+
+export function buyGroups<Row extends { fromVendor: boolean }>(rows: Row[]): BuyGroup<Row>[] {
+  return [
+    { key: "auction", label: "On the auction house", rows: rows.filter(isAuctionBuy) },
+    { key: "vendor", label: "From a vendor", rows: rows.filter(isVendorBuy) }
+  ].filter(hasRows);
+}
+
+export interface TakingRow {
+  key: string;
+  itemId: number;
+  character: string;
+  recipient: string;
+  count: number;
+  placeCounts: Record<string, number>;
+  quantity: string;
+  places: string;
+  note: string;
+}
+
+function recipientText(recipient: string): string {
+  if (recipient === "") {
+    return "";
+  }
+  return ", to " + recipient;
+}
+
+function takingRow(line: TakingLine): TakingRow {
+  return { key: line.character + "|" + line.itemId + "|" + line.recipient, itemId: line.itemId, character: line.character, recipient: line.recipient, count: line.count, placeCounts: line.places, quantity: line.count + "×", places: placesText(line.places) + recipientText(line.recipient), note: "" };
+}
+
+function stageTaking(stage: StageRow): TakingLine[] {
+  return stage.taking;
+}
+
+function summedTakingRows(stages: StageRow[]): TakingRow[] {
+  return summedTaking(stages.map(stageTaking)).map(takingRow);
+}
+
+function compareByCost(first: MaterialRow, second: MaterialRow): number {
+  return second.cost - first.cost;
+}
+
+function addUnboughtCost(total: number, row: MaterialRow): number {
+  if (row.bought) {
+    return total;
+  }
+  return total + row.cost;
+}
+
+function isBoughtRow(row: MaterialRow): boolean {
+  return row.bought;
+}
+
+function isNotBoughtRow(row: MaterialRow): boolean {
+  return !row.bought;
+}
+
+function exportLine(row: MaterialRow): ExportLine {
+  return { itemId: row.itemId, quantity: row.count, fromVendor: row.fromVendor };
+}
+
+export interface StageRow {
+  key: string;
+  title: string;
+  training: string;
+  trainers: RecipeSourceView | null;
+  cost: number;
+  runningTotal: number;
+  steps: StepRow[];
+  lessons: LessonRow[];
+  requirements: RequirementRow[];
+  hasRequirements: boolean;
+  groups: ChecklistGroup[];
+  craftNumber: number;
+  craftLook: CharacterLook;
+  craftName: string;
+  craftTitle: string;
+  progress: string;
+  materials: MaterialRow[];
+  hasMaterials: boolean;
+  taking: TakingLine[];
+  altCrafts: AltCraft[];
+  allBought: boolean;
+  tickAllLabel: string;
+  stillToBuy: number;
+  exportName: string;
+  toBuy: ExportLine[];
+  hasToBuy: boolean;
+}
+
+function trainingLine(rank: SkillRank, planFrom: number): string {
+  if (!needsRankTraining(rank, planFrom)) {
+    return "";
+  }
+  return "First train " + rank.name + " (from skill " + rank.trainFrom + ", level " + rank.characterLevel + ")";
+}
+
+function trainersFor(rank: SkillRank, guide: Guide): RecipeSourceView | null {
+  if (!needsRankTraining(rank, guide.from)) {
+    return null;
+  }
+  return trainerSource(guide.profession, rank.name);
+}
+
+function isFromPattern(lesson: GuideLesson): boolean {
+  return lesson.teachingItemId !== null;
+}
+
+function isFromTrainer(lesson: GuideLesson): boolean {
+  return lesson.teachingItemId === null;
+}
+
+function trainingFee(rank: SkillRank, guide: Guide): number {
+  if (!needsRankTraining(rank, guide.from)) {
+    return 0;
+  }
+  return rankTrainingCost(guide.profession, rank.name);
+}
+
+function crafterLabel(name: string): string {
+  if (name === "") {
+    return "You";
+  }
+  return name;
+}
+
+function groupLines(group: ChecklistGroup): ChecklistLine[] {
+  return group.lines;
+}
+
+function isLearned(row: LearnRow): boolean {
+  return row.done;
+}
+
+function addStepTicks(counts: { done: number; total: number }, row: StepRow): { done: number; total: number } {
+  let done = counts.done + checklistDone(row.firstCrafts) + row.learn.filter(isLearned).length;
+  const total = counts.total + row.learn.length + row.firstCrafts.length + row.prep.length + 1;
+  for (const prep of row.prep) {
+    if (prep.done) {
+      done += 1;
+    }
+  }
+  if (row.done) {
+    done += 1;
+  }
+  return { done: done, total: total };
+}
+
+function progressText(groups: ChecklistGroup[], steps: StepRow[]): string {
+  const lines = groups.flatMap(groupLines);
+  const counts = steps.reduce(addStepTicks, { done: checklistDone(lines), total: lines.length });
+  return counts.done + " of " + counts.total + " done";
+}
+
+function tickAllLabel(allBought: boolean): string {
+  if (allBought) {
+    return "Untick all";
+  }
+  return "Tick all";
+}
+
+function stageRow(saved: SavedGuide, planned: PlannedStage, context: CrafterContext, firstNumber: number): StageRow {
+  const guide = saved.guide;
+  const rank = planned.rank;
+  const fromTrainer = planned.lessons.filter(isFromTrainer);
+  const trainers = trainersFor(rank, guide);
+  const materials = planned.shopping.map(function rowOf(line) {
+    return materialRow(saved, rank, line);
+  }).sort(compareByCost);
+  const allBought = materials.length > 0 && materials.every(isBoughtRow);
+  const from = Math.max(rank.from, guide.from);
+  const training = trainingLine(rank, guide.from);
+  const lessons = planned.lessons.filter(isFromPattern).map(function rowOf(lesson) {
+    return lessonRow(guide.profession, lesson);
+  });
+  const steps = planned.steps.map(function rowOf(step) {
+    return stepRow(saved, rank.name, step, context);
+  });
+  attachLearnRows(steps, learnRows(saved, rank, fromTrainer, context.knownRecipeIds));
+  const groups = checklistGroups(saved, { rankName: rank.name, ownName: context.name, tallies: planned.tallies, materials: materials, patterns: lessons, knownRecipeIds: context.knownRecipeIds, lookOf: characterLook, firstNumber: firstNumber });
+  const requirements = requirementRows({ from: from, skill: context.skill, training: training, trainingCost: trainingFee(rank, guide), trainers: trainers, tools: stageTools(guide.profession, planned.steps) });
+  return {
+    key: rank.name,
+    title: rank.name + " " + from + " → " + Math.min(rank.to, guide.to),
+    training: training,
+    trainers: trainers,
+    cost: planned.cost,
+    runningTotal: planned.runningTotal,
+    steps: steps,
+    lessons: lessons,
+    requirements: requirements,
+    hasRequirements: requirements.length > 0,
+    groups: groups,
+    craftNumber: firstNumber + groups.length,
+    craftLook: characterLook(context.name),
+    craftName: crafterLabel(context.name),
+    craftTitle: crafterLabel(context.name) + " · craft",
+    progress: progressText(groups, steps),
+    materials: materials,
+    hasMaterials: materials.length > 0,
+    taking: planned.taking,
+    altCrafts: planned.altCrafts,
+    allBought: allBought,
+    tickAllLabel: tickAllLabel(allBought),
+    stillToBuy: materials.reduce(addUnboughtCost, 0) + unpaidPostage(groups),
+    exportName: guide.profession + " " + rank.name,
+    toBuy: materials.filter(isNotBoughtRow).map(exportLine),
+    hasToBuy: !allBought && materials.length > 0
+  };
+}
+
+export function stageRows(saved: SavedGuide, skill: number | null, character: Character | null): StageRow[] {
+  const context = crafterContext(character, saved.guide.profession, skill);
+  const rows: StageRow[] = [];
+  let nextNumber = 1;
+  for (const planned of planStages(saved, context)) {
+    const row = stageRow(saved, planned, context, nextNumber);
+    nextNumber = row.craftNumber + 1;
+    rows.push(row);
+  }
+  return rows;
+}
+
+function keyOfRow(row: MaterialRow): string {
+  return row.key;
+}
+
+export function toggleStageBought(saved: SavedGuide, stage: StageRow): void {
+  const keys = stage.materials.map(keyOfRow);
+  saved.boughtMaterials = saved.boughtMaterials.filter(function isOtherStage(key) {
+    return keys.indexOf(key) === -1;
+  });
+  if (!stage.allBought) {
+    saved.boughtMaterials = saved.boughtMaterials.concat(keys);
+  }
+  saveSettings();
+}
+
+export interface ShoppingRow {
+  key: number;
+  itemId: number;
+  count: number;
+  fromVendor: boolean;
+  quantity: string;
+  cost: number;
+  hasPrice: boolean;
+}
+
+function compareShoppingRows(first: ShoppingRow, second: ShoppingRow): number {
+  return second.cost - first.cost;
+}
+
+export function shoppingRows(stages: StageRow[]): ShoppingRow[] {
+  const counts = new Map<number, number>();
+  const rows = new Map<number, ShoppingRow>();
+  for (const stage of stages) {
+    for (const material of stage.materials) {
+      if (material.bought) {
+        continue;
+      }
+      const count = (counts.get(material.itemId) || 0) + material.count;
+      const row = rows.get(material.itemId) || { key: material.itemId, itemId: material.itemId, count: 0, fromVendor: material.fromVendor, quantity: "", cost: 0, hasPrice: material.hasPrice };
+      row.cost += material.cost;
+      row.count = count;
+      row.quantity = count + "×";
+      counts.set(material.itemId, count);
+      rows.set(material.itemId, row);
+    }
+  }
+  return Array.from(rows.values()).sort(compareShoppingRows);
+}
+
+export interface CharacterTaking {
+  key: string;
+  character: string;
+  look: CharacterLook;
+  rows: TakingRow[];
+}
+
+function sendsToAnAlt(row: TakingRow): boolean {
+  return row.recipient !== "";
+}
+
+function craftsFirst(row: TakingRow): boolean {
+  return row.note !== "";
+}
+
+function groupOrder(group: CharacterTaking): number {
+  if (group.rows.some(sendsToAnAlt)) {
+    return 0;
+  }
+  if (group.rows.some(craftsFirst)) {
+    return 1;
+  }
+  return 2;
+}
+
+function compareByCharacter(first: CharacterTaking, second: CharacterTaking): number {
+  return groupOrder(first) - groupOrder(second) || first.character.localeCompare(second.character);
+}
+
+function altCraftsOfStage(stage: StageRow): AltCraft[] {
+  return stage.altCrafts;
+}
+
+function altCraftNote(craft: AltCraft, hasStock: boolean): string {
+  let note = "craft " + craft.crafts;
+  if (hasStock) {
+    note += " more";
+  } else {
+    note += "× " + craftingItem(craft.itemId).name;
+  }
+  const makes = craftsNote(craft.crafts, craft.made);
+  if (makes) {
+    note += " (" + makes + ")";
+  }
+  for (const itemId of Object.keys(craft.buys)) {
+    note += ", buy " + craft.buys[itemId] + "× " + craftingItem(Number(itemId)).name;
+  }
+  return note;
+}
+
+function addAltCraft(rows: Map<string, TakingRow>, craft: AltCraft): void {
+  const key = craft.crafter + "|" + craft.itemId + "|";
+  const sent = rows.get(key);
+  if (sent !== undefined) {
+    sent.note = altCraftNote(craft, true);
+    return;
+  }
+  rows.set(key, { key: key, itemId: craft.itemId, character: craft.crafter, recipient: "", count: 0, placeCounts: {}, quantity: "", places: "", note: altCraftNote(craft, false) });
+}
+
+export function otherCharacterTaking(stages: StageRow[], character: Character | null): CharacterTaking[] {
+  const ownName = nameOf(character);
+  const byCharacter = new Map<string, Map<string, TakingRow>>();
+  for (const row of summedTakingRows(stages)) {
+    if (row.character === ownName && row.recipient === "") {
+      continue;
+    }
+    const rows = byCharacter.get(row.character) || new Map<string, TakingRow>();
+    rows.set(row.key, row);
+    byCharacter.set(row.character, rows);
+  }
+  for (const craft of summedAltCrafts(stages.map(altCraftsOfStage))) {
+    const rows = byCharacter.get(craft.crafter) || new Map<string, TakingRow>();
+    addAltCraft(rows, craft);
+    byCharacter.set(craft.crafter, rows);
+  }
+  const groups: CharacterTaking[] = [];
+  byCharacter.forEach(function groupOf(rows, name) {
+    groups.push({ key: name, character: name, look: characterLook(name), rows: Array.from(rows.values()) });
+  });
+  return groups.sort(compareByCharacter);
+}
+
+export function bankTaking(stages: StageRow[], character: Character | null): TakingRow[] {
+  const ownName = nameOf(character);
+  const inBank: TakingRow[] = [];
+  for (const row of summedTakingRows(stages)) {
+    if (row.character !== ownName || row.recipient !== "") {
+      continue;
+    }
+    const placeCounts: Record<string, number> = {};
+    for (const place of ["bank", "mail"]) {
+      if (row.placeCounts[place]) {
+        placeCounts[place] = row.placeCounts[place];
+      }
+    }
+    const count = (placeCounts.bank || 0) + (placeCounts.mail || 0);
+    if (count > 0) {
+      inBank.push(Object.assign({}, row, { count: count, placeCounts: placeCounts, quantity: count + "×", places: placesText(placeCounts) }));
+    }
+  }
+  return inBank;
+}
+
+function addStageStillToBuy(total: number, stage: StageRow): number {
+  return total + stage.stillToBuy;
+}
+
+export function costStillToBuy(stages: StageRow[]): number {
+  return stages.reduce(addStageStillToBuy, 0);
+}
+
+export interface GuideSummary {
+  title: string;
+  made: string;
+  progress: string;
+  total: number;
+  stuck: string;
+}
+
+function addDoneSteps(total: number, row: StepRow): number {
+  if (!row.done) {
+    return total;
+  }
+  return total + row.indexes.length;
+}
+
+function countDoneSteps(total: number, stage: StageRow): number {
+  return stage.steps.reduce(addDoneSteps, total);
+}
+
+export function guideSummary(saved: SavedGuide, stages: StageRow[]): GuideSummary {
+  const guide = saved.guide;
+  let stuck = "";
+  if (guide.stuckAt !== null) {
+    stuck = "No recipe with known prices gives skill at " + guide.stuckAt + ". Connect your WoW folder for more prices, or check the auction house for patterns.";
+  }
+  return {
+    title: guide.profession + " " + guide.from + " → " + guide.to,
+    made: "Prices from " + shortDateTime(saved.createdAt),
+    progress: stages.reduce(countDoneSteps, 0) + " of " + guide.steps.length + " steps done",
+    total: guide.total,
+    stuck: stuck
+  };
+}

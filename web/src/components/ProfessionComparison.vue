@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { COMPARED_RANGES } from "../ui/profession-page.ts";
-import type { ComparisonRow } from "../ui/profession-page.ts";
+import { COMPARED_RANGES } from "../ui/profession-comparison.ts";
+import type { ComparisonRow } from "../ui/profession-comparison.ts";
 import MoneyAmount from "./MoneyAmount.vue";
 
 defineProps<{ rows: ComparisonRow[]; place: string }>();

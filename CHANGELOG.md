@@ -2,6 +2,10 @@
 
 All notable changes to Forever Planner. Versions follow `vX.Y.Z` tags on `main`; the live site shows the current version in its header.
 
+## v0.113.1 — 2026-11-30
+
+- Code: the professions page's view code is split into four modules (form and actions, comparison, step rows, stage rows). Nothing changes on the page.
+
 ## v0.113.0 — 2026-11-29
 
 - Professions: hovering a step's colour bar shows at which skill the recipe turns yellow, green and grey, and up to which skill every craft is a sure point (with your Working Overtime).

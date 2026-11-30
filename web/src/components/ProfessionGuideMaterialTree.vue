@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { MaterialTreeRow } from "../ui/profession-page.ts";
+import type { MaterialTreeRow } from "../ui/profession-step-rows.ts";
 import ProfessionGuideMaterialRow from "./ProfessionGuideMaterialRow.vue";
 
 defineProps<{ rows: MaterialTreeRow[] }>();
