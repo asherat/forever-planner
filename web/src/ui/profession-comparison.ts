@@ -1,0 +1,88 @@
+import { reactive } from "vue";
+import { COMPARED_SKILLS, levelingCosts } from "../profession-guide.ts";
+import type { CraftCheck } from "../profession-guide.ts";
+import { currentPriceScope } from "../crafting-plan.ts";
+import type { Recipe } from "../crafting-plan.ts";
+import { state } from "../state.ts";
+import type { Character } from "../types.ts";
+import { PROFESSIONS, isSecondary, professionChoices } from "./profession-page.ts";
+
+export interface ComparisonCell {
+  key: number;
+  copper: number;
+  hasCost: boolean;
+}
+
+export interface ComparisonRow {
+  key: string;
+  name: string;
+  cells: ComparisonCell[];
+  choosable: boolean;
+}
+
+export const comparison = reactive({ scope: "", place: "", rows: [] as ComparisonRow[] });
+
+const COMPARED_PROFESSIONS = PROFESSIONS.filter(function isPrimary(name) {
+  return !isSecondary(name);
+});
+
+export const COMPARED_RANGES = COMPARED_SKILLS.map(function rangeOf(skill) {
+  return "1 → " + skill;
+});
+
+function ownCraftsOnly(profession: string): CraftCheck {
+  return function canCraft(recipe: Recipe): boolean {
+    return recipe.profession === profession;
+  };
+}
+
+function comparisonRow(profession: string): ComparisonRow {
+  const costs = levelingCosts(profession, ownCraftsOnly(profession), false, 0);
+  return {
+    key: profession,
+    name: profession,
+    cells: costs.map(function cellOf(cost, index) {
+      return { key: COMPARED_SKILLS[index], copper: cost || 0, hasCost: cost !== null };
+    }),
+    choosable: false
+  };
+}
+
+function fullCost(row: ComparisonRow): number {
+  const last = row.cells[row.cells.length - 1];
+  if (!last.hasCost) {
+    return Infinity;
+  }
+  return last.copper;
+}
+
+function compareRowsByCost(first: ComparisonRow, second: ComparisonRow): number {
+  return fullCost(first) - fullCost(second);
+}
+
+export function compareProfessions(): void {
+  if (state.tsm === null || state.tsm.scope === null) {
+    return;
+  }
+  const scope = currentPriceScope();
+  comparison.rows = COMPARED_PROFESSIONS.map(comparisonRow).sort(compareRowsByCost);
+  comparison.scope = state.tsm.scope;
+  comparison.place = scope.ruleset + " · " + scope.faction;
+}
+
+export function comparisonRows(character: Character | null): ComparisonRow[] {
+  if (state.tsm === null || state.tsm.scope !== comparison.scope) {
+    return [];
+  }
+  const choices = professionChoices(character);
+  return comparison.rows.map(function withChoice(row) {
+    return {
+      key: row.key,
+      name: row.name,
+      cells: row.cells,
+      choosable: choices.some(function isOffered(choice) {
+        return choice.name === row.name;
+      })
+    };
+  });
+}

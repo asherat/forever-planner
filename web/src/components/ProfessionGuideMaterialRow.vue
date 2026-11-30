@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
 import { chooseMaterialSource } from "../ui/profession-page.ts";
-import type { MaterialTreeRow, SourceOption } from "../ui/profession-page.ts";
+import type { MaterialTreeRow, SourceOption } from "../ui/profession-step-rows.ts";
 import ComparisonTooltip from "./ComparisonTooltip.vue";
 import CraftingItemLabel from "./CraftingItemLabel.vue";
 import MoneyAmount from "./MoneyAmount.vue";

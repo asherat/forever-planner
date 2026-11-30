@@ -5,7 +5,9 @@ import { buyOffer, buyOneOffer, crafting, defaultCraftingList, indexRecipes, ven
 import { buildGuide, levelingCosts, recipeColor, skillRankAt, skillUpChance, workingOvertimeBonus } from "../web/src/profession-guide.ts";
 import { exportText } from "../web/src/ui/shopping-export.ts";
 import { madeAboveCount, mailPostage, mergeSameCraftSteps, planSteps, prepMaterials, stepMaterials } from "../web/src/profession-plan.ts";
-import { bankTaking, buyGroups, compareProfessions, comparisonRows, costStillToBuy, guideSummary, otherCharacterTaking, professionChoices, shoppingRows, skipPattern, skippedPatternRows, stageRows, startGuidePage, togglePrep, toggleSteps, toggleTask, unskipPattern } from "../web/src/ui/profession-page.ts";
+import { professionChoices, skipPattern, skippedPatternRows, startGuidePage, togglePrep, toggleSteps, toggleTask, unskipPattern } from "../web/src/ui/profession-page.ts";
+import { compareProfessions, comparisonRows } from "../web/src/ui/profession-comparison.ts";
+import { bankTaking, buyGroups, costStillToBuy, guideSummary, otherCharacterTaking, shoppingRows, stageRows } from "../web/src/ui/profession-stage-rows.ts";
 
 const LINEN = 2589;
 const WOOL = 2592;
