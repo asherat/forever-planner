@@ -9,6 +9,19 @@ import ShoppingCopyButtons from "./ShoppingCopyButtons.vue";
 
 const props = defineProps<{ title: string; total: number; stillToBuy: number; shopping: ShoppingRow[]; otherCharacters: CharacterTaking[]; bank: TakingRow[] }>();
 
+const emit = defineEmits<{ toggleCharacter: [name: string] }>();
+
+function characterToggled(name: string): void {
+  emit("toggleCharacter", name);
+}
+
+function toggleClasses(group: CharacterTaking): string {
+  if (group.included) {
+    return "guide-buy-place guide-character-name guide-character-toggle";
+  }
+  return "guide-buy-place guide-character-name guide-character-toggle guide-character-ignored";
+}
+
 const bankLabel = computed(function bankSummary() {
   return "In your bank (" + props.bank.length + ")";
 });
@@ -67,9 +80,10 @@ const hasOtherCharacters = computed(function anyOtherCharacters() {
     </details>
     <details v-if="hasOtherCharacters" class="panel summary-details">
       <summary>{{ otherCharactersLabel }}</summary>
+      <p class="muted guide-character-hint">Untick a character to leave it out of this plan: its materials aren't used and it crafts nothing for you, so the plan buys instead.</p>
       <template v-for="group in otherCharacters" :key="group.key">
-        <p class="guide-buy-place guide-character-name"><ClassIcon :url="group.look.icon" /><strong :class="group.look.nameClass">{{ group.character }}</strong></p>
-        <ul class="summary-list">
+        <label :class="toggleClasses(group)"><input type="checkbox" :checked="group.included" @change="characterToggled(group.character)"><ClassIcon :url="group.look.icon" /><strong :class="group.look.nameClass">{{ group.character }}</strong><span v-if="!group.included" class="muted">· ignored for this plan</span></label>
+        <ul v-if="group.included" class="summary-list">
           <li v-for="row in group.rows" :key="row.key" class="guide-collect">
             <span class="guide-material-name">{{ row.quantity }} <CraftingItemLabel :item-id="row.itemId" /></span>
             <span class="muted guide-collect-places">{{ row.places }}</span>

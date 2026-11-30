@@ -117,6 +117,7 @@ export interface SavedGuide {
   boughtMaterials: string[];
   boughtItemIds?: number[];
   materialChoices?: Record<string, MaterialSource>;
+  ignoredCharacters?: string[];
 }
 
 export interface Settings {
