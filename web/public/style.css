@@ -115,6 +115,28 @@ main {
   gap: 24px;
 }
 
+.site-footer {
+  max-width: 1440px;
+  margin: 0 auto;
+  padding: 16px max(16px, env(safe-area-inset-right, 0px)) 32px max(16px, env(safe-area-inset-left, 0px));
+  border-top: 1px solid var(--border);
+  color: var(--muted);
+  font-size: var(--text-xs);
+}
+
+.site-footer p {
+  margin: 0 0 6px;
+}
+
+.site-footer summary {
+  cursor: pointer;
+}
+
+.site-footer ul {
+  margin: 6px 0 0;
+  padding-left: 18px;
+}
+
 h1, h2, h3 {
   font-family: var(--font-display);
   font-weight: 600;
