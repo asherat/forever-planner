@@ -11,6 +11,7 @@ import { enableMapPopovers } from "./map-popover.ts";
 import * as plannerState from "./state.ts";
 import { loadState, setStatus } from "./state.ts";
 import { WOW_FOLDER } from "./wow-folder.ts";
+import { useAfterFolderRead } from "./ui/folder-controls.ts";
 
 function questieItemIds(): number[] {
   return Object.keys(window.FOREVER_CRAFTING_ITEMS).map(Number);
@@ -36,6 +37,7 @@ export function startToolPage(page: Component, mountSelector: string, startPage:
   exposeForDebugging(plannerState);
   exposeForDebugging({ WOW_FOLDER: WOW_FOLDER, readWowFolder: readWowFolder });
   useFolderScope({ currentPriceScope: currentPriceScope, questieItemIds: questieItemIds, questieQuestIds: questieQuestIds });
+  useAfterFolderRead(folderRead);
   exposeForDebugging({ currentPriceScope: currentPriceScope, questieItemIds: questieItemIds, questieQuestIds: questieQuestIds });
   enableMapPopovers();
   loadState();

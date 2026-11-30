@@ -96,10 +96,13 @@ function targetSkill(saved: SavedGuide | null, from: number): number {
   return MAX_SKILL;
 }
 
+function startingSkill(character: Character | null, profession: string): number {
+  return Math.max(1, characterSkill(character, profession) || 1);
+}
+
 export function chooseProfession(profession: string): void {
   guideForm.profession = profession;
-  const skill = characterSkill(selectedCharacter(), profession);
-  guideForm.from = Math.max(1, skill || 1);
+  guideForm.from = startingSkill(selectedCharacter(), profession);
   guideForm.to = targetSkill(savedGuide(selectedCharacter(), profession), guideForm.from);
   guideForm.workingOvertimeRank = savedWorkingOvertimeRank(selectedCharacter());
 }
@@ -153,15 +156,23 @@ export function startGuidePage(): void {
   chooseProfession(professionChoices(selectedCharacter())[0].name);
 }
 
+function isOffered(profession: string): boolean {
+  return professionChoices(selectedCharacter()).some(function hasName(choice) {
+    return choice.name === profession;
+  });
+}
+
 export function refreshGuideForm(): void {
-  const choices = professionChoices(selectedCharacter());
-  let profession = choices[0].name;
-  for (const choice of choices) {
-    if (choice.name === guideForm.profession) {
-      profession = choice.name;
-    }
+  const character = selectedCharacter();
+  if (!isOffered(guideForm.profession)) {
+    chooseProfession(professionChoices(character)[0].name);
+    return;
   }
-  chooseProfession(profession);
+  guideForm.from = startingSkill(character, guideForm.profession);
+  if (guideForm.to <= guideForm.from) {
+    guideForm.to = targetSkill(savedGuide(character, guideForm.profession), guideForm.from);
+  }
+  guideForm.workingOvertimeRank = savedWorkingOvertimeRank(character);
 }
 
 function ownedToolCategories(): number[] {

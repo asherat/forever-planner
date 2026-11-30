@@ -9,6 +9,7 @@ function engineerWithPlan(skill, planTarget) {
   if (planTarget !== null) {
     character.professionGuides = { Engineering: { createdAt: 1, guide: { profession: "Engineering", from: 1, to: planTarget, steps: [] }, doneSteps: [], boughtMaterials: [] } };
   }
+  return snapshot;
 }
 
 test("the profession form keeps the saved plan's target skill", () => {
@@ -35,5 +36,28 @@ test("the profession form aims for 300 without a plan, or once the plan's target
   assert.equal(guideForm.to, 300);
   engineerWithPlan(160, 150);
   chooseProfession("Engineering");
+  assert.equal(guideForm.to, 300);
+});
+
+test("Refresh moves the from skill up to the character's new skill and keeps the target", () => {
+  const snapshot = engineerWithPlan(50, 150);
+  chooseProfession("Engineering");
+  guideForm.to = 200;
+  snapshot.professions[0].skillPoints = 80;
+  refreshGuideForm();
+  assert.equal(guideForm.profession, "Engineering");
+  assert.equal(guideForm.from, 80);
+  assert.equal(guideForm.to, 200);
+});
+
+test("Refresh aims the form at the plan's target or 300 once the new skill reaches the old target", () => {
+  const snapshot = engineerWithPlan(50, 150);
+  chooseProfession("Engineering");
+  guideForm.to = 100;
+  snapshot.professions[0].skillPoints = 120;
+  refreshGuideForm();
+  assert.equal(guideForm.to, 150);
+  snapshot.professions[0].skillPoints = 160;
+  refreshGuideForm();
   assert.equal(guideForm.to, 300);
 });

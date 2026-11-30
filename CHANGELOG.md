@@ -2,6 +2,10 @@
 
 All notable changes to Forever Planner. Versions follow `vX.Y.Z` tags on `main`; the live site shows the current version in its header.
 
+## v0.114.0 — 2026-11-30
+
+- Professions: Refresh moves From skill up to your current skill, so after a /reload in game the form starts where you are. Your To skill is kept.
+
 ## v0.113.1 — 2026-11-30
 
 - Code: the professions page's view code is split into four modules (form and actions, comparison, step rows, stage rows). Nothing changes on the page.
