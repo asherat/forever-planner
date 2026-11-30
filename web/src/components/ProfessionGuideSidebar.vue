@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from "vue";
-import { buyGroups } from "../ui/profession-page.ts";
-import type { CharacterTaking, ShoppingRow, TakingRow } from "../ui/profession-page.ts";
+import { buyGroups } from "../ui/profession-stage-rows.ts";
+import type { CharacterTaking, ShoppingRow, TakingRow } from "../ui/profession-stage-rows.ts";
 import ClassIcon from "./ClassIcon.vue";
 import CraftingItemLabel from "./CraftingItemLabel.vue";
 import MoneyAmount from "./MoneyAmount.vue";

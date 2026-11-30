@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from "vue";
-import type { LearnRow } from "../ui/profession-page.ts";
+import type { LearnRow } from "../ui/profession-step-rows.ts";
 import CraftingItemLabel from "./CraftingItemLabel.vue";
 import MoneyAmount from "./MoneyAmount.vue";
 import RecipeSourceLines from "./RecipeSourceLines.vue";

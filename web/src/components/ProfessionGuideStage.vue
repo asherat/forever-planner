@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { StageRow } from "../ui/profession-page.ts";
+import type { StageRow } from "../ui/profession-stage-rows.ts";
 import type { PrepTick } from "../types.ts";
 import ClassIcon from "./ClassIcon.vue";
 import MoneyAmount from "./MoneyAmount.vue";
