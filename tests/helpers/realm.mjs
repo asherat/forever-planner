@@ -30,7 +30,7 @@ globalThis.localStorage = createStorage();
 for (const fileName of CLASSIC_DATA) {
   vm.runInThisContext(fs.readFileSync(new URL(fileName, PUBLIC_DIRECTORY), "utf8"), { filename: fileName });
 }
-for (const modulePath of ["state.ts", "prices.ts", "battle-net.ts", "map-popover.ts", "folder-data.ts"]) {
+for (const modulePath of ["state.ts", "prices.ts", "map-popover.ts", "folder-data.ts"]) {
   Object.assign(globalThis, await import("../../web/src/" + modulePath));
 }
 Object.assign(globalThis, await import("../../web/src/route.ts"));
@@ -39,7 +39,6 @@ Object.assign(globalThis, await import("../../web/src/scoring.ts"));
 Object.assign(globalThis, await import("../../web/src/upgrades.ts"));
 Object.assign(globalThis, await import("../../web/src/settings.ts"));
 Object.assign(globalThis, await import("../../web/src/gear.ts"));
-Object.assign(globalThis, await import("../../web/src/profile.ts"));
 Object.assign(globalThis, await import("../../web/src/tooltip-checks.ts"));
 Object.assign(globalThis, await import("../../web/src/addon.ts"));
 
@@ -54,7 +53,7 @@ export function resetPlanner(items, characterOverrides) {
   globalThis.FOREVER_VENDOR_LIMITS = {};
   globalThis.FOREVER_ELITE_QUEST_IDS = [];
   resetSourceCaches();
-  run("state.settings = defaultSettings(); state.snapshots = {}; state.battleNetSnapshots = {}; state.addonCharacters = null; state.tsm = null; state.questie = null; state.inventory = null; state.tooltipRequirements = {};");
+  run("state.settings = defaultSettings(); state.snapshots = {}; state.addonCharacters = null; state.tsm = null; state.questie = null; state.inventory = null; state.tooltipRequirements = {};");
   const state = run("state");
   const character = Object.assign({ slug: "test-hero", displayName: "Test Hero", hiddenItemIds: [] }, characterOverrides);
   state.settings.characters.push(character);
@@ -64,6 +63,5 @@ export function resetPlanner(items, characterOverrides) {
     talentSpecs: ["druid-feral-cat"], equipment: {}, completedQuestIds: [], professions: [], reputations: {}
   };
   state.snapshots[character.slug] = snapshot;
-  state.battleNetSnapshots[character.slug] = snapshot;
   return { character: character, snapshot: snapshot, state: state };
 }

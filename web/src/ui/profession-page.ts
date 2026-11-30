@@ -342,7 +342,7 @@ export function skillLine(profession: string, skill: number | null): string {
   if (skill === null) {
     return "";
   }
-  return "Battle.net says " + profession + " " + skill + ". Steps up to it are ticked for you.";
+  return "Your " + profession + " is " + skill + ". Steps up to it are ticked for you.";
 }
 
 export function chooseMaterialSource(itemId: number, source: MaterialSource): void {

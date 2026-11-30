@@ -6,9 +6,8 @@ import { dropFinishedZones, routeEditor } from "../route.ts";
 import { pruneNotInterested } from "./not-interested.ts";
 import { pruneGearPlan } from "./gear-plan.ts";
 import { readWowFolder } from "../folder-data.ts";
-import { saveSettings, selectedCharacter, setStatus, state } from "../state.ts";
+import { listedCharacters, saveSettings, selectedCharacter, setStatus, state } from "../state.ts";
 import { handleTsmStartupError, render } from "../gear.ts";
-import { refreshCharacter } from "../profile.ts";
 
 export const isRefreshing = ref(false);
 
@@ -18,7 +17,7 @@ export interface CharacterOption {
 }
 
 export function characterOptions(): CharacterOption[] {
-  return state.settings.characters.map(function optionOf(character) {
+  return listedCharacters().map(function optionOf(character) {
     return { slug: character.slug, name: character.displayName };
   });
 }
@@ -48,22 +47,25 @@ function refreshMessage(finishedZones: string[], removedNames: string[], outgrow
   return "Updated. " + messages.join(" ");
 }
 
-export async function refreshSelectedCharacter(): Promise<void> {
-  const character = selectedCharacter();
-  if (character === null) {
-    setStatus("Add a character in Settings first.", "error");
-    return;
+function noCharacterText(): string {
+  if (!state.wowFolderConnected) {
+    return "Connect your WoW folder first: Settings, WoW folder.";
   }
+  return "No characters from the Forever Planner addon yet. Play a character with it, /reload or log out, then press Refresh.";
+}
+
+export async function refreshSelectedCharacter(): Promise<void> {
   isRefreshing.value = true;
   try {
-    if (addonCharacterFor(character.slug) === null) {
-      await refreshCharacter(character);
-    }
     await readWowFolder(true);
-    const fromAddon = addonCharacterFor(character.slug);
-    if (fromAddon !== null) {
-      setStatus("Updated from the Forever Planner addon (saved " + shortDateTime(fromAddon.savedAt) + ").", "success");
+    const character = selectedCharacter();
+    const fromAddon = addonCharacterFor(state.settings.selectedCharacterSlug || "");
+    if (character === null || fromAddon === null) {
+      setStatus(noCharacterText(), "info");
+      render();
+      return;
     }
+    setStatus("Updated from the Forever Planner addon (saved " + shortDateTime(fromAddon.savedAt) + ").", "success");
     const snapshot = state.snapshots[character.slug];
     const finishedZones = dropFinishedZones(character, snapshot);
     const removedNames = pruneGearPlan(character, snapshot);

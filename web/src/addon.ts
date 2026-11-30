@@ -4,7 +4,7 @@ import { isLuaTable, parseLuaValue } from "./lua.ts";
 import type { LuaTable, LuaValue } from "./lua.ts";
 import { detectTalentSpecs, itemWithSuffix } from "./scoring.ts";
 import { itemById } from "./sources.ts";
-import { characterSlug, findCharacter, saveSettings, state } from "./state.ts";
+import { STORAGE_KEYS, characterSlug, findCharacter, forgetStorage, readStorage, saveSettings, state, writeStorage } from "./state.ts";
 import type { Equipment, Item, Snapshot, TalentSpecializations } from "./types.ts";
 
 export const ADDON_SAVED_VARIABLES_FILE = "ForeverPlanner.lua";
@@ -20,6 +20,8 @@ const WEAPON_DPS_STAT = "DAMAGE_PER_SECOND";
 const SCHOOL_DAMAGE_STAT = /^(ARCANE|FIRE|FROST|HOLY|NATURE|SHADOW)_DAMAGE_DONE$/;
 const EQUIP_LOCATION_PREFIX = "INVTYPE_";
 const EQUIP_LOCATION_SLOTS: Record<string, string> = { INVTYPE_2HWEAPON: "TWOHWEAPON" };
+const PORTRAIT_HOST = "https://render.worldofwarcraft.com/forever-";
+const PORTRAIT_FOLDERS = 256;
 
 export interface AddonCharacter {
   slug: string;
@@ -222,22 +224,9 @@ function addonDetails(details: LuaTable, slotKey: string, linkText: string): Lua
   return null;
 }
 
-function battleNetItem(battleNet: Snapshot | null, slotKey: string, itemId: number): Item | null {
-  if (battleNet === null) {
-    return null;
-  }
-  const previous = battleNet.equipment[slotKey];
-  if (previous && previous.id === itemId) {
-    return previous;
-  }
-  return null;
-}
-
-function withIcon(item: Item, iconId: number, previous: Item | null): Item {
+function withIcon(item: Item, iconId: number): Item {
   if (iconId > 0) {
     item.icon = iconId;
-  } else if (!item.icon && !item.iconName && previous !== null && previous.iconUrl) {
-    item.iconUrl = previous.iconUrl;
   }
   return item;
 }
@@ -249,29 +238,26 @@ function catalogItem(itemId: number): Item | null {
   return itemById(itemId);
 }
 
-function equippedItem(slotKey: string, linkText: string, iconId: number, details: LuaTable | null, battleNet: Snapshot | null): Item | null {
+function equippedItem(linkText: string, iconId: number, details: LuaTable | null): Item | null {
   const link = parseItemLink(linkText);
   if (link === null) {
     return null;
   }
-  const previous = battleNetItem(battleNet, slotKey, link.itemId);
   const known = catalogItem(link.itemId);
   let item = unknownItem(link);
   if (known !== null) {
     item = withLinkSuffix(known, link.bonusIds);
   } else if (details !== null) {
     item = detailedItem(link, details);
-  } else if (previous !== null) {
-    item = Object.assign({}, previous);
   }
-  return withIcon(item, iconId, previous);
+  return withIcon(item, iconId);
 }
 
-function equipmentOf(slots: LuaTable, icons: LuaTable, details: LuaTable, battleNet: Snapshot | null): Equipment {
+function equipmentOf(slots: LuaTable, icons: LuaTable, details: LuaTable): Equipment {
   const equipment: Equipment = {};
   for (const slotKey of Object.keys(slots)) {
     const linkText = textOf(slots[slotKey]);
-    const item = equippedItem(slotKey, linkText, numberOf(icons[slotKey]), addonDetails(details, slotKey, linkText), battleNet);
+    const item = equippedItem(linkText, numberOf(icons[slotKey]), addonDetails(details, slotKey, linkText));
     if (item !== null) {
       equipment[slotKey] = item;
     }
@@ -332,14 +318,16 @@ function rulesetName(gameRules: LuaTable): string {
   return window.GAME_RULES.normalRuleset;
 }
 
-function renderOf(battleNet: Snapshot | null): string | null {
-  if (battleNet !== null && typeof battleNet.render === "string") {
-    return battleNet.render;
+export function portraitUrl(guid: string): string | null {
+  const parts = guid.split("-");
+  const characterId = parseInt(parts[parts.length - 1], 16);
+  if (parts[0] !== "Player" || !(characterId > 0)) {
+    return null;
   }
-  return null;
+  return PORTRAIT_HOST + state.settings.region + "/character/" + (characterId % PORTRAIT_FOLDERS) + "/" + characterId + "-main-raw.png";
 }
 
-export function addonSnapshot(character: AddonCharacter, battleNet: Snapshot | null): Snapshot {
+export function addonSnapshot(character: AddonCharacter): Snapshot {
   const record = character.record;
   const identity = tableOf(record.character);
   const className = textOf(identity.className);
@@ -353,9 +341,9 @@ export function addonSnapshot(character: AddonCharacter, battleNet: Snapshot | n
     faction: textOf(identity.factionName),
     factionType: textOf(identity.factionGroup).toUpperCase(),
     ruleset: rulesetName(tableOf(record.gameRules)),
-    equipment: equipmentOf(tableOf(record.equipment), tableOf(record.equipmentIcons), tableOf(record.equipmentDetails), battleNet),
+    equipment: equipmentOf(tableOf(record.equipment), tableOf(record.equipmentIcons), tableOf(record.equipmentDetails)),
     professions: professionsOf(record.professions),
-    render: renderOf(battleNet),
+    render: portraitUrl(textOf(identity.guid)),
     talentSpecs: detectTalentSpecs(className, talentSpecializations(className, tableOf(record.talents))),
     reputations: reputationTiers(record.reputations),
     completedQuestIds: numbersOf(record.completedQuestIds),
@@ -374,15 +362,8 @@ export function newestAddonCharacters(characters: AddonCharacter[]): AddonCharac
   return Object.values(newestBySlug);
 }
 
-export function usesAddon(): boolean {
-  return state.settings.characterSource === "addon" && state.addonCharacters !== null;
-}
-
 export function addonCharacterFor(slug: string): AddonCharacter | null {
-  if (!usesAddon()) {
-    return null;
-  }
-  for (const character of state.addonCharacters as AddonCharacter[]) {
+  for (const character of state.addonCharacters || []) {
     if (character.slug === slug) {
       return character;
     }
@@ -407,13 +388,46 @@ function addMissingAddonCharacters(): void {
   }
 }
 
-export function applyCharacterSource(): void {
-  const active: Record<string, Snapshot> = Object.assign({}, state.battleNetSnapshots);
-  if (usesAddon()) {
+function selectListedCharacter(snapshots: Record<string, Snapshot>): void {
+  const selected = state.settings.selectedCharacterSlug;
+  if (selected !== null && snapshots[selected]) {
+    return;
+  }
+  for (const character of state.settings.characters) {
+    if (snapshots[character.slug]) {
+      state.settings.selectedCharacterSlug = character.slug;
+      saveSettings();
+      return;
+    }
+  }
+}
+
+export function applyAddonCharacters(): void {
+  const active: Record<string, Snapshot> = {};
+  if (state.addonCharacters !== null) {
     addMissingAddonCharacters();
-    for (const character of state.addonCharacters as AddonCharacter[]) {
-      active[character.slug] = markRaw(addonSnapshot(character, state.battleNetSnapshots[character.slug] || null));
+    for (const character of state.addonCharacters) {
+      active[character.slug] = markRaw(addonSnapshot(character));
     }
   }
   state.snapshots = active;
+  selectListedCharacter(active);
+}
+
+export function rememberAddonCharacters(characters: AddonCharacter[] | null): void {
+  state.addonCharacters = characters;
+  if (characters === null) {
+    forgetStorage(STORAGE_KEYS.addonCharacters);
+  } else {
+    writeStorage(STORAGE_KEYS.addonCharacters, characters);
+  }
+  applyAddonCharacters();
+}
+
+export function restoreAddonCharacters(): void {
+  const stored = readStorage<AddonCharacter[] | null>(STORAGE_KEYS.addonCharacters, null);
+  if (Array.isArray(stored) && stored.length > 0) {
+    state.addonCharacters = stored;
+  }
+  applyAddonCharacters();
 }

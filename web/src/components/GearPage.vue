@@ -11,6 +11,8 @@ import RoutePanel from "./RoutePanel.vue";
 import SlotColumn from "./SlotColumn.vue";
 import UndoNotice from "./UndoNotice.vue";
 import { selectedCharacter, state } from "../state.ts";
+import { ADDON_DOWNLOAD_URL, portraitFailed, portraitView } from "../ui/portrait.ts";
+import { connectWowFolder } from "../ui/settings.ts";
 
 const header = computed(function headerView() {
   const character = selectedCharacter();
@@ -18,21 +20,20 @@ const header = computed(function headerView() {
     return null;
   }
   const snapshot = state.snapshots[character.slug];
-  let renderClass = "character-render render-missing";
-  let renderStyle: Record<string, string> = {};
-  if (snapshot.render) {
-    renderClass = "character-render";
-    renderStyle = { "--render-image": "url(\"" + snapshot.render + "\")" };
-  }
   return {
     name: character.displayName,
     meta: "Level " + snapshot.level + " " + snapshot.raceName + " " + snapshot.className + " · " + snapshot.faction + " · " + snapshot.ruleset,
-    specs: "Comparing for " + specLabel(activeSpec(character)) + " · gear as of your logout on " + shortDateTime(snapshot.lastLogout as number),
+    specs: "Comparing for " + specLabel(activeSpec(character)) + " · gear as the addon saved it on " + shortDateTime(snapshot.lastLogout as number),
     faction: String(snapshot.factionType || "").toLowerCase(),
-    renderClass: renderClass,
-    renderStyle: renderStyle
+    portrait: portraitView(snapshot)
   };
 });
+
+function portraitMissing(): void {
+  if (header.value !== null && header.value.portrait.checkUrl !== null) {
+    portraitFailed(header.value.portrait.checkUrl);
+  }
+}
 
 const isLoaded = computed(function characterLoaded() {
   return header.value !== null;
@@ -47,12 +48,18 @@ const lookahead = computed(function lookaheadLevels() {
 });
 
 const routeCredit = window.ZONE_GUIDE.credit;
+const addonUrl = ADDON_DOWNLOAD_URL;
 </script>
 
 <template>
   <section id="welcome" class="panel" :hidden="isLoaded">
     <h1>Set up</h1>
-    <p>Add your Battle.net API client in Settings, then add a character by first name and surname. Your client secret is stored only in this browser and is sent only to Battle.net.</p>
+    <ol class="setup-steps">
+      <li>Get the Forever Planner addon: <a :href="addonUrl" target="_blank" rel="noopener">download it</a> and put its <code>ForeverPlanner</code> folder in <code>_forever_\Interface\AddOns</code>.</li>
+      <li>Log in with each character you want to plan. The addon saves it a few seconds after the loading screen.</li>
+      <li><button type="button" @click="connectWowFolder">Connect WoW folder</button> and pick your World of Warcraft folder.</li>
+    </ol>
+    <p class="muted">Later, after playing: /reload or log out, then press Refresh.</p>
   </section>
 
   <div class="planner-layout">
@@ -67,7 +74,10 @@ const routeCredit = window.ZONE_GUIDE.credit;
           <div id="play-controls" class="play-controls"><PlayControls /></div>
           <div id="paperdoll" class="paperdoll" :data-faction="header.faction">
             <div id="slots-left" class="slot-column slot-column-left"><SlotColumn column="left" /></div>
-            <div id="character-render" :class="header.renderClass" :style="header.renderStyle" role="img" :aria-label="header.name"></div>
+            <div id="character-render" :class="header.portrait.renderClass" :style="header.portrait.renderStyle" role="img" :aria-label="header.name">
+              <img v-if="header.portrait.checkUrl" class="render-check" :src="header.portrait.checkUrl" alt="" @error="portraitMissing">
+              <img v-if="header.portrait.classIcon" class="render-class-icon" :style="header.portrait.ringStyle" :src="header.portrait.classIcon" alt="">
+            </div>
             <div id="slots-right" class="slot-column slot-column-right"><SlotColumn column="right" /></div>
             <div id="slots-bottom" class="slot-row"><SlotColumn column="bottom" /></div>
           </div>

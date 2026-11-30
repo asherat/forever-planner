@@ -119,14 +119,11 @@ export interface SavedGuide {
   materialChoices?: Record<string, MaterialSource>;
 }
 
-export type CharacterSource = "battlenet" | "addon";
-
 export interface Settings {
   region: string;
   characters: Character[];
   selectedCharacterSlug: string | null;
   lookaheadLevels: number;
-  characterSource: CharacterSource;
   [field: string]: unknown;
 }
 
