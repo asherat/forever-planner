@@ -2,6 +2,11 @@
 
 All notable changes to Forever Planner. Versions follow `vX.Y.Z` tags on `main`; the live site shows the current version in its header.
 
+## v0.115.0 — 2026-11-30
+
+- Leveling path: zones you've finished drop off by themselves (on Refresh, which says which ones, and when the page opens), so the path starts where you are and finished zones no longer count for gear.
+- Gear plan: a pick that's no longer on your path is marked in red instead of hiding in the plan: on its slot's row of upgrade cards ("In your plan, off your path", with Remove from plan) and in the plan on the right.
+
 ## v0.114.0 — 2026-11-30
 
 - Professions: Refresh moves From skill up to your current skill, so after a /reload in game the form starts where you are. Your To skill is kept.

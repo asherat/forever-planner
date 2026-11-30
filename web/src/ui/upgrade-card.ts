@@ -1,5 +1,5 @@
 import "../legacy.ts";
-import { guideZone } from "../route.ts";
+import { dungeonForArea, guideZone, routeLegs } from "../route.ts";
 import { activeSpec, characterWeights, gearShare, isTwoHanded, specPreset, weaponDamageWeight } from "../scoring.ts";
 import { averageMaterialCost, isBuyableOnAuctionHouse, isLevelEstimated, itemUsableLevel, obtainableSources } from "../sources.ts";
 import type { Candidate, Character, CraftSource, Item, ItemSource, SlotDefinition, Snapshot, Stats } from "../types.ts";
@@ -268,6 +268,31 @@ export function routeBadge(candidate: Candidate): { className: string; text: str
     tierClass = tierColor(zone.tier);
   }
   return { className: "route-badge " + tierClass, text: "On your path: " + leg.zone + " (" + leg.fromLevel + "–" + leg.toLevel + ")" };
+}
+
+function freeSourceZone(item: Item, snapshot: Snapshot): string | null {
+  for (const type of ["quest", "drop"]) {
+    for (const source of obtainableSources(item, snapshot)) {
+      if (source.type === type && source.zone && dungeonForArea(source.zone) === null) {
+        return source.zone;
+      }
+    }
+  }
+  return null;
+}
+
+export function offPathText(item: Item, snapshot: Snapshot, character: Character): string {
+  const zone = freeSourceZone(item, snapshot);
+  if (zone === null) {
+    return "Not on your path";
+  }
+  const isZoneOnPath = routeLegs(character, snapshot).some(function isThisZone(leg) {
+    return leg.zone === zone;
+  });
+  if (isZoneOnPath) {
+    return "You leave " + zone + " before you can get it";
+  }
+  return zone + " isn't on your path";
 }
 
 export function sourcePlace(source: ItemSource): PlaceOnMap | null {

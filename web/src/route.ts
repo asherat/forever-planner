@@ -248,6 +248,38 @@ export function removeLeg(character: Character, index: number): void {
   routeEditor.pendingGap = null;
 }
 
+function isFinishedLeg(leg: RouteLeg, snapshot: Snapshot): boolean {
+  return leg.toLevel <= snapshot.level;
+}
+
+function legZoneName(leg: RouteLeg): string {
+  return String(leg.zone);
+}
+
+export function dropFinishedZones(character: Character, snapshot: Snapshot): string[] {
+  if (!isRouteActive(character)) {
+    return [];
+  }
+  const legs = routeLegs(character, snapshot);
+  let finished = 0;
+  while (finished < legs.length && isFinishedLeg(legs[finished], snapshot)) {
+    finished += 1;
+  }
+  if (finished === 0) {
+    return [];
+  }
+  const route = characterRoute(character);
+  route.legs.splice(0, finished);
+  route.startLevel = legs[finished - 1].toLevel;
+  if (route.legs.length === 0) {
+    route.startLevel = null;
+    routeEditor.pendingGap = null;
+  }
+  return legs.slice(0, finished).filter(function hasZone(leg) {
+    return !isEmptyLeg(leg);
+  }).map(legZoneName);
+}
+
 export function fillEmptyLevels(character: Character, index: number, zoneName: string): void {
   const route = characterRoute(character);
   route.legs[index] = { zone: zoneName, toLevel: route.legs[index].toLevel };

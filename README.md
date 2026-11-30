@@ -20,6 +20,7 @@ It runs entirely in your browser. There is no server: your browser talks to Batt
 
 - Pick the zones you want to level in. The planner knows each zone's level range and asks how to fill gaps between zones.
 - Gear suggestions follow your path: quest rewards and drops only count for zones on it.
+- Zones you've finished (you reached the level you planned to leave them at) drop off the path by themselves, so it always starts where you are.
 
 **Maps**
 
@@ -33,6 +34,7 @@ It runs entirely in your browser. There is no server: your browser talks to Batt
 - The plan on the right, under your leveling path, lists your picks grouped by where to get them: things to buy on the auction house and to craft first, then each zone of your path in order with its dungeons, then other places. Vendor buys are listed under the vendor's zone. Picked slots get a ✓ on the paper doll. Quests show their next step, who gives it and the chain progress; drops and vendors show who and where.
 - Gear you already have on this character or a mailable alt (from TSM) shows as "You have it", first in the plan. Crafting costs count all materials at market price, so you can compare them fairly with buying.
 - Refresh drops picks you've equipped or outgrown.
+- A pick that's no longer on your path (its zone dropped off, or you changed the path) stays in your plan, marked in red: on its slot's row of upgrade cards as "In your plan, off your path" with a "Remove from plan" button, and in the plan on the right.
 
 **Crafting**
 

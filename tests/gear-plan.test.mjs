@@ -1,7 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { planner, resetPlanner } from "./helpers/realm.mjs";
-import { addBestUpgrades, characterPlan, emptiedPlan, emptyPlan, isPicked, moveOldListsIntoPlans, planGroups, pruneGearPlan, removePick, togglePick, undoEmptyPlan } from "../web/src/ui/gear-plan.ts";
+import { addBestUpgrades, characterPlan, emptiedPlan, emptyPlan, isPicked, moveOldListsIntoPlans, planGroups, plannedItemsBySlot, pruneGearPlan, removePick, togglePick, undoEmptyPlan } from "../web/src/ui/gear-plan.ts";
+import { offPathText } from "../web/src/ui/upgrade-card.ts";
+import { upgradeRows } from "../web/src/ui/upgrade-rows.ts";
 
 function sampleItem(overrides) {
   return Object.assign({
@@ -148,4 +150,57 @@ test("adds the best upgrade of every slot, pairs included, and empties the plan 
   undoEmptyPlan();
   assert.deepEqual(Object.keys(characterPlan(character)).sort(), ["FINGER_1", "FINGER_2", "HEAD"]);
   assert.equal(emptiedPlan.value, null);
+});
+
+test("a pick that's no longer on your path is marked in the plan and says why on its card", () => {
+  const valeBoots = sampleItem({ id: 40, name: "Vale Boots", slot: "FEET", sources: [{ type: "drop", npcId: 5, npc: "Named Raptor", zone: "Stranglethorn Vale" }] });
+  const tanarisHelm = sampleItem({ id: 41, name: "Tanaris Helm", slot: "HEAD", sources: [{ type: "quest", questId: 100, quest: "Desert Quest", zone: "Tanaris" }] });
+  const { character, snapshot } = resetPlanner([valeBoots, tanarisHelm], { route: { startLevel: 45, legs: [{ zone: "Tanaris", toLevel: 48 }] } });
+  snapshot.level = 45;
+  togglePick("FEET", valeBoots);
+  togglePick("HEAD", tanarisHelm);
+  const notes = {};
+  for (const group of planGroups(character, snapshot)) {
+    for (const entry of group.entries) {
+      notes[entry.item.name] = entry.offPathNote;
+    }
+  }
+  assert.deepEqual(notes, { "Tanaris Helm": "", "Vale Boots": "Not on your path" });
+  assert.deepEqual(Object.keys(plannedItemsBySlot(character)).sort(), ["FEET", "HEAD"]);
+  assert.equal(plannedItemsBySlot(character).FEET[0].name, "Vale Boots");
+  assert.equal(offPathText(valeBoots, snapshot, character), "Stranglethorn Vale isn't on your path");
+});
+
+test("the upgrade list puts a pick that's off your path on its slot's row, or gives the slot a row of its own", () => {
+  const valeBoots = sampleItem({ id: 50, name: "Vale Boots", slot: "FEET", sources: [{ type: "drop", npcId: 5, npc: "Named Raptor", zone: "Stranglethorn Vale" }] });
+  const otherBoots = sampleItem({ id: 51, name: "Other Boots", slot: "FEET", sources: [] });
+  const valeRing = sampleItem({ id: 52, name: "Vale Ring", slot: "FINGER", itemSubclass: "Miscellaneous", sources: [{ type: "quest", questId: 102, quest: "Vale Quest", zone: "Stranglethorn Vale" }] });
+  const helm = sampleItem({ id: 53, name: "Tanaris Helm", slot: "HEAD", sources: [{ type: "quest", questId: 100, quest: "Desert Quest", zone: "Tanaris" }] });
+  const { character, snapshot } = resetPlanner([valeBoots, otherBoots, valeRing, helm], { route: { startLevel: 45, legs: [{ zone: "Tanaris", toLevel: 48 }] } });
+  snapshot.level = 45;
+  togglePick("FEET", valeBoots);
+  togglePick("FINGER_2", valeRing);
+  const ranked = [
+    { slotDefinition: planner.slotDefinitionByKey("HEAD"), best: { item: helm, gain: 50 }, quicker: null, onTheWay: null, priority: 50 },
+    { slotDefinition: planner.slotDefinitionByKey("FEET"), best: { item: otherBoots, gain: 40 }, quicker: null, onTheWay: null, priority: 40 }
+  ];
+  function summary(rows) {
+    return rows.map(function rowOf(row) {
+      const parts = row.parts || [row];
+      return parts.map(function partOf(part) {
+        let best = "-";
+        if (part.best !== null) {
+          best = part.best.item.name;
+        }
+        return part.slotDefinition.key + " " + best + " / " + part.offPath.map(function nameOf(candidate) { return candidate.item.name; }).join(",");
+      }).join(" + ");
+    });
+  }
+  const rows = upgradeRows(ranked, character, snapshot);
+  assert.deepEqual(summary(rows).sort(), ["FEET Other Boots / Vale Boots", "FINGER_2 - / Vale Ring", "HEAD Tanaris Helm / "]);
+  const rings = rows.find(function isRings(row) { return row.group === true; });
+  assert.equal(rings.slotDefinition.groupLabel, "Rings");
+  assert.equal(rings.priority, rings.parts[0].offPath[0].gain);
+  removePick("FEET", valeBoots);
+  assert.deepEqual(summary(upgradeRows(ranked, character, snapshot)).sort(), ["FEET Other Boots / ", "FINGER_2 - / Vale Ring", "HEAD Tanaris Helm / "]);
 });

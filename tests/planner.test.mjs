@@ -383,3 +383,23 @@ test("a craft's cost counts every material at market price, even ones you have",
   state.inventory = { characters: { "Test Hero": inventoryCharacter("Test Hero", "Horde", "Normal", { bags: { 2318: 4 }, bank: { 2320: 5 } }) }, modifiedAt: 0, accountCount: 1 };
   assert.deepEqual(context.averageMaterialCost(craft, snapshot), { total: 640, missing: 0 });
 });
+
+test("a pick is off your path when no zone on it has it, but a dungeon or the auction house still counts", () => {
+  const valeHelm = sampleItem({ id: 140, name: "Vale Helm", slot: "HEAD", stats: { AGILITY: 15 }, sources: [{ type: "quest", questId: 995, quest: "Vale Quest", zone: "Stranglethorn Vale" }] });
+  const auctionHelm = sampleItem({ id: 141, name: "Auction Helm", slot: "HEAD", stats: { AGILITY: 12 }, sources: [] });
+  const dungeonHelm = sampleItem({ id: 142, name: "Troll Helm", slot: "HEAD", stats: { AGILITY: 13 }, sources: [{ type: "drop", npcId: 9, npc: "Troll Boss", zone: "Zul'Farrak" }] });
+  const { context, character, snapshot, state } = loadPlanner([valeHelm, auctionHelm, dungeonHelm]);
+  function nameOf(candidate) {
+    return candidate.item.name;
+  }
+  snapshot.level = 45;
+  state.tsm = { prices: { 141: tsmPrice(5000, 5000, 2) } };
+  character.route = { startLevel: 45, legs: [{ zone: "Tanaris", toLevel: 48 }] };
+  const head = context.slotDefinitionByKey("HEAD");
+  const offPath = context.offPathCandidates(head, snapshot, character, [valeHelm, auctionHelm, dungeonHelm]);
+  assert.deepEqual(offPath.map(nameOf), ["Vale Helm"]);
+  assert.equal(offPath[0].gain > 0, true);
+  character.route = { startLevel: null, legs: [] };
+  context.resetSourceCaches();
+  assert.equal(context.isOffPath(valeHelm, snapshot, character), false);
+});

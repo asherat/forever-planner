@@ -2,7 +2,7 @@ import { ref } from "vue";
 import "../legacy.ts";
 import { addonCharacterFor } from "../addon.ts";
 import { shortDateTime } from "../dates.ts";
-import { routeEditor } from "../route.ts";
+import { dropFinishedZones, routeEditor } from "../route.ts";
 import { pruneNotInterested } from "./not-interested.ts";
 import { pruneGearPlan } from "./gear-plan.ts";
 import { readWowFolder } from "../folder-data.ts";
@@ -31,8 +31,11 @@ export function selectCharacter(slug: string): void {
   readWowFolder(false).then(render).catch(handleTsmStartupError);
 }
 
-function refreshMessage(removedNames: string[], outgrownNames: string[]): string | null {
+function refreshMessage(finishedZones: string[], removedNames: string[], outgrownNames: string[]): string | null {
   const messages: string[] = [];
+  if (finishedZones.length > 0) {
+    messages.push("Removed the zones you've finished from your path: " + finishedZones.join(", ") + ".");
+  }
   if (removedNames.length > 0) {
     messages.push("Removed from your lists because you finished or equipped them: " + Array.from(new Set(removedNames)).join(", ") + ".");
   }
@@ -62,8 +65,9 @@ export async function refreshSelectedCharacter(): Promise<void> {
       setStatus("Updated from the Forever Planner addon (saved " + shortDateTime(fromAddon.savedAt) + ").", "success");
     }
     const snapshot = state.snapshots[character.slug];
+    const finishedZones = dropFinishedZones(character, snapshot);
     const removedNames = pruneGearPlan(character, snapshot);
-    const message = refreshMessage(removedNames, pruneNotInterested(character, snapshot));
+    const message = refreshMessage(finishedZones, removedNames, pruneNotInterested(character, snapshot));
     if (message !== null) {
       setStatus(message, "success");
     }
