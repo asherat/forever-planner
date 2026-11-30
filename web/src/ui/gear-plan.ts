@@ -6,7 +6,7 @@ import { averageMaterialCost, equippedItemIds, firstCraftSource, isBuyableOnAuct
 import { unitCost } from "../prices.ts";
 import { STORAGE_KEYS, readStorage, saveSettings, selectedCharacter, state } from "../state.ts";
 import type { Character, CraftSource, Item, ItemSource, PairedUpgradeOptions, RouteLeg, Snapshot, UpgradeOptions, Weights } from "../types.ts";
-import { routeAvailability } from "../upgrades.ts";
+import { isOffPath, routeAvailability } from "../upgrades.ts";
 
 export interface PlanPick {
   itemId: number;
@@ -23,6 +23,7 @@ export interface PlanEntry {
   kind: PlanKind;
   source: ItemSource | null;
   price: number | null;
+  offPathNote: string;
 }
 
 export interface PlanGroup {
@@ -226,6 +227,26 @@ export function pickedItem(pick: PlanPick): Item | null {
   return item;
 }
 
+function isKnownItem(item: Item | null): item is Item {
+  return item !== null;
+}
+
+export function plannedItemsBySlot(character: Character): Record<string, Item[]> {
+  const plan = characterPlan(character);
+  const planned: Record<string, Item[]> = {};
+  for (const slotKey of Object.keys(plan)) {
+    planned[slotKey] = slotPicks(plan, slotKey).map(pickedItem).filter(isKnownItem);
+  }
+  return planned;
+}
+
+function offPathPlanNote(item: Item, snapshot: Snapshot, character: Character): string {
+  if (isOffPath(item, snapshot, character)) {
+    return "Not on your path";
+  }
+  return "";
+}
+
 function routeLegIndex(character: Character, snapshot: Snapshot, leg: RouteLeg): number {
   const legs = routeLegs(character, snapshot);
   for (let index = 0; index < legs.length; index += 1) {
@@ -415,7 +436,7 @@ export function planGroups(character: Character, snapshot: Snapshot): PlanGroup[
       }
       const place = placement(item, snapshot, character);
       const group = groups.get(place.key) || { key: place.key, title: place.title, order: place.order, sortName: place.sortName, entries: [] };
-      group.entries.push({ key: entryKey(slotKey, item), slotKey: slotKey, slotLabel: slotDefinition.label, item: item, kind: place.kind, source: place.source, price: entryPrice(place.kind, item, place.source, snapshot) });
+      group.entries.push({ key: entryKey(slotKey, item), slotKey: slotKey, slotLabel: slotDefinition.label, item: item, kind: place.kind, source: place.source, price: entryPrice(place.kind, item, place.source, snapshot), offPathNote: offPathPlanNote(item, snapshot, character) });
       groups.set(place.key, group);
     }
   }
