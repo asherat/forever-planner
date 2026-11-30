@@ -1,4 +1,8 @@
-local PROBE_VERSION = "0.4.0"
+local PROBE_VERSION = "0.5.0"
+local WORN_SLOT_FIRST = 1
+local WORN_SLOT_LAST = 19
+local TOOLTIP_LINES_LIMIT = 30
+local SECOND_READ_SECONDS = 12
 local SAMPLE_SIZE = 25
 local EVENTS_LIMIT = 40
 local DELAY_SECONDS = 5
@@ -268,6 +272,85 @@ local function loadouts()
   return { specId = specId, configs = configs }
 end
 
+local function safely(check, ...)
+  local succeeded, outcome = pcall(check, ...)
+  if succeeded then
+    return outcome
+  end
+  return { error = tostring(outcome) }
+end
+
+local function legacyItemStats(link)
+  if type(GetItemStats) ~= "function" then
+    return "missing"
+  end
+  local filled = {}
+  local returned = GetItemStats(link, filled)
+  if type(returned) == "table" then
+    return flat(returned)
+  end
+  return flat(filled)
+end
+
+local function modernItemStats(link)
+  if type(C_Item) ~= "table" or type(C_Item.GetItemStats) ~= "function" then
+    return "missing"
+  end
+  return flat(C_Item.GetItemStats(link))
+end
+
+local function itemInfo(link)
+  if type(C_Item) == "table" and type(C_Item.GetItemInfo) == "function" then
+    return packed(C_Item.GetItemInfo(link))
+  end
+  return called("GetItemInfo", link)
+end
+
+local function tooltipLines(slot)
+  if type(C_TooltipInfo) ~= "table" or type(C_TooltipInfo.GetInventoryItem) ~= "function" then
+    return "missing"
+  end
+  local data = C_TooltipInfo.GetInventoryItem("player", slot)
+  local lines = {}
+  if type(data) ~= "table" or type(data.lines) ~= "table" then
+    return lines
+  end
+  for index, line in ipairs(data.lines) do
+    if index > TOOLTIP_LINES_LIMIT then
+      break
+    end
+    lines[index] = { left = line.leftText or false, right = line.rightText or false }
+  end
+  return lines
+end
+
+local function wornItem(slot)
+  local link = GetInventoryItemLink("player", slot)
+  if not link then
+    return false
+  end
+  return {
+    itemId = GetInventoryItemID("player", slot) or false,
+    link = link,
+    info = safely(itemInfo, link),
+    legacyStats = safely(legacyItemStats, link),
+    modernStats = safely(modernItemStats, link),
+    tooltip = safely(tooltipLines, slot)
+  }
+end
+
+local function wornItems()
+  local items = {}
+  for slot = WORN_SLOT_FIRST, WORN_SLOT_LAST do
+    items[slot] = safely(wornItem, slot)
+  end
+  return items
+end
+
+local function laterWornItems()
+  record("wornItemsLater", wornItems)
+end
+
 local function rememberEvent(event, ...)
   results.questEvents = results.questEvents or {}
   if #results.questEvents < EVENTS_LIMIT then
@@ -313,6 +396,8 @@ local function recordQuestEvent(event, ...)
 end
 
 local function delayedSnapshot()
+  record("wornItemsDelayed", wornItems)
+  C_Timer.After(SECOND_READ_SECONDS, laterWornItems)
   record("legacyDelayed", legacyTrees)
   record("talentGroupsDelayed", talentGroups)
   record("loadoutsDelayed", loadouts)
@@ -332,7 +417,8 @@ local function onEvent(_, event, ...)
     attachToSavedVariables()
     record("character", character)
     record("legacyAtLogin", legacyTrees)
-    print("|cff33ff99Forever Planner probe 0.4.0:|r collecting. Stay in game for at least 10 seconds, then log out.")
+    record("wornItemsAtLogin", wornItems)
+    print("|cff33ff99Forever Planner probe 0.5.0:|r collecting. Stay in game for at least 20 seconds, then /reload or log out.")
   elseif event == "PLAYER_ENTERING_WORLD" then
     scheduleDelayedSnapshot()
   else

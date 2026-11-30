@@ -13,6 +13,13 @@ const ITEM_LINK = /\|Hitem:([^|]*)\|h\[([^\]]*)\]/;
 const LINK_QUALITY = /\|cnIQ(\d)/;
 const QUALITY_NAMES = ["POOR", "COMMON", "UNCOMMON", "RARE", "EPIC", "LEGENDARY", "ARTIFACT", "HEIRLOOM"];
 const BONUS_COUNT_FIELD = 12;
+const GAME_STAT_PREFIX = "ITEM_MOD_";
+const GAME_STAT_SUFFIX = "_SHORT";
+const GAME_ARMOR_STAT = "RESISTANCE0_NAME";
+const WEAPON_DPS_STAT = "DAMAGE_PER_SECOND";
+const SCHOOL_DAMAGE_STAT = /^(ARCANE|FIRE|FROST|HOLY|NATURE|SHADOW)_DAMAGE_DONE$/;
+const EQUIP_LOCATION_PREFIX = "INVTYPE_";
+const EQUIP_LOCATION_SLOTS: Record<string, string> = { INVTYPE_2HWEAPON: "TWOHWEAPON" };
 
 export interface AddonCharacter {
   slug: string;
@@ -155,6 +162,66 @@ function unknownItem(link: ItemLink): Item {
   return { id: link.itemId, name: link.name, quality: link.quality, armor: 0, slot: "", stats: {}, itemSubclass: "", effects: [], enchantments: [] };
 }
 
+function plannerStatKey(gameKey: string): string | null {
+  if (!gameKey.startsWith(GAME_STAT_PREFIX)) {
+    return null;
+  }
+  let key = gameKey.slice(GAME_STAT_PREFIX.length);
+  if (key.endsWith(GAME_STAT_SUFFIX)) {
+    key = key.slice(0, key.length - GAME_STAT_SUFFIX.length);
+  }
+  if (SCHOOL_DAMAGE_STAT.test(key)) {
+    return "BONUS_STAT_" + key;
+  }
+  return key;
+}
+
+function slotOfEquipLocation(equipLocation: string): string {
+  if (EQUIP_LOCATION_SLOTS[equipLocation]) {
+    return EQUIP_LOCATION_SLOTS[equipLocation];
+  }
+  return equipLocation.replace(EQUIP_LOCATION_PREFIX, "");
+}
+
+function detailedItem(link: ItemLink, details: LuaTable): Item {
+  const item = unknownItem(link);
+  item.name = textOf(details.name) || link.name;
+  item.slot = slotOfEquipLocation(textOf(details.equipLocation));
+  item.itemClass = textOf(details.itemType);
+  item.itemSubclass = textOf(details.itemSubType);
+  const quality = QUALITY_NAMES[numberOf(details.quality)];
+  if (typeof details.quality === "number" && quality) {
+    item.quality = quality;
+  }
+  if (numberOf(details.itemLevel) > 0) {
+    item.itemLevel = numberOf(details.itemLevel);
+  }
+  if (numberOf(details.requiredLevel) > 0) {
+    item.requiredLevel = numberOf(details.requiredLevel);
+  }
+  const stats = tableOf(details.stats);
+  for (const gameKey of Object.keys(stats)) {
+    const amount = numberOf(stats[gameKey]);
+    const key = plannerStatKey(gameKey);
+    if (gameKey === GAME_ARMOR_STAT) {
+      item.armor = amount;
+    } else if (key === WEAPON_DPS_STAT) {
+      item.weapon = { damagePerSecond: Math.round(amount * 100) / 100 };
+    } else if (key !== null) {
+      item.stats[key] = amount;
+    }
+  }
+  return item;
+}
+
+function addonDetails(details: LuaTable, slotKey: string, linkText: string): LuaTable | null {
+  const slotDetails = details[slotKey];
+  if (isLuaTable(slotDetails) && textOf(slotDetails.link) === linkText) {
+    return slotDetails;
+  }
+  return null;
+}
+
 function battleNetItem(battleNet: Snapshot | null, slotKey: string, itemId: number): Item | null {
   if (battleNet === null) {
     return null;
@@ -182,7 +249,7 @@ function catalogItem(itemId: number): Item | null {
   return itemById(itemId);
 }
 
-function equippedItem(slotKey: string, linkText: string, iconId: number, battleNet: Snapshot | null): Item | null {
+function equippedItem(slotKey: string, linkText: string, iconId: number, details: LuaTable | null, battleNet: Snapshot | null): Item | null {
   const link = parseItemLink(linkText);
   if (link === null) {
     return null;
@@ -192,16 +259,19 @@ function equippedItem(slotKey: string, linkText: string, iconId: number, battleN
   let item = unknownItem(link);
   if (known !== null) {
     item = withLinkSuffix(known, link.bonusIds);
+  } else if (details !== null) {
+    item = detailedItem(link, details);
   } else if (previous !== null) {
     item = Object.assign({}, previous);
   }
   return withIcon(item, iconId, previous);
 }
 
-function equipmentOf(slots: LuaTable, icons: LuaTable, battleNet: Snapshot | null): Equipment {
+function equipmentOf(slots: LuaTable, icons: LuaTable, details: LuaTable, battleNet: Snapshot | null): Equipment {
   const equipment: Equipment = {};
   for (const slotKey of Object.keys(slots)) {
-    const item = equippedItem(slotKey, textOf(slots[slotKey]), numberOf(icons[slotKey]), battleNet);
+    const linkText = textOf(slots[slotKey]);
+    const item = equippedItem(slotKey, linkText, numberOf(icons[slotKey]), addonDetails(details, slotKey, linkText), battleNet);
     if (item !== null) {
       equipment[slotKey] = item;
     }
@@ -283,7 +353,7 @@ export function addonSnapshot(character: AddonCharacter, battleNet: Snapshot | n
     faction: textOf(identity.factionName),
     factionType: textOf(identity.factionGroup).toUpperCase(),
     ruleset: rulesetName(tableOf(record.gameRules)),
-    equipment: equipmentOf(tableOf(record.equipment), tableOf(record.equipmentIcons), battleNet),
+    equipment: equipmentOf(tableOf(record.equipment), tableOf(record.equipmentIcons), tableOf(record.equipmentDetails), battleNet),
     professions: professionsOf(record.professions),
     render: renderOf(battleNet),
     talentSpecs: detectTalentSpecs(className, talentSpecializations(className, tableOf(record.talents))),

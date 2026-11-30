@@ -2,6 +2,10 @@
 
 All notable changes to Forever Planner. Versions follow `vX.Y.Z` tags on `main`; the live site shows the current version in its header.
 
+## v0.116.0 — 2026-11-30
+
+- Addon 0.2.0: it also saves the stats of what you wear. The planner uses them for gear its own item data doesn't have (plain world drops like Hawkeye's Cloak), which counted as having no stats without a Battle.net key and made every upgrade for that slot look much bigger. Update the addon folder and play each character once (or /reload).
+
 ## v0.115.0 — 2026-11-30
 
 - Leveling path: zones you've finished drop off by themselves (on Refresh, which says which ones, and when the page opens), so the path starts where you are and finished zones no longer count for gear.
