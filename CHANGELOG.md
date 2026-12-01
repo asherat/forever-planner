@@ -2,6 +2,10 @@
 
 All notable changes to Forever Planner. Versions follow `vX.Y.Z` tags on `main`; the live site shows the current version in its header.
 
+## v0.118.8 — 2026-12-01
+
+- Nothing changes on the pages. The README is now a short overview with setup, privacy and credits; what each page does is in [docs/](docs/), one page each for gear, professions and crafting, plus one for development.
+
 ## v0.118.7 — 2026-12-01
 
 - Nothing changes on the pages. The game data now refreshes itself twice a month from the Battle.net API and the wowsims database, as Blizzard's terms ask, and each refresh is tested and released automatically.

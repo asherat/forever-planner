@@ -1,0 +1,42 @@
+# Development
+
+[Back to the README](../README.md)
+
+Design decisions and code conventions are in [CLAUDE.md](../CLAUDE.md); release notes are in [CHANGELOG.md](../CHANGELOG.md).
+
+## Running it locally
+
+The site is built with Vite from `web/`: TypeScript and Vue in `web/src/`, generated data and styles in `web/public/`.
+
+```
+npm install
+npm run dev
+```
+
+`npm run build` writes the site to `dist/`, and `npm run typecheck` checks the TypeScript.
+
+## Tests
+
+```
+npm test
+python -m unittest discover -s tests -p "test_*.py"
+```
+
+- `npm test` runs the logic tests (`tests/*.test.mjs`, Node's test runner) and then the component tests (`tests/components/*.test.mjs`, Vitest with Vue Test Utils and a fake DOM). Changes are checked with these, not by looking at the pages.
+- `npm run test:release`, after `npm run build`, opens the built site in Chrome with a made-up WoW folder and checks that the three pages work. Every deploy runs it, and a failure stops the deploy.
+
+## Game data
+
+Game data in `web/public/data/` is generated. Don't edit it by hand.
+
+- The **Refresh game data** workflow rebuilds it on the 1st and 15th of each month (or from the Actions tab): `data/build.py` with a Battle.net API client from the repository secrets `BLIZZARD_CLIENT_ID` and `BLIZZARD_CLIENT_SECRET`, plus the stack sizes and the scanner's item list. When something changed it tests, releases and publishes by itself.
+- To run `data/build.py` locally, put the same two lines in `~/.config/blizzard-api.env` (`BLIZZARD_CLIENT_ID=…`, `BLIZZARD_CLIENT_SECRET=…`). Downloads are cached in `data/cache/`, which isn't committed.
+- The hover maps in `web/public/maps/` come from the game's map tiles: `node tools/build-maps.js`, after `data/build.py`. Each map is a 560 px JPEG of about 50 KB.
+- Recipe levels, trainer fees and vendor stock limits (`tools/build-recipe-levels.js`, `tools/build-vendor-stock.js`) are rebuilt by hand when Forever changes its professions or vendors.
+- Items Forever hides are checked in game with the developer addon in `addons/ForeverPlannerScanner/` (`/fpscan`), then `node tools/check-item-scan.js "<WoW folder>"`.
+
+CLAUDE.md's "Data rebuilds" section has every step and its order.
+
+## Branches and releases
+
+git-flow: work happens on `feature/*`, which merges into `develop`. A release merges into `main` with a `vX.Y.Z` tag; every push to `main` publishes the site through GitHub Pages, and the version shows in the page header.
