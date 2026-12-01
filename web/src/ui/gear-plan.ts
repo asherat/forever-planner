@@ -2,7 +2,7 @@ import { ref } from "vue";
 import "../legacy.ts";
 import { dungeonForArea, isRouteActive, routeLegs } from "../route.ts";
 import { activeSpec, comparisonBaseline, itemScore, itemWithSuffix, slotDefinitionByKey, slotItemTypes, weightsForSpec } from "../scoring.ts";
-import { averageMaterialCost, equippedItemIds, firstCraftSource, isBuyableOnAuctionHouse, itemById, obtainableSources } from "../sources.ts";
+import { averageMaterialCost, equippedItemIds, firstCraftSource, isBuyableOnAuctionHouse, itemById, obtainableSources, onlySkippedDungeons } from "../sources.ts";
 import { unitCost } from "../prices.ts";
 import { STORAGE_KEYS, readStorage, saveSettings, selectedCharacter, state } from "../state.ts";
 import type { Character, CraftSource, Item, ItemSource, PairedUpgradeOptions, RouteLeg, Snapshot, UpgradeOptions, Weights } from "../types.ts";
@@ -242,6 +242,10 @@ export function plannedItemsBySlot(character: Character): Record<string, Item[]>
 }
 
 function offPathPlanNote(item: Item, snapshot: Snapshot, character: Character): string {
+  const skipped = onlySkippedDungeons(item, snapshot, character);
+  if (skipped.length > 0) {
+    return "Only from " + skipped.join(" and ") + ", which you skipped";
+  }
   if (isOffPath(item, snapshot, character)) {
     return "Not on your path";
   }

@@ -446,6 +446,21 @@ export function obtainableSources(item: Item, snapshot: Snapshot, character: Cha
   return sources;
 }
 
+function skippedDungeonOf(source: ItemSource): string {
+  const dungeon = dungeonForArea(source.zone);
+  if (dungeon === null) {
+    return "";
+  }
+  return dungeon.name;
+}
+
+export function onlySkippedDungeons(item: Item, snapshot: Snapshot, character: Character): string[] {
+  if (isBuyableOnAuctionHouse(item, character) || obtainableSources(item, snapshot, character).length > 0) {
+    return [];
+  }
+  return Array.from(new Set(gettableSources(item, snapshot, character).map(skippedDungeonOf)));
+}
+
 function isListedOnAuctionHouse(item: Item): boolean {
   const price = priceFor(item.id);
   return price !== null && price.listed > 0;

@@ -2,6 +2,10 @@
 
 All notable changes to Forever Planner. Versions follow `vX.Y.Z` tags on `main`; the live site shows the current version in its header.
 
+## v0.118.14 — 2026-12-01
+
+- Gear: a pick in your plan that only drops in a dungeon you skipped is now marked in red, like a pick off your path: "Only from The Deadmines, which you skipped", with Remove from plan. Before, it stayed in the plan looking as if you could still get it.
+
 ## v0.118.13 — 2026-12-01
 
 - Nothing looks different. Behind the scenes, where an item comes from is now worked out for the character it's given rather than whichever one is selected, and a failed game data refresh says why.

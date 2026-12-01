@@ -425,3 +425,15 @@ test("an item's sources follow a new inventory without clearing anything", () =>
   state.inventory = { characters: { "Test Hero": inventoryCharacter("Test Hero", "Horde", "Normal", { bags: { 150: 1 } }) }, modifiedAt: 0, accountCount: 1 };
   assert.equal(context.sourcesForCharacter(helm, snapshot, character).some(isOwned), true);
 });
+
+test("a pick that only drops in a dungeon you skipped is marked in the plan", async () => {
+  const { offPathText } = await import("../web/src/ui/upgrade-card.ts");
+  const ring = sampleItem({ id: 160, name: "Jeweled Ring", slot: "FINGER", itemSubclass: "Miscellaneous", stats: { AGILITY: 6 } });
+  const { context, character, snapshot, state } = loadPlanner([ring]);
+  state.questie = { items: { 160: { sources: [{ type: "drop", npcId: 1763, npc: "Gilnid", zone: "The Deadmines" }], quests: [], vendorFaction: null } } };
+  const finger = context.slotDefinitionByKey("FINGER_1");
+  assert.deepEqual(context.offPathCandidates(finger, snapshot, character, [ring]), []);
+  character.skippedDungeons = ["The Deadmines"];
+  assert.equal(context.offPathCandidates(finger, snapshot, character, [ring])[0].item.name, "Jeweled Ring");
+  assert.equal(offPathText(ring, snapshot, character), "Only from The Deadmines, which you skipped");
+});
