@@ -1,6 +1,22 @@
 import type { Guide } from "./profession-guide.ts";
 
 export type Stats = Record<string, number>;
+
+export interface EffectBuff {
+  stat: string;
+  amount: number;
+  seconds: number;
+}
+
+export interface CountedEffect {
+  perMinute?: number;
+  damage?: number;
+  damagePerSecond?: number;
+  weaponHits?: number;
+  stats?: Stats;
+  buffs?: EffectBuff[];
+  inStats?: boolean;
+}
 export type Weights = Record<string, number>;
 
 export interface WeaponStats {
