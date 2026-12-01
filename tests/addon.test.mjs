@@ -192,13 +192,15 @@ test("characters come only from the addon saves, are added by themselves, and ar
   assert.equal(run("localStorage.getItem('foreverPlanner.addonCharacters')"), null);
 });
 
-test("forgets the old Battle.net client secret and profiles when the planner starts", () => {
+test("forgets the old Battle.net client secret, profiles and Wowhead tooltip checks when the planner starts", () => {
   run("localStorage.setItem('foreverPlanner.credentials', JSON.stringify({ clientId: 'id', clientSecret: 'secret' }))");
   run("localStorage.setItem('foreverPlanner.snapshots', '{}')");
+  run("localStorage.setItem('foreverPlanner.tooltipRequirements', '{}')");
   run("localStorage.setItem('foreverPlanner.settings', JSON.stringify({ characters: [], characterSource: 'addon' }))");
   run("loadState()");
   assert.equal(run("localStorage.getItem('foreverPlanner.credentials')"), null);
   assert.equal(run("localStorage.getItem('foreverPlanner.snapshots')"), null);
+  assert.equal(run("localStorage.getItem('foreverPlanner.tooltipRequirements')"), null);
   assert.equal(run("state.settings.characterSource"), undefined);
   assert.equal(JSON.parse(run("localStorage.getItem('foreverPlanner.settings')")).characterSource, undefined);
   run("localStorage.clear()");

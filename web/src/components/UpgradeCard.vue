@@ -52,7 +52,7 @@ const badge = computed(function pathBadge() {
 });
 
 const reputationNote = computed(function reputationText() {
-  if (itemReputationRequirement(props.candidate.item, props.snapshot) === null || meetsReputation(props.candidate.item, props.snapshot)) {
+  if (itemReputationRequirement(props.candidate.item) === null || meetsReputation(props.candidate.item, props.snapshot)) {
     return "";
   }
   return reputationRequirementText(props.candidate.item, props.snapshot);

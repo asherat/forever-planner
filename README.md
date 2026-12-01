@@ -68,7 +68,6 @@ It runs entirely in your browser. There is no server and no account to set up: a
 ## Privacy
 
 - Files from your WoW folder are read in the browser and never uploaded.
-- To find reputation requirements that Battle.net leaves out, the planner looks up item tooltips on Wowhead. Only item numbers are sent.
 - Settings (characters, leveling path, hidden items) live in your browser. **Settings → Backup** saves them to a file.
 - The character portrait is the armory's public picture of your character, loaded from Blizzard's render server.
 

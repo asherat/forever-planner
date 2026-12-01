@@ -3,12 +3,11 @@ import type { AddonCharacter } from "./addon.ts";
 import type { Inventory } from "./crafting-plan.ts";
 import type { QuestieDetails } from "./questie.ts";
 import type { TsmPrices } from "./tsm.ts";
-import type { Character, PairedUpgradeOptions, ReputationRequirement, Settings, Snapshot, UpgradeOptions } from "./types.ts";
+import type { Character, PairedUpgradeOptions, Settings, Snapshot, UpgradeOptions } from "./types.ts";
 
 export const STORAGE_KEYS = {
   settings: "foreverPlanner.settings",
   addonCharacters: "foreverPlanner.addonCharacters",
-  tooltipRequirements: "foreverPlanner.tooltipRequirements",
   crafting: "foreverPlanner.crafting",
   craftingCart: "foreverPlanner.craftingCart"
 };
@@ -16,13 +15,7 @@ export const STORAGE_KEYS = {
 export const DEFAULT_LOOKAHEAD_LEVELS = 3;
 export const MAX_LOOKAHEAD_LEVELS = 10;
 export const REGIONS = ["eu", "us", "kr", "tw"];
-const BATTLE_NET_STORAGE_KEYS = ["foreverPlanner.credentials", "foreverPlanner.snapshots"];
-
-export interface TooltipRequirement {
-  reputations: ReputationRequirement[];
-  failed?: boolean;
-  checkedAt: number;
-}
+const RETIRED_STORAGE_KEYS = ["foreverPlanner.credentials", "foreverPlanner.snapshots", "foreverPlanner.tooltipRequirements"];
 
 export interface PlannerState {
   settings: Settings;
@@ -33,7 +26,6 @@ export interface PlannerState {
   inventory: Inventory | null;
   wowFolderConnected: boolean;
   folderErrors: Record<string, string>;
-  tooltipRequirements: Record<string, TooltipRequirement>;
   upgradeOptions: (UpgradeOptions | PairedUpgradeOptions)[];
   upgradesBySlot: Record<string, UpgradeOptions>;
 }
@@ -57,7 +49,6 @@ export const state: PlannerState = reactive({
   inventory: shallowRef(null),
   wowFolderConnected: false,
   folderErrors: {},
-  tooltipRequirements: {},
   upgradeOptions: shallowRef([]),
   upgradesBySlot: shallowRef({})
 }) as unknown as PlannerState;
@@ -100,8 +91,8 @@ export function saveSettings(): void {
   writeStorage(STORAGE_KEYS.settings, state.settings);
 }
 
-function forgetBattleNetData(): void {
-  for (const key of BATTLE_NET_STORAGE_KEYS) {
+function forgetRetiredData(): void {
+  for (const key of RETIRED_STORAGE_KEYS) {
     forgetStorage(key);
   }
   const settings = state.settings as Settings & { characterSource?: string };
@@ -126,8 +117,7 @@ function moveSharedHiddenItemsToCharacters(): void {
 export function loadState(): void {
   state.settings = Object.assign(defaultSettings(), readStorage(STORAGE_KEYS.settings, {}));
   state.snapshots = {};
-  forgetBattleNetData();
-  state.tooltipRequirements = readStorage(STORAGE_KEYS.tooltipRequirements, {});
+  forgetRetiredData();
   moveSharedHiddenItemsToCharacters();
 }
 

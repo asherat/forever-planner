@@ -58,24 +58,15 @@ function reputationTier(snapshot: Snapshot, factionId: number): number {
   return NEUTRAL_REPUTATION_TIER;
 }
 
-export function itemReputationRequirement(item: Item, snapshot: Snapshot): ReputationRequirement | null {
+export function itemReputationRequirement(item: Item): ReputationRequirement | null {
   if (item.reputationRequirement) {
     return { factionId: item.reputationRequirement.factionId, tier: item.reputationRequirement.tier, text: item.reputation };
-  }
-  const looked = state.tooltipRequirements[item.id];
-  if (!looked || !looked.reputations) {
-    return null;
-  }
-  for (const requirement of looked.reputations) {
-    if (requirement.side === null || requirement.side === snapshot.factionType) {
-      return requirement;
-    }
   }
   return null;
 }
 
 export function meetsReputation(item: Item, snapshot: Snapshot): boolean {
-  const requirement = itemReputationRequirement(item, snapshot);
+  const requirement = itemReputationRequirement(item);
   if (requirement === null) {
     return true;
   }
@@ -83,7 +74,7 @@ export function meetsReputation(item: Item, snapshot: Snapshot): boolean {
 }
 
 export function isReputationWithinReach(item: Item, snapshot: Snapshot): boolean {
-  const requirement = itemReputationRequirement(item, snapshot);
+  const requirement = itemReputationRequirement(item);
   if (requirement === null) {
     return true;
   }
@@ -91,7 +82,7 @@ export function isReputationWithinReach(item: Item, snapshot: Snapshot): boolean
 }
 
 export function reputationRequirementText(item: Item, snapshot: Snapshot): string {
-  const requirement = itemReputationRequirement(item, snapshot);
+  const requirement = itemReputationRequirement(item);
   if (requirement === null) {
     return "";
   }
