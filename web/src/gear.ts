@@ -8,10 +8,9 @@ import { dropFinishedZones } from "./route.ts";
 import { clearSourceCache } from "./sources.ts";
 import { restoreAddonCharacters } from "./addon.ts";
 import { loadState, saveSettings, selectedCharacter, setStatus, state } from "./state.ts";
-import { queueTooltipChecks, runTooltipChecks } from "./tooltip-checks.ts";
 import type { PairedUpgradeOptions, UpgradeOptions } from "./types.ts";
 import { moveOldListsIntoPlans } from "./ui/gear-plan.ts";
-import { blockQuestPicks, compareUpgradeOptions, emptyBlockList, observeRanking, pairedUpgradeOptions, upgradeOptions } from "./upgrades.ts";
+import { blockQuestPicks, compareUpgradeOptions, emptyBlockList, pairedUpgradeOptions, upgradeOptions } from "./upgrades.ts";
 
 function renderAfterFolder(): void {
   render();
@@ -72,7 +71,6 @@ export function render(): void {
   state.upgradesBySlot = optionsBySlot;
   allOptions.sort(compareUpgradeOptions);
   state.upgradeOptions = allOptions;
-  runTooltipChecks(render);
 }
 
 export function currentPriceScope(): PriceScope {
@@ -115,7 +113,6 @@ export function handleTsmStartupError(error: Error): void {
 
 export function startGearPage(): void {
   useFolderScope({ currentPriceScope: currentPriceScope, questieItemIds: questieItemIds, questieQuestIds: questieQuestIds });
-  observeRanking(queueTooltipChecks);
   enableMapPopovers();
   loadState();
   restoreAddonCharacters();
