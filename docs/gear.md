@@ -8,7 +8,7 @@
 - Lists upgrades in order of value: for each slot the best upgrade within reach and a quicker option you can get now.
 - Reads your specs from your talents and lets you choose main or off spec, cat or bear for feral druids, whether you mostly quest or run dungeons, and the most gold you want to spend on one upgrade. Questing on a PvP realm automatically values stamina more, since other players will attack you.
 - Only suggests items you can actually get: right faction and class, reputation within reach, quests you haven't completed, a known source, and items the game has released.
-- Weapon procs ("Chance on hit") count: damage as extra damage per second on that weapon, a buff to a stat as that stat on average over a fight. A few "Equip:" effects count as their stat too. Hover an item to see how each of its effects was counted, or that it wasn't (stuns, slows, heals, trinket Use: effects and the like).
+- Item effects count where they can be valued. Procs ("Chance on hit", on weapons, armor or trinkets) count their damage as damage per second and a stat buff as that stat on average over a fight; procs on something other than a weapon go off on your main hand's hits. A trinket's Use: buff counts as the stat it gives times the share of its cooldown it lasts. A few "Equip:" effects count as their stat. Hover an item to see how each of its effects was counted, or that it wasn't (stuns, slows, heals, attack speed and the like).
 - Quest names, vendors and mobs that drop an item link to their Wowhead page.
 - "Skip <dungeon>" on a card stops counting that dungeon's drops and quests. It isn't offered for an item you already have, since the upgrade is then the copy you have.
 
