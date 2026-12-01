@@ -481,7 +481,7 @@ export function onlySkippedDungeons(item: Item, snapshot: Snapshot, character: C
 }
 
 function isListedOnAuctionHouse(item: Item): boolean {
-  const price = priceFor(item.id);
+  const price = priceFor(state.tsm, item.id);
   return price !== null && price.listed > 0;
 }
 
@@ -504,7 +504,7 @@ export function isBuyableOnAuctionHouse(item: Item, character: Character): boole
   if (item.suffix) {
     return false;
   }
-  return isListedOnAuctionHouse(item) && isWithinGoldLimit(unitCost(item.id), character);
+  return isListedOnAuctionHouse(item) && isWithinGoldLimit(unitCost(state.tsm, item.id), character);
 }
 
 function isCraftSource(source: ItemSource): source is CraftSource {
@@ -531,7 +531,7 @@ function sourceCost(source: ItemSource, snapshot: Snapshot, character: Character
 export function cheapestCost(item: Item, snapshot: Snapshot, character: Character): number | null {
   let cheapest: number | null = null;
   if (!item.suffix && isListedOnAuctionHouse(item)) {
-    cheapest = unitCost(item.id);
+    cheapest = unitCost(state.tsm, item.id);
   }
   for (const source of obtainableSources(item, snapshot, character)) {
     const cost = sourceCost(source, snapshot, character);
@@ -637,11 +637,11 @@ export function equippedItemIds(snapshot: Snapshot): Set<number> {
 function materialUnitPrice(itemId: number, snapshot: Snapshot, character: Character): number | null {
   let vendor: { price: number } | null = null;
   const known = window.FOREVER_CRAFTING_ITEMS[itemId];
-  if (known && known.vendorPrice && known.vendorPrice > 0 && isVendorSoldInBulk(itemId, factionLetter(snapshot.factionType))) {
+  if (known && known.vendorPrice && known.vendorPrice > 0 && isVendorSoldInBulk(state.questie, itemId, factionLetter(snapshot.factionType))) {
     vendor = { price: known.vendorPrice * (1 - vendorDiscountRate(barteringRankOf(character))) };
   }
   let auction: { price: number } | null = null;
-  const auctionPrice = unitCost(itemId);
+  const auctionPrice = unitCost(state.tsm, itemId);
   if (auctionPrice !== null) {
     auction = { price: auctionPrice };
   }

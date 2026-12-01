@@ -2,6 +2,10 @@
 
 All notable changes to Forever Planner. Versions follow `vX.Y.Z` tags on `main`; the live site shows the current version in its header.
 
+## v0.120.7 — 2026-12-01
+
+- Nothing changes on the pages. The price code no longer reads the shared state: the auction house prices and vendor data are handed to it, so it can be tested on its own.
+
 ## v0.120.6 — 2026-12-01
 
 - Nothing changes on the pages. The two WoW addons are now tested automatically: their Lua runs against a fake game client on every test run, including that the planner can read what the companion addon saves.

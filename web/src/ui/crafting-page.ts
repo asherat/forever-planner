@@ -1,9 +1,9 @@
 import "../legacy.ts";
 import { collectNodes, crafting, craftingItem, inventory, isBindOnPickup, isInScope, planList } from "../crafting-plan.ts";
 import { saveCraftingList } from "./crafting-settings.ts";
-import { savedBarteringRank, vendorDiscountRate } from "../prices.ts";
+import { vendorDiscountRate } from "../prices.ts";
 import type { CraftingEntry, Plan, PlanMode, PlanNode, Recipe, ShoppingLine } from "../crafting-plan.ts";
-import { knowsRecipe, professionOf, selectedCharacter, setStatus, state } from "../state.ts";
+import { knowsRecipe, professionOf, savedBarteringRank, selectedCharacter, setStatus, state } from "../state.ts";
 import { characterPlan, slotPicks } from "./gear-plan.ts";
 import { recipeSource } from "./recipe-sources.ts";
 import type { RecipeSourceView } from "./recipe-sources.ts";

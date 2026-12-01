@@ -1,8 +1,8 @@
 import { markRaw, reactive } from "vue";
 import "./legacy.ts";
 import type { TsmInventoryCharacter } from "./tsm.ts";
-import { isVendorSoldFor, isVendorSoldInBulk, preferredOffer, savedBarteringRank, unitCost, vendorDiscountRate } from "./prices.ts";
-import { selectedCharacter, state } from "./state.ts";
+import { isVendorSoldFor, isVendorSoldInBulk, preferredOffer, unitCost, vendorDiscountRate } from "./prices.ts";
+import { savedBarteringRank, selectedCharacter, state } from "./state.ts";
 import { entriesFor, keyedCache } from "./keyed-cache.ts";
 
 export const MAX_RECIPE_DEPTH = 6;
@@ -258,21 +258,21 @@ function discountedVendorOffer(itemId: number): Offer {
 }
 
 export function vendorOffer(itemId: number): Offer | null {
-  if (craftingItem(itemId).vendorPrice > 0 && isVendorSoldInBulk(itemId, ownFactionLetter())) {
+  if (craftingItem(itemId).vendorPrice > 0 && isVendorSoldInBulk(state.questie, itemId, ownFactionLetter())) {
     return discountedVendorOffer(itemId);
   }
   return null;
 }
 
 function singleVendorOffer(itemId: number): Offer | null {
-  if (craftingItem(itemId).vendorPrice > 0 && isVendorSoldFor(itemId, ownFactionLetter())) {
+  if (craftingItem(itemId).vendorPrice > 0 && isVendorSoldFor(state.questie, itemId, ownFactionLetter())) {
     return discountedVendorOffer(itemId);
   }
   return null;
 }
 
 export function auctionOffer(itemId: number): Offer | null {
-  const auctionPrice = unitCost(itemId);
+  const auctionPrice = unitCost(state.tsm, itemId);
   if (auctionPrice !== null && auctionPrice > 0 && !isBindOnPickup(itemId)) {
     return { price: auctionPrice, where: "auction house" };
   }

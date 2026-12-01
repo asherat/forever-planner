@@ -392,7 +392,7 @@ export function priceParts(item: Item, craftSource: CraftSource | null, snapshot
   if (state.tsm === null) {
     return parts;
   }
-  const auctionPrice = unitCost(item.id);
+  const auctionPrice = unitCost(state.tsm, item.id);
   if (auctionPrice !== null) {
     parts.push(textPart("AH "), moneyPart(auctionPrice));
     if (item.suffix) {
@@ -422,7 +422,7 @@ export function auctionOnlyText(item: Item, snapshot: Snapshot, character: Chara
   if (obtainableSources(item, snapshot, character).length > 0 || !isBuyableOnAuctionHouse(item, character)) {
     return "";
   }
-  const price = priceFor(item.id);
+  const price = priceFor(state.tsm, item.id);
   if (price === null) {
     return "";
   }
