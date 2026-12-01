@@ -3,7 +3,7 @@ import type { Item } from "./types.ts";
 
 const BARTERING_DISCOUNT_PER_RANK = 0.05;
 const VENDOR_PREFERENCE_MARGIN = 0.15;
-const WOWHEAD_ICON_URL = "https://wow.zamimg.com/images/wow/icons/medium/";
+const NUMBERED_ICON_PREFIX = "unknown_";
 
 export const WOWHEAD_URL = "https://www.wowhead.com/forever/";
 
@@ -34,18 +34,28 @@ export function classIconUrl(classKey: string): string {
   return blizzardIconUrl("classicon_" + classKey.toLowerCase());
 }
 
+function blizzardIconName(iconName: string): string {
+  if (iconName.startsWith(NUMBERED_ICON_PREFIX)) {
+    return iconName.slice(NUMBERED_ICON_PREFIX.length);
+  }
+  return iconName;
+}
+
+export function unknownIconUrl(): string {
+  return blizzardIconUrl(window.GAME_RULES.unknownIconId);
+}
+
 export function iconUrlForItem(item: IconSource): string {
   if (item.iconUrl) {
     return item.iconUrl;
   }
   if (item.iconName) {
-    return WOWHEAD_ICON_URL + item.iconName + ".jpg";
+    return blizzardIconUrl(blizzardIconName(item.iconName));
   }
-  let iconId = window.GAME_RULES.unknownIconId;
   if (item.icon) {
-    iconId = item.icon;
+    return blizzardIconUrl(item.icon);
   }
-  return blizzardIconUrl(iconId);
+  return unknownIconUrl();
 }
 
 export function wowheadUrl(item: Pick<Item, "id" | "suffix">): string {
