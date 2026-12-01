@@ -79,6 +79,10 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git stash push -- web/public/data addons/ForeverPlannerScanner/ScanList.lua data/build.py
+          git fetch --tags origin
+          git checkout -B develop origin/develop
+          git stash pop
           LAST=$(git describe --tags --abbrev=0 origin/main)
           NEXT=$(echo "${LAST#v}" | awk -F. '{ print $1 "." $2 "." $3 + 1 }')
           python -I tools/add-data-refresh-changelog.py "$NEXT"
