@@ -137,6 +137,10 @@ main {
   padding-left: 18px;
 }
 
+.site-footer a {
+  text-decoration: underline;
+}
+
 .site-footer details + details {
   margin-top: 4px;
 }

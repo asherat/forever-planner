@@ -2,6 +2,10 @@
 
 All notable changes to Forever Planner. Versions follow `vX.Y.Z` tags on `main`; the live site shows the current version in its header.
 
+## v0.118.3 — 2026-12-01
+
+- The footer also credits wago.tools, through which the planner gets the game's own data tables and map art. Links in the footer are underlined, so they can be told from the text.
+
 ## v0.118.2 — 2026-12-01
 
 - Icons of the items that come from the wowsims database now load from Blizzard instead of Wowhead. Eight that didn't show before now do; the two Blizzard doesn't have (Swarming Idol, Gruff's Tough Tongue) show a question mark.
