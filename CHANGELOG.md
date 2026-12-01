@@ -2,6 +2,10 @@
 
 All notable changes to Forever Planner. Versions follow `vX.Y.Z` tags on `main`; the live site shows the current version in its header.
 
+## v0.120.6 — 2026-12-01
+
+- Nothing changes on the pages. The two WoW addons are now tested automatically: their Lua runs against a fake game client on every test run, including that the planner can read what the companion addon saves.
+
 ## v0.120.5 — 2026-12-01
 
 - Nothing changes on the pages. The developer scanner addon says at login how many listed items haven't been scanned yet, so it's clear when to run /fpscan again.
