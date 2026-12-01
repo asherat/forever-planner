@@ -263,13 +263,12 @@ function ownedSources(item: Item, snapshot: Snapshot, character: Character): Ite
   const ownName = character.displayName || "";
   const sources: ItemSource[] = [];
   for (const holder of inventoryInScope(snapshot)) {
-    const isOwn = holder.name === ownName;
-    if (!isOwn && item.binding === "ON_ACQUIRE") {
+    if (holder.name !== ownName) {
       continue;
     }
     for (const place of OWNED_PLACES) {
       if (holder[place][item.id]) {
-        sources.push({ type: "owned", holder: holder.name, place: OWNED_PLACE_NAMES[place], isOwn: isOwn });
+        sources.push({ type: "owned", place: OWNED_PLACE_NAMES[place] });
       }
     }
   }
