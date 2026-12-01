@@ -9,6 +9,7 @@
 - Reads your specs from your talents and lets you choose main or off spec, cat or bear for feral druids, whether you mostly quest or run dungeons, and the most gold you want to spend on one upgrade. Questing on a PvP realm automatically values stamina more, since other players will attack you.
 - Only suggests items you can actually get: right faction and class, reputation within reach, quests you haven't completed, a known source, and items the game has released.
 - Quest names, vendors and mobs that drop an item link to their Wowhead page.
+- "Skip <dungeon>" on a card stops counting that dungeon's drops and quests. It isn't offered for an item you already have, since the upgrade is then the copy you have.
 
 ## Leveling path
 
