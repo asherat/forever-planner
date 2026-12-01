@@ -2,6 +2,10 @@
 
 All notable changes to Forever Planner. Versions follow `vX.Y.Z` tags on `main`; the live site shows the current version in its header.
 
+## v0.120.5 — 2026-12-01
+
+- Nothing changes on the pages. The developer scanner addon says at login how many listed items haven't been scanned yet, so it's clear when to run /fpscan again.
+
 ## v0.120.4 — 2026-12-01
 
 - Nothing changes on the pages. The game data refresh can also be started by pushing a `refresh-…` tag, and only release tags (`v…`) count as the site's version. Release pushes are atomic, so a release made by hand and one made by the refresh at the same moment can't both half-land.

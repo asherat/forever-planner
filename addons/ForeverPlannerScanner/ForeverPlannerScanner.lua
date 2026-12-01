@@ -1,4 +1,5 @@
-local SCANNER_VERSION = "0.1.0"
+local SCANNER_VERSION = "0.2.0"
+local REMINDER_DELAY_SECONDS = 10
 local CONCURRENT_REQUESTS = 20
 local TICK_SECONDS = 0.1
 local ANSWER_TIMEOUT_SECONDS = 15
@@ -143,9 +144,44 @@ local function onItemLoaded(itemId, succeeded)
   end
 end
 
+local function lastResults()
+  if type(ForeverPlannerScannerDB) ~= "table" or type(ForeverPlannerScannerDB.items) ~= "table" or type(ForeverPlannerScannerDB.items.results) ~= "table" then
+    return {}
+  end
+  return ForeverPlannerScannerDB.items.results
+end
+
+local function unscannedCount()
+  if type(ForeverPlannerScanList) ~= "table" or type(ForeverPlannerScanList.items) ~= "table" then
+    return 0
+  end
+  local results = lastResults()
+  local count = 0
+  for _, itemId in ipairs(ForeverPlannerScanList.items) do
+    if results[itemId] == nil then
+      count = count + 1
+    end
+  end
+  return count
+end
+
+local function remindIfNeeded()
+  local count = unscannedCount()
+  if count == 0 or scan then
+    return
+  end
+  local what = count .. " listed items haven't"
+  if count == 1 then
+    what = "1 listed item hasn't"
+  end
+  say(what .. " been scanned yet. Type /fpscan when you have a minute, then /reload.")
+end
+
 local function onEvent(_, event, ...)
   if event == "ITEM_DATA_LOAD_RESULT" then
     onItemLoaded(...)
+  elseif event == "PLAYER_LOGIN" then
+    C_Timer.After(REMINDER_DELAY_SECONDS, remindIfNeeded)
   end
 end
 
@@ -197,3 +233,4 @@ SlashCmdList.FOREVERPLANNERSCANNER = scanCommand
 
 frame:SetScript("OnEvent", onEvent)
 pcall(frame.RegisterEvent, frame, "ITEM_DATA_LOAD_RESULT")
+pcall(frame.RegisterEvent, frame, "PLAYER_LOGIN")
