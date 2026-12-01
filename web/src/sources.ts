@@ -3,6 +3,7 @@ import { dungeonForArea, guideZone } from "./route.ts";
 import type { CraftSource, Item, ItemScan, ItemSource, QuestieItemDetail, QuestieQuest, ReputationRequirement, Snapshot } from "./types.ts";
 import { isVendorSoldInBulk, preferredOffer, priceFor, savedBarteringRank, unitCost, vendorDiscountRate } from "./prices.ts";
 import { knowsRecipe, professionOf, selectedCharacter, state } from "./state.ts";
+import { entriesFor, forgetEntries, keyedCache } from "./keyed-cache.ts";
 
 export const CLASS_BITS: Record<string, number> = { Warrior: 1, Paladin: 2, Hunter: 4, Rogue: 8, Priest: 16, Shaman: 64, Mage: 128, Warlock: 256, Druid: 1024 };
 export const REPUTATION_TIER_NAMES = ["Hated", "Hostile", "Unfriendly", "Neutral", "Friendly", "Honored", "Revered", "Exalted"];
@@ -12,27 +13,23 @@ const COPPER_PER_GOLD = 10000;
 const FARMABLE_DROP_CREATURE_LIMIT = 3;
 
 const completedQuestCache: { snapshot: Snapshot | null; questIds: Set<number> } = { snapshot: null, questIds: new Set() };
-const sourceCache: { snapshot: Snapshot | null; questie: unknown; entries: Map<number, ItemSource[]> } = { snapshot: null, questie: null, entries: new Map() };
-const itemIndex = new Map<number, Item>();
+const sourceCache = keyedCache<ItemSource[]>();
+const itemIndex = keyedCache<Item>();
 
 export function resetSourceCaches(): void {
   completedQuestCache.snapshot = null;
-  sourceCache.snapshot = null;
-  sourceCache.entries.clear();
-  itemIndex.clear();
-}
-
-export function clearSourceCache(): void {
-  sourceCache.entries.clear();
+  forgetEntries(sourceCache);
+  forgetEntries(itemIndex);
 }
 
 export function itemById(itemId: number): Item | null {
-  if (itemIndex.size === 0) {
+  const items = entriesFor(itemIndex, [window.FOREVER_ITEMS]);
+  if (items.size === 0) {
     for (const item of window.FOREVER_ITEMS) {
-      itemIndex.set(item.id, item);
+      items.set(item.id, item);
     }
   }
-  return itemIndex.get(itemId) || null;
+  return items.get(itemId) || null;
 }
 
 export function itemName(itemId: number): string {
@@ -233,16 +230,24 @@ export function isQuestForCharacter(questId: number | undefined, snapshot: Snaps
   return isForClass(quest.classes, snapshot);
 }
 
-export function sourcesForCharacter(item: Item, snapshot: Snapshot): ItemSource[] {
-  if (sourceCache.snapshot !== snapshot || sourceCache.questie !== state.questie) {
-    sourceCache.snapshot = snapshot;
-    sourceCache.questie = state.questie;
-    sourceCache.entries.clear();
+function displayNameOf(character: { displayName?: string } | null): string {
+  if (character === null) {
+    return "";
   }
-  let sources = sourceCache.entries.get(item.id);
+  return character.displayName || "";
+}
+
+function sourceInputs(snapshot: Snapshot): unknown[] {
+  const character = selectedCharacter();
+  return [snapshot, state.questie, state.tsm, state.inventory, character, displayNameOf(character), goldLimitInCopper(), skippedDungeons().join("|"), savedBarteringRank()];
+}
+
+export function sourcesForCharacter(item: Item, snapshot: Snapshot): ItemSource[] {
+  const entries = entriesFor(sourceCache, sourceInputs(snapshot));
+  let sources = entries.get(item.id);
   if (sources === undefined) {
     sources = collectSourcesForCharacter(item, snapshot);
-    sourceCache.entries.set(item.id, sources);
+    entries.set(item.id, sources);
   }
   return sources;
 }

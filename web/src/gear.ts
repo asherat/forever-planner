@@ -5,7 +5,7 @@ import { readWowFolder, useFolderScope } from "./folder-data.ts";
 import type { PriceScope } from "./crafting-plan.ts";
 import { enableMapPopovers } from "./map-popover.ts";
 import { dropFinishedZones } from "./route.ts";
-import { clearSourceCache, itemsInGame } from "./sources.ts";
+import { itemsInGame } from "./sources.ts";
 import { restoreAddonCharacters } from "./addon.ts";
 import { loadState, saveSettings, selectedCharacter, setStatus, state } from "./state.ts";
 import type { PairedUpgradeOptions, UpgradeOptions } from "./types.ts";
@@ -25,7 +25,6 @@ function renderAfterFolder(): void {
 }
 
 export function render(): void {
-  clearSourceCache();
   const character = selectedCharacter();
   if (character === null || !state.snapshots[character.slug]) {
     return;
