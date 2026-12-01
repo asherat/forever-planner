@@ -410,3 +410,16 @@ test("items the last game scan didn't find are left out, and nothing is without 
   assert.deepEqual(planner.itemsInGame(items, scan).map(function idOf(item) { return item.id; }), [1, 3]);
   assert.equal(planner.itemsInGame(items, undefined).length, 3);
 });
+
+test("an item's sources follow a new inventory without clearing anything", () => {
+  const helm = sampleItem({ id: 150, name: "Kept Helm", slot: "HEAD", sources: [] });
+  const { context, snapshot, state } = loadPlanner([helm]);
+  snapshot.faction = "Horde";
+  function isOwned(source) {
+    return source.type === "owned";
+  }
+  state.inventory = null;
+  assert.equal(context.sourcesForCharacter(helm, snapshot).some(isOwned), false);
+  state.inventory = { characters: { "Test Hero": inventoryCharacter("Test Hero", "Horde", "Normal", { bags: { 150: 1 } }) }, modifiedAt: 0, accountCount: 1 };
+  assert.equal(context.sourcesForCharacter(helm, snapshot).some(isOwned), true);
+});

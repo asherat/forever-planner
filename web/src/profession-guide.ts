@@ -1,6 +1,6 @@
 import "./legacy.ts";
 import type { CraftingEntry, Holding, Plan, PlanMode, PlanNode, PlanOptions, Recipe, StockPool } from "./crafting-plan.ts";
-import { MAX_RECIPE_DEPTH, buyOffer, buyOneOffer, cheapestRecipeFor, clearMarketCache, collectNodes, createStockPool, isCheaperToCraft, marketCost, planEntries } from "./crafting-plan.ts";
+import { MAX_RECIPE_DEPTH, buyOffer, buyOneOffer, cheapestRecipeFor, collectNodes, createStockPool, isCheaperToCraft, marketCost, planEntries } from "./crafting-plan.ts";
 
 export type RecipeLevels = [number, number, number, number];
 export type RecipeColor = "orange" | "yellow" | "green" | "grey";
@@ -690,7 +690,6 @@ export function buildGuide(profession: string, from: number, to: number, options
 }
 
 function planGuide(profession: string, from: number, to: number, options: GuideOptions, learnedAnyway: number[]): Guide {
-  clearMarketCache();
   const pricing: Pricing = { profession: profession, canCraft: options.canCraft, usesCooldowns: Boolean(options.usesCooldowns), infos: recipeInfos(profession, options.knownRecipeIds, workingOvertimeBonus(options.workingOvertimeRank), options.skippedRecipeIds || [], learnedAnyway), cache: new Map() };
   const candidates = candidatesFor(pricing, from);
   const learned = new Set<number>();
@@ -906,7 +905,6 @@ function buyInstead(planned: Plan[][], steps: GuideStep[], canCraft: StepCraftCh
 }
 
 export function planStepMaterials(steps: GuideStep[], canCraft: StepCraftCheck, options: PlanOptions, made: MadeForStep[]): Plan[][] {
-  clearMarketCache();
   const overrides = steps.map(function craftedForPoints(step, position): Record<string, PlanMode> {
     const modes: Record<string, PlanMode> = {};
     const forSkill = (step.craftedForPoints || []).concat((step.extraCrafts || []).map(function itemOf(extra) {

@@ -3,6 +3,7 @@ import "./legacy.ts";
 import type { TsmInventoryCharacter } from "./tsm.ts";
 import { isVendorSoldFor, isVendorSoldInBulk, preferredOffer, savedBarteringRank, unitCost, vendorDiscountRate } from "./prices.ts";
 import { selectedCharacter, state } from "./state.ts";
+import { entriesFor, keyedCache } from "./keyed-cache.ts";
 
 export const MAX_RECIPE_DEPTH = 6;
 export const INVENTORY_PLACES: ("bags" | "bank" | "mail")[] = ["bags", "bank", "mail"];
@@ -146,11 +147,16 @@ export function defaultCraftingList(): CraftingList {
   return { entries: [], overrides: {}, useInventory: true, excludedCharacters: [], scope: null, sharesMaterials: true };
 }
 
-export const crafting: { list: CraftingList; recipesByItem: Map<number, Recipe[]>; marketCache: Map<number, MarketCost> } = reactive({
+export const crafting: { list: CraftingList; recipesByItem: Map<number, Recipe[]> } = reactive({
   list: defaultCraftingList(),
-  recipesByItem: markRaw(new Map<number, Recipe[]>()),
-  marketCache: markRaw(new Map<number, MarketCost>())
-}) as { list: CraftingList; recipesByItem: Map<number, Recipe[]>; marketCache: Map<number, MarketCost> };
+  recipesByItem: markRaw(new Map<number, Recipe[]>())
+}) as { list: CraftingList; recipesByItem: Map<number, Recipe[]> };
+
+const marketCache = keyedCache<MarketCost>();
+
+function marketEntries(): Map<number, MarketCost> {
+  return entriesFor(marketCache, [state.tsm, state.questie, ownFactionLetter(), savedBarteringRank()]);
+}
 
 export function indexRecipes(): void {
   crafting.recipesByItem.clear();
@@ -300,8 +306,9 @@ function canStillCraft(itemId: number, depth: number, path: number[]): boolean {
 }
 
 function marketUnitCost(itemId: number, depth: number, path: number[]): MarketCost {
-  if (canStillCraft(itemId, depth, path) && crafting.marketCache.has(itemId)) {
-    return crafting.marketCache.get(itemId) || null;
+  const known = marketEntries();
+  if (canStillCraft(itemId, depth, path) && known.has(itemId)) {
+    return known.get(itemId) || null;
   }
   const offer = buyOffer(itemId);
   let best: MarketCost = null;
@@ -313,7 +320,7 @@ function marketUnitCost(itemId: number, depth: number, path: number[]): MarketCo
     best = { cost: recipe.unitCost, mode: "craft" };
   }
   if (depth === 0) {
-    crafting.marketCache.set(itemId, best);
+    known.set(itemId, best);
   }
   return best;
 }
@@ -337,10 +344,6 @@ export function cheapestRecipeFor(itemId: number): Recipe | null {
     return null;
   }
   return cheapest.recipe;
-}
-
-export function clearMarketCache(): void {
-  crafting.marketCache.clear();
 }
 
 function cheapestRecipe(itemId: number, depth: number, path: number[]): { recipe: Recipe; unitCost: number } | null {
@@ -612,7 +615,6 @@ export function planEntries(entries: CraftingEntry[], pool: StockPool, overrides
 }
 
 export function planList(crafterName: string): Plan[] {
-  crafting.marketCache.clear();
   const options = defaultPlanOptions(crafterName);
   const sharedPool = createStockPool(crafterName, options.ignoredCharacters);
   const plans: Plan[] = [];
