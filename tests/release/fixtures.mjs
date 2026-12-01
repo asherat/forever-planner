@@ -1,0 +1,61 @@
+function toBase32(value) {
+  return value.toString(32).toUpperCase();
+}
+
+function priceRow(itemId, copper, listed) {
+  return "{" + itemId + "," + toBase32(copper) + "," + toBase32(listed) + "," + toBase32(copper) + "}";
+}
+
+export const CHARACTER_NAME = "Testa Hero";
+
+const appData = [
+  'select(2, ...).LoadData("AUCTIONDB_NON_COMMODITY_DATA","PvP-Horde",[[return {downloadTime=1795695716,fields={"itemString","minBuyout","numAuctions","marketValueRecent"},data={' + [priceRow(2589, 120, 40), priceRow(2592, 300, 25), priceRow(4306, 900, 12), priceRow(4338, 1500, 8), priceRow(14047, 2500, 5)].join(",") + "}}]]) --<x>",
+  'select(2, ...).LoadData("APP_INFO","Global",[[return {version="1.0.15"}]]) --<x>'
+].join("\r\n");
+
+const plannerSave = [
+  "",
+  "ForeverPlannerDB = {",
+  "[\"characters\"] = {",
+  "[\"Testa-Hero\"] = {",
+  "[\"savedAt\"] = 1795956253,",
+  "[\"level\"] = 44,",
+  "[\"money\"] = 1234567,",
+  "[\"character\"] = {",
+  "[\"name\"] = \"Testa\",",
+  "[\"surname\"] = \"Hero\",",
+  "[\"guid\"] = \"Player-6942-005DF8DC\",",
+  "[\"className\"] = \"Druid\",",
+  "[\"classFile\"] = \"DRUID\",",
+  "[\"raceName\"] = \"Tauren\",",
+  "[\"factionGroup\"] = \"Horde\",",
+  "[\"factionName\"] = \"Horde\",",
+  "},",
+  "[\"gameRules\"] = {",
+  "[\"pvp\"] = true,",
+  "},",
+  "[\"equipment\"] = {",
+  "[\"BACK\"] = \"|cnIQ2:|Hitem:200::::::::44:1484::1::1:28:5245:::::|h[Hawk Cloak]|h|r\",",
+  "},",
+  "[\"talents\"] = {",
+  "[\"activeGroup\"] = 1,",
+  "[\"groups\"] = {",
+  "{", "[\"points\"] = {", "4,", "31,", "0,", "},", "},",
+  "},",
+  "},",
+  "[\"professions\"] = {",
+  "{", "[\"name\"] = \"First Aid\",", "[\"skillPoints\"] = 1,", "[\"recipeIds\"] = {", "},", "},",
+  "},",
+  "[\"completedQuestIds\"] = {", "2,", "},",
+  "},",
+  "},",
+  "[\"dataVersion\"] = 1,",
+  "[\"addonVersion\"] = \"0.2.0\",",
+  "}",
+  ""
+].join("\r\n");
+
+export const WOW_FILES = {
+  "Interface/AddOns/TradeSkillMaster_AppHelper/AppData.lua": appData,
+  "WTF/Account/Account1/SavedVariables/ForeverPlanner.lua": plannerSave
+};

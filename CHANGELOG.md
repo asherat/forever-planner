@@ -2,6 +2,10 @@
 
 All notable changes to Forever Planner. Versions follow `vX.Y.Z` tags on `main`; the live site shows the current version in its header.
 
+## v0.118.6 — 2026-12-01
+
+- Nothing changes on the pages. Every release is now checked automatically before it goes live: the three pages load in a real browser, read a made-up WoW folder and make a plan, or the release stops.
+
 ## v0.118.5 — 2026-12-01
 
 - Gear: items the game doesn't have yet are no longer suggested. A scan in game found 10 items in the wowsims database that Forever doesn't know (the Gilded Blademaster's set and the Rugged Totemic Backpack); they're left out until a later scan finds them.
