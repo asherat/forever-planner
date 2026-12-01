@@ -22,7 +22,7 @@ npm test
 python -m unittest discover -s tests -p "test_*.py"
 ```
 
-- `npm test` runs the logic tests (`tests/*.test.mjs`, Node's test runner) and then the component tests (`tests/components/*.test.mjs`, Vitest with Vue Test Utils and a fake DOM). Changes are checked with these, not by looking at the pages.
+- `npm test` runs the logic tests (`tests/*.test.mjs`, Node's test runner, including the addons' Lua run against a fake WoW client) and then the component tests (`tests/components/*.test.mjs`, Vitest with Vue Test Utils and a fake DOM). Changes are checked with these, not by looking at the pages.
 - `npm run test:release`, after `npm run build`, opens the built site in Chrome with a made-up WoW folder and checks that the three pages work. Every deploy runs it, and a failure stops the deploy.
 
 ## Game data
