@@ -1,7 +1,7 @@
 import "../legacy.ts";
 import { dungeonForArea, guideZone, routeLegs } from "../route.ts";
 import { activeSpec, characterWeights, gearShare, isTwoHanded, specPreset, weaponDamageWeight } from "../scoring.ts";
-import { averageMaterialCost, isBuyableOnAuctionHouse, isLevelEstimated, itemUsableLevel, obtainableSources } from "../sources.ts";
+import { averageMaterialCost, isBuyableOnAuctionHouse, isLevelEstimated, itemUsableLevel, obtainableSources, onlySkippedDungeons } from "../sources.ts";
 import type { Candidate, Character, CraftSource, Item, ItemSource, SlotDefinition, Snapshot, Stats } from "../types.ts";
 import { tierColor } from "./tiers.ts";
 import { placeForSource } from "../map-popover.ts";
@@ -282,6 +282,10 @@ function freeSourceZone(item: Item, snapshot: Snapshot, character: Character): s
 }
 
 export function offPathText(item: Item, snapshot: Snapshot, character: Character): string {
+  const skipped = onlySkippedDungeons(item, snapshot, character);
+  if (skipped.length > 0) {
+    return "Only from " + skipped.join(" and ") + ", which you skipped";
+  }
   const zone = freeSourceZone(item, snapshot, character);
   if (zone === null) {
     return "Not on your path";
