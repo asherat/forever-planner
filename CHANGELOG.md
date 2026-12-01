@@ -2,6 +2,11 @@
 
 All notable changes to Forever Planner. Versions follow `vX.Y.Z` tags on `main`; the live site shows the current version in its header.
 
+## v0.119.0 — 2026-12-01
+
+- Gear: weapon procs now count. Damage procs add their average damage per second to the weapon (Thunderfury +30, Fiery War Axe +4.8), and procs that raise a stat count as that stat on average over a fight (Destiny +37.9 Strength). A few "Equip:" effects that weren't counted before, like "+14 Attack Power", count as their stat too.
+- Hover an item to see how each of its effects was counted, or "not counted" for stuns, slows, heals and trinket Use: effects.
+
 ## v0.118.16 — 2026-12-01
 
 - Gear: only the character's own bags, bank and mail count as "You have it". Gear on your other characters is no longer suggested to mail over: TSM can't tell whether it's soulbound, so the planner could suggest mailing an item you once wore.

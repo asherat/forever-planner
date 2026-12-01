@@ -455,3 +455,30 @@ test("a card only offers to skip a dungeon when skipping would change something"
   state.inventory = null;
   assert.deepEqual(context.skippableDungeons(ring, snapshot, character), []);
 });
+
+test("a weapon's chance-on-hit damage counts as its damage per second, and a stat proc as its average stat", async () => {
+  const { effectNote, statLabel } = await import("../web/src/ui/upgrade-card.ts");
+  const sword = sampleItem({ id: 180, name: "Proc Sword", slot: "WEAPONMAINHAND", itemClass: "Weapon", itemSubclass: "Sword", weapon: { minimumDamage: 10, maximumDamage: 20, speed: 2, damagePerSecond: 7.5 }, effects: ["Chance on hit: Fireball", "Chance on hit: Might", "Use: Shiny"] });
+  const { context } = loadPlanner([sword]);
+  const weights = { MAIN_HAND_DPS: 10, STRENGTH: 2 };
+  const plain = context.itemScore(sword, weights, "MAIN_HAND");
+  globalThis.FOREVER_ITEM_EFFECTS = { 180: {
+    "Chance on hit: Fireball": { perMinute: 1, damage: 120, damagePerSecond: 2 },
+    "Chance on hit: Might": { perMinute: 1.5, stats: { STRENGTH: 30 }, buffs: [{ stat: "STRENGTH", amount: 200, seconds: 12 }] }
+  } };
+  assert.equal(context.itemScore(sword, weights, "MAIN_HAND"), plain + 2 * 10 + 30 * 2);
+  assert.equal(effectNote(sword, "Chance on hit: Fireball"), " — counted as +2 damage per second (120 damage, about once a minute)");
+  assert.equal(effectNote(sword, "Chance on hit: Might"), " — counted as +30 " + statLabel("STRENGTH") + " (200 " + statLabel("STRENGTH") + " for 12 sec, about 1.5 times a minute)");
+  assert.equal(effectNote(sword, "Use: Shiny"), " — not counted");
+  globalThis.FOREVER_ITEM_EFFECTS = {};
+});
+
+test("proc damage on something that isn't a weapon adds nothing", () => {
+  const gloves = sampleItem({ id: 181, name: "Proc Gloves", slot: "HAND", effects: ["Chance on hit: Smite"] });
+  const { context } = loadPlanner([gloves]);
+  const weights = { MAIN_HAND_DPS: 10, AGILITY: 1 };
+  const plain = context.itemScore(gloves, weights, "HAND");
+  globalThis.FOREVER_ITEM_EFFECTS = { 181: { "Chance on hit: Smite": { perMinute: 1, damage: 50, damagePerSecond: 0.8 } } };
+  assert.equal(context.itemScore(gloves, weights, "HAND"), plain);
+  globalThis.FOREVER_ITEM_EFFECTS = {};
+});

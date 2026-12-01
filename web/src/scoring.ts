@@ -1,6 +1,6 @@
 import "./legacy.ts";
 import { armorTrainingLevel, itemById, itemFaction, itemUsableLevel } from "./sources.ts";
-import type { Character, Item, Proficiencies, RandomSuffix, SlotDefinition, Snapshot, TalentSpecializations, Weights } from "./types.ts";
+import type { Character, CountedEffect, Item, Proficiencies, RandomSuffix, SlotDefinition, Snapshot, Stats, TalentSpecializations, Weights } from "./types.ts";
 
 type TalentGroup = NonNullable<TalentSpecializations["specialization_groups"]>[number];
 
@@ -146,19 +146,45 @@ function itemArmor(item: Item): number {
   return known.armor || 0;
 }
 
+function statsScore(stats: Stats, weights: Weights): number {
+  let score = 0;
+  for (const statKey of Object.keys(stats)) {
+    if (weights[statKey]) {
+      score += stats[statKey] * weights[statKey];
+    }
+  }
+  if (weights.RANGED_ATTACK_POWER && stats.ATTACK_POWER && stats.RANGED_ATTACK_POWER === undefined) {
+    score += stats.ATTACK_POWER * weights.RANGED_ATTACK_POWER;
+  }
+  return score;
+}
+
+export function countedEffects(item: Item): Record<string, CountedEffect> {
+  const all = window.FOREVER_ITEM_EFFECTS;
+  if (!all || !all[item.id]) {
+    return {};
+  }
+  return all[item.id];
+}
+
+function effectsScore(item: Item, weights: Weights, slotKey: string): number {
+  let score = 0;
+  const effects = countedEffects(item);
+  for (const text of Object.keys(effects)) {
+    const effect = effects[text];
+    score += statsScore(effect.stats || {}, weights);
+    if (effect.damagePerSecond && item.weapon) {
+      score += effect.damagePerSecond * weaponDamageWeight(item, weights, slotKey);
+    }
+  }
+  return score;
+}
+
 export function itemScore(item: Item | null | undefined, weights: Weights, slotKey: string): number {
   if (item === null || item === undefined) {
     return 0;
   }
-  let score = 0;
-  for (const statKey of Object.keys(item.stats || {})) {
-    if (weights[statKey]) {
-      score += item.stats[statKey] * weights[statKey];
-    }
-  }
-  if (weights.RANGED_ATTACK_POWER && item.stats && item.stats.ATTACK_POWER && item.stats.RANGED_ATTACK_POWER === undefined) {
-    score += item.stats.ATTACK_POWER * weights.RANGED_ATTACK_POWER;
-  }
+  let score = statsScore(item.stats || {}, weights) + effectsScore(item, weights, slotKey);
   if (item.weapon) {
     score += item.weapon.damagePerSecond * weaponDamageWeight(item, weights, slotKey);
   }
