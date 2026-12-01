@@ -2,6 +2,10 @@
 
 All notable changes to Forever Planner. Versions follow `vX.Y.Z` tags on `main`; the live site shows the current version in its header.
 
+## v0.118.11 — 2026-12-01
+
+- Upgrade sources and crafting prices update as soon as your prices, bags or settings change, instead of relying on the page to clear its stored results at the right moment. Nothing looks different; it removes a way for old prices or sources to linger.
+
 ## v0.118.10 — 2026-12-01
 
 - Nothing changes on the pages. The game data refresh keeps its downloads even when a later step fails, so running it again is quick.

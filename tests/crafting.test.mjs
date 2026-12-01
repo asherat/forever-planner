@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { resetPlanner, run } from "./helpers/realm.mjs";
-import { aggregatePlans, crafting, defaultCraftingList, indexRecipes, planList } from "../web/src/crafting-plan.ts";
+import { aggregatePlans, crafting, defaultCraftingList, indexRecipes, marketCost, planList } from "../web/src/crafting-plan.ts";
 
 const LEATHER = 2318;
 const THREAD = 2320;
@@ -190,4 +190,11 @@ test("buys a few of something whose recipe makes more than is needed, when the w
   setUp(Object.assign({ entries: [{ itemId: POTION, quantity: 4 }] }, options));
   assert.equal(planList("Test Hero")[0].root.mode, "craft");
   assert.equal(planList("Test Hero")[0].root.cost, 300);
+});
+
+test("market costs follow new auction prices without clearing anything", () => {
+  const state = setUp({ entries: [], prices: { [LEATHER]: auction(100) } });
+  assert.equal(marketCost(LEATHER), 100);
+  state.tsm = { prices: { [LEATHER]: auction(300) } };
+  assert.equal(marketCost(LEATHER), 300);
 });
