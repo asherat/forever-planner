@@ -1,7 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { resetPlanner } from "./helpers/realm.mjs";
-import { formatMoney, iconUrlForItem, isVendorSoldFor, preferredOffer, savedBarteringRank, vendorDiscountRate, wowheadUrl } from "../web/src/prices.ts";
+import { formatMoney, iconUrlForItem, isVendorSoldFor, preferredOffer, priceFor, unitCost, vendorDiscountRate, wowheadUrl } from "../web/src/prices.ts";
+import { savedBarteringRank } from "../web/src/state.ts";
 
 test("formats copper as gold, silver and copper", () => {
   assert.equal(formatMoney(0), "0c");
@@ -29,12 +30,21 @@ test("applies five percent per Bartering rank, using the selected character's ra
 });
 
 test("only counts vendors that are friendly to the character's faction", () => {
-  const { state } = resetPlanner();
-  state.questie = { items: { 4291: { sources: [{ type: "vendor", friendlyTo: "A" }] }, 2321: { sources: [{ type: "vendor", friendlyTo: "AH" }] } } };
-  assert.equal(isVendorSoldFor(4291, "H"), false);
-  assert.equal(isVendorSoldFor(4291, "A"), true);
-  assert.equal(isVendorSoldFor(2321, "H"), true);
-  assert.equal(isVendorSoldFor(9999, "H"), false);
+  const questie = { items: { 4291: { sources: [{ type: "vendor", friendlyTo: "A" }] }, 2321: { sources: [{ type: "vendor", friendlyTo: "AH" }] } } };
+  assert.equal(isVendorSoldFor(questie, 4291, "H"), false);
+  assert.equal(isVendorSoldFor(questie, 4291, "A"), true);
+  assert.equal(isVendorSoldFor(questie, 2321, "H"), true);
+  assert.equal(isVendorSoldFor(questie, 9999, "H"), false);
+  assert.equal(isVendorSoldFor(null, 2321, "H"), false);
+});
+
+test("prices an item at its cheapest listing, or at its market value when nothing is listed", () => {
+  const tsm = { prices: { 2589: { minBuyout: 120, numAuctions: 4, marketValue: 150 }, 2592: { marketValue: 300 } } };
+  assert.deepEqual(priceFor(tsm, 2589), { buyNow: 120, listed: 4, usual: 150 });
+  assert.equal(unitCost(tsm, 2589), 120);
+  assert.equal(unitCost(tsm, 2592), 300);
+  assert.equal(unitCost(tsm, 9999), null);
+  assert.equal(unitCost(null, 2589), null);
 });
 
 test("links a random-suffix item to its suffix on Wowhead", () => {

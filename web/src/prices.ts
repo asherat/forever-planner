@@ -1,4 +1,5 @@
-import { barteringRankOf, selectedCharacter, state } from "./state.ts";
+import type { QuestieDetails } from "./questie.ts";
+import type { TsmPrices } from "./tsm.ts";
 import type { Item } from "./types.ts";
 
 const BARTERING_DISCOUNT_PER_RANK = 0.05;
@@ -66,11 +67,11 @@ export function wowheadUrl(item: Pick<Item, "id" | "suffix">): string {
   return WOWHEAD_URL + "item=" + item.id;
 }
 
-export function priceFor(itemId: number): PriceInfo | null {
-  if (state.tsm === null) {
+export function priceFor(tsm: TsmPrices | null, itemId: number): PriceInfo | null {
+  if (tsm === null) {
     return null;
   }
-  const price = state.tsm.prices[itemId];
+  const price = tsm.prices[itemId];
   if (!price) {
     return null;
   }
@@ -87,8 +88,8 @@ export function priceFor(itemId: number): PriceInfo | null {
   return { buyNow: buyNow, listed: listed, usual: usual };
 }
 
-export function unitCost(itemId: number): number | null {
-  const price = priceFor(itemId);
+export function unitCost(tsm: TsmPrices | null, itemId: number): number | null {
+  const price = priceFor(tsm, itemId);
   if (price === null) {
     return null;
   }
@@ -98,11 +99,11 @@ export function unitCost(itemId: number): number | null {
   return price.usual;
 }
 
-export function isVendorSoldFor(itemId: number, factionLetter: string): boolean {
-  if (state.questie === null || !state.questie.items[itemId]) {
+export function isVendorSoldFor(questie: QuestieDetails | null, itemId: number, factionLetter: string): boolean {
+  if (questie === null || !questie.items[itemId]) {
     return false;
   }
-  for (const source of state.questie.items[itemId].sources) {
+  for (const source of questie.items[itemId].sources) {
     const friendlyTo = source.friendlyTo as string | undefined;
     if (source.type === "vendor" && (!friendlyTo || friendlyTo.indexOf(factionLetter) !== -1)) {
       return true;
@@ -116,12 +117,8 @@ export function hasLimitedVendorStock(itemId: number, factionLetter: string): bo
   return limits !== undefined && limits[factionLetter] !== undefined;
 }
 
-export function isVendorSoldInBulk(itemId: number, factionLetter: string): boolean {
-  return isVendorSoldFor(itemId, factionLetter) && !hasLimitedVendorStock(itemId, factionLetter);
-}
-
-export function savedBarteringRank(): number {
-  return barteringRankOf(selectedCharacter());
+export function isVendorSoldInBulk(questie: QuestieDetails | null, itemId: number, factionLetter: string): boolean {
+  return isVendorSoldFor(questie, itemId, factionLetter) && !hasLimitedVendorStock(itemId, factionLetter);
 }
 
 export function vendorDiscountRate(barteringRank: number): number {

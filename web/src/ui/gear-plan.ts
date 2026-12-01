@@ -403,7 +403,7 @@ function placement(item: Item, snapshot: Snapshot, character: Character): Placem
 
 function entryPrice(kind: PlanKind, item: Item, source: ItemSource | null, snapshot: Snapshot, character: Character): number | null {
   if (kind === "auction") {
-    return unitCost(item.id);
+    return unitCost(state.tsm, item.id);
   }
   if (kind === "vendor" && source !== null && source.price !== undefined) {
     return source.price as number;
