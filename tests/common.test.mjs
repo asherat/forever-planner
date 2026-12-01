@@ -42,8 +42,10 @@ test("links a random-suffix item to its suffix on Wowhead", () => {
   assert.equal(wowheadUrl({ id: 8214, suffix: { bonusId: 12727 } }), "https://www.wowhead.com/forever/item=8214?bonus=12727");
 });
 
-test("uses the Wowhead icon for items known only to the simulator", () => {
+test("loads icons of items known only to the simulator from Blizzard, by name or by number", () => {
   resetPlanner();
-  assert.equal(iconUrlForItem({ iconName: "inv_axe_02" }), "https://wow.zamimg.com/images/wow/icons/medium/inv_axe_02.jpg");
+  assert.equal(iconUrlForItem({ iconName: "inv_axe_02" }), "https://render.worldofwarcraft.com/forever-eu/icons/56/inv_axe_02.jpg");
+  assert.equal(iconUrlForItem({ iconName: "unknown_8382581" }), "https://render.worldofwarcraft.com/forever-eu/icons/56/8382581.jpg");
+  assert.equal(iconUrlForItem({}), "https://render.worldofwarcraft.com/forever-eu/icons/56/134400.jpg");
   assert.equal(iconUrlForItem({ icon: 135274 }), "https://render.worldofwarcraft.com/forever-eu/icons/56/135274.jpg");
 });
