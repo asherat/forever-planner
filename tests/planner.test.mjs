@@ -437,3 +437,21 @@ test("a pick that only drops in a dungeon you skipped is marked in the plan", as
   assert.equal(context.offPathCandidates(finger, snapshot, character, [ring])[0].item.name, "Jeweled Ring");
   assert.equal(offPathText(ring, snapshot, character), "Only from The Deadmines, which you skipped");
 });
+
+test("a card only offers to skip a dungeon when skipping would change something", () => {
+  const ring = sampleItem({ id: 170, name: "Jeweled Ring", slot: "FINGER", itemSubclass: "Miscellaneous", binding: "", stats: { AGILITY: 6 } });
+  const { context, character, snapshot, state } = loadPlanner([ring]);
+  snapshot.faction = "Horde";
+  state.questie = { items: { 170: { sources: [{ type: "drop", npcId: 1763, npc: "Gilnid", zone: "The Deadmines" }], quests: [], vendorFaction: null } } };
+  function typeOf(source) {
+    return source.type;
+  }
+  assert.deepEqual(context.skippableDungeons(ring, snapshot, character), ["The Deadmines"]);
+  state.inventory = { characters: { "Bank Alt": inventoryCharacter("Bank Alt", "Horde", snapshot.ruleset, { bank: { 170: 1 } }) }, modifiedAt: 0, accountCount: 1 };
+  assert.deepEqual(context.skippableDungeons(ring, snapshot, character), []);
+  assert.deepEqual(context.unskippedSources(ring, snapshot, character).map(typeOf), ["owned", "drop"]);
+  character.skippedDungeons = ["The Deadmines"];
+  assert.deepEqual(context.unskippedSources(ring, snapshot, character).map(typeOf), ["owned"]);
+  state.inventory = null;
+  assert.deepEqual(context.skippableDungeons(ring, snapshot, character), []);
+});
