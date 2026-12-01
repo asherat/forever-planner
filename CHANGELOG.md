@@ -2,6 +2,10 @@
 
 All notable changes to Forever Planner. Versions follow `vX.Y.Z` tags on `main`; the live site shows the current version in its header.
 
+## v0.120.2 — 2026-12-01
+
+- Nothing changes on the pages. The game data refresh downloads and rebuilds in a job of its own and keeps the result, so a failure afterwards only needs the release part run again, never the long download.
+
 ## v0.120.1 — 2026-12-01
 
 - Nothing changes on the pages. The game data refresh no longer fails at the end on a check that only a deploy can pass, and it now checks the code before its long download instead of after.
