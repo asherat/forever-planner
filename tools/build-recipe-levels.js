@@ -138,7 +138,7 @@ function recipeLevels(ability, row, patternRank) {
   const grey = Number(ability.TrivialSkillLineRankHigh);
   let learnedAt = learnLevel(row, yellow);
   if (patternRank !== undefined) {
-    learnedAt = Math.min(patternRank, yellow);
+    learnedAt = patternRank;
   }
   if (ability.AcquireMethod === LEARNED_WITH_PROFESSION) {
     learnedAt = 1;
