@@ -350,7 +350,7 @@ function inventoryCharacter(name, faction, ruleset, places) {
   return Object.assign({ name: name, faction: faction, ruleset: ruleset, bags: {}, bank: {}, mail: {}, auctions: {}, money: 0, professions: [], classKey: "DRUID" }, places);
 }
 
-test("gear you already have counts as a free source; soulbound gear on alts and other factions don't", async () => {
+test("gear in the character's own bags counts as a free source; gear on your other characters doesn't", async () => {
   const { describeSource } = await import("../web/src/ui/upgrade-card.ts");
   const bagHelm = sampleItem({ id: 140, name: "Bag Helm", slot: "HEAD", stats: { AGILITY: 20 }, sources: [] });
   const altBoots = sampleItem({ id: 141, name: "Alt Boots", slot: "FEET", binding: "ON_EQUIP", stats: { AGILITY: 20 }, sources: [] });
@@ -367,7 +367,7 @@ test("gear you already have counts as a free source; soulbound gear on alts and 
     return context.sourcesForCharacter(item, snapshot, character).filter(function isOwned(source) { return source.type === "owned"; });
   };
   assert.equal(describeSource(owned(bagHelm)[0]), "You have it, in your bags");
-  assert.equal(describeSource(owned(altBoots)[0]), "You have it on Bank Alt, in their bank: mail it over");
+  assert.deepEqual(owned(altBoots), []);
   assert.deepEqual(owned(boundGloves), []);
   assert.deepEqual(owned(allianceBelt), []);
   assert.equal(context.cheapestCost(bagHelm, snapshot, character), 0);
@@ -447,7 +447,7 @@ test("a card only offers to skip a dungeon when skipping would change something"
     return source.type;
   }
   assert.deepEqual(context.skippableDungeons(ring, snapshot, character), ["The Deadmines"]);
-  state.inventory = { characters: { "Bank Alt": inventoryCharacter("Bank Alt", "Horde", snapshot.ruleset, { bank: { 170: 1 } }) }, modifiedAt: 0, accountCount: 1 };
+  state.inventory = { characters: { "Test Hero": inventoryCharacter("Test Hero", "Horde", snapshot.ruleset, { bank: { 170: 1 } }) }, modifiedAt: 0, accountCount: 1 };
   assert.deepEqual(context.skippableDungeons(ring, snapshot, character), []);
   assert.deepEqual(context.unskippedSources(ring, snapshot, character).map(typeOf), ["owned", "drop"]);
   character.skippedDungeons = ["The Deadmines"];
