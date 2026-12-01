@@ -29,7 +29,7 @@ python -m unittest discover -s tests -p "test_*.py"
 
 Game data in `web/public/data/` is generated. Don't edit it by hand.
 
-- The **Refresh game data** workflow rebuilds it on the 1st and 15th of each month (or from the Actions tab): `data/build.py` with a Battle.net API client from the repository secrets `BLIZZARD_CLIENT_ID` and `BLIZZARD_CLIENT_SECRET`, plus the stack sizes and the scanner's item list. When something changed it tests, releases and publishes by itself.
+- The **Refresh game data** workflow rebuilds it on the 1st and 15th of each month (or from the Actions tab): `data/build.py` with a Battle.net API client from the repository secrets `BLIZZARD_CLIENT_ID` and `BLIZZARD_CLIENT_SECRET`, plus the stack sizes and the scanner's item list. When something changed it tests, releases and publishes by itself. The download, the rebuild and the release are separate jobs: if the release fails, fix the cause and use **Re-run failed jobs** on that run, which reuses the data already built.
 - To run `data/build.py` locally, put the same two lines in `~/.config/blizzard-api.env` (`BLIZZARD_CLIENT_ID=…`, `BLIZZARD_CLIENT_SECRET=…`). Downloads are cached in `data/cache/`, which isn't committed.
 - The hover maps in `web/public/maps/` come from the game's map tiles: `node tools/build-maps.js`, after `data/build.py`. Each map is a 560 px JPEG of about 50 KB.
 - Recipe levels, trainer fees and vendor stock limits (`tools/build-recipe-levels.js`, `tools/build-vendor-stock.js`) are rebuilt by hand when Forever changes its professions or vendors.

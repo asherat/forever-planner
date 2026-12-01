@@ -14,14 +14,13 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  refresh:
+  check:
     runs-on: ubuntu-latest
-    timeout-minutes: 300
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
         with:
           ref: develop
-          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -37,6 +36,23 @@ jobs:
           python -m unittest discover -s tests -p "test_*.py"
           npm run build
           npm run test:release
+
+  rebuild:
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    outputs:
+      changed: ${{ steps.changes.outputs.changed }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: develop
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
       - name: Restore downloads
         uses: actions/cache/restore@v4
         with:
@@ -84,10 +100,48 @@ jobs:
             echo "The game data is unchanged."
           else
             echo "changed=true" >> "$GITHUB_OUTPUT"
-            git diff --stat -- web/public/data addons/ForeverPlannerScanner/ScanList.lua
+            git diff --stat -- web/public/data addons/ForeverPlannerScanner/ScanList.lua data/build.py
+            mkdir -p refreshed
+            git diff --name-only -- web/public/data addons/ForeverPlannerScanner/ScanList.lua data/build.py | xargs -I{} cp --parents {} refreshed/
           fi
-      - name: Test
+      - name: Keep the new data for the release job
         if: steps.changes.outputs.changed == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: refreshed-game-data
+          path: refreshed
+          retention-days: 14
+          if-no-files-found: error
+
+  release:
+    needs: rebuild
+    if: needs.rebuild.outputs.changed == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: develop
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install
+        run: npm ci
+      - name: Take the new data from the rebuild job
+        uses: actions/download-artifact@v4
+        with:
+          name: refreshed-game-data
+          path: refreshed
+      - name: Put the new data in place
+        run: |
+          cp -r refreshed/. .
+          rm -rf refreshed
+          git status --short
+      - name: Test
         run: |
           npm run lint
           npm test
@@ -95,14 +149,13 @@ jobs:
           npm run build
           npm run test:release
       - name: Release
-        if: steps.changes.outputs.changed == 'true'
         run: |
+          if git diff --quiet; then
+            echo "develop already has this data; nothing to release."
+            exit 0
+          fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git stash push -- web/public/data addons/ForeverPlannerScanner/ScanList.lua data/build.py
-          git fetch --tags origin
-          git checkout -B develop origin/develop
-          git stash pop
           LAST=$(git describe --tags --abbrev=0 origin/main)
           NEXT=$(echo "${LAST#v}" | awk -F. '{ print $1 "." $2 "." $3 + 1 }')
           python -I tools/add-data-refresh-changelog.py "$NEXT"
@@ -116,8 +169,9 @@ jobs:
           git merge --no-ff "release/$NEXT" -m "merges release/$NEXT into main"
           git tag "v$NEXT"
           git push origin develop main "v$NEXT"
+          echo "released=true" >> "$GITHUB_ENV"
       - name: Publish
-        if: steps.changes.outputs.changed == 'true'
+        if: env.released == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh workflow run pages.yml --ref main
