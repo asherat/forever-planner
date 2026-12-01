@@ -14,7 +14,6 @@ export const STORAGE_KEYS = {
 
 export const DEFAULT_LOOKAHEAD_LEVELS = 3;
 export const MAX_LOOKAHEAD_LEVELS = 10;
-export const REGIONS = ["eu", "us", "kr", "tw"];
 const RETIRED_STORAGE_KEYS = ["foreverPlanner.credentials", "foreverPlanner.snapshots", "foreverPlanner.tooltipRequirements"];
 
 export interface PlannerState {
@@ -32,7 +31,6 @@ export interface PlannerState {
 
 export function defaultSettings(): Settings {
   return {
-    region: "eu",
     characters: [],
     selectedCharacterSlug: null,
     lookaheadLevels: DEFAULT_LOOKAHEAD_LEVELS,
@@ -95,9 +93,10 @@ function forgetRetiredData(): void {
   for (const key of RETIRED_STORAGE_KEYS) {
     forgetStorage(key);
   }
-  const settings = state.settings as Settings & { characterSource?: string };
-  if (settings.characterSource !== undefined) {
+  const settings = state.settings as Settings & { characterSource?: string; region?: string };
+  if (settings.characterSource !== undefined || settings.region !== undefined) {
     delete settings.characterSource;
+    delete settings.region;
     saveSettings();
   }
 }

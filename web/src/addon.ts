@@ -20,7 +20,7 @@ const WEAPON_DPS_STAT = "DAMAGE_PER_SECOND";
 const SCHOOL_DAMAGE_STAT = /^(ARCANE|FIRE|FROST|HOLY|NATURE|SHADOW)_DAMAGE_DONE$/;
 const EQUIP_LOCATION_PREFIX = "INVTYPE_";
 const EQUIP_LOCATION_SLOTS: Record<string, string> = { INVTYPE_2HWEAPON: "TWOHWEAPON" };
-const PORTRAIT_HOST = "https://render.worldofwarcraft.com/forever-";
+const PORTRAIT_HOST = "https://render.worldofwarcraft.com/forever-eu";
 const PORTRAIT_FOLDERS = 256;
 
 export interface AddonCharacter {
@@ -324,7 +324,7 @@ export function portraitUrl(guid: string): string | null {
   if (parts[0] !== "Player" || !(characterId > 0)) {
     return null;
   }
-  return PORTRAIT_HOST + state.settings.region + "/character/" + (characterId % PORTRAIT_FOLDERS) + "/" + characterId + "-main-raw.png";
+  return PORTRAIT_HOST + "/character/" + (characterId % PORTRAIT_FOLDERS) + "/" + characterId + "-main-raw.png";
 }
 
 export function addonSnapshot(character: AddonCharacter): Snapshot {
