@@ -1,6 +1,6 @@
 import "./legacy.ts";
 import { dungeonForArea, guideZone } from "./route.ts";
-import type { CraftSource, Item, ItemSource, QuestieItemDetail, QuestieQuest, ReputationRequirement, Snapshot } from "./types.ts";
+import type { CraftSource, Item, ItemScan, ItemSource, QuestieItemDetail, QuestieQuest, ReputationRequirement, Snapshot } from "./types.ts";
 import { isVendorSoldInBulk, preferredOffer, priceFor, savedBarteringRank, unitCost, vendorDiscountRate } from "./prices.ts";
 import { knowsRecipe, professionOf, selectedCharacter, state } from "./state.ts";
 
@@ -56,6 +56,16 @@ function reputationTier(snapshot: Snapshot, factionId: number): number {
     return snapshot.reputations[factionId];
   }
   return NEUTRAL_REPUTATION_TIER;
+}
+
+export function itemsInGame(items: Item[], scan: ItemScan | undefined): Item[] {
+  if (scan === undefined) {
+    return items;
+  }
+  const notInGame = new Set(scan.notInGame);
+  return items.filter(function isInGame(item) {
+    return !notInGame.has(item.id);
+  });
 }
 
 export function itemReputationRequirement(item: Item): ReputationRequirement | null {

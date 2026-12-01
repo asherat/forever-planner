@@ -2,6 +2,10 @@
 
 All notable changes to Forever Planner. Versions follow `vX.Y.Z` tags on `main`; the live site shows the current version in its header.
 
+## v0.118.5 — 2026-12-01
+
+- Gear: items the game doesn't have yet are no longer suggested. A scan in game found 10 items in the wowsims database that Forever doesn't know (the Gilded Blademaster's set and the Rugged Totemic Backpack); they're left out until a later scan finds them.
+
 ## v0.118.4 — 2026-12-01
 
 - The planner no longer looks up item tooltips on Wowhead for reputation requirements. A scan in game showed that Battle.net and the wowsims database already have every one of them (all 73 for the items Forever hides), so nothing is sent to Wowhead any more; Wowhead is only linked to.
