@@ -108,7 +108,7 @@ async function checkCraftingPage(page, origin) {
 }
 
 function checkVersionStamp(html) {
-  if (process.env.CI && html.includes("__VERSION__")) {
+  if (process.env.EXPECT_STAMPED_VERSION === "1" && html.includes("__VERSION__")) {
     return ["the version wasn't stamped into the page"];
   }
   return [];

@@ -2,6 +2,10 @@
 
 All notable changes to Forever Planner. Versions follow `vX.Y.Z` tags on `main`; the live site shows the current version in its header.
 
+## v0.120.1 — 2026-12-01
+
+- Nothing changes on the pages. The game data refresh no longer fails at the end on a check that only a deploy can pass, and it now checks the code before its long download instead of after.
+
 ## v0.120.0 — 2026-12-01
 
 - Gear: procs on armor, rings and trinkets now count too, going off on your main hand's hits (Gloves of Holy Might, Hand of Justice's extra swing), and internal cooldowns slow procs down as they do in game.
