@@ -1,8 +1,8 @@
 import "../legacy.ts";
 import { dungeonForArea, guideZone, routeLegs } from "../route.ts";
-import { activeSpec, characterWeights, countedEffects, gearShare, isTwoHanded, specPreset, weaponDamageWeight } from "../scoring.ts";
+import { activeSpec, characterWeights, countedEffects, effectValue, gearShare, isTwoHanded, mainHandSwing, specPreset, weaponDamageWeight } from "../scoring.ts";
 import { averageMaterialCost, isBuyableOnAuctionHouse, isLevelEstimated, itemUsableLevel, obtainableSources, onlySkippedDungeons } from "../sources.ts";
-import type { Candidate, Character, CountedEffect, CraftSource, Item, ItemSource, SlotDefinition, Snapshot, Stats } from "../types.ts";
+import type { Candidate, Character, CountedEffect, CraftSource, EffectValue, Item, ItemSource, SlotDefinition, Snapshot, Stats, Swing } from "../types.ts";
 import { tierColor } from "./tiers.ts";
 import { placeForSource } from "../map-popover.ts";
 import { priceFor, qualityClass, unitCost } from "../prices.ts";
@@ -174,8 +174,15 @@ function rateText(perMinute: number): string {
   return "about " + perMinute + " times a minute";
 }
 
-function effectDetail(effect: CountedEffect): string {
-  if (effect.perMinute === undefined) {
+function cooldownText(seconds: number): string {
+  if (seconds >= 60) {
+    return "every " + Math.round(seconds / 6) / 10 + " min";
+  }
+  return "every " + seconds + " sec";
+}
+
+function effectDetail(effect: CountedEffect, value: EffectValue): string {
+  if (value.perMinute === null && effect.everySeconds === undefined) {
     return "";
   }
   const what: string[] = [];
@@ -185,10 +192,16 @@ function effectDetail(effect: CountedEffect): string {
   if (effect.damage !== undefined) {
     what.push(effect.damage + " damage");
   }
-  return " (" + what.concat([rateText(effect.perMinute)]).join(", ") + ")";
+  if (effect.mana !== undefined) {
+    what.push(effect.mana + " mana");
+  }
+  if (effect.everySeconds !== undefined) {
+    return " (" + what.concat([cooldownText(effect.everySeconds)]).join(", ") + ")";
+  }
+  return " (" + what.concat([rateText(value.perMinute as number)]).join(", ") + ")";
 }
 
-export function effectNote(item: Item, text: string): string {
+export function effectNote(item: Item, text: string, mainHand: Swing): string {
   const effect = countedEffects(item)[text];
   if (effect === undefined) {
     return " — not counted";
@@ -196,19 +209,23 @@ export function effectNote(item: Item, text: string): string {
   if (effect.inStats) {
     return " — counted in the stats above";
   }
+  const value = effectValue(effect, item, mainHand);
   const parts: string[] = [];
-  for (const statKey of Object.keys(effect.stats || {})) {
-    parts.push("+" + (effect.stats as Stats)[statKey] + " " + statLabel(statKey));
+  for (const statKey of Object.keys(value.stats)) {
+    parts.push("+" + value.stats[statKey] + " " + statLabel(statKey));
   }
-  if (effect.damagePerSecond !== undefined) {
-    parts.push("+" + effect.damagePerSecond + " damage per second");
+  if (value.damagePerSecond > 0) {
+    parts.push("+" + value.damagePerSecond + " damage per second");
   }
-  return " — counted as " + parts.join(", ") + effectDetail(effect);
+  if (parts.length === 0) {
+    return " — not counted";
+  }
+  return " — counted as " + parts.join(", ") + effectDetail(effect, value);
 }
 
-function effectLines(item: Item): TooltipLine[] {
+function effectLines(item: Item, mainHand: Swing): TooltipLine[] {
   return (item.effects || []).map(function effectLine(text) {
-    return { className: "tooltip-effect", text: text + effectNote(item, text) };
+    return { className: "tooltip-effect", text: text + effectNote(item, text, mainHand) };
   });
 }
 
@@ -219,7 +236,7 @@ function slotSubtitle(slotLabel: string, item: Item): string {
   return slotLabel;
 }
 
-export function itemTooltip(item: Item, slotLabel: string): Tooltip {
+export function itemTooltip(item: Item, slotLabel: string, mainHand: Swing): Tooltip {
   const lines: TooltipLine[] = [];
   if (item.weapon) {
     lines.push({ className: "", text: item.weapon.damagePerSecond.toFixed(1) + " damage per second" });
@@ -227,7 +244,7 @@ export function itemTooltip(item: Item, slotLabel: string): Tooltip {
   for (const statKey of Object.keys(item.stats || {})) {
     lines.push({ className: "", text: "+" + item.stats[statKey] + " " + statLabel(statKey) });
   }
-  lines.push(...effectLines(item));
+  lines.push(...effectLines(item, mainHand));
   for (const enchantment of item.enchantments || []) {
     lines.push({ className: "tooltip-enchant", text: enchantment });
   }
@@ -264,7 +281,7 @@ export function comparisonTooltip(slotDefinition: SlotDefinition, snapshot: Snap
       lines.push({ className: "tooltip-worse", text: "−" + currentStats[statKey] + " " + statLabel(statKey) + " (lost)" });
     }
   }
-  lines.push(...effectLines(upgradeItem));
+  lines.push(...effectLines(upgradeItem, mainHandSwing(snapshot)));
   return { title: upgradeItem.name, titleClass: qualityClass(upgradeItem.quality), subtitle: subtitle, lines: lines };
 }
 

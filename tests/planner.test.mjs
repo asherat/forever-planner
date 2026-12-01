@@ -463,22 +463,40 @@ test("a weapon's chance-on-hit damage counts as its damage per second, and a sta
   const weights = { MAIN_HAND_DPS: 10, STRENGTH: 2 };
   const plain = context.itemScore(sword, weights, "MAIN_HAND");
   globalThis.FOREVER_ITEM_EFFECTS = { 180: {
-    "Chance on hit: Fireball": { perMinute: 1, damage: 120, damagePerSecond: 2 },
-    "Chance on hit: Might": { perMinute: 1.5, stats: { STRENGTH: 30 }, buffs: [{ stat: "STRENGTH", amount: 200, seconds: 12 }] }
+    "Chance on hit: Fireball": { ppm: 1, damage: 120 },
+    "Chance on hit: Might": { ppm: 1.5, buffs: [{ stat: "STRENGTH", amount: 200, seconds: 12 }] }
   } };
-  assert.equal(context.itemScore(sword, weights, "MAIN_HAND"), plain + 2 * 10 + 30 * 2);
-  assert.equal(effectNote(sword, "Chance on hit: Fireball"), " — counted as +2 damage per second (120 damage, about once a minute)");
-  assert.equal(effectNote(sword, "Chance on hit: Might"), " — counted as +30 " + statLabel("STRENGTH") + " (200 " + statLabel("STRENGTH") + " for 12 sec, about 1.5 times a minute)");
-  assert.equal(effectNote(sword, "Use: Shiny"), " — not counted");
+  assert.equal(context.itemScore(sword, weights, "MAIN_HAND"), Math.round((plain + 2 * 10 + 51.8 * 2) * 10) / 10);
+  const noMainHand = { seconds: 0, averageHit: 0 };
+  assert.equal(effectNote(sword, "Chance on hit: Fireball", noMainHand), " — counted as +2 damage per second (120 damage, about once a minute)");
+  assert.equal(effectNote(sword, "Chance on hit: Might", noMainHand), " — counted as +51.8 " + statLabel("STRENGTH") + " (200 " + statLabel("STRENGTH") + " for 12 sec, about 1.5 times a minute)");
+  assert.equal(effectNote(sword, "Use: Shiny", noMainHand), " — not counted");
   globalThis.FOREVER_ITEM_EFFECTS = {};
 });
 
-test("proc damage on something that isn't a weapon adds nothing", () => {
-  const gloves = sampleItem({ id: 181, name: "Proc Gloves", slot: "HAND", effects: ["Chance on hit: Smite"] });
+test("a proc on armor goes off on your main hand's hits, slowed by its internal cooldown", async () => {
+  const { effectNote } = await import("../web/src/ui/upgrade-card.ts");
+  const gloves = sampleItem({ id: 181, name: "Proc Gloves", slot: "HAND", effects: ["Chance on hit: Smite", "Chance on hit: Extra Swing"] });
   const { context } = loadPlanner([gloves]);
-  const weights = { MAIN_HAND_DPS: 10, AGILITY: 1 };
-  const plain = context.itemScore(gloves, weights, "HAND");
-  globalThis.FOREVER_ITEM_EFFECTS = { 181: { "Chance on hit: Smite": { perMinute: 1, damage: 50, damagePerSecond: 0.8 } } };
-  assert.equal(context.itemScore(gloves, weights, "HAND"), plain);
+  globalThis.FOREVER_ITEM_EFFECTS = { 181: {
+    "Chance on hit: Smite": { perHit: 0.15, icdSeconds: 20, damage: 50 },
+    "Chance on hit: Extra Swing": { perHit: 0.05, weaponHits: 1 }
+  } };
+  const unarmed = { MAIN_HAND_DPS: 10, AGILITY: 1 };
+  const armed = { MAIN_HAND_DPS: 10, AGILITY: 1, SWING_SECONDS: 2.5, SWING_AVERAGE_HIT: 100 };
+  const plain = context.itemScore(gloves, unarmed, "HAND");
+  assert.equal(context.itemScore(gloves, unarmed, "HAND"), plain);
+  assert.equal(context.itemScore(gloves, armed, "HAND"), Math.round((plain + (1.4 + 2) * 10) * 10) / 10);
+  assert.equal(effectNote(gloves, "Chance on hit: Smite", { seconds: 2.5, averageHit: 100 }), " — counted as +1.4 damage per second (50 damage, about 1.6 times a minute)");
+  globalThis.FOREVER_ITEM_EFFECTS = {};
+});
+
+test("a trinket's Use: buff counts as its share of the cooldown", async () => {
+  const { effectNote, statLabel } = await import("../web/src/ui/upgrade-card.ts");
+  const trinket = sampleItem({ id: 182, name: "Earthy Stone", slot: "TRINKET", effects: ["Use: Increases attack power by 280 for 20 sec. (2 Min Cooldown)"] });
+  const { context } = loadPlanner([trinket]);
+  globalThis.FOREVER_ITEM_EFFECTS = { 182: { "Use: Increases attack power by 280 for 20 sec. (2 Min Cooldown)": { everySeconds: 120, buffs: [{ stat: "ATTACK_POWER", amount: 280, seconds: 20 }] } } };
+  assert.equal(context.itemScore(trinket, { ATTACK_POWER: 1 }, "TRINKET_1"), 46.7);
+  assert.equal(effectNote(trinket, "Use: Increases attack power by 280 for 20 sec. (2 Min Cooldown)", { seconds: 0, averageHit: 0 }), " — counted as +46.7 " + statLabel("ATTACK_POWER") + " (280 " + statLabel("ATTACK_POWER") + " for 20 sec, every 2 min)");
   globalThis.FOREVER_ITEM_EFFECTS = {};
 });

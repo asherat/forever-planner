@@ -9,13 +9,27 @@ export interface EffectBuff {
 }
 
 export interface CountedEffect {
-  perMinute?: number;
+  ppm?: number;
+  perHit?: number;
+  icdSeconds?: number;
+  everySeconds?: number;
   damage?: number;
-  damagePerSecond?: number;
   weaponHits?: number;
+  mana?: number;
   stats?: Stats;
   buffs?: EffectBuff[];
   inStats?: boolean;
+}
+
+export interface Swing {
+  seconds: number;
+  averageHit: number;
+}
+
+export interface EffectValue {
+  stats: Stats;
+  damagePerSecond: number;
+  perMinute: number | null;
 }
 export type Weights = Record<string, number>;
 

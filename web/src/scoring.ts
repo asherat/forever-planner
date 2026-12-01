@@ -1,6 +1,6 @@
 import "./legacy.ts";
 import { armorTrainingLevel, itemById, itemFaction, itemUsableLevel } from "./sources.ts";
-import type { Character, CountedEffect, Item, Proficiencies, RandomSuffix, SlotDefinition, Snapshot, Stats, TalentSpecializations, Weights } from "./types.ts";
+import type { Character, CountedEffect, EffectValue, Item, Swing, Proficiencies, RandomSuffix, SlotDefinition, Snapshot, Stats, TalentSpecializations, Weights } from "./types.ts";
 
 type TalentGroup = NonNullable<TalentSpecializations["specialization_groups"]>[number];
 
@@ -114,6 +114,9 @@ export function weightsForSpec(character: Character, snapshot: Snapshot, specKey
   if (playstyle.pvpRulesetStaminaShare && isPvpRuleset(snapshot)) {
     weights.STAMINA = Math.max(weights.STAMINA || 0, playstyle.pvpRulesetStaminaShare * mainStatWeight(weights));
   }
+  const swing = mainHandSwing(snapshot);
+  weights.SWING_SECONDS = swing.seconds;
+  weights.SWING_AVERAGE_HIT = swing.averageHit;
   return weights;
 }
 
@@ -167,14 +170,86 @@ export function countedEffects(item: Item): Record<string, CountedEffect> {
   return all[item.id];
 }
 
+const SECONDS_PER_MINUTE = 60;
+const MANA_REGENERATION_SECONDS = 5;
+
+function oneDecimal(value: number): number {
+  return Math.round(value * 10) / 10;
+}
+
+function weaponSwing(item: Item | null | undefined): Swing {
+  if (!item || !item.weapon || !item.weapon.speed) {
+    return { seconds: 0, averageHit: 0 };
+  }
+  return { seconds: item.weapon.speed, averageHit: ((item.weapon.minimumDamage || 0) + (item.weapon.maximumDamage || 0)) / 2 };
+}
+
+export function mainHandSwing(snapshot: Snapshot | null | undefined): Swing {
+  if (!snapshot || !snapshot.equipment) {
+    return weaponSwing(null);
+  }
+  return weaponSwing(snapshot.equipment.MAIN_HAND);
+}
+
+function swingOf(item: Item, mainHand: Swing): Swing {
+  if (item.weapon) {
+    return weaponSwing(item);
+  }
+  return mainHand;
+}
+
+function procsPerSecond(effect: CountedEffect, swing: Swing): number {
+  let perSecond = 0;
+  if (effect.ppm) {
+    perSecond = effect.ppm / SECONDS_PER_MINUTE;
+  } else if (effect.perHit && swing.seconds > 0) {
+    perSecond = effect.perHit / swing.seconds;
+  }
+  if (perSecond > 0 && effect.icdSeconds) {
+    perSecond = 1 / (effect.icdSeconds + 1 / perSecond);
+  }
+  return perSecond;
+}
+
+function addStat(stats: Stats, statKey: string, amount: number): void {
+  stats[statKey] = oneDecimal((stats[statKey] || 0) + amount);
+}
+
+export function effectValue(effect: CountedEffect, item: Item, mainHand: Swing): EffectValue {
+  const value: EffectValue = { stats: Object.assign({}, effect.stats || {}), damagePerSecond: 0, perMinute: null };
+  if (effect.everySeconds) {
+    const every = effect.everySeconds;
+    for (const buff of effect.buffs || []) {
+      addStat(value.stats, buff.stat, buff.amount * Math.min(1, buff.seconds / every));
+    }
+    if (effect.mana) {
+      addStat(value.stats, "MANA_REGENERATION", effect.mana / every * MANA_REGENERATION_SECONDS);
+    }
+    return value;
+  }
+  const swing = swingOf(item, mainHand);
+  const perSecond = procsPerSecond(effect, swing);
+  if (perSecond <= 0) {
+    return value;
+  }
+  value.perMinute = oneDecimal(perSecond * SECONDS_PER_MINUTE);
+  value.damagePerSecond = oneDecimal(((effect.damage || 0) + (effect.weaponHits || 0) * swing.averageHit) * perSecond);
+  for (const buff of effect.buffs || []) {
+    addStat(value.stats, buff.stat, buff.amount * (1 - Math.exp(-perSecond * buff.seconds)));
+  }
+  return value;
+}
+
 function effectsScore(item: Item, weights: Weights, slotKey: string): number {
   let score = 0;
   const effects = countedEffects(item);
   for (const text of Object.keys(effects)) {
-    const effect = effects[text];
-    score += statsScore(effect.stats || {}, weights);
-    if (effect.damagePerSecond && item.weapon) {
-      score += effect.damagePerSecond * weaponDamageWeight(item, weights, slotKey);
+    const value = effectValue(effects[text], item, { seconds: weights.SWING_SECONDS || 0, averageHit: weights.SWING_AVERAGE_HIT || 0 });
+    score += statsScore(value.stats, weights);
+    if (item.weapon) {
+      score += value.damagePerSecond * weaponDamageWeight(item, weights, slotKey);
+    } else {
+      score += value.damagePerSecond * (weights.MAIN_HAND_DPS || 0);
     }
   }
   return score;

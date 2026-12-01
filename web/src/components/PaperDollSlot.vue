@@ -4,6 +4,7 @@ import "../legacy.ts";
 import type { Character, SlotDefinition, Snapshot, UpgradeOptions } from "../types.ts";
 import { characterPlan, pickedItem, slotPicks } from "../ui/gear-plan.ts";
 import { comparisonTooltip, itemTooltip } from "../ui/upgrade-card.ts";
+import { mainHandSwing } from "../scoring.ts";
 import ComparisonTooltip from "./ComparisonTooltip.vue";
 import ItemIcon from "./ItemIcon.vue";
 import { wowheadUrl } from "../prices.ts";
@@ -22,7 +23,7 @@ const equipped = computed(function equippedView() {
   return {
     item: item,
     url: wowheadUrl(item),
-    tooltip: itemTooltip(item, props.slotDefinition.label),
+    tooltip: itemTooltip(item, props.slotDefinition.label, mainHandSwing(props.snapshot)),
     label: props.slotDefinition.label + ": " + item.name
   };
 });
