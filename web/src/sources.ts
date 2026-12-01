@@ -436,6 +436,26 @@ function isFromSkippedDungeon(source: ItemSource, character: Character): boolean
   return dungeon !== null && skippedDungeons(character).indexOf(dungeon.name) !== -1;
 }
 
+export function unskippedSources(item: Item, snapshot: Snapshot, character: Character): ItemSource[] {
+  return sourcesForCharacter(item, snapshot, character).filter(function isNotSkipped(source) {
+    return !isFromSkippedDungeon(source, character);
+  });
+}
+
+function isOwnedSource(source: ItemSource): boolean {
+  return source.type === "owned";
+}
+
+export function skippableDungeons(item: Item, snapshot: Snapshot, character: Character): string[] {
+  if (sourcesForCharacter(item, snapshot, character).some(isOwnedSource)) {
+    return [];
+  }
+  const skipped = skippedDungeons(character);
+  return Array.from(itemDungeons(item, snapshot, character)).filter(function isNotSkipped(dungeonName) {
+    return skipped.indexOf(dungeonName) === -1;
+  });
+}
+
 export function obtainableSources(item: Item, snapshot: Snapshot, character: Character): ItemSource[] {
   const sources: ItemSource[] = [];
   for (const source of gettableSources(item, snapshot, character)) {
