@@ -63,7 +63,7 @@ export function render(): void {
       continue;
     }
     if (slotDefinition.key === "MAIN_HAND") {
-      blockQuestPicks(options, snapshot, weaponQuests);
+      blockQuestPicks(options, snapshot, character, weaponQuests);
     }
     optionsBySlot[slotDefinition.key] = options;
     allOptions.push(options);

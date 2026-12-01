@@ -20,7 +20,7 @@ function tsmPrice(marketValue, minBuyout, numAuctions) {
 }
 
 test("weapon damage counts for the slot the weapon goes in", () => {
-  const { context } = loadPlanner();
+  const { context, character } = loadPlanner();
   const weights = { MAIN_HAND_DPS: 10, OFF_HAND_DPS: 2, RANGED_DPS: 5 };
   const sword = sampleItem({ slot: "WEAPON", weapon: { damagePerSecond: 10 } });
   const bow = sampleItem({ slot: "RANGED", weapon: { damagePerSecond: 10 } });
@@ -30,7 +30,7 @@ test("weapon damage counts for the slot the weapon goes in", () => {
 });
 
 test("plain attack power on an item counts as ranged attack power too", () => {
-  const { context } = loadPlanner();
+  const { context, character } = loadPlanner();
   const weights = { RANGED_ATTACK_POWER: 1, AGILITY: 2 };
   assert.equal(context.itemScore(sampleItem({ stats: { ATTACK_POWER: 20 } }), weights, "HEAD"), 20);
   assert.equal(context.itemScore(sampleItem({ stats: { ATTACK_POWER: 20, RANGED_ATTACK_POWER: 20 } }), weights, "HEAD"), 20);
@@ -38,7 +38,7 @@ test("plain attack power on an item counts as ranged attack power too", () => {
 });
 
 test("a random-suffix item is scored as its best suffix", () => {
-  const { context } = loadPlanner();
+  const { context, character } = loadPlanner();
   const helmet = sampleItem({
     randomSuffixes: [
       { bonusId: 1, name: "of the Owl", stats: { INTELLECT: 13, SPIRIT: 13 } },
@@ -60,7 +60,7 @@ test("questing halves hit, and a PvP realm keeps stamina worth something", () =>
 });
 
 test("druids can't use plate, and anyone can wear rings", () => {
-  const { context, snapshot } = loadPlanner();
+  const { context, character, snapshot } = loadPlanner();
   assert.equal(context.canUseItem(sampleItem({ itemSubclass: "Plate" }), snapshot), false);
   assert.equal(context.canUseItem(sampleItem({ itemSubclass: "Leather" }), snapshot), true);
   assert.equal(context.canUseItem(sampleItem({ slot: "FINGER", itemSubclass: "Miscellaneous" }), snapshot), true);
@@ -68,42 +68,42 @@ test("druids can't use plate, and anyone can wear rings", () => {
 
 test("the gold limit ignores AH prices when nothing is listed", () => {
   const vendorItem = sampleItem({ id: 7, vendorPrice: 500000 });
-  const { context, snapshot, state } = loadPlanner([vendorItem], { maxGoldPerUpgrade: 20 });
+  const { context, character, snapshot, state } = loadPlanner([vendorItem], { maxGoldPerUpgrade: 20 });
   state.tsm = { prices: { 7: tsmPrice(150000, 0, 0) } };
   state.questie = { items: { 7: { sources: [{ type: "vendor", npc: "Trader", friendlyTo: "AH" }], quests: [], vendorFaction: null } } };
-  assert.equal(context.cheapestCost(vendorItem, snapshot), 500000);
-  assert.equal(context.isWithinGoldLimit(context.cheapestCost(vendorItem, snapshot)), false);
+  assert.equal(context.cheapestCost(vendorItem, snapshot, character), 500000);
+  assert.equal(context.isWithinGoldLimit(context.cheapestCost(vendorItem, snapshot, character), character), false);
 });
 
 test("a listed item costs its cheapest listing, not its usual price", () => {
   const blade = sampleItem({ id: 8 });
-  const { context, snapshot, state } = loadPlanner([blade]);
+  const { context, character, snapshot, state } = loadPlanner([blade]);
   state.tsm = { prices: { 8: tsmPrice(26700, 31000, 4) } };
-  assert.equal(context.cheapestCost(blade, snapshot), 31000);
+  assert.equal(context.cheapestCost(blade, snapshot, character), 31000);
 });
 
 test("a vendor item without a known price is not a quick option under a gold limit", () => {
-  const { context, snapshot } = loadPlanner([], { maxGoldPerUpgrade: 20 });
-  assert.equal(context.isEasySource({ type: "vendor" }, snapshot), false);
+  const { context, character, snapshot } = loadPlanner([], { maxGoldPerUpgrade: 20 });
+  assert.equal(context.isEasySource({ type: "vendor" }, snapshot, character), false);
   context.selectedCharacter().maxGoldPerUpgrade = null;
-  assert.equal(context.isEasySource({ type: "vendor" }, snapshot), true);
+  assert.equal(context.isEasySource({ type: "vendor" }, snapshot, character), true);
 });
 
 test("random-suffix items are never bought on the AH", () => {
   const maul = sampleItem({ id: 9 });
-  const { context, snapshot, state } = loadPlanner([maul]);
+  const { context, character, snapshot, state } = loadPlanner([maul]);
   state.tsm = { prices: { 9: tsmPrice(26700, 26000, 4) } };
   const tiger = context.itemWithSuffix(maul, { bonusId: 1, name: "of the Tiger", stats: {} });
-  assert.equal(context.isBuyableOnAuctionHouse(maul), true);
-  assert.equal(context.isBuyableOnAuctionHouse(tiger), false);
-  assert.equal(context.cheapestCost(tiger, snapshot), null);
+  assert.equal(context.isBuyableOnAuctionHouse(maul, character), true);
+  assert.equal(context.isBuyableOnAuctionHouse(tiger, character), false);
+  assert.equal(context.cheapestCost(tiger, snapshot, character), null);
 });
 
 test("trash drops and containers don't count, boss drops do", () => {
   const trash = sampleItem({ id: 20 });
   const boss = sampleItem({ id: 21 });
   const chest = sampleItem({ id: 22 });
-  const { context, snapshot, state } = loadPlanner([trash, boss, chest]);
+  const { context, character, snapshot, state } = loadPlanner([trash, boss, chest]);
   const trashDrops = [1, 2, 3].map(function trashMob(id) { return { type: "drop", npcId: id, npc: "Brute", zone: "Tanaris" }; });
   trashDrops.push({ type: "more-drops", count: 5 });
   state.questie = { items: {
@@ -111,19 +111,19 @@ test("trash drops and containers don't count, boss drops do", () => {
     21: { sources: [{ type: "drop", npcId: 9, npc: "Boss", zone: "Zul'Farrak" }], quests: [], vendorFaction: null },
     22: { sources: [{ type: "object", name: "Solid Chest", zone: "Tanaris" }], quests: [], vendorFaction: null }
   } };
-  assert.equal(context.hasKnownSource(trash, snapshot), false);
-  assert.equal(context.hasKnownSource(boss, snapshot), true);
-  assert.equal(context.hasKnownSource(chest, snapshot), false);
+  assert.equal(context.hasKnownSource(trash, snapshot, character), false);
+  assert.equal(context.hasKnownSource(boss, snapshot, character), true);
+  assert.equal(context.hasKnownSource(chest, snapshot, character), false);
 });
 
 test("a skipped dungeon's drops stop counting", () => {
   const item = sampleItem({ id: 30 });
   const { context, snapshot, character, state } = loadPlanner([item]);
   state.questie = { items: { 30: { sources: [{ type: "drop", npcId: 9, npc: "Boss", zone: "Zul'Farrak" }], quests: [], vendorFaction: null } } };
-  assert.equal(context.hasKnownSource(item, snapshot), true);
+  assert.equal(context.hasKnownSource(item, snapshot, character), true);
   character.skippedDungeons = ["Zul'Farrak"];
-  assert.equal(context.hasKnownSource(item, snapshot), false);
-  assert.ok(context.itemDungeons(item, snapshot).has("Zul'Farrak"));
+  assert.equal(context.hasKnownSource(item, snapshot, character), false);
+  assert.ok(context.itemDungeons(item, snapshot, character).has("Zul'Farrak"));
 });
 
 test("on a route, a quest reward counts from the quest's level", () => {
@@ -146,18 +146,18 @@ test("an elite quest counts from its required level, since you can group up for 
   const availability = context.routeAvailability(chest, snapshot, character);
   assert.equal(availability.level, 40);
   assert.equal(availability.leg.zone, "Badlands");
-  const source = context.obtainableSources(chest, snapshot)[0];
+  const source = context.obtainableSources(chest, snapshot, character)[0];
   assert.equal(source.elite, true);
   assert.equal(source.questLevel, 50);
 });
 
 test("a quest reward with no level requirement is usable from the level the quest can be picked up", () => {
   const chest = sampleItem({ id: 43, slot: "CHEST", itemLevel: 57, usableLevel: 52, levelEstimated: true });
-  const { context, snapshot, state } = loadPlanner([chest]);
+  const { context, character, snapshot, state } = loadPlanner([chest]);
   state.questie = { items: { 43: { sources: [], quests: [{ id: 794, name: "Hard Quest", requiredLevel: 40, questLevel: 50, zone: "Badlands", faction: null, classes: 0 }], vendorFaction: null } } };
   context.resetSourceCaches();
   assert.equal(context.itemUsableLevel(chest, snapshot), 40);
-  assert.equal(context.earliestSourceLevel(chest, snapshot), 50);
+  assert.equal(context.earliestSourceLevel(chest, snapshot, character), 50);
 });
 
 test("a zone visited twice counts on its later visit too", () => {
@@ -171,7 +171,7 @@ test("a zone visited twice counts on its later visit too", () => {
 
 test("a vendor's faction doesn't hide an item that also drops", () => {
   const item = sampleItem({ id: 50 });
-  const { context, state } = loadPlanner([item]);
+  const { context, character, state } = loadPlanner([item]);
   state.questie = { items: { 50: { sources: [{ type: "vendor", npc: "Quartermaster", friendlyTo: "A" }, { type: "drop", npcId: 9, npc: "Boss", zone: "Zul'Farrak" }], quests: [], vendorFaction: "ALLIANCE" } } };
   assert.equal(context.itemFaction(item), null);
   state.questie.items[50].sources.pop();
@@ -179,7 +179,7 @@ test("a vendor's faction doesn't hide an item that also drops", () => {
 });
 
 test("imported settings get a sane lookahead and gold limit", () => {
-  const { context } = loadPlanner();
+  const { context, character } = loadPlanner();
   const settings = context.validatedSettings({
     lookaheadLevels: "99",
     characters: [{ slug: "a", displayName: "A", maxGoldPerUpgrade: "lots" }]
@@ -191,17 +191,17 @@ test("imported settings get a sane lookahead and gold limit", () => {
 });
 
 test("the quicker option prefers an easy source you can use now", () => {
-  const { context, snapshot } = loadPlanner();
+  const { context, character, snapshot } = loadPlanner();
   const dropBest = { item: sampleItem({ id: 60, name: "Boss Helm" }), availableLevel: 43, routeLeg: null, gain: 30 };
   const questHelm = { item: sampleItem({ id: 61, name: "Quest Helm", sources: [{ type: "quest", questId: 700, quest: "Helm Quest", zone: "Tanaris" }] }), availableLevel: 43, routeLeg: null, gain: 10 };
-  assert.equal(context.quickerOption(dropBest, [dropBest, questHelm], snapshot).item.name, "Quest Helm");
-  assert.equal(context.quickerOption(questHelm, [questHelm, dropBest], snapshot), null);
+  assert.equal(context.quickerOption(dropBest, [dropBest, questHelm], snapshot, character).item.name, "Quest Helm");
+  assert.equal(context.quickerOption(questHelm, [questHelm, dropBest], snapshot, character), null);
 });
 
 test("one quest reward can't fill both ring slots", () => {
   const bigRing = sampleItem({ id: 70, name: "Big Ring", slot: "FINGER", itemSubclass: "Miscellaneous", stats: { AGILITY: 10 }, sources: [{ type: "quest", questId: 900, quest: "Ring Quest", zone: "Tanaris" }] });
   const smallRing = sampleItem({ id: 71, name: "Small Ring", slot: "FINGER", itemSubclass: "Miscellaneous", stats: { AGILITY: 5 }, sources: [{ type: "quest", questId: 901, quest: "Other Quest", zone: "Tanaris" }] });
-  const { context, snapshot } = loadPlanner([bigRing, smallRing]);
+  const { context, character, snapshot } = loadPlanner([bigRing, smallRing]);
   const group = context.pairedUpgradeOptions(context.slotDefinitionByKey("FINGER_1"), snapshot, context.selectedCharacter(), LOOKAHEAD_LEVELS);
   const bests = group.parts.map(function bestName(part) { return part.best.item.name; });
   assert.deepEqual(bests, ["Big Ring", "Small Ring"]);
@@ -210,15 +210,15 @@ test("one quest reward can't fill both ring slots", () => {
 test("an item you can only buy says so instead of listing chance drops and chests", async () => {
   const { auctionOnlyText } = await import("../web/src/ui/upgrade-card.ts");
   const ring = sampleItem({ id: 7552, name: "Falcon's Hook", slot: "FINGER" });
-  const { snapshot, state } = loadPlanner([ring]);
+  const { character, snapshot, state } = loadPlanner([ring]);
   state.questie = { items: { 7552: { sources: [{ type: "world-drop", count: 144 }, { type: "object", name: "Solid Chest", zone: "Stranglethorn Vale" }], quests: [] } } };
-  assert.equal(auctionOnlyText(ring, snapshot), "");
+  assert.equal(auctionOnlyText(ring, snapshot, character), "");
   state.tsm = { prices: { 7552: tsmPrice(5581, 9000, 18) } };
   planner.resetSourceCaches();
-  assert.equal(auctionOnlyText(ring, snapshot), "Buy it on the auction house (18 listed)");
+  assert.equal(auctionOnlyText(ring, snapshot, character), "Buy it on the auction house (18 listed)");
   state.questie.items[7552].sources.push({ type: "quest", questId: 900, quest: "Ring Quest", zone: "Stranglethorn Vale" });
   planner.resetSourceCaches();
-  assert.equal(auctionOnlyText(ring, snapshot), "");
+  assert.equal(auctionOnlyText(ring, snapshot, character), "");
 });
 
 test("feral only gets leather armor; resto may still use cloth, and cloaks are fine for both", () => {
@@ -364,26 +364,26 @@ test("gear you already have counts as a free source; soulbound gear on alts and 
     "Ally Twink": inventoryCharacter("Ally Twink", "Alliance", "Normal", { bags: { 143: 1 } })
   }, modifiedAt: 0, accountCount: 1 };
   const owned = function ownedSourcesOf(item) {
-    return context.sourcesForCharacter(item, snapshot).filter(function isOwned(source) { return source.type === "owned"; });
+    return context.sourcesForCharacter(item, snapshot, character).filter(function isOwned(source) { return source.type === "owned"; });
   };
   assert.equal(describeSource(owned(bagHelm)[0]), "You have it, in your bags");
   assert.equal(describeSource(owned(altBoots)[0]), "You have it on Bank Alt, in their bank: mail it over");
   assert.deepEqual(owned(boundGloves), []);
   assert.deepEqual(owned(allianceBelt), []);
-  assert.equal(context.cheapestCost(bagHelm, snapshot), 0);
+  assert.equal(context.cheapestCost(bagHelm, snapshot, character), 0);
   const head = context.upgradeOptions(context.slotDefinitionByKey("HEAD"), snapshot, character, context.emptyBlockList(), LOOKAHEAD_LEVELS);
   assert.equal(head.best.item.name, "Bag Helm");
   assert.equal(head.best.availableLevel, 40);
 });
 
 test("a craft's cost counts every material at market price, even ones you have", () => {
-  const { context, snapshot, state } = loadPlanner([]);
+  const { context, character, snapshot, state } = loadPlanner([]);
   globalThis.FOREVER_CRAFTING_ITEMS = {};
   snapshot.faction = "Horde";
   state.tsm = { prices: { 2318: tsmPrice(100, 100, 5), 2320: tsmPrice(20, 20, 5) } };
   const craft = { type: "craft", profession: "Leatherworking", recipeId: 1, reagents: [{ id: 2318, name: "Light Leather", quantity: 6 }, { id: 2320, name: "Coarse Thread", quantity: 2 }] };
   state.inventory = { characters: { "Test Hero": inventoryCharacter("Test Hero", "Horde", "Normal", { bags: { 2318: 4 }, bank: { 2320: 5 } }) }, modifiedAt: 0, accountCount: 1 };
-  assert.deepEqual(context.averageMaterialCost(craft, snapshot), { total: 640, missing: 0 });
+  assert.deepEqual(context.averageMaterialCost(craft, snapshot, character), { total: 640, missing: 0 });
 });
 
 test("a pick is off your path when no zone on it has it, but a dungeon or the auction house still counts", () => {
@@ -415,13 +415,13 @@ test("items the last game scan didn't find are left out, and nothing is without 
 
 test("an item's sources follow a new inventory without clearing anything", () => {
   const helm = sampleItem({ id: 150, name: "Kept Helm", slot: "HEAD", sources: [] });
-  const { context, snapshot, state } = loadPlanner([helm]);
+  const { context, character, snapshot, state } = loadPlanner([helm]);
   snapshot.faction = "Horde";
   function isOwned(source) {
     return source.type === "owned";
   }
   state.inventory = null;
-  assert.equal(context.sourcesForCharacter(helm, snapshot).some(isOwned), false);
+  assert.equal(context.sourcesForCharacter(helm, snapshot, character).some(isOwned), false);
   state.inventory = { characters: { "Test Hero": inventoryCharacter("Test Hero", "Horde", "Normal", { bags: { 150: 1 } }) }, modifiedAt: 0, accountCount: 1 };
-  assert.equal(context.sourcesForCharacter(helm, snapshot).some(isOwned), true);
+  assert.equal(context.sourcesForCharacter(helm, snapshot, character).some(isOwned), true);
 });

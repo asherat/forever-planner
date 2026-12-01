@@ -59,11 +59,11 @@ const reputationNote = computed(function reputationText() {
 });
 
 const sources = computed(function itemSources() {
-  return sourcesForCharacter(props.candidate.item, props.snapshot);
+  return sourcesForCharacter(props.candidate.item, props.snapshot, props.character);
 });
 
 const auctionOnly = computed(function onlyOnAuctionHouse() {
-  return auctionOnlyText(props.candidate.item, props.snapshot);
+  return auctionOnlyText(props.candidate.item, props.snapshot, props.character);
 });
 
 function sourceRow(source: (typeof sources.value)[number], index: number) {
@@ -90,11 +90,11 @@ function pricePart(part: ReturnType<typeof priceParts>[number], index: number) {
 }
 
 const prices = computed(function priceLine() {
-  return priceParts(props.candidate.item, craftSource.value, props.snapshot, props.candidate.gain, specPreset(activeSpec(props.character, props.snapshot)).unit).map(pricePart);
+  return priceParts(props.candidate.item, craftSource.value, props.snapshot, props.character, props.candidate.gain, specPreset(activeSpec(props.character, props.snapshot)).unit).map(pricePart);
 });
 
 const dungeons = computed(function cardDungeons() {
-  return Array.from(itemDungeons(props.candidate.item, props.snapshot));
+  return Array.from(itemDungeons(props.candidate.item, props.snapshot, props.character));
 });
 
 const picked = computed(function isThisPicked() {

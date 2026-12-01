@@ -2,6 +2,10 @@
 
 All notable changes to Forever Planner. Versions follow `vX.Y.Z` tags on `main`; the live site shows the current version in its header.
 
+## v0.118.13 — 2026-12-01
+
+- Nothing looks different. Behind the scenes, where an item comes from is now worked out for the character it's given rather than whichever one is selected, and a failed game data refresh says why.
+
 ## v0.118.12 — 2026-12-01
 
 - Nothing looks different. The old region setting, left over from Battle.net and no longer changeable, is gone; icons and portraits never depended on it. Behind the scenes, gear scoring and ranking now get everything they use passed in.

@@ -1,8 +1,8 @@
 import "./legacy.ts";
 import { dungeonForArea, guideZone } from "./route.ts";
-import type { CraftSource, Item, ItemScan, ItemSource, QuestieItemDetail, QuestieQuest, ReputationRequirement, Snapshot } from "./types.ts";
-import { isVendorSoldInBulk, preferredOffer, priceFor, savedBarteringRank, unitCost, vendorDiscountRate } from "./prices.ts";
-import { knowsRecipe, professionOf, selectedCharacter, state } from "./state.ts";
+import type { Character, CraftSource, Item, ItemScan, ItemSource, QuestieItemDetail, QuestieQuest, ReputationRequirement, Snapshot } from "./types.ts";
+import { isVendorSoldInBulk, preferredOffer, priceFor, unitCost, vendorDiscountRate } from "./prices.ts";
+import { barteringRankOf, knowsRecipe, professionOf, state } from "./state.ts";
 import { entriesFor, forgetEntries, keyedCache } from "./keyed-cache.ts";
 
 export const CLASS_BITS: Record<string, number> = { Warrior: 1, Paladin: 2, Hunter: 4, Rogue: 8, Priest: 16, Shaman: 64, Mage: 128, Warlock: 256, Druid: 1024 };
@@ -230,23 +230,15 @@ export function isQuestForCharacter(questId: number | undefined, snapshot: Snaps
   return isForClass(quest.classes, snapshot);
 }
 
-function displayNameOf(character: { displayName?: string } | null): string {
-  if (character === null) {
-    return "";
-  }
-  return character.displayName || "";
+function sourceInputs(snapshot: Snapshot, character: Character): unknown[] {
+  return [snapshot, state.questie, state.tsm, state.inventory, character, character.displayName, goldLimitInCopper(character), skippedDungeons(character).join("|"), barteringRankOf(character)];
 }
 
-function sourceInputs(snapshot: Snapshot): unknown[] {
-  const character = selectedCharacter();
-  return [snapshot, state.questie, state.tsm, state.inventory, character, displayNameOf(character), goldLimitInCopper(), skippedDungeons().join("|"), savedBarteringRank()];
-}
-
-export function sourcesForCharacter(item: Item, snapshot: Snapshot): ItemSource[] {
-  const entries = entriesFor(sourceCache, sourceInputs(snapshot));
+export function sourcesForCharacter(item: Item, snapshot: Snapshot, character: Character): ItemSource[] {
+  const entries = entriesFor(sourceCache, sourceInputs(snapshot, character));
   let sources = entries.get(item.id);
   if (sources === undefined) {
-    sources = collectSourcesForCharacter(item, snapshot);
+    sources = collectSourcesForCharacter(item, snapshot, character);
     entries.set(item.id, sources);
   }
   return sources;
@@ -267,18 +259,17 @@ function inventoryInScope(snapshot: Snapshot) {
   });
 }
 
-function ownedSources(item: Item, snapshot: Snapshot): ItemSource[] {
-  const selected = selectedCharacter();
-  const ownName = (selected && selected.displayName) || "";
+function ownedSources(item: Item, snapshot: Snapshot, character: Character): ItemSource[] {
+  const ownName = character.displayName || "";
   const sources: ItemSource[] = [];
-  for (const character of inventoryInScope(snapshot)) {
-    const isOwn = character.name === ownName;
+  for (const holder of inventoryInScope(snapshot)) {
+    const isOwn = holder.name === ownName;
     if (!isOwn && item.binding === "ON_ACQUIRE") {
       continue;
     }
     for (const place of OWNED_PLACES) {
-      if (character[place][item.id]) {
-        sources.push({ type: "owned", holder: character.name, place: OWNED_PLACE_NAMES[place], isOwn: isOwn });
+      if (holder[place][item.id]) {
+        sources.push({ type: "owned", holder: holder.name, place: OWNED_PLACE_NAMES[place], isOwn: isOwn });
       }
     }
   }
@@ -361,7 +352,7 @@ function unlistedQuestieQuests(context: QuestContext, listedQuestIds: Set<number
   return sources;
 }
 
-function questieWorldSources(item: Item, detail: QuestieItemDetail, snapshot: Snapshot): ItemSource[] {
+function questieWorldSources(item: Item, detail: QuestieItemDetail, snapshot: Snapshot, character: Character): ItemSource[] {
   const sources: ItemSource[] = [];
   const ownLetter = factionLetter(snapshot.factionType);
   const dropCreatures = dropCreatureCount(detail.sources);
@@ -378,7 +369,7 @@ function questieWorldSources(item: Item, detail: QuestieItemDetail, snapshot: Sn
       continue;
     }
     if (source.type === "vendor" && item.vendorPrice) {
-      sources.push(Object.assign({}, source, { price: item.vendorPrice * (1 - vendorDiscountRate(savedBarteringRank())) }));
+      sources.push(Object.assign({}, source, { price: item.vendorPrice * (1 - vendorDiscountRate(barteringRankOf(character))) }));
       continue;
     }
     sources.push(source);
@@ -386,15 +377,15 @@ function questieWorldSources(item: Item, detail: QuestieItemDetail, snapshot: Sn
   return sources;
 }
 
-function collectSourcesForCharacter(item: Item, snapshot: Snapshot): ItemSource[] {
+function collectSourcesForCharacter(item: Item, snapshot: Snapshot, character: Character): ItemSource[] {
   const detail = questieDetail(item);
   const context = questContext(detail, snapshot);
   const listedQuestIds = new Set<number>();
-  const sources = ownedSources(item, snapshot).concat(itemDataSources(item, snapshot, context, listedQuestIds));
+  const sources = ownedSources(item, snapshot, character).concat(itemDataSources(item, snapshot, context, listedQuestIds));
   if (detail === null) {
     return sources;
   }
-  return sources.concat(unlistedQuestieQuests(context, listedQuestIds), questieWorldSources(item, detail, snapshot));
+  return sources.concat(unlistedQuestieQuests(context, listedQuestIds), questieWorldSources(item, detail, snapshot, character));
 }
 
 function isDropSource(source: ItemSource): boolean {
@@ -418,13 +409,13 @@ function isObtainableSource(source: ItemSource): boolean {
   return source.type !== "world-drop" && source.type !== "object";
 }
 
-function gettableSources(item: Item, snapshot: Snapshot): ItemSource[] {
-  return sourcesForCharacter(item, snapshot).filter(isObtainableSource);
+function gettableSources(item: Item, snapshot: Snapshot, character: Character): ItemSource[] {
+  return sourcesForCharacter(item, snapshot, character).filter(isObtainableSource);
 }
 
-export function itemDungeons(item: Item, snapshot: Snapshot): Set<string> {
+export function itemDungeons(item: Item, snapshot: Snapshot, character: Character): Set<string> {
   const names = new Set<string>();
-  for (const source of gettableSources(item, snapshot)) {
+  for (const source of gettableSources(item, snapshot, character)) {
     if (source.type !== "drop" && source.type !== "quest") {
       continue;
     }
@@ -436,23 +427,19 @@ export function itemDungeons(item: Item, snapshot: Snapshot): Set<string> {
   return names;
 }
 
-export function skippedDungeons(): string[] {
-  const character = selectedCharacter();
-  if (character === null || !character.skippedDungeons) {
-    return [];
-  }
-  return character.skippedDungeons;
+export function skippedDungeons(character: Character): string[] {
+  return character.skippedDungeons || [];
 }
 
-function isFromSkippedDungeon(source: ItemSource): boolean {
+function isFromSkippedDungeon(source: ItemSource, character: Character): boolean {
   const dungeon = dungeonForArea(source.zone);
-  return dungeon !== null && skippedDungeons().indexOf(dungeon.name) !== -1;
+  return dungeon !== null && skippedDungeons(character).indexOf(dungeon.name) !== -1;
 }
 
-export function obtainableSources(item: Item, snapshot: Snapshot): ItemSource[] {
+export function obtainableSources(item: Item, snapshot: Snapshot, character: Character): ItemSource[] {
   const sources: ItemSource[] = [];
-  for (const source of gettableSources(item, snapshot)) {
-    if (!isFromSkippedDungeon(source)) {
+  for (const source of gettableSources(item, snapshot, character)) {
+    if (!isFromSkippedDungeon(source, character)) {
       sources.push(source);
     }
   }
@@ -464,34 +451,33 @@ function isListedOnAuctionHouse(item: Item): boolean {
   return price !== null && price.listed > 0;
 }
 
-function goldLimitInCopper(): number | null {
-  const character = selectedCharacter();
-  if (character === null || character.maxGoldPerUpgrade === undefined || character.maxGoldPerUpgrade === null) {
+function goldLimitInCopper(character: Character): number | null {
+  if (character.maxGoldPerUpgrade === undefined || character.maxGoldPerUpgrade === null) {
     return null;
   }
   return character.maxGoldPerUpgrade * COPPER_PER_GOLD;
 }
 
-export function isWithinGoldLimit(price: number | null | undefined): boolean {
-  const limit = goldLimitInCopper();
+export function isWithinGoldLimit(price: number | null | undefined, character: Character): boolean {
+  const limit = goldLimitInCopper(character);
   if (limit === null || price === null || price === undefined) {
     return true;
   }
   return price <= limit;
 }
 
-export function isBuyableOnAuctionHouse(item: Item): boolean {
+export function isBuyableOnAuctionHouse(item: Item, character: Character): boolean {
   if (item.suffix) {
     return false;
   }
-  return isListedOnAuctionHouse(item) && isWithinGoldLimit(unitCost(item.id));
+  return isListedOnAuctionHouse(item) && isWithinGoldLimit(unitCost(item.id), character);
 }
 
 function isCraftSource(source: ItemSource): source is CraftSource {
   return source.type === "craft";
 }
 
-function sourceCost(source: ItemSource, snapshot: Snapshot): number | null {
+function sourceCost(source: ItemSource, snapshot: Snapshot, character: Character): number | null {
   if (source.type === "vendor") {
     if (source.price === undefined) {
       return null;
@@ -499,7 +485,7 @@ function sourceCost(source: ItemSource, snapshot: Snapshot): number | null {
     return source.price;
   }
   if (isCraftSource(source)) {
-    const cost = averageMaterialCost(source, snapshot);
+    const cost = averageMaterialCost(source, snapshot, character);
     if (cost.missing > 0) {
       return null;
     }
@@ -508,13 +494,13 @@ function sourceCost(source: ItemSource, snapshot: Snapshot): number | null {
   return 0;
 }
 
-export function cheapestCost(item: Item, snapshot: Snapshot): number | null {
+export function cheapestCost(item: Item, snapshot: Snapshot, character: Character): number | null {
   let cheapest: number | null = null;
   if (!item.suffix && isListedOnAuctionHouse(item)) {
     cheapest = unitCost(item.id);
   }
-  for (const source of obtainableSources(item, snapshot)) {
-    const cost = sourceCost(source, snapshot);
+  for (const source of obtainableSources(item, snapshot, character)) {
+    const cost = sourceCost(source, snapshot, character);
     if (cost !== null && (cheapest === null || cost < cheapest)) {
       cheapest = cost;
     }
@@ -522,15 +508,15 @@ export function cheapestCost(item: Item, snapshot: Snapshot): number | null {
   return cheapest;
 }
 
-export function isEasySource(source: ItemSource, snapshot: Snapshot): boolean {
+export function isEasySource(source: ItemSource, snapshot: Snapshot, character: Character): boolean {
   if (source.type === "quest" || source.type === "owned") {
     return true;
   }
   if (source.type === "vendor") {
     if (source.price === undefined) {
-      return goldLimitInCopper() === null;
+      return goldLimitInCopper(character) === null;
     }
-    return isWithinGoldLimit(source.price);
+    return isWithinGoldLimit(source.price, character);
   }
   if (isCraftSource(source)) {
     return knowsRecipe(snapshot, source.profession, source.recipeId);
@@ -538,15 +524,15 @@ export function isEasySource(source: ItemSource, snapshot: Snapshot): boolean {
   return false;
 }
 
-export function hasEasySource(item: Item, snapshot: Snapshot): boolean {
+export function hasEasySource(item: Item, snapshot: Snapshot, character: Character): boolean {
   if (!meetsReputation(item, snapshot)) {
     return false;
   }
-  if (isBuyableOnAuctionHouse(item)) {
+  if (isBuyableOnAuctionHouse(item, character)) {
     return true;
   }
-  for (const source of sourcesForCharacter(item, snapshot)) {
-    if (isEasySource(source, snapshot)) {
+  for (const source of sourcesForCharacter(item, snapshot, character)) {
+    if (isEasySource(source, snapshot, character)) {
       return true;
     }
   }
@@ -564,13 +550,13 @@ function sourceLevel(source: ItemSource, usableLevel: number): number {
   return usableLevel;
 }
 
-export function earliestSourceLevel(item: Item, snapshot: Snapshot): number {
+export function earliestSourceLevel(item: Item, snapshot: Snapshot, character: Character): number {
   const usableLevel = itemUsableLevel(item, snapshot);
-  if (isBuyableOnAuctionHouse(item)) {
+  if (isBuyableOnAuctionHouse(item, character)) {
     return usableLevel;
   }
   let earliest: number | null = null;
-  for (const source of obtainableSources(item, snapshot)) {
+  for (const source of obtainableSources(item, snapshot, character)) {
     const level = sourceLevel(source, usableLevel);
     if (earliest === null || level < earliest) {
       earliest = level;
@@ -582,12 +568,12 @@ export function earliestSourceLevel(item: Item, snapshot: Snapshot): number {
   return earliest;
 }
 
-export function hasKnownSource(item: Item, snapshot: Snapshot): boolean {
-  return obtainableSources(item, snapshot).length > 0 || isBuyableOnAuctionHouse(item);
+export function hasKnownSource(item: Item, snapshot: Snapshot, character: Character): boolean {
+  return obtainableSources(item, snapshot, character).length > 0 || isBuyableOnAuctionHouse(item, character);
 }
 
-export function hasOwnProfessionCraft(item: Item, snapshot: Snapshot): boolean {
-  for (const source of sourcesForCharacter(item, snapshot)) {
+export function hasOwnProfessionCraft(item: Item, snapshot: Snapshot, character: Character): boolean {
+  for (const source of sourcesForCharacter(item, snapshot, character)) {
     if (isCraftSource(source) && professionOf(snapshot, source.profession) !== null) {
       return true;
     }
@@ -614,11 +600,11 @@ export function equippedItemIds(snapshot: Snapshot): Set<number> {
   return itemIds;
 }
 
-function materialUnitPrice(itemId: number, snapshot: Snapshot): number | null {
+function materialUnitPrice(itemId: number, snapshot: Snapshot, character: Character): number | null {
   let vendor: { price: number } | null = null;
   const known = window.FOREVER_CRAFTING_ITEMS[itemId];
   if (known && known.vendorPrice && known.vendorPrice > 0 && isVendorSoldInBulk(itemId, factionLetter(snapshot.factionType))) {
-    vendor = { price: known.vendorPrice * (1 - vendorDiscountRate(savedBarteringRank())) };
+    vendor = { price: known.vendorPrice * (1 - vendorDiscountRate(barteringRankOf(character))) };
   }
   let auction: { price: number } | null = null;
   const auctionPrice = unitCost(itemId);
@@ -632,11 +618,11 @@ function materialUnitPrice(itemId: number, snapshot: Snapshot): number | null {
   return offer.price;
 }
 
-export function averageMaterialCost(source: CraftSource, snapshot: Snapshot): { total: number; missing: number } {
+export function averageMaterialCost(source: CraftSource, snapshot: Snapshot, character: Character): { total: number; missing: number } {
   let total = 0;
   let missing = 0;
   for (const reagent of source.reagents) {
-    const price = materialUnitPrice(reagent.id, snapshot);
+    const price = materialUnitPrice(reagent.id, snapshot, character);
     if (price === null) {
       missing += 1;
     } else {
