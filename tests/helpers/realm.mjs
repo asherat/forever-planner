@@ -39,7 +39,6 @@ Object.assign(globalThis, await import("../../web/src/scoring.ts"));
 Object.assign(globalThis, await import("../../web/src/upgrades.ts"));
 Object.assign(globalThis, await import("../../web/src/settings.ts"));
 Object.assign(globalThis, await import("../../web/src/gear.ts"));
-Object.assign(globalThis, await import("../../web/src/tooltip-checks.ts"));
 Object.assign(globalThis, await import("../../web/src/addon.ts"));
 
 export const planner = globalThis;
@@ -53,7 +52,7 @@ export function resetPlanner(items, characterOverrides) {
   globalThis.FOREVER_VENDOR_LIMITS = {};
   globalThis.FOREVER_ELITE_QUEST_IDS = [];
   resetSourceCaches();
-  run("state.settings = defaultSettings(); state.snapshots = {}; state.addonCharacters = null; state.tsm = null; state.questie = null; state.inventory = null; state.tooltipRequirements = {};");
+  run("state.settings = defaultSettings(); state.snapshots = {}; state.addonCharacters = null; state.tsm = null; state.questie = null; state.inventory = null;");
   const state = run("state");
   const character = Object.assign({ slug: "test-hero", displayName: "Test Hero", hiddenItemIds: [] }, characterOverrides);
   state.settings.characters.push(character);

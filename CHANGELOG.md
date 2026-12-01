@@ -2,6 +2,10 @@
 
 All notable changes to Forever Planner. Versions follow `vX.Y.Z` tags on `main`; the live site shows the current version in its header.
 
+## v0.118.4 — 2026-12-01
+
+- The planner no longer looks up item tooltips on Wowhead for reputation requirements. A scan in game showed that Battle.net and the wowsims database already have every one of them (all 73 for the items Forever hides), so nothing is sent to Wowhead any more; Wowhead is only linked to.
+
 ## v0.118.3 — 2026-12-01
 
 - The footer also credits wago.tools, through which the planner gets the game's own data tables and map art. Links in the footer are underlined, so they can be told from the text.

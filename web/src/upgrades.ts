@@ -7,13 +7,6 @@ import { state } from "./state.ts";
 
 const QUICKER_PASSES = ["easy-now", "easy-soon", "own-profession", "usable-now"];
 
-type RankingObserver = (candidates: Candidate[], snapshot: Snapshot) => void;
-let rankingObserver: RankingObserver | null = null;
-
-export function observeRanking(observer: RankingObserver): void {
-  rankingObserver = observer;
-}
-
 function compareCandidates(first: Candidate, second: Candidate): number {
   return second.gain - first.gain;
 }
@@ -122,9 +115,6 @@ export function rankedCandidatesForSlot(slotDefinition: SlotDefinition, snapshot
     candidates.push({ item: variant, availableLevel: availableLevel, routeLeg: routeLeg, gain: Math.round(gain * 10) / 10 });
   }
   candidates.sort(compareCandidates);
-  if (rankingObserver !== null) {
-    rankingObserver(candidates, snapshot);
-  }
   return candidates;
 }
 

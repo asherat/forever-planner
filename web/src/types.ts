@@ -230,7 +230,6 @@ export interface ReputationRequirement {
   factionId: number;
   tier: number;
   text?: string;
-  side?: string | null;
 }
 
 export interface GuideDungeon {
