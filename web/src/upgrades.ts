@@ -3,7 +3,6 @@ import { isRouteActive, legsForSource } from "./route.ts";
 import { activeSpec, bestGainAnySlot, bestSuffixVariant, canUseItem, characterSpecs, characterWeights, comparisonBaseline, FREE_ON_PATH_GEAR_SHARE, hasGearShare, isTwoHanded, isWorthwhileGain, itemScore, slotDefinitionByKey, slotItemTypes, suitsSpec, weightsForSpec } from "./scoring.ts";
 import { cheapestCost, earliestSourceLevel, equippedItemIds, hasEasySource, hasKnownSource, hasOwnProfessionCraft, isBuyableOnAuctionHouse, isReputationWithinReach, isWithinGoldLimit, itemDungeons, itemUsableLevel, obtainableSources, sourcesForCharacter } from "./sources.ts";
 import type { BlockList, Candidate, Character, Item, ItemSource, PairedUpgradeOptions, RouteLeg, SlotDefinition, Snapshot, UpgradeOptions } from "./types.ts";
-import { state } from "./state.ts";
 
 const QUICKER_PASSES = ["easy-now", "easy-soon", "own-profession", "usable-now"];
 
@@ -51,7 +50,7 @@ export function isOffPath(item: Item, snapshot: Snapshot, character: Character):
 }
 
 export function offPathCandidates(slotDefinition: SlotDefinition, snapshot: Snapshot, character: Character, plannedItems: Item[]): Candidate[] {
-  const weights = characterWeights(character);
+  const weights = characterWeights(character, snapshot);
   const candidates: Candidate[] = [];
   for (const item of plannedItems) {
     if (isOffPath(item, snapshot, character)) {
@@ -71,18 +70,18 @@ export function isFreeOnRoute(item: Item, snapshot: Snapshot, character: Charact
   return false;
 }
 
-export function rankedCandidatesForSlot(slotDefinition: SlotDefinition, snapshot: Snapshot, character: Character): Candidate[] {
+export function rankedCandidatesForSlot(slotDefinition: SlotDefinition, snapshot: Snapshot, character: Character, lookaheadLevels: number): Candidate[] {
   const equipment = snapshot.equipment;
   if (slotDefinition.key === "OFF_HAND" && isTwoHanded(equipment.MAIN_HAND)) {
     return [];
   }
   const itemTypes = slotItemTypes(slotDefinition, snapshot);
-  const maximumLevel = snapshot.level + Number(state.settings.lookaheadLevels);
-  const weights = characterWeights(character);
+  const maximumLevel = snapshot.level + lookaheadLevels;
+  const weights = characterWeights(character, snapshot);
   const equippedIds = equippedItemIds(snapshot);
   const hiddenIds = new Set(character.hiddenItemIds || []);
   const routeActive = isRouteActive(character);
-  const specKey = activeSpec(character);
+  const specKey = activeSpec(character, snapshot);
   const candidates: Candidate[] = [];
   for (const item of window.FOREVER_ITEMS) {
     if (itemTypes.indexOf(item.slot) === -1 || equippedIds.has(item.id) || hiddenIds.has(item.id)) {
@@ -215,9 +214,9 @@ export function emptyBlockList(): BlockList {
   return { names: new Set(), questIds: new Set() };
 }
 
-export function upgradeOptions(slotDefinition: SlotDefinition, snapshot: Snapshot, character: Character, blocked: BlockList): UpgradeOptions | null {
+export function upgradeOptions(slotDefinition: SlotDefinition, snapshot: Snapshot, character: Character, blocked: BlockList, lookaheadLevels: number): UpgradeOptions | null {
   const candidates: Candidate[] = [];
-  for (const candidate of rankedCandidatesForSlot(slotDefinition, snapshot, character)) {
+  for (const candidate of rankedCandidatesForSlot(slotDefinition, snapshot, character, lookaheadLevels)) {
     if (!isBlockedByPartner(candidate.item, snapshot, blocked)) {
       candidates.push(candidate);
     }
@@ -242,8 +241,8 @@ function onTheWayOption(best: Candidate, quicker: Candidate | null, candidates: 
   return null;
 }
 
-export function pairedUpgradeOptions(slotDefinition: SlotDefinition, snapshot: Snapshot, character: Character): PairedUpgradeOptions {
-  const weights = characterWeights(character);
+export function pairedUpgradeOptions(slotDefinition: SlotDefinition, snapshot: Snapshot, character: Character, lookaheadLevels: number): PairedUpgradeOptions {
+  const weights = characterWeights(character, snapshot);
   const keys = [slotDefinition.key, slotDefinition.pairedWith || slotDefinition.key];
   if (itemScore(snapshot.equipment[keys[1]], weights, keys[1]) < itemScore(snapshot.equipment[keys[0]], weights, keys[0])) {
     keys.reverse();
@@ -256,7 +255,7 @@ export function pairedUpgradeOptions(slotDefinition: SlotDefinition, snapshot: S
     if (definition === null) {
       continue;
     }
-    const options = upgradeOptions(definition, snapshot, character, blocked);
+    const options = upgradeOptions(definition, snapshot, character, blocked, lookaheadLevels);
     if (options === null) {
       continue;
     }
@@ -273,7 +272,7 @@ export function compareUpgradeOptions(first: { priority: number }, second: { pri
 
 export function isUpgradeForAnySpec(item: Item, character: Character, snapshot: Snapshot): boolean {
   for (const specKey of characterSpecs(character, snapshot)) {
-    const weights = weightsForSpec(character, specKey);
+    const weights = weightsForSpec(character, snapshot, specKey);
     const gain = bestGainAnySlot(item, snapshot, weights);
     const counts = isWorthwhileGain(gain, snapshot, weights) || (isRouteActive(character) && hasGearShare(gain, snapshot, weights, FREE_ON_PATH_GEAR_SHARE) && isFreeOnRoute(item, snapshot, character));
     if (suitsSpec(item, specKey, snapshot) && counts) {

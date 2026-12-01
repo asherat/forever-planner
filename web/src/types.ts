@@ -121,7 +121,6 @@ export interface SavedGuide {
 }
 
 export interface Settings {
-  region: string;
   characters: Character[];
   selectedCharacterSlug: string | null;
   lookaheadLevels: number;

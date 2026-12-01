@@ -209,7 +209,7 @@ export function comparisonTooltip(slotDefinition: SlotDefinition, snapshot: Snap
     const damageDifference = Math.round((newDamage - weaponDamagePerSecond(currentItems[0])) * 10) / 10;
     let damageClass = differenceClass(damageDifference);
     let damageText = newDamage.toFixed(1) + " damage per second" + differenceText(damageDifference);
-    if (weaponDamageWeight(upgradeItem, characterWeights(character), slotDefinition.key) <= 0) {
+    if (weaponDamageWeight(upgradeItem, characterWeights(character, snapshot), slotDefinition.key) <= 0) {
       damageClass = "tooltip-irrelevant";
       damageText += ", not used by your specs";
     }
@@ -242,10 +242,10 @@ export function optionSubtitle(candidate: Candidate, snapshot: Snapshot): string
 }
 
 export function gainText(candidate: Candidate, character: Character): { className: string; text: string } {
-  const unit = specPreset(activeSpec(character)).unit;
+  const snapshot = state.snapshots[character.slug];
+  const unit = specPreset(activeSpec(character, snapshot)).unit;
   if (candidate.gain > 0) {
-    const snapshot = state.snapshots[character.slug];
-    const share = gearShare(candidate.gain, snapshot, characterWeights(character)) * 100;
+    const share = gearShare(candidate.gain, snapshot, characterWeights(character, snapshot)) * 100;
     return { className: "gain gain-positive", text: "+" + candidate.gain + " " + unit + " (+" + share.toFixed(1) + "%)" };
   }
   if (candidate.gain < 0) {

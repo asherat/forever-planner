@@ -30,6 +30,7 @@ export function render(): void {
     return;
   }
   const snapshot = state.snapshots[character.slug];
+  const lookaheadLevels = Number(state.settings.lookaheadLevels);
   if (dropFinishedZones(character, snapshot).length > 0) {
     saveSettings();
   }
@@ -44,7 +45,7 @@ export function render(): void {
     if (slotDefinition.pairedWith) {
       handledPairs.add(slotDefinition.key);
       handledPairs.add(slotDefinition.pairedWith);
-      const group = pairedUpgradeOptions(slotDefinition, snapshot, character);
+      const group = pairedUpgradeOptions(slotDefinition, snapshot, character, lookaheadLevels);
       for (const part of group.parts) {
         optionsBySlot[part.slotDefinition.key] = part;
       }
@@ -57,7 +58,7 @@ export function render(): void {
     if (slotDefinition.key === "MAIN_HAND" || slotDefinition.key === "OFF_HAND") {
       blocked = weaponQuests;
     }
-    const options = upgradeOptions(slotDefinition, snapshot, character, blocked);
+    const options = upgradeOptions(slotDefinition, snapshot, character, blocked, lookaheadLevels);
     if (options === null) {
       continue;
     }

@@ -4,6 +4,7 @@ import type { Item } from "./types.ts";
 const BARTERING_DISCOUNT_PER_RANK = 0.05;
 const VENDOR_PREFERENCE_MARGIN = 0.15;
 const NUMBERED_ICON_PREFIX = "unknown_";
+const ICON_HOST = "https://render.worldofwarcraft.com/forever-eu/icons/56/";
 
 export const WOWHEAD_URL = "https://www.wowhead.com/forever/";
 
@@ -24,7 +25,7 @@ export function qualityClass(quality: string | undefined): string {
 }
 
 function blizzardIconUrl(name: string | number): string {
-  return "https://render.worldofwarcraft.com/forever-" + state.settings.region + "/icons/56/" + name + ".jpg";
+  return ICON_HOST + name + ".jpg";
 }
 
 export function classIconUrl(classKey: string): string {

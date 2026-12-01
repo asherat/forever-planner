@@ -90,7 +90,7 @@ function pricePart(part: ReturnType<typeof priceParts>[number], index: number) {
 }
 
 const prices = computed(function priceLine() {
-  return priceParts(props.candidate.item, craftSource.value, props.snapshot, props.candidate.gain, specPreset(activeSpec(props.character)).unit).map(pricePart);
+  return priceParts(props.candidate.item, craftSource.value, props.snapshot, props.candidate.gain, specPreset(activeSpec(props.character, props.snapshot)).unit).map(pricePart);
 });
 
 const dungeons = computed(function cardDungeons() {

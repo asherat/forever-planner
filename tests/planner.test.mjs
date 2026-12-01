@@ -2,6 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { planner, resetPlanner } from "./helpers/realm.mjs";
 
+const LOOKAHEAD_LEVELS = 3;
+
 function sampleItem(overrides) {
   return Object.assign({
     id: 1, name: "Sample", quality: "UNCOMMON", slot: "HEAD", itemClass: "Armor", itemSubclass: "Leather",
@@ -51,9 +53,9 @@ test("a random-suffix item is scored as its best suffix", () => {
 test("questing halves hit, and a PvP realm keeps stamina worth something", () => {
   const { context, character, snapshot } = loadPlanner(null, { playstyle: "questing" });
   const cat = context.GAME_RULES.specPresets["feral-cat"].weights;
-  assert.equal(context.characterWeights(character).HIT_RATING, cat.HIT_RATING * 0.5);
+  assert.equal(context.characterWeights(character, snapshot).HIT_RATING, cat.HIT_RATING * 0.5);
   snapshot.ruleset = "PvP";
-  const stamina = context.characterWeights(character).STAMINA;
+  const stamina = context.characterWeights(character, snapshot).STAMINA;
   assert.ok(Math.abs(stamina - cat.AGILITY * 0.6) < 0.001);
 });
 
@@ -200,7 +202,7 @@ test("one quest reward can't fill both ring slots", () => {
   const bigRing = sampleItem({ id: 70, name: "Big Ring", slot: "FINGER", itemSubclass: "Miscellaneous", stats: { AGILITY: 10 }, sources: [{ type: "quest", questId: 900, quest: "Ring Quest", zone: "Tanaris" }] });
   const smallRing = sampleItem({ id: 71, name: "Small Ring", slot: "FINGER", itemSubclass: "Miscellaneous", stats: { AGILITY: 5 }, sources: [{ type: "quest", questId: 901, quest: "Other Quest", zone: "Tanaris" }] });
   const { context, snapshot } = loadPlanner([bigRing, smallRing]);
-  const group = context.pairedUpgradeOptions(context.slotDefinitionByKey("FINGER_1"), snapshot, context.selectedCharacter());
+  const group = context.pairedUpgradeOptions(context.slotDefinitionByKey("FINGER_1"), snapshot, context.selectedCharacter(), LOOKAHEAD_LEVELS);
   const bests = group.parts.map(function bestName(part) { return part.best.item.name; });
   assert.deepEqual(bests, ["Big Ring", "Small Ring"]);
 });
@@ -286,8 +288,8 @@ test("slots are ordered by their biggest improvement, even if it needs a level o
   const bigHelm = sampleItem({ id: 100, name: "Big Helm", slot: "HEAD", requiredLevel: 44, usableLevel: 44, stats: { AGILITY: 15 }, sources: quest(980) });
   const smallBoots = sampleItem({ id: 101, name: "Small Boots", slot: "FEET", requiredLevel: 40, usableLevel: 40, stats: { AGILITY: 9 }, sources: quest(981) });
   const { context, character, snapshot } = loadPlanner([bigHelm, smallBoots]);
-  const head = context.upgradeOptions(context.slotDefinitionByKey("HEAD"), snapshot, character, context.emptyBlockList());
-  const feet = context.upgradeOptions(context.slotDefinitionByKey("FEET"), snapshot, character, context.emptyBlockList());
+  const head = context.upgradeOptions(context.slotDefinitionByKey("HEAD"), snapshot, character, context.emptyBlockList(), LOOKAHEAD_LEVELS);
+  const feet = context.upgradeOptions(context.slotDefinitionByKey("FEET"), snapshot, character, context.emptyBlockList(), LOOKAHEAD_LEVELS);
   assert.equal(head.best.availableLevel > snapshot.level, true);
   assert.deepEqual([feet, head].sort(context.compareUpgradeOptions).map(function slotOf(options) { return options.slotDefinition.key; }), ["HEAD", "FEET"]);
 });
@@ -299,7 +301,7 @@ test("upgrades under 2% of the whole gear's worth are not suggested", () => {
   const { context, character, snapshot } = loadPlanner([tinyLegs, realLegs]);
   snapshot.equipment.MAIN_HAND = sampleItem({ id: 112, slot: "TWOHWEAPON", itemClass: "Weapon", itemSubclass: "Mace", stats: { STRENGTH: 100 } });
   snapshot.equipment.LEGS = sampleItem({ id: 113, slot: "LEGS", stats: { AGILITY: 10 } });
-  const weights = context.characterWeights(character);
+  const weights = context.characterWeights(character, snapshot);
   const whole = context.gearScore(snapshot, weights);
   assert.equal(whole, context.itemScore(snapshot.equipment.MAIN_HAND, weights, "MAIN_HAND") + context.itemScore(snapshot.equipment.LEGS, weights, "LEGS"));
   assert.equal(context.isWorthwhileGain(whole * 0.019, snapshot, weights), false);
@@ -336,12 +338,12 @@ test("a free upgrade on your leveling path shows as 'On your way' when the other
   snapshot.equipment.MAIN_HAND = sampleItem({ id: 132, slot: "TWOHWEAPON", itemClass: "Weapon", itemSubclass: "Mace", stats: { STRENGTH: 300 } });
   character.route = { startLevel: 43, legs: [{ zone: "Stranglethorn Vale", toLevel: 45 }] };
   const neck = context.slotDefinitionByKey("NECK");
-  const options = context.upgradeOptions(neck, snapshot, character, context.emptyBlockList());
+  const options = context.upgradeOptions(neck, snapshot, character, context.emptyBlockList(), LOOKAHEAD_LEVELS);
   assert.equal(options.best.item.name, "Big Pendant");
   assert.equal(options.onTheWay.item.name, "Path Pendant");
   character.route = { startLevel: null, legs: [] };
   context.resetSourceCaches();
-  assert.equal(context.upgradeOptions(neck, snapshot, character, context.emptyBlockList()).onTheWay, null);
+  assert.equal(context.upgradeOptions(neck, snapshot, character, context.emptyBlockList(), LOOKAHEAD_LEVELS).onTheWay, null);
 });
 
 function inventoryCharacter(name, faction, ruleset, places) {
@@ -369,7 +371,7 @@ test("gear you already have counts as a free source; soulbound gear on alts and 
   assert.deepEqual(owned(boundGloves), []);
   assert.deepEqual(owned(allianceBelt), []);
   assert.equal(context.cheapestCost(bagHelm, snapshot), 0);
-  const head = context.upgradeOptions(context.slotDefinitionByKey("HEAD"), snapshot, character, context.emptyBlockList());
+  const head = context.upgradeOptions(context.slotDefinitionByKey("HEAD"), snapshot, character, context.emptyBlockList(), LOOKAHEAD_LEVELS);
   assert.equal(head.best.item.name, "Bag Helm");
   assert.equal(head.best.availableLevel, 40);
 });
