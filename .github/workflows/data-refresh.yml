@@ -4,6 +4,8 @@ on:
   schedule:
     - cron: "17 5 1,15 * *"
   workflow_dispatch:
+  push:
+    tags: ["refresh-*"]
 
 permissions:
   contents: write
@@ -27,6 +29,9 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - name: Remove the start tag
+        if: github.ref_type == 'tag'
+        run: git push origin --delete "${GITHUB_REF_NAME}"
       - name: Install
         run: npm ci
       - name: Check the code before the long rebuild
@@ -156,7 +161,7 @@ jobs:
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          LAST=$(git describe --tags --abbrev=0 origin/main)
+          LAST=$(git describe --tags --match "v*" --abbrev=0 origin/main)
           NEXT=$(echo "${LAST#v}" | awk -F. '{ print $1 "." $2 "." $3 + 1 }')
           python -I tools/add-data-refresh-changelog.py "$NEXT"
           git checkout -b feature/game-data-refresh
@@ -168,7 +173,7 @@ jobs:
           git checkout -B main origin/main
           git merge --no-ff "release/$NEXT" -m "merges release/$NEXT into main"
           git tag "v$NEXT"
-          git push origin develop main "v$NEXT"
+          git push --atomic origin develop main "v$NEXT"
           echo "released=true" >> "$GITHUB_ENV"
       - name: Publish
         if: env.released == 'true'
