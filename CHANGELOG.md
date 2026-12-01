@@ -2,6 +2,10 @@
 
 All notable changes to Forever Planner. Versions follow `vX.Y.Z` tags on `main`; the live site shows the current version in its header.
 
+## v0.118.16 — 2026-12-01
+
+- Gear: only the character's own bags, bank and mail count as "You have it". Gear on your other characters is no longer suggested to mail over: TSM can't tell whether it's soulbound, so the planner could suggest mailing an item you once wore.
+
 ## v0.118.15 — 2026-12-01
 
 - Gear: a card for an item you already have (in your bags, or an alt's bags, bank or mail) no longer offers to skip the dungeon it drops in, since the upgrade is the copy you have. After you skip a dungeon, cards still shown for another reason no longer list its drops either.

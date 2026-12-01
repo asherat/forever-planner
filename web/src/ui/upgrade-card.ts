@@ -95,10 +95,7 @@ export function describeSource(source: ItemSource): string {
     return "Crafted: " + String(source.profession);
   }
   if (source.type === "owned") {
-    if (source.isOwn) {
-      return "You have it, in your " + String(source.place);
-    }
-    return "You have it on " + String(source.holder) + ", in their " + String(source.place) + ": mail it over";
+    return "You have it, in your " + String(source.place);
   }
   return "Unknown source";
 }
