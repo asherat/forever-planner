@@ -2,6 +2,10 @@
 
 All notable changes to Forever Planner. Versions follow `vX.Y.Z` tags on `main`; the live site shows the current version in its header.
 
+## v0.118.1 — 2026-12-01
+
+- Every page's footer has a Licences section with the MIT notice of the wowsims/forever simulator, whose item database and stat weights the planner uses.
+
 ## v0.118.0 — 2026-11-30
 
 - Professions: each character under "From your other characters" has a tick box. Untick one to leave it out of that plan: its materials aren't used and it crafts nothing for you, so the plan buys instead. The choice is saved with the plan and doesn't affect that character's own plans.
