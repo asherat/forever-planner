@@ -2,6 +2,11 @@
 
 All notable changes to Forever Planner. Versions follow `vX.Y.Z` tags on `main`; the live site shows the current version in its header.
 
+## v0.120.0 — 2026-12-01
+
+- Gear: procs on armor, rings and trinkets now count too, going off on your main hand's hits (Gloves of Holy Might, Hand of Justice's extra swing), and internal cooldowns slow procs down as they do in game.
+- Gear: trinket Use: effects count as the stat they give times the share of the cooldown they last: Earthstrike +46.7 attack power, Talisman of Ephemeral Power +29.2 spell power. Attack and cast speed effects still aren't counted.
+
 ## v0.119.0 — 2026-12-01
 
 - Gear: weapon procs now count. Damage procs add their average damage per second to the weapon (Thunderfury +30, Fiery War Axe +4.8), and procs that raise a stat count as that stat on average over a fight (Destiny +37.9 Strength). A few "Equip:" effects that weren't counted before, like "+14 Attack Power", count as their stat too.

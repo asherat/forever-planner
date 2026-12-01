@@ -9,12 +9,18 @@ const OUTPUT_FILE = path.join(DATA_DIRECTORY, "item-effects.js");
 const BUILD_SCRIPT = path.join(ROOT, "data", "build.py");
 const SIMULATOR_CACHE = path.join(ROOT, "data", "cache", "wowsims");
 const USER_AGENT = "forever-planner-data-builder";
-const SECONDS_PER_MINUTE = 60;
 const MILLISECONDS_PER_SECOND = 1000;
 const TRIGGER_DEPTH = 2;
 const SCHOOL_DAMAGE = "2";
 const APPLY_AURA = ["6", "27", "35"];
 const HEALTH_LEECH = "9";
+const ENERGIZE = "30";
+const MANA = "0";
+const ON_USE = "0";
+const MOD_DAMAGE_DONE = "13";
+const MOD_HEALING_DONE = "135";
+const MAGIC_SCHOOLS = 126;
+const MANA_REGENERATION_SECONDS = 5;
 const EXTRA_ATTACKS = "19";
 const TRIGGER_SPELL = "64";
 const WEAPON_DAMAGE = ["17", "58", "121"];
@@ -27,6 +33,7 @@ const MOD_RANGED_ATTACK_POWER = "124";
 const TARGET_SELF = "1";
 const STAT_KEYS = ["STRENGTH", "AGILITY", "STAMINA", "INTELLECT", "SPIRIT"];
 const CHANCE_ON_HIT = "Chance on hit";
+const USE = "Use:";
 const EQUIP_STATS = [
   { pattern: /^Equip: \+(\d+) Attack Power\.(?: This effect|$)/, stat: "ATTACK_POWER" },
   { pattern: /^Equip: Increases damage and healing done by magical spells and effects by up to (\d+)\./, stat: "SPELL_POWER" },
@@ -108,6 +115,8 @@ function spellReader(effects, miscs, durations) {
         outcome.damage += points * times;
       } else if (effect.Effect === WEAPON_PERCENT_DAMAGE) {
         outcome.weaponHits += points / 100 * times;
+      } else if (effect.Effect === ENERGIZE && effect.EffectMiscValue_0 === MANA && effect.ImplicitTarget_0 === TARGET_SELF && points > 0) {
+        outcome.mana += points * times;
       } else if (effect.Effect === TRIGGER_SPELL) {
         triggers.push(effect.EffectTriggerSpell);
       } else if (APPLY_AURA.indexOf(effect.Effect) !== -1) {
@@ -141,46 +150,80 @@ function spellReader(effects, miscs, durations) {
       outcome.buffs.push({ stat: "ATTACK_POWER", amount: points, seconds: seconds });
     } else if (effect.EffectAura === MOD_RANGED_ATTACK_POWER) {
       outcome.buffs.push({ stat: "RANGED_ATTACK_POWER", amount: points, seconds: seconds });
+    } else if (effect.EffectAura === MOD_DAMAGE_DONE && (Number(effect.EffectMiscValue_0) & MAGIC_SCHOOLS) === MAGIC_SCHOOLS) {
+      outcome.buffs.push({ stat: "SPELL_DAMAGE_DONE", amount: points, seconds: seconds });
+    } else if (effect.EffectAura === MOD_HEALING_DONE) {
+      outcome.buffs.push({ stat: "SPELL_HEALING_DONE", amount: points, seconds: seconds });
     }
   }
   return function spellOutcome(spellId) {
-    return readSpell(String(spellId), 0, { damage: 0, weaponHits: 0, buffs: [] }, 1);
+    const outcome = readSpell(String(spellId), 0, { damage: 0, weaponHits: 0, mana: 0, buffs: [] }, 1);
+    outcome.buffs = mergedSpellPower(outcome.buffs);
+    return outcome;
   };
 }
 
-function procsPerSecond(proc, item) {
+function isSpellStat(stat) {
+  return function hasStat(buff) {
+    return buff.stat === stat;
+  };
+}
+
+function isNotSpellDamageOrHealing(buff) {
+  return buff.stat !== "SPELL_DAMAGE_DONE" && buff.stat !== "SPELL_HEALING_DONE";
+}
+
+function mergedSpellPower(buffs) {
+  const damage = buffs.find(isSpellStat("SPELL_DAMAGE_DONE"));
+  const healing = buffs.find(isSpellStat("SPELL_HEALING_DONE"));
+  if (damage === undefined || healing === undefined || damage.amount !== healing.amount) {
+    return buffs;
+  }
+  return buffs.filter(isNotSpellDamageOrHealing).concat([{ stat: "SPELL_POWER", amount: damage.amount, seconds: damage.seconds }]);
+}
+
+function procRate(proc) {
+  const rate = {};
   if (proc.ppm) {
-    return proc.ppm / SECONDS_PER_MINUTE;
+    rate.ppm = proc.ppm;
+  } else if (proc.procChance) {
+    rate.perHit = proc.procChance;
+  } else {
+    return null;
   }
-  if (proc.procChance && item.weapon && item.weapon.speed > 0) {
-    return proc.procChance / item.weapon.speed;
+  if (proc.icdMs) {
+    rate.icdSeconds = proc.icdMs / MILLISECONDS_PER_SECOND;
   }
-  return 0;
+  return rate;
 }
 
-function averageWeaponHit(item) {
-  return (item.weapon.minimumDamage + item.weapon.maximumDamage) / 2;
-}
-
-function procEntry(outcome, perSecond, item) {
-  const entry = { perMinute: oneDecimal(perSecond * SECONDS_PER_MINUTE) };
-  if (item.weapon && (outcome.damage > 0 || outcome.weaponHits > 0)) {
-    entry.damage = oneDecimal(outcome.damage + outcome.weaponHits * averageWeaponHit(item));
-    entry.damagePerSecond = oneDecimal(entry.damage * perSecond);
-    if (outcome.weaponHits > 0) {
-      entry.weaponHits = oneDecimal(outcome.weaponHits);
-    }
+function procEntry(outcome, rate) {
+  const entry = Object.assign({}, rate);
+  if (outcome.damage > 0) {
+    entry.damage = oneDecimal(outcome.damage);
+  }
+  if (outcome.weaponHits > 0) {
+    entry.weaponHits = oneDecimal(outcome.weaponHits);
   }
   if (outcome.buffs.length > 0) {
-    entry.stats = {};
     entry.buffs = outcome.buffs;
-    for (const buff of outcome.buffs) {
-      const uptime = 1 - Math.exp(-perSecond * buff.seconds);
-      entry.stats[buff.stat] = oneDecimal((entry.stats[buff.stat] || 0) + buff.amount * uptime);
-    }
   }
-  if (entry.damagePerSecond === undefined && entry.stats === undefined) {
+  if (entry.damage === undefined && entry.weaponHits === undefined && entry.buffs === undefined) {
     return null;
+  }
+  return entry;
+}
+
+function useEntry(outcome, cooldownSeconds) {
+  if (outcome.buffs.length === 0 && outcome.mana === 0) {
+    return null;
+  }
+  const entry = { everySeconds: cooldownSeconds };
+  if (outcome.buffs.length > 0) {
+    entry.buffs = outcome.buffs;
+  }
+  if (outcome.mana > 0) {
+    entry.mana = outcome.mana;
   }
   return entry;
 }
@@ -196,14 +239,12 @@ function equipEntry(effect, item) {
     return { inStats: true };
   }
   const hit = effect.match(WEAPON_HIT_DAMAGE);
-  if (hit !== null && item.weapon && item.weapon.speed > 0) {
-    return { damage: Number(hit[1]), perMinute: oneDecimal(SECONDS_PER_MINUTE / item.weapon.speed), damagePerSecond: oneDecimal(Number(hit[1]) / item.weapon.speed) };
+  if (hit !== null) {
+    return { perHit: 1, damage: Number(hit[1]) };
   }
   const chance = effect.match(MELEE_CHANCE_DAMAGE);
-  if (chance !== null && item.weapon && item.weapon.speed > 0) {
-    const perSecond = Number(chance[1]) / 100 / item.weapon.speed;
-    const damage = (Number(chance[2]) + Number(chance[3])) / 2;
-    return { damage: oneDecimal(damage), perMinute: oneDecimal(perSecond * SECONDS_PER_MINUTE), damagePerSecond: oneDecimal(damage * perSecond) };
+  if (chance !== null) {
+    return { perHit: Number(chance[1]) / 100, damage: oneDecimal((Number(chance[2]) + Number(chance[3])) / 2) };
   }
   return null;
 }
@@ -212,21 +253,40 @@ function isChanceOnHit(effect) {
   return effect.startsWith(CHANCE_ON_HIT);
 }
 
+function isUse(effect) {
+  return effect.startsWith(USE);
+}
+
+function isOnUse(itemEffect) {
+  return itemEffect.TriggerType === ON_USE && Number(itemEffect.CoolDownMSec) > 0;
+}
+
 function hasProc(itemEffect) {
   return Boolean(itemEffect.proc);
 }
 
-function itemEffectEntries(item, simulatorItem, spellOutcome) {
+function itemEffectEntries(item, simulatorItem, gameEffects, spellOutcome) {
   const entries = {};
+  const useTexts = (item.effects || []).filter(isUse);
+  gameEffects.filter(isOnUse).forEach(function addUse(itemEffect, position) {
+    const text = useTexts[position];
+    if (text === undefined) {
+      return;
+    }
+    const entry = useEntry(spellOutcome(itemEffect.SpellID), Number(itemEffect.CoolDownMSec) / MILLISECONDS_PER_SECOND);
+    if (entry !== null) {
+      entries[text] = entry;
+    }
+  });
   const procTexts = (item.effects || []).filter(isChanceOnHit);
   const procs = ((simulatorItem && simulatorItem.itemEffects) || []).filter(hasProc);
   procs.forEach(function addProc(itemEffect, position) {
     const text = procTexts[position];
-    const perSecond = procsPerSecond(itemEffect.proc, item);
-    if (text === undefined || perSecond <= 0) {
+    const rate = procRate(itemEffect.proc);
+    if (text === undefined || rate === null) {
       return;
     }
-    const entry = procEntry(spellOutcome(itemEffect.buffId), perSecond, item);
+    const entry = procEntry(spellOutcome(itemEffect.buffId), rate);
     if (entry !== null) {
       entries[text] = entry;
     }
@@ -243,6 +303,17 @@ function itemEffectEntries(item, simulatorItem, spellOutcome) {
 async function main() {
   const build = await latestBuild();
   const spellOutcome = spellReader(await wagoTable("SpellEffect", build), await wagoTable("SpellMisc", build), await wagoTable("SpellDuration", build));
+  const effectsById = new Map((await wagoTable("ItemEffect", build)).map(function byId(row) {
+    return [row.ID, row];
+  }));
+  const gameEffectsByItem = new Map();
+  for (const link of await wagoTable("ItemXItemEffect", build)) {
+    const list = gameEffectsByItem.get(link.ItemID) || [];
+    if (effectsById.has(link.ItemEffectID)) {
+      list.push(effectsById.get(link.ItemEffectID));
+    }
+    gameEffectsByItem.set(link.ItemID, list);
+  }
   const database = await simulatorDatabase();
   const simulatorItems = new Map(database.items.map(function byId(item) {
     return [item.id, item];
@@ -253,7 +324,7 @@ async function main() {
     if (!item.effects || item.effects.length === 0) {
       continue;
     }
-    const entries = itemEffectEntries(item, simulatorItems.get(item.id), spellOutcome);
+    const entries = itemEffectEntries(item, simulatorItems.get(item.id), gameEffectsByItem.get(String(item.id)) || [], spellOutcome);
     if (Object.keys(entries).length > 0) {
       output[item.id] = entries;
       counted += Object.keys(entries).length;
