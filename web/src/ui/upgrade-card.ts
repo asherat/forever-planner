@@ -270,9 +270,9 @@ export function routeBadge(candidate: Candidate): { className: string; text: str
   return { className: "route-badge " + tierClass, text: "On your path: " + leg.zone + " (" + leg.fromLevel + "–" + leg.toLevel + ")" };
 }
 
-function freeSourceZone(item: Item, snapshot: Snapshot): string | null {
+function freeSourceZone(item: Item, snapshot: Snapshot, character: Character): string | null {
   for (const type of ["quest", "drop"]) {
-    for (const source of obtainableSources(item, snapshot)) {
+    for (const source of obtainableSources(item, snapshot, character)) {
       if (source.type === type && source.zone && dungeonForArea(source.zone) === null) {
         return source.zone;
       }
@@ -282,7 +282,7 @@ function freeSourceZone(item: Item, snapshot: Snapshot): string | null {
 }
 
 export function offPathText(item: Item, snapshot: Snapshot, character: Character): string {
-  const zone = freeSourceZone(item, snapshot);
+  const zone = freeSourceZone(item, snapshot, character);
   if (zone === null) {
     return "Not on your path";
   }
@@ -328,7 +328,7 @@ function moneyPart(copper: number): PricePart {
   return { kind: "money", text: "", copper: copper };
 }
 
-export function priceParts(item: Item, craftSource: CraftSource | null, snapshot: Snapshot, gain: number, unit: string): PricePart[] {
+export function priceParts(item: Item, craftSource: CraftSource | null, snapshot: Snapshot, character: Character, gain: number, unit: string): PricePart[] {
   const parts: PricePart[] = [];
   if (state.tsm === null) {
     return parts;
@@ -343,7 +343,7 @@ export function priceParts(item: Item, craftSource: CraftSource | null, snapshot
     }
   }
   if (craftSource !== null) {
-    const cost = averageMaterialCost(craftSource, snapshot);
+    const cost = averageMaterialCost(craftSource, snapshot, character);
     if (auctionPrice !== null) {
       parts.push(textPart(" · "));
     }
@@ -359,8 +359,8 @@ export function priceParts(item: Item, craftSource: CraftSource | null, snapshot
   return parts;
 }
 
-export function auctionOnlyText(item: Item, snapshot: Snapshot): string {
-  if (obtainableSources(item, snapshot).length > 0 || !isBuyableOnAuctionHouse(item)) {
+export function auctionOnlyText(item: Item, snapshot: Snapshot, character: Character): string {
+  if (obtainableSources(item, snapshot, character).length > 0 || !isBuyableOnAuctionHouse(item, character)) {
     return "";
   }
   const price = priceFor(item.id);

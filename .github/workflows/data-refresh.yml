@@ -53,9 +53,15 @@ jobs:
           sed -i "s/^SIMULATOR_COMMIT = \".*\"/SIMULATOR_COMMIT = \"${COMMIT}\"/" data/build.py
       - name: Rebuild the game data
         run: |
-          python -I data/build.py
-          node tools/build-stack-sizes.js
-          node tools/build-scan-list.js
+          set -o pipefail
+          python -I data/build.py 2>&1 | tee rebuild.log
+          node tools/build-stack-sizes.js 2>&1 | tee -a rebuild.log
+          node tools/build-scan-list.js 2>&1 | tee -a rebuild.log
+      - name: Report a failed rebuild
+        if: failure()
+        run: |
+          MESSAGE=$(tail -n 20 rebuild.log | sed 's/%/%25/g' | sed ':a;N;$!ba;s/\n/%0A/g')
+          echo "::error title=Rebuild failed::${MESSAGE}"
       - name: Keep downloads
         if: always()
         uses: actions/cache/save@v4

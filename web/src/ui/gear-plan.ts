@@ -370,7 +370,7 @@ function freePlacement(sources: ItemSource[], snapshot: Snapshot, character: Cha
 }
 
 function placement(item: Item, snapshot: Snapshot, character: Character): Placement {
-  const sources = obtainableSources(item, snapshot);
+  const sources = obtainableSources(item, snapshot, character);
   const owned = firstOfType(sources, "owned");
   if (owned !== null) {
     return { key: "owned", title: "You have it", order: OWNED_ORDER, sortName: "Owned", kind: "owned", source: owned };
@@ -391,13 +391,13 @@ function placement(item: Item, snapshot: Snapshot, character: Character): Placem
   if (craft !== null) {
     return { key: "craft", title: "Craft", order: CRAFT_ORDER, sortName: "Craft", kind: "craft", source: craft };
   }
-  if (isBuyableOnAuctionHouse(item)) {
+  if (isBuyableOnAuctionHouse(item, character)) {
     return { key: "buy", title: "Buy on the auction house", order: BUY_ORDER, sortName: "Buy", kind: "auction", source: null };
   }
   return { key: "other", title: "Other", order: OTHER_ORDER, sortName: "Other", kind: "unknown", source: null };
 }
 
-function entryPrice(kind: PlanKind, item: Item, source: ItemSource | null, snapshot: Snapshot): number | null {
+function entryPrice(kind: PlanKind, item: Item, source: ItemSource | null, snapshot: Snapshot, character: Character): number | null {
   if (kind === "auction") {
     return unitCost(item.id);
   }
@@ -405,7 +405,7 @@ function entryPrice(kind: PlanKind, item: Item, source: ItemSource | null, snaps
     return source.price as number;
   }
   if (kind === "craft" && source !== null) {
-    const cost = averageMaterialCost(source as CraftSource, snapshot);
+    const cost = averageMaterialCost(source as CraftSource, snapshot, character);
     if (cost.missing === 0) {
       return cost.total;
     }
@@ -437,7 +437,7 @@ export function planGroups(character: Character, snapshot: Snapshot): PlanGroup[
       }
       const place = placement(item, snapshot, character);
       const group = groups.get(place.key) || { key: place.key, title: place.title, order: place.order, sortName: place.sortName, entries: [] };
-      group.entries.push({ key: entryKey(slotKey, item), slotKey: slotKey, slotLabel: slotDefinition.label, item: item, kind: place.kind, source: place.source, price: entryPrice(place.kind, item, place.source, snapshot), offPathNote: offPathPlanNote(item, snapshot, character) });
+      group.entries.push({ key: entryKey(slotKey, item), slotKey: slotKey, slotLabel: slotDefinition.label, item: item, kind: place.kind, source: place.source, price: entryPrice(place.kind, item, place.source, snapshot, character), offPathNote: offPathPlanNote(item, snapshot, character) });
       groups.set(place.key, group);
     }
   }

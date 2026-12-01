@@ -12,8 +12,8 @@ function compareCandidates(first: Candidate, second: Candidate): number {
 
 export function routeAvailability(item: Item, snapshot: Snapshot, character: Character): { level: number; leg: RouteLeg | null } | null {
   const usableLevel = itemUsableLevel(item, snapshot);
-  const sources = obtainableSources(item, snapshot);
-  if (sources.length === 0 || isBuyableOnAuctionHouse(item)) {
+  const sources = obtainableSources(item, snapshot, character);
+  if (sources.length === 0 || isBuyableOnAuctionHouse(item, character)) {
     return { level: usableLevel, leg: null };
   }
   let best: { level: number; leg: RouteLeg } | null = null;
@@ -62,7 +62,7 @@ export function offPathCandidates(slotDefinition: SlotDefinition, snapshot: Snap
 }
 
 export function isFreeOnRoute(item: Item, snapshot: Snapshot, character: Character): boolean {
-  for (const source of obtainableSources(item, snapshot)) {
+  for (const source of obtainableSources(item, snapshot, character)) {
     if (isFreeSource(source) && legsForSource(character, snapshot, source).some(isZoneLeg)) {
       return true;
     }
@@ -92,13 +92,13 @@ export function rankedCandidatesForSlot(slotDefinition: SlotDefinition, snapshot
     }
     const variant = bestSuffixVariant(item, weights, slotDefinition.key);
     const gain = itemScore(variant, weights, slotDefinition.key) - comparisonBaseline(slotDefinition, snapshot, variant, weights);
-    if (gain <= 0 || !hasKnownSource(variant, snapshot) || !isWithinGoldLimit(cheapestCost(variant, snapshot))) {
+    if (gain <= 0 || !hasKnownSource(variant, snapshot, character) || !isWithinGoldLimit(cheapestCost(variant, snapshot, character), character)) {
       continue;
     }
     if (!isWorthwhileGain(gain, snapshot, weights) && !(routeActive && hasGearShare(gain, snapshot, weights, FREE_ON_PATH_GEAR_SHARE) && isFreeOnRoute(variant, snapshot, character))) {
       continue;
     }
-    let availableLevel = Math.max(itemUsableLevel(item, snapshot), earliestSourceLevel(variant, snapshot));
+    let availableLevel = Math.max(itemUsableLevel(item, snapshot), earliestSourceLevel(variant, snapshot, character));
     let routeLeg: RouteLeg | null = null;
     if (routeActive) {
       const availability = routeAvailability(variant, snapshot, character);
@@ -121,26 +121,26 @@ export function isUsableNow(candidate: Candidate, snapshot: Snapshot): boolean {
   return candidate.availableLevel <= snapshot.level;
 }
 
-function quickerPassMatches(pass: string, candidate: Candidate, snapshot: Snapshot): boolean {
+function quickerPassMatches(pass: string, candidate: Candidate, snapshot: Snapshot, character: Character): boolean {
   if (pass === "easy-now") {
-    return isUsableNow(candidate, snapshot) && hasEasySource(candidate.item, snapshot);
+    return isUsableNow(candidate, snapshot) && hasEasySource(candidate.item, snapshot, character);
   }
   if (pass === "easy-soon") {
-    return hasEasySource(candidate.item, snapshot);
+    return hasEasySource(candidate.item, snapshot, character);
   }
   if (pass === "own-profession") {
-    return hasOwnProfessionCraft(candidate.item, snapshot);
+    return hasOwnProfessionCraft(candidate.item, snapshot, character);
   }
   return isUsableNow(candidate, snapshot);
 }
 
-export function quickerOption(best: Candidate, candidates: Candidate[], snapshot: Snapshot): Candidate | null {
+export function quickerOption(best: Candidate, candidates: Candidate[], snapshot: Snapshot, character: Character): Candidate | null {
   for (const pass of QUICKER_PASSES) {
-    if (quickerPassMatches(pass, best, snapshot)) {
+    if (quickerPassMatches(pass, best, snapshot, character)) {
       return null;
     }
     for (const candidate of candidates) {
-      if (candidate.item.name !== best.item.name && quickerPassMatches(pass, candidate, snapshot)) {
+      if (candidate.item.name !== best.item.name && quickerPassMatches(pass, candidate, snapshot, character)) {
         return candidate;
       }
     }
@@ -148,12 +148,12 @@ export function quickerOption(best: Candidate, candidates: Candidate[], snapshot
   return null;
 }
 
-function questOnlyIds(item: Item, snapshot: Snapshot): number[] | null {
-  if (isBuyableOnAuctionHouse(item)) {
+function questOnlyIds(item: Item, snapshot: Snapshot, character: Character): number[] | null {
+  if (isBuyableOnAuctionHouse(item, character)) {
     return null;
   }
   const questIds: number[] = [];
-  for (const source of obtainableSources(item, snapshot)) {
+  for (const source of obtainableSources(item, snapshot, character)) {
     if (source.type !== "quest" || source.questId === undefined) {
       return null;
     }
@@ -162,11 +162,11 @@ function questOnlyIds(item: Item, snapshot: Snapshot): number[] | null {
   return questIds;
 }
 
-function isBlockedByPartner(item: Item, snapshot: Snapshot, blocked: BlockList): boolean {
+function isBlockedByPartner(item: Item, snapshot: Snapshot, character: Character, blocked: BlockList): boolean {
   if (blocked.names.has(item.name)) {
     return true;
   }
-  const questIds = questOnlyIds(item, snapshot);
+  const questIds = questOnlyIds(item, snapshot, character);
   if (questIds === null || questIds.length === 0) {
     return false;
   }
@@ -189,24 +189,24 @@ function picksOf(options: UpgradeOptions): Candidate[] {
   return picks;
 }
 
-function blockQuestsOf(pick: Candidate, snapshot: Snapshot, blocked: BlockList): void {
-  for (const source of sourcesForCharacter(pick.item, snapshot)) {
+function blockQuestsOf(pick: Candidate, snapshot: Snapshot, character: Character, blocked: BlockList): void {
+  for (const source of sourcesForCharacter(pick.item, snapshot, character)) {
     if (source.type === "quest" && source.questId !== undefined) {
       blocked.questIds.add(source.questId);
     }
   }
 }
 
-function blockPicks(options: UpgradeOptions, snapshot: Snapshot, blocked: BlockList): void {
+function blockPicks(options: UpgradeOptions, snapshot: Snapshot, character: Character, blocked: BlockList): void {
   for (const pick of picksOf(options)) {
     blocked.names.add(pick.item.name);
-    blockQuestsOf(pick, snapshot, blocked);
+    blockQuestsOf(pick, snapshot, character, blocked);
   }
 }
 
-export function blockQuestPicks(options: UpgradeOptions, snapshot: Snapshot, blocked: BlockList): void {
+export function blockQuestPicks(options: UpgradeOptions, snapshot: Snapshot, character: Character, blocked: BlockList): void {
   for (const pick of picksOf(options)) {
-    blockQuestsOf(pick, snapshot, blocked);
+    blockQuestsOf(pick, snapshot, character, blocked);
   }
 }
 
@@ -217,7 +217,7 @@ export function emptyBlockList(): BlockList {
 export function upgradeOptions(slotDefinition: SlotDefinition, snapshot: Snapshot, character: Character, blocked: BlockList, lookaheadLevels: number): UpgradeOptions | null {
   const candidates: Candidate[] = [];
   for (const candidate of rankedCandidatesForSlot(slotDefinition, snapshot, character, lookaheadLevels)) {
-    if (!isBlockedByPartner(candidate.item, snapshot, blocked)) {
+    if (!isBlockedByPartner(candidate.item, snapshot, character, blocked)) {
       candidates.push(candidate);
     }
   }
@@ -225,7 +225,7 @@ export function upgradeOptions(slotDefinition: SlotDefinition, snapshot: Snapsho
     return null;
   }
   const best = candidates[0];
-  const quicker = quickerOption(best, candidates, snapshot);
+  const quicker = quickerOption(best, candidates, snapshot, character);
   return { slotDefinition: slotDefinition, best: best, quicker: quicker, onTheWay: onTheWayOption(best, quicker, candidates, snapshot, character), priority: best.gain };
 }
 
@@ -260,7 +260,7 @@ export function pairedUpgradeOptions(slotDefinition: SlotDefinition, snapshot: S
       continue;
     }
     parts.push(options);
-    blockPicks(options, snapshot, blocked);
+    blockPicks(options, snapshot, character, blocked);
     priority = Math.max(priority, options.priority);
   }
   return { group: true, slotDefinition: slotDefinition, parts: parts, priority: priority };
@@ -284,7 +284,7 @@ export function isUpgradeForAnySpec(item: Item, character: Character, snapshot: 
 
 export function dungeonHasUpgrades(dungeonName: string, character: Character, snapshot: Snapshot): boolean {
   for (const item of window.FOREVER_ITEMS) {
-    if (canUseItem(item, snapshot) && itemDungeons(item, snapshot).has(dungeonName) && isUpgradeForAnySpec(item, character, snapshot)) {
+    if (canUseItem(item, snapshot) && itemDungeons(item, snapshot, character).has(dungeonName) && isUpgradeForAnySpec(item, character, snapshot)) {
       return true;
     }
   }
