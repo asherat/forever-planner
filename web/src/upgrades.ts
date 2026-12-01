@@ -1,7 +1,7 @@
 import "./legacy.ts";
 import { isRouteActive, legsForSource } from "./route.ts";
 import { activeSpec, bestGainAnySlot, bestSuffixVariant, canUseItem, characterSpecs, characterWeights, comparisonBaseline, FREE_ON_PATH_GEAR_SHARE, hasGearShare, isTwoHanded, isWorthwhileGain, itemScore, slotDefinitionByKey, slotItemTypes, suitsSpec, weightsForSpec } from "./scoring.ts";
-import { cheapestCost, earliestSourceLevel, equippedItemIds, hasEasySource, hasKnownSource, hasOwnProfessionCraft, isBuyableOnAuctionHouse, isReputationWithinReach, isWithinGoldLimit, itemDungeons, itemUsableLevel, obtainableSources, sourcesForCharacter } from "./sources.ts";
+import { cheapestCost, earliestSourceLevel, equippedItemIds, hasEasySource, hasKnownSource, hasOwnProfessionCraft, isBuyableOnAuctionHouse, isReputationWithinReach, isWithinGoldLimit, itemDungeons, itemUsableLevel, obtainableSources, onlySkippedDungeons, sourcesForCharacter } from "./sources.ts";
 import type { BlockList, Candidate, Character, Item, ItemSource, PairedUpgradeOptions, RouteLeg, SlotDefinition, Snapshot, UpgradeOptions } from "./types.ts";
 
 const QUICKER_PASSES = ["easy-now", "easy-soon", "own-profession", "usable-now"];
@@ -49,11 +49,15 @@ export function isOffPath(item: Item, snapshot: Snapshot, character: Character):
   return isRouteActive(character) && routeAvailability(item, snapshot, character) === null;
 }
 
+export function isOutOfReach(item: Item, snapshot: Snapshot, character: Character): boolean {
+  return isOffPath(item, snapshot, character) || onlySkippedDungeons(item, snapshot, character).length > 0;
+}
+
 export function offPathCandidates(slotDefinition: SlotDefinition, snapshot: Snapshot, character: Character, plannedItems: Item[]): Candidate[] {
   const weights = characterWeights(character, snapshot);
   const candidates: Candidate[] = [];
   for (const item of plannedItems) {
-    if (isOffPath(item, snapshot, character)) {
+    if (isOutOfReach(item, snapshot, character)) {
       const gain = itemScore(item, weights, slotDefinition.key) - comparisonBaseline(slotDefinition, snapshot, item, weights);
       candidates.push({ item: item, availableLevel: itemUsableLevel(item, snapshot), routeLeg: null, gain: Math.round(gain * 10) / 10 });
     }
