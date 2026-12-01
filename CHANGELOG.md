@@ -2,6 +2,10 @@
 
 All notable changes to Forever Planner. Versions follow `vX.Y.Z` tags on `main`; the live site shows the current version in its header.
 
+## v0.118.12 — 2026-12-01
+
+- Nothing looks different. The old region setting, left over from Battle.net and no longer changeable, is gone; icons and portraits never depended on it. Behind the scenes, gear scoring and ranking now get everything they use passed in.
+
 ## v0.118.11 — 2026-12-01
 
 - Upgrade sources and crafting prices update as soon as your prices, bags or settings change, instead of relying on the page to clear its stored results at the right moment. Nothing looks different; it removes a way for old prices or sources to linger.
