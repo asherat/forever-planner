@@ -54,10 +54,11 @@ type StoredPlan = Record<string, PlanPick[] | PlanPick>;
 type SpecPlans = Record<string, Record<string, PlanPick[]>>;
 
 function planSpec(character: Character): string | null {
-  if (!state.snapshots[character.slug]) {
+  const snapshot = state.snapshots[character.slug];
+  if (!snapshot) {
     return null;
   }
-  return activeSpec(character);
+  return activeSpec(character, snapshot);
 }
 
 function specPlans(character: Character): SpecPlans {
@@ -475,7 +476,7 @@ export function pruneGearPlan(character: Character, snapshot: Snapshot): string[
   const removedNames: string[] = [];
   for (const specKey of Object.keys(plans)) {
     const plan = plans[specKey];
-    const weights = weightsForSpec(character, specKey);
+    const weights = weightsForSpec(character, snapshot, specKey);
     for (const slotKey of Object.keys(plan)) {
       const kept: PlanPick[] = [];
       for (const pick of slotPicks(plan, slotKey)) {
