@@ -37,7 +37,7 @@ jobs:
         run: npm run build
       - name: Stamp version and build id
         run: |
-          VERSION=$(git describe --tags --abbrev=0 2>/dev/null || echo dev)
+          VERSION=$(git describe --tags --match "v*" --abbrev=0 2>/dev/null || echo dev)
           sed -i "s/__BUILD__/${GITHUB_SHA::7}/g; s/__VERSION__/${VERSION}/g" dist/*.html
       - name: Release check
         env:
