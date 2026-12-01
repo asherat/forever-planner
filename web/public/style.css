@@ -137,6 +137,16 @@ main {
   padding-left: 18px;
 }
 
+.site-footer details + details {
+  margin-top: 4px;
+}
+
+.licence-text {
+  margin: 6px 0 0;
+  font-family: inherit;
+  white-space: pre-wrap;
+}
+
 h1, h2, h3 {
   font-family: var(--font-display);
   font-weight: 600;
