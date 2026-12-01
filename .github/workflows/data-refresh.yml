@@ -173,7 +173,7 @@ jobs:
           git checkout -B main origin/main
           git merge --no-ff "release/$NEXT" -m "merges release/$NEXT into main"
           git tag "v$NEXT"
-          git push origin develop main "v$NEXT"
+          git push --atomic origin develop main "v$NEXT"
           echo "released=true" >> "$GITHUB_ENV"
       - name: Publish
         if: env.released == 'true'

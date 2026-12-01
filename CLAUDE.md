@@ -218,7 +218,7 @@ A refactor must not change anything a player sees: compare the built site agains
 ## Branches and releases
 
 - git-flow: `feature/*` merges into `develop` (`--no-ff`, "merges feature/x into develop").
-- A release merges a `release/X.Y.Z` branch into `main` ("merges release/X.Y.Z into main") and is tagged `vX.Y.Z`. The only other tags are short-lived `refresh-*` tags that start the data refresh.
+- A release merges a `release/X.Y.Z` branch into `main` ("merges release/X.Y.Z into main") and is tagged `vX.Y.Z`. The only other tags are short-lived `refresh-*` tags that start the data refresh. Push a release with `git push --atomic origin develop main vX.Y.Z`: the refresh releases by itself, and on 2026-12-01 a hand release and a refresh release raced for v0.120.3 and half-landed (the refresh kept `main` and the tag, the hand release had to come again as v0.120.4).
 - Pushing `main` publishes the site.
 - Commit subjects are lowercase, third-person verb ("adds …", "fixes …"), with no body.
 - Add a `CHANGELOG.md` entry for every release.
