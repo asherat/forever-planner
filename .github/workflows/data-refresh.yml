@@ -31,7 +31,7 @@ jobs:
       - name: Install
         run: npm ci
       - name: Restore downloads
-        uses: actions/cache@v4
+        uses: actions/cache/restore@v4
         with:
           path: data/cache
           key: game-data-${{ github.run_id }}
@@ -56,6 +56,12 @@ jobs:
           python -I data/build.py
           node tools/build-stack-sizes.js
           node tools/build-scan-list.js
+      - name: Keep downloads
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: data/cache
+          key: game-data-${{ github.run_id }}
       - name: Look for changes
         id: changes
         run: |
