@@ -5,7 +5,7 @@ import { readWowFolder, useFolderScope } from "./folder-data.ts";
 import type { PriceScope } from "./crafting-plan.ts";
 import { enableMapPopovers } from "./map-popover.ts";
 import { dropFinishedZones } from "./route.ts";
-import { clearSourceCache } from "./sources.ts";
+import { clearSourceCache, itemsInGame } from "./sources.ts";
 import { restoreAddonCharacters } from "./addon.ts";
 import { loadState, saveSettings, selectedCharacter, setStatus, state } from "./state.ts";
 import type { PairedUpgradeOptions, UpgradeOptions } from "./types.ts";
@@ -111,7 +111,14 @@ export function handleTsmStartupError(error: Error): void {
   setStatus("Could not read your WoW folder: " + error.message, "error");
 }
 
+function leaveOutItemsNotInGame(): void {
+  if (window.FOREVER_ITEMS) {
+    window.FOREVER_ITEMS = itemsInGame(window.FOREVER_ITEMS, window.FOREVER_ITEM_SCAN);
+  }
+}
+
 export function startGearPage(): void {
+  leaveOutItemsNotInGame();
   useFolderScope({ currentPriceScope: currentPriceScope, questieItemIds: questieItemIds, questieQuestIds: questieQuestIds });
   enableMapPopovers();
   loadState();

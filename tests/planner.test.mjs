@@ -403,3 +403,10 @@ test("a pick is off your path when no zone on it has it, but a dungeon or the au
   context.resetSourceCaches();
   assert.equal(context.isOffPath(valeHelm, snapshot, character), false);
 });
+
+test("items the last game scan didn't find are left out, and nothing is without a scan", () => {
+  const items = [sampleItem({ id: 1 }), sampleItem({ id: 2 }), sampleItem({ id: 3 })];
+  const scan = { gameVersion: "1.60.1", gameBuild: "71139", scannedAt: "2026-12-01", notInGame: [2] };
+  assert.deepEqual(planner.itemsInGame(items, scan).map(function idOf(item) { return item.id; }), [1, 3]);
+  assert.equal(planner.itemsInGame(items, undefined).length, 3);
+});

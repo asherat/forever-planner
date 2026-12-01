@@ -226,6 +226,13 @@ export interface CraftSource extends ItemSource {
   reagents: { id: number; name: string; quantity: number }[];
 }
 
+export interface ItemScan {
+  gameVersion: string;
+  gameBuild: string;
+  scannedAt: string;
+  notInGame: number[];
+}
+
 export interface ReputationRequirement {
   factionId: number;
   tier: number;

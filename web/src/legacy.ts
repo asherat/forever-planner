@@ -1,6 +1,6 @@
 import type { QUESTIE } from "./questie.ts";
 import type { TSM } from "./tsm.ts";
-import type { GameRules, GuideDungeon, Item, ZoneGuide } from "./types.ts";
+import type { GameRules, GuideDungeon, Item, ItemScan, ZoneGuide } from "./types.ts";
 import type { Recipe } from "./crafting-plan.ts";
 import type { MapZone } from "./map-popover.ts";
 import type { Tools } from "./profession-guide.ts";
@@ -11,6 +11,7 @@ declare global {
     QUESTIE: typeof QUESTIE;
     GAME_RULES: GameRules;
     FOREVER_ITEMS: Item[];
+    FOREVER_ITEM_SCAN?: ItemScan;
     FOREVER_CRAFTING_ITEMS: Record<string, { name: string; quality: string; icon: number | null; vendorPrice?: number; bindOnPickup?: boolean }>;
     FOREVER_RECIPES: Recipe[];
     FOREVER_RECIPE_LEVELS: Record<string, [number, number, number, number]>;
