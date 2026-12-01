@@ -1,0 +1,34 @@
+# Professions page
+
+[Back to the README](../README.md)
+
+## Planning a profession
+
+- The Professions page plans the cheapest way to level a profession from your current skill (read by the addon) to any target, with your auction house and vendor prices.
+- Each step says what to craft and about how many times: orange recipes always give a point, yellow and green ones less often, so the plan counts the extra crafts.
+- Crafting a recipe's own components counts as skill too, and what one step makes is kept for later steps.
+- You choose whether recipes with a cooldown are crafted (with the waiting time shown) or their products bought.
+- Each buy list can be copied for TSM, Auctionator or as plain text.
+
+## Stages and checklists
+
+- The plan is split by trainer rank (Apprentice, Journeyman, Expert, Artisan), with when to train the next rank. Each stage lists its recipes to learn (trainer, or a pattern with where to get it and its price), the materials to buy for it, and its cost with a running total. The side panel adds up everything still to buy.
+- Each stage is a numbered checklist in the order you play it: first what it needs (training, recipes, tools), then each other character to log into (collect, buy, craft, mail), then your crafter at the auction house and vendor, at the bank and mailbox, and finally the crafting steps.
+- Expert and Artisan recipes and rank training name the trainer you need (like "Artisan Leatherworker: Una in Thunder Bluff"), linked to Wowhead and the map, when Questie is connected. Hover a step's item to see its recipe for one craft.
+- Tools count: enchants need the right rod and smithing needs a Blacksmith Hammer. The plan gets each tool at the first step that needs it (crafting a rod, buying a hammer), and skips tools you already have.
+
+## Your characters' materials
+
+- With your WoW folder connected, materials your characters already have (bags, bank, mail, from TSM) are used first, stage by stage, and the plan says who has them.
+- A material that's cheaper to craft yourself is listed as its own materials, with a "First craft …" line at the top of the step that needs it, when your character has the profession for it; otherwise it's priced and bought ready-made.
+- Untick one of your other characters in the side list to leave its materials out of that plan, for example materials you've set aside for that character's own profession. The plan buys them instead.
+
+## Saved plans
+
+- Your plan is saved per character and profession. Tick every line as you go and come back later.
+- Steps below your skill and patterns you know tick themselves after a Refresh, and From skill moves up to your current skill (a /reload in game saves it for the addon).
+
+## Comparing professions
+
+- "Compare professions" shows what every primary crafting profession costs a new character to level to 150, 225 and 300 from scratch on your auction house, cheapest first. Secondary professions aren't compared, since they give no legacy points.
+- A character with two primary professions can only plan its own, plus Cooking and First Aid.
