@@ -1,0 +1,99 @@
+name: Refresh game data
+
+on:
+  schedule:
+    - cron: "17 5 1,15 * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: data-refresh
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: develop
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install
+        run: npm ci
+      - name: Restore downloads
+        uses: actions/cache@v4
+        with:
+          path: data/cache
+          key: game-data-${{ github.run_id }}
+          restore-keys: game-data-
+      - name: Battle.net key
+        env:
+          BLIZZARD_CLIENT_ID: ${{ secrets.BLIZZARD_CLIENT_ID }}
+          BLIZZARD_CLIENT_SECRET: ${{ secrets.BLIZZARD_CLIENT_SECRET }}
+        run: |
+          if [ -z "$BLIZZARD_CLIENT_ID" ] || [ -z "$BLIZZARD_CLIENT_SECRET" ]; then
+            echo "Add BLIZZARD_CLIENT_ID and BLIZZARD_CLIENT_SECRET as repository secrets first."
+            exit 1
+          fi
+          mkdir -p ~/.config
+          printf 'BLIZZARD_CLIENT_ID=%s\nBLIZZARD_CLIENT_SECRET=%s\n' "$BLIZZARD_CLIENT_ID" "$BLIZZARD_CLIENT_SECRET" > ~/.config/blizzard-api.env
+      - name: Use the latest wowsims database
+        run: |
+          COMMIT=$(curl -fsSL https://api.github.com/repos/wowsims/forever/commits/master | jq -r .sha)
+          sed -i "s/^SIMULATOR_COMMIT = \".*\"/SIMULATOR_COMMIT = \"${COMMIT}\"/" data/build.py
+      - name: Rebuild the game data
+        run: |
+          python -I data/build.py
+          node tools/build-stack-sizes.js
+          node tools/build-scan-list.js
+      - name: Look for changes
+        id: changes
+        run: |
+          if git diff --quiet -- web/public/data addons/ForeverPlannerScanner/ScanList.lua; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "The game data is unchanged."
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+            git diff --stat -- web/public/data addons/ForeverPlannerScanner/ScanList.lua
+          fi
+      - name: Test
+        if: steps.changes.outputs.changed == 'true'
+        run: |
+          npm run lint
+          npm test
+          python -m unittest discover -s tests -p "test_*.py"
+          npm run build
+          npm run test:release
+      - name: Release
+        if: steps.changes.outputs.changed == 'true'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          LAST=$(git describe --tags --abbrev=0 origin/main)
+          NEXT=$(echo "${LAST#v}" | awk -F. '{ print $1 "." $2 "." $3 + 1 }')
+          python -I tools/add-data-refresh-changelog.py "$NEXT"
+          git checkout -b feature/game-data-refresh
+          git add web/public/data addons/ForeverPlannerScanner/ScanList.lua data/build.py CHANGELOG.md
+          git commit -m "refreshes the game data"
+          git checkout develop
+          git merge --no-ff feature/game-data-refresh -m "merges feature/game-data-refresh into develop"
+          git checkout -b "release/$NEXT"
+          git checkout -B main origin/main
+          git merge --no-ff "release/$NEXT" -m "merges release/$NEXT into main"
+          git tag "v$NEXT"
+          git push origin develop main "v$NEXT"
+      - name: Publish
+        if: steps.changes.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run pages.yml --ref main
