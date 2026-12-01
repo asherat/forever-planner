@@ -1,6 +1,6 @@
 import "./legacy.ts";
 import type { Character, Settings } from "./types.ts";
-import { DEFAULT_LOOKAHEAD_LEVELS, MAX_LOOKAHEAD_LEVELS, REGIONS, defaultSettings } from "./state.ts";
+import { DEFAULT_LOOKAHEAD_LEVELS, MAX_LOOKAHEAD_LEVELS, defaultSettings } from "./state.ts";
 
 export function clampedLookahead(value: unknown): number {
   const levels = Math.round(Number(value));
@@ -36,9 +36,6 @@ export function validatedSettings(imported: unknown): Settings | null {
     return null;
   }
   const settings = defaultSettings();
-  if (REGIONS.indexOf(imported.region as string) !== -1) {
-    settings.region = imported.region as string;
-  }
   settings.lookaheadLevels = clampedLookahead(imported.lookaheadLevels);
   for (const candidate of imported.characters) {
     const character = validatedCharacter(candidate);

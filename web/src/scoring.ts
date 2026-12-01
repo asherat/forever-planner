@@ -1,7 +1,6 @@
 import "./legacy.ts";
 import { armorTrainingLevel, itemById, itemFaction, itemUsableLevel } from "./sources.ts";
 import type { Character, Item, Proficiencies, RandomSuffix, SlotDefinition, Snapshot, TalentSpecializations, Weights } from "./types.ts";
-import { state } from "./state.ts";
 
 type TalentGroup = NonNullable<TalentSpecializations["specialization_groups"]>[number];
 
@@ -80,8 +79,8 @@ export function characterPlaystyle(character: Character): string {
   return rules().defaultPlaystyle;
 }
 
-export function activeSpec(character: Character): string {
-  const specs = characterSpecs(character, state.snapshots[character.slug]);
+export function activeSpec(character: Character, snapshot: Snapshot): string {
+  const specs = characterSpecs(character, snapshot);
   if (character.gearFor === "off" && specs.length > 1) {
     return specs[1];
   }
@@ -104,7 +103,7 @@ function mainStatWeight(weights: Weights): number {
   return strongest;
 }
 
-export function weightsForSpec(character: Character, specKey: string): Weights {
+export function weightsForSpec(character: Character, snapshot: Snapshot, specKey: string): Weights {
   const playstyle = rules().playstyles[characterPlaystyle(character)];
   const weights: Weights = Object.assign({}, specPreset(specKey).weights);
   for (const statKey of Object.keys(playstyle.multipliers)) {
@@ -112,14 +111,14 @@ export function weightsForSpec(character: Character, specKey: string): Weights {
       weights[statKey] = weights[statKey] * playstyle.multipliers[statKey];
     }
   }
-  if (playstyle.pvpRulesetStaminaShare && isPvpRuleset(state.snapshots[character.slug])) {
+  if (playstyle.pvpRulesetStaminaShare && isPvpRuleset(snapshot)) {
     weights.STAMINA = Math.max(weights.STAMINA || 0, playstyle.pvpRulesetStaminaShare * mainStatWeight(weights));
   }
   return weights;
 }
 
-export function characterWeights(character: Character): Weights {
-  return weightsForSpec(character, activeSpec(character));
+export function characterWeights(character: Character, snapshot: Snapshot): Weights {
+  return weightsForSpec(character, snapshot, activeSpec(character, snapshot));
 }
 
 export function isRangedWeapon(item: Item): boolean {

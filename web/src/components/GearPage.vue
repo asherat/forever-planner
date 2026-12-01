@@ -23,7 +23,7 @@ const header = computed(function headerView() {
   return {
     name: character.displayName,
     meta: "Level " + snapshot.level + " " + snapshot.raceName + " " + snapshot.className + " · " + snapshot.faction + " · " + snapshot.ruleset,
-    specs: "Comparing for " + specLabel(activeSpec(character)) + " · gear as the addon saved it on " + shortDateTime(snapshot.lastLogout as number),
+    specs: "Comparing for " + specLabel(activeSpec(character, snapshot)) + " · gear as the addon saved it on " + shortDateTime(snapshot.lastLogout as number),
     faction: String(snapshot.factionType || "").toLowerCase(),
     portrait: portraitView(snapshot)
   };
