@@ -2,6 +2,10 @@
 
 All notable changes to Forever Planner. Versions follow `vX.Y.Z` tags on `main`; the live site shows the current version in its header.
 
+## v0.120.3 — 2026-12-01
+
+- Game data refreshed from the Battle.net API and the wowsims database.
+
 ## v0.120.2 — 2026-12-01
 
 - Nothing changes on the pages. The game data refresh downloads and rebuilds in a job of its own and keeps the result, so a failure afterwards only needs the release part run again, never the long download.
