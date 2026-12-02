@@ -2,6 +2,11 @@
 
 All notable changes to Forever Planner. Versions follow `vX.Y.Z` tags on `main`; the live site shows the current version in its header.
 
+## v0.128.1 — 2026-12-02
+
+- An empty slot on the paper doll shows its pick, or its best upgrade, faded inside it, instead of an empty box. Each slot has one badge: ✓ for a pick, or else the upgrade's "+N%".
+- Specs have their icon: Demonology, Feral (cat), Restoration and the rest, in the Gear for box and on Cat and Bear.
+
 ## v0.128.0 — 2026-12-02
 
 - The gear page looks like the game's character pane: your name, level and class in the title bar, your options in two boxes under the paper doll, and each slot marked with how much its best upgrade adds ("+10%") or a ✓ for a pick in your plan. Hover a slot to compare what you wear with the upgrade side by side; click it to jump to its upgrades.

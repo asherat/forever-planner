@@ -212,6 +212,7 @@ export interface Proficiencies {
 
 export interface SpecDefinition {
   label: string;
+  icon?: string;
   preset: string;
   talentTree?: string;
   bestArmorOnly?: boolean;

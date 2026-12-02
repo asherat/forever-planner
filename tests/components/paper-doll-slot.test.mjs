@@ -62,8 +62,19 @@ test("a slot with a pick shows the tick and compares with the pick", function pi
   plan.picks = [{ item: UPGRADE }];
   const view = slot({ MAIN_HAND: MACE }, { best: { item: UPGRADE, gain: 92 } });
   expect(view.find(".slot-badge-picked").text()).toBe("✓");
+  expect(view.find(".slot-badge-gain").exists()).toBe(false);
   expect(tooltipLabels(view)).toEqual(["Equipped", "In your plan"]);
   expect(view.find("a").attributes("aria-label")).toContain("In your plan: Taran Icebreaker");
+});
+
+test("an empty slot shows its pick, or else its best upgrade, faded in the slot", function ghostSlot() {
+  const upgradeOnly = slot({}, { best: { item: UPGRADE, gain: 92 } });
+  expect(upgradeOnly.find(".slot-ghost item-icon-stub").exists()).toBe(true);
+  expect(upgradeOnly.find(".icon-empty").exists()).toBe(false);
+  plan.picks = [{ item: MACE }];
+  const picked = slot({}, { best: { item: UPGRADE, gain: 92 } });
+  expect(picked.find(".slot-ghost item-icon-stub").exists()).toBe(true);
+  expect(picked.find(".slot-badge-picked").exists()).toBe(true);
 });
 
 test("an empty slot without upgrades says it's empty and goes nowhere", function emptySlot() {
