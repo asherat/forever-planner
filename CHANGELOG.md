@@ -2,6 +2,10 @@
 
 All notable changes to Forever Planner. Versions follow `vX.Y.Z` tags on `main`; the live site shows the current version in its header.
 
+## v0.120.15 — 2026-12-02
+
+- Attack and casting speed effects count on the gear page: Kiss of the Spider, Mind Quickening Gem, Scrolls of Blinding Light and Ragehammer's Enrage. A speed buff counts as haste, 10 haste rating per 1% as in the Forever simulator, for the specs that use that speed (melee, ranged or spells), and its tooltip line says so, for example "counted as +2.5% Attack speed (20% Attack speed for 15 sec, every 2 min)".
+
 ## v0.120.14 — 2026-12-02
 
 - Profession plans keep the spare parts of a batch for later steps: when a craft makes several (Gold Power Cores come 3 at a time) and a step needs fewer, the rest go to the next step that uses them instead of being thrown away. Buy lists and plan costs drop accordingly (Engineering 150 to 225: about 12 silver), and the step that makes them says "Keep 1 Gold Power Core for …".
