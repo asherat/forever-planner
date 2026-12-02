@@ -2,6 +2,11 @@
 
 All notable changes to Forever Planner. Versions follow `vX.Y.Z` tags on `main`; the live site shows the current version in its header.
 
+## v0.127.0 — 2026-12-02
+
+- Battleground rewards now need their reputation: Forest Stalker's Bracers needs Exalted with Warsong Outriders (or Silverwing Sentinels), so it's no longer suggested to a character who is Neutral. The game names no faction for these 109 items, so the planner takes it from the vendor that sells them on your side.
+- A pick in your gear plan that needs more reputation than you're close to is marked like one off your path, saying which standing it needs.
+
 ## v0.126.1 — 2026-12-02
 
 - Game data refreshed from the Battle.net API and the wowsims database.

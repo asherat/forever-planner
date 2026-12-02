@@ -2,12 +2,12 @@
 import { computed } from "vue";
 import "../legacy.ts";
 import { activeSpec, specPreset } from "../scoring.ts";
-import { firstCraftSource, itemReputationRequirement, meetsReputation, reputationRequirementText, skippableDungeons, unskippedSources } from "../sources.ts";
+import { firstCraftSource, skippableDungeons, unskippedSources } from "../sources.ts";
 import { state } from "../state.ts";
 import type { Candidate, Character, SlotDefinition, Snapshot } from "../types.ts";
 import { hideItem, skipDungeon } from "../ui/not-interested.ts";
 import { isPicked, togglePick } from "../ui/gear-plan.ts";
-import { auctionOnlyText, comparisonTooltip, gainText, goldShortOf, offPathText, optionSubtitle, priceParts, routeBadge } from "../ui/upgrade-card.ts";
+import { auctionOnlyText, comparisonTooltip, gainText, goldShortOf, missingReputationText, offPathText, optionSubtitle, priceParts, routeBadge } from "../ui/upgrade-card.ts";
 import ComparisonTooltip from "./ComparisonTooltip.vue";
 import ItemIcon from "./ItemIcon.vue";
 import MoneyAmount from "./MoneyAmount.vue";
@@ -53,10 +53,7 @@ const badge = computed(function pathBadge() {
 });
 
 const reputationNote = computed(function reputationText() {
-  if (itemReputationRequirement(props.candidate.item) === null || meetsReputation(props.candidate.item, props.snapshot)) {
-    return "";
-  }
-  return reputationRequirementText(props.candidate.item, props.snapshot);
+  return missingReputationText(props.candidate.item, props.snapshot, offPathNote.value);
 });
 
 const sources = computed(function itemSources() {

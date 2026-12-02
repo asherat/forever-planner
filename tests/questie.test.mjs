@@ -29,7 +29,7 @@ test("lists vendors with their friendliness and derives a vendor-only faction", 
   const toc = buildToc([
     tocLine("Item-100-S", encodeBase64({ 1: "Test Band" })),
     tocLine("Item-100-14", encodeBase64([14754])),
-    tocLine("Npc-14754-S", encodeBase64({ 1: "Kelm Hargunth", 9: 17, 13: "H", 14: "Warsong Supply Officer" }))
+    tocLine("Npc-14754-S", encodeBase64({ 1: "Kelm Hargunth", 9: 17, 12: 1515, 13: "H", 14: "Warsong Supply Officer" }))
   ]);
   const details = questie.buildDetails(toc, [100], zones, []);
   const item = details.items[100];
@@ -38,6 +38,7 @@ test("lists vendors with their friendliness and derives a vendor-only faction", 
   assert.equal(item.sources[0].npc, "Kelm Hargunth");
   assert.equal(item.sources[0].npcId, 14754);
   assert.equal(item.sources[0].zone, "The Barrens");
+  assert.equal(item.sources[0].factionTemplate, 1515);
   assert.equal(item.vendorFaction, "HORDE");
 });
 

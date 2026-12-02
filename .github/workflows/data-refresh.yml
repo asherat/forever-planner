@@ -87,6 +87,7 @@ jobs:
           node tools/build-craft-products.js 2>&1 | tee -a rebuild.log
           node tools/build-item-effects.js 2>&1 | tee -a rebuild.log
           node tools/build-npc-zones.js 2>&1 | tee -a rebuild.log
+          node tools/build-vendor-reputations.js 2>&1 | tee -a rebuild.log
           node tools/build-scan-list.js 2>&1 | tee -a rebuild.log
       - name: Report a failed rebuild
         if: failure()
