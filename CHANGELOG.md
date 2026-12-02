@@ -2,6 +2,10 @@
 
 All notable changes to Forever Planner. Versions follow `vX.Y.Z` tags on `main`; the live site shows the current version in its header.
 
+## v0.132.0 — 2026-12-03
+
+- Settings → Characters shows when the addon last saved each character (in orange after a month) and has a Remove button with Undo. A removed character is left out of every page, its TSM bags too, until the addon saves it again, so a deleted or renamed character goes away for good.
+
 ## v0.131.0 — 2026-12-03
 
 - The Forever Planner addon 0.3.0 also saves what's in your bags, your bank (when you visit it) and your mailbox (when you open it), so owned gear and materials count without TSM. It says once in chat when it first saves a character, and reads a profession's recipes when you open and close its window instead of after every craft.
