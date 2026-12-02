@@ -18,7 +18,7 @@ const TABLE = {
 
 function supplyWith(options) {
   return {
-    tsm: { prices: options.prices || {}, saleRates: options.saleRates || {}, soldPerDay: options.soldPerDay || {} },
+    tsm: { prices: options.prices || {}, saleRates: options.saleRates || {}, soldPerDay: options.soldPerDay || {}, salePrices: options.salePrices || {} },
     questie: null,
     factionLetter: "H",
     barteringRank: 0,
@@ -39,17 +39,17 @@ function price(copper) {
 
 test("a craft nobody buys is worth what a vendor pays", () => {
   setProducts();
-  const back = moneyBackOf(VEST, supplyWith({ prices: { [VEST]: price(3000) } }));
+  const back = moneyBackOf(VEST, supplyWith({ prices: { [VEST]: price(3000) } }), true);
   assert.equal(back.each, 1860);
   assert.equal(back.vendor, 1860);
 });
 
 test("selling counts as often as the item sells, and never below disenchant or vendor", () => {
   setProducts();
-  const selling = moneyBackOf(VEST, supplyWith({ prices: { [VEST]: price(3000) }, saleRates: { [VEST]: 0.38 } }));
+  const selling = moneyBackOf(VEST, supplyWith({ prices: { [VEST]: price(3000) }, saleRates: { [VEST]: 0.38 } }), true);
   assert.equal(selling.auction, 2850);
   assert.ok(Math.abs(selling.each - (0.38 * 2850 + 0.62 * 1860)) < 0.001);
-  const cheapOnTheAuctionHouse = moneyBackOf(VEST, supplyWith({ prices: { [VEST]: price(1000) }, saleRates: { [VEST]: 0.9 } }));
+  const cheapOnTheAuctionHouse = moneyBackOf(VEST, supplyWith({ prices: { [VEST]: price(1000) }, saleRates: { [VEST]: 0.9 } }), true);
   assert.equal(cheapOnTheAuctionHouse.each, 1860);
 });
 
@@ -57,7 +57,7 @@ test("disenchanting counts when one of your characters on that side has Enchanti
   setProducts();
   const supply = supplyWith({ prices: { [DUST]: price(100) }, saleRates: { [DUST]: 0.5 } });
   assert.ok(Math.abs(disenchantValue(BRACERS, supply) - 1.2 * 100 * 0.95 * 0.5) < 0.001);
-  assert.ok(Math.abs(moneyBackOf(BRACERS, supply).each - 57) < 0.001);
+  assert.ok(Math.abs(moneyBackOf(BRACERS, supply, true).each - 57) < 0.001);
   assert.equal(disenchantValue(BRACERS, supplyWith({ prices: { [DUST]: price(100) }, saleRates: { [DUST]: 0.5 }, hasEnchanter: false })), null);
   assert.equal(disenchantValue(9999, supply), null);
   assert.equal(disenchantValue(VEST, supply), null);
@@ -66,14 +66,29 @@ test("disenchanting counts when one of your characters on that side has Enchanti
 test("an item that binds when picked up isn't counted on the auction house", () => {
   setProducts();
   globalThis.FOREVER_CRAFTING_ITEMS[VEST].bindOnPickup = true;
-  const back = moneyBackOf(VEST, supplyWith({ prices: { [VEST]: price(9000) }, saleRates: { [VEST]: 1 } }));
+  const back = moneyBackOf(VEST, supplyWith({ prices: { [VEST]: price(9000) }, saleRates: { [VEST]: 1 } }), true);
   assert.equal(back.auction, null);
   assert.equal(back.each, 1860);
 });
 
 test("the auction house takes about a day's sales; the rest goes at disenchant or vendor value", () => {
   setProducts();
-  const back = moneyBackOf(VEST, supplyWith({ prices: { [VEST]: price(3000) }, saleRates: { [VEST]: 0.38 }, soldPerDay: { [VEST]: 10 } }));
+  const back = moneyBackOf(VEST, supplyWith({ prices: { [VEST]: price(3000) }, saleRates: { [VEST]: 0.38 }, soldPerDay: { [VEST]: 10 } }), true);
   assert.ok(Math.abs(moneyBackForCount(back, 32) - (10 * back.each + 22 * 1860)) < 0.001);
   assert.ok(Math.abs(moneyBackForCount(back, 4) - 4 * back.each) < 0.001);
+});
+
+test("without counting on the auction house, only what a vendor pays counts", () => {
+  setProducts();
+  const supply = supplyWith({ prices: { [VEST]: price(3000), [DUST]: price(100) }, saleRates: { [VEST]: 1, [DUST]: 1 }, soldPerDay: { [VEST]: 99 } });
+  const back = moneyBackOf(VEST, supply, false);
+  assert.equal(back.each, 1860);
+  assert.equal(back.auction, null);
+  assert.equal(moneyBackOf(BRACERS, supply, false).each, 20);
+});
+
+test("a sale counts at most at the price the item really sells for in the region", () => {
+  setProducts();
+  const back = moneyBackOf(VEST, supplyWith({ prices: { [VEST]: price(13700) }, saleRates: { [VEST]: 1 }, soldPerDay: { [VEST]: 50 }, salePrices: { [VEST]: 6300 } }), true);
+  assert.equal(back.auction, 6300 * 0.95);
 });

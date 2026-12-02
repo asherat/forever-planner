@@ -174,7 +174,7 @@ export interface StepRow {
   firstCrafts: ChecklistLine[];
   keep: string;
   uses: string;
-  moneyBack: string;
+  moneyBack: StepMoneyBackView | null;
   cooldown: string;
   recipe: Tooltip;
   materialTree: MaterialTreeRow[];
@@ -404,23 +404,37 @@ function coins(copper: number): string {
 
 function auctionText(moneyBack: StepMoneyBack): string {
   const back = moneyBack.back;
-  if (back.auction === null || back.saleRate <= 0) {
+  if (back.auction === null || back.saleRate <= 0 || back.sellable <= 0) {
     return "";
   }
-  let text = "auction house " + coins(back.auction) + " each after the 5% cut, sells " + Math.round(back.saleRate * 100) + "% of the time";
-  if (moneyBack.count > back.sellable) {
-    text += ", about " + Math.round(back.sellable * 10) / 10 + " a day";
-  }
-  return text;
+  return "auction house " + coins(back.auction) + " after the cut, sells " + Math.round(back.saleRate * 100) + "%";
 }
 
 function isNotEmpty(text: string): boolean {
   return text !== "";
 }
 
-export function moneyBackText(moneyBack: StepMoneyBack | null): string {
+function wayOf(moneyBack: StepMoneyBack): string {
+  const back = moneyBack.back;
+  if (back.auction !== null && back.saleRate > 0 && back.sellable > 0 && back.auction > back.fallback) {
+    return "auction house";
+  }
+  if (back.disenchant !== null && back.disenchant >= back.vendor) {
+    return "disenchant";
+  }
+  return "vendor";
+}
+
+export interface StepMoneyBackView {
+  total: number;
+  label: string;
+  net: number;
+  detail: string;
+}
+
+export function moneyBackView(moneyBack: StepMoneyBack | null, cost: number): StepMoneyBackView | null {
   if (moneyBack === null) {
-    return "";
+    return null;
   }
   const back = moneyBack.back;
   let disenchant = "";
@@ -432,7 +446,7 @@ export function moneyBackText(moneyBack: StepMoneyBack | null): string {
     vendor = "vendor " + coins(back.vendor);
   }
   const ways = [auctionText(moneyBack), disenchant, vendor].filter(isNotEmpty);
-  return "Money back for " + moneyBack.count + ": about " + coins(moneyBack.total) + " (" + ways.join("; ") + ")";
+  return { total: moneyBack.total, label: "Money back (" + wayOf(moneyBack) + ")", net: cost - moneyBack.total, detail: moneyBack.count + " × about " + coins(moneyBack.total / moneyBack.count) + ": " + ways.join(", ") };
 }
 
 function keptText(part: StepPart): string {
@@ -522,7 +536,7 @@ export function stepRow(saved: SavedGuide, rankName: string, planned: PlannedSte
     firstCrafts: firstCraftLines(saved, rankName, planned),
     keep: joinedPartNotes(planned.parts, keptText),
     uses: joinedPartNotes(planned.parts, usedText),
-    moneyBack: moneyBackText(planned.moneyBack),
+    moneyBack: moneyBackView(planned.moneyBack, step.cost),
     cooldown: joinedPartNotes(planned.parts, partCooldownText),
     recipe: recipeTooltip(profession, step),
     materialTree: materialTreeRows(stepMaterials(planned), context, profession, "step:")

@@ -99,13 +99,19 @@ export function unitCost(tsm: TsmPrices | null, itemId: number): number | null {
   return price.usual;
 }
 
+const BLACK_MARKET = /Black Market/i;
+
+export function isBlackMarketVendor(source: { [field: string]: unknown }): boolean {
+  return typeof source.title === "string" && BLACK_MARKET.test(source.title);
+}
+
 export function isVendorSoldFor(questie: QuestieDetails | null, itemId: number, factionLetter: string): boolean {
   if (questie === null || !questie.items[itemId]) {
     return false;
   }
   for (const source of questie.items[itemId].sources) {
     const friendlyTo = source.friendlyTo as string | undefined;
-    if (source.type === "vendor" && (!friendlyTo || friendlyTo.indexOf(factionLetter) !== -1)) {
+    if (source.type === "vendor" && !isBlackMarketVendor(source) && (!friendlyTo || friendlyTo.indexOf(factionLetter) !== -1)) {
       return true;
     }
   }
