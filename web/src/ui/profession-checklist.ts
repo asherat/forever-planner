@@ -18,6 +18,12 @@ export interface MaterialRow {
   buyer: string;
 }
 
+export interface SkipNote {
+  text: string;
+  copper: number | null;
+  after: string;
+}
+
 export interface LessonRow {
   key: number;
   name: string;
@@ -25,6 +31,7 @@ export interface LessonRow {
   cost: number;
   hasCost: boolean;
   source: RecipeSourceView;
+  skipNote: SkipNote | null;
 }
 
 export interface ChecklistItem {

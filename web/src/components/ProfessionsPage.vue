@@ -209,7 +209,12 @@ function discard(): void {
     </label>
     <label>From skill <input v-model.number="guideForm.from" type="number" min="1" :max="MAX_SKILL - 1"></label>
     <label>To skill <input v-model.number="guideForm.to" type="number" min="2" :max="MAX_SKILL"></label>
-    <label class="checkbox-line guide-form-option"><input v-model="guideForm.countsAuctionSales" type="checkbox"> Count on selling what I make on the auction house (cheaper, but you have to sell it)</label>
+    <label>Plan for
+      <select v-model="guideForm.countsAuctionSales">
+        <option :value="false">Easy leveling</option>
+        <option :value="true">Profit: sell what you make</option>
+      </select>
+    </label>
     <label class="checkbox-line guide-form-option"><input v-model="guideForm.usesCooldowns" type="checkbox"> Craft recipes with a cooldown myself (transmutes, Mooncloth) instead of buying what they make</label>
     <label>Working Overtime (Legacy perk)
       <select v-model.number="guideForm.workingOvertimeRank">

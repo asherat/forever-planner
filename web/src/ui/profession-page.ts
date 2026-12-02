@@ -1,7 +1,7 @@
 import { reactive } from "vue";
 import "../legacy.ts";
-import { WORKING_OVERTIME_RANKS, buildGuide, skillRankAt, stepName, toolCategoryOfItem, workingOvertimeBonus } from "../profession-guide.ts";
-import type { CraftCheck, Guide, SkillRank } from "../profession-guide.ts";
+import { WORKING_OVERTIME_RANKS, buildGuide, patternSkipCosts, skillRankAt, stepName, toolCategoryOfItem, workingOvertimeBonus } from "../profession-guide.ts";
+import type { CraftCheck, Guide, GuideOptions, SkillRank } from "../profession-guide.ts";
 import { entriesFor, keyedCache } from "../keyed-cache.ts";
 import { INVENTORY_PLACES } from "../crafting-plan.ts";
 import { includedInventoryCharacters } from "./price-scope.ts";
@@ -92,11 +92,11 @@ export const WORKING_OVERTIME_CHOICES: WorkingOvertimeChoice[] = WORKING_OVERTIM
   return { rank: rank, label: "Rank " + rank + " (+" + Math.round(workingOvertimeBonus(rank) * 100) + "%)" };
 });
 
-function targetSkill(saved: SavedGuide | null, from: number): number {
+export function targetSkill(saved: SavedGuide | null, from: number): number {
   if (saved !== null && saved.guide.to > from) {
     return saved.guide.to;
   }
-  return MAX_SKILL;
+  return skillRankAt(from).to;
 }
 
 function startingSkill(character: Character | null, profession: string): number {
@@ -203,14 +203,21 @@ interface GuideRequest {
   skippedRecipeIds: number[];
 }
 
+function guideOptions(character: Character, request: GuideRequest, ignored: string[]): GuideOptions {
+  return { knownRecipeIds: knownRecipeIds(character, request.profession), canCraft: canCraftFor(character, request.profession, ignored), ownedTools: ownedToolCategories(), usesCooldowns: request.usesCooldowns, countsAuctionSales: request.countsAuctionSales, workingOvertimeRank: request.workingOvertimeRank, skippedRecipeIds: request.skippedRecipeIds };
+}
+
 function plannedGuide(character: Character, request: GuideRequest, ignored: string[]): Guide {
-  return buildGuide(request.profession, request.from, request.to, { knownRecipeIds: knownRecipeIds(character, request.profession), canCraft: canCraftFor(character, request.profession, ignored), ownedTools: ownedToolCategories(), usesCooldowns: request.usesCooldowns, countsAuctionSales: request.countsAuctionSales, workingOvertimeRank: request.workingOvertimeRank, skippedRecipeIds: request.skippedRecipeIds }, currentSupply());
+  return buildGuide(request.profession, request.from, request.to, guideOptions(character, request, ignored), currentSupply());
 }
 
 function saveNewGuide(character: Character, request: GuideRequest): void {
   const previous = savedGuide(character, request.profession);
   const ignored = ignoredCharactersOf(previous);
-  const guide = plannedGuide(character, request, ignored);
+  const options = guideOptions(character, request, ignored);
+  const supply = currentSupply();
+  const guide = buildGuide(request.profession, request.from, request.to, options, supply);
+  guide.skipCosts = patternSkipCosts(guide, options, supply);
   if (!character.professionGuides) {
     character.professionGuides = {};
   }

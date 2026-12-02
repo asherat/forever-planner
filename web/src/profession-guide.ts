@@ -77,6 +77,13 @@ export interface Guide {
   countsAuctionSales?: boolean;
   workingOvertimeRank?: number;
   skippedRecipeIds?: number[];
+  skipCosts?: GuideSkipCost[];
+}
+
+export interface GuideSkipCost {
+  recipeId: number;
+  extra: number;
+  stuckAt: number | null;
 }
 
 export interface SkillRank {
@@ -96,6 +103,7 @@ export const SKILL_RANKS: SkillRank[] = [
 
 const SWITCH_SAVING = 0.1;
 const LOOKAHEAD_POINTS = 5;
+const EASY_SPEND_MARGIN = 0.1;
 export const MADE_EARLIER = "made earlier";
 export const TICKED_PREP = "ticked";
 
@@ -725,6 +733,10 @@ function hasCost(lesson: GuideLesson): boolean {
   return lesson.cost > 0;
 }
 
+function isPattern(lesson: GuideLesson): boolean {
+  return lesson.teachingItemId !== null;
+}
+
 const PLAN_STYLES: PlanStyle[] = [
   { valuesStock: false, countsMoneyBack: false },
   { valuesStock: true, countsMoneyBack: false },
@@ -743,23 +755,33 @@ function cheaperGuide(first: Guide, second: Guide): Guide {
   return first;
 }
 
-function guideCountingLessons(profession: string, from: number, to: number, options: GuideOptions, style: PlanStyle, supply: Supply): Guide {
+function guidesCountingLessons(profession: string, from: number, to: number, options: GuideOptions, style: PlanStyle, supply: Supply): Guide[] {
   const first = planGuide(profession, from, to, options, [], style, supply);
   const paidLessons = first.lessons.filter(hasCost);
   if (paidLessons.length === 0) {
-    return first;
+    return [first];
   }
-  const second = planGuide(profession, from, to, options, paidLessons.map(lessonRecipeId), style, supply);
-  if (netCost(second) <= netCost(first)) {
-    return second;
-  }
-  return first;
+  return [planGuide(profession, from, to, options, paidLessons.map(lessonRecipeId), style, supply), first];
 }
 
-export function buildGuide(profession: string, from: number, to: number, options: GuideOptions, supply: Supply): Guide {
+function lowestSpend(guides: Guide[]): number {
+  let lowest = Infinity;
+  for (const guide of guides) {
+    lowest = Math.min(lowest, guide.total);
+  }
+  return lowest;
+}
+
+function chosenGuide(guides: Guide[], countsAuctionSales: boolean): Guide {
+  let spendLimit = Infinity;
+  if (!countsAuctionSales) {
+    spendLimit = lowestSpend(guides) * (1 + EASY_SPEND_MARGIN);
+  }
   let best: Guide | null = null;
-  for (const style of PLAN_STYLES) {
-    const guide = guideCountingLessons(profession, from, to, options, style, supply);
+  for (const guide of guides) {
+    if (guide.total > spendLimit) {
+      continue;
+    }
     if (best === null) {
       best = guide;
     } else {
@@ -767,6 +789,33 @@ export function buildGuide(profession: string, from: number, to: number, options
     }
   }
   return best as Guide;
+}
+
+export function buildGuide(profession: string, from: number, to: number, options: GuideOptions, supply: Supply): Guide {
+  const guides: Guide[] = [];
+  for (const style of PLAN_STYLES) {
+    guides.push(...guidesCountingLessons(profession, from, to, options, style, supply));
+  }
+  return chosenGuide(guides, Boolean(options.countsAuctionSales));
+}
+
+export function comparedCost(guide: Guide): number {
+  if (guide.countsAuctionSales) {
+    return netCost(guide);
+  }
+  return guide.total;
+}
+
+function skipCostOf(guide: Guide, lesson: GuideLesson, options: GuideOptions, supply: Supply): GuideSkipCost {
+  const skippedRecipeIds = (options.skippedRecipeIds || []).concat([lesson.recipeId]);
+  const without = buildGuide(guide.profession, guide.from, guide.to, Object.assign({}, options, { skippedRecipeIds: skippedRecipeIds }), supply);
+  return { recipeId: lesson.recipeId, extra: Math.round(comparedCost(without) - comparedCost(guide)), stuckAt: without.stuckAt };
+}
+
+export function patternSkipCosts(guide: Guide, options: GuideOptions, supply: Supply): GuideSkipCost[] {
+  return guide.lessons.filter(isPattern).map(function skipCostFor(lesson) {
+    return skipCostOf(guide, lesson, options, supply);
+  });
 }
 
 function leftoverValue(made: Map<number, number>, values: Map<number, MoneyBack>, supply: Supply, sellsOnAuctionHouse: boolean): number {

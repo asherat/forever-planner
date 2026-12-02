@@ -2,6 +2,12 @@
 
 All notable changes to Forever Planner. Versions follow `vX.Y.Z` tags on `main`; the live site shows the current version in its header.
 
+## v0.122.0 — 2026-12-02
+
+- The Professions page asks what the plan is for: **Easy leveling** (the default) keeps what you spend low and only counts what a vendor pays back, spending at most 10% more than the cheapest way to get more of that back; **Profit: sell what you make** counts selling and disenchanting as before. On PvP Horde prices, Easy levels Leatherworking 165 to 225 for 27.5g instead of 51.7g.
+- Each pattern to buy says what skipping it does, for example "Skip this pattern: the plan costs 1g 20s more", so you can leave out a pattern that's far away. Plans made before show this once they're made again.
+- The target skill now starts at the end of your next trainer rank (75, 150, 225 or 300) instead of 300.
+
 ## v0.121.3 — 2026-12-02
 
 - Counting on auction house sales is now a choice on the Professions page, off by default: without it, only what a vendor pays for what you make counts, which is sure. With it, a sale counts at most at what the item really sells for in the region.
