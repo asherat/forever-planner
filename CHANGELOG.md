@@ -2,6 +2,10 @@
 
 All notable changes to Forever Planner. Versions follow `vX.Y.Z` tags on `main`; the live site shows the current version in its header.
 
+## v0.126.1 — 2026-12-02
+
+- Game data refreshed from the Battle.net API and the wowsims database.
+
 ## v0.126.0 — 2026-12-02
 
 - The crafting page's recipe line is shorter: "(Asherat Vaelthorn knows this recipe)", or for a recipe nobody knows, what learning it costs and who sells the pattern.
