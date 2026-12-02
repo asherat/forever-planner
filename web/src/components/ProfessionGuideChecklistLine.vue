@@ -48,7 +48,7 @@ function patternSkipped(): void {
     <span v-if="line.hasCost" class="guide-check-cost"><MoneyAmount v-if="line.hasPrice" :copper="line.cost" /><span v-else class="muted">no price</span></span>
     <div v-if="line.pattern" class="guide-check-pattern">
       <RecipeSourceLines :source="line.pattern.source" />
-      <button type="button" class="link" @click="patternSkipped">Skip this pattern</button>
+      <span class="guide-check-skip"><button type="button" class="link" @click="patternSkipped">Skip this pattern</button><span v-if="line.pattern.skipNote" class="muted">: {{ line.pattern.skipNote.text }}<MoneyAmount v-if="line.pattern.skipNote.copper !== null" :copper="line.pattern.skipNote.copper" />{{ line.pattern.skipNote.after }}</span></span>
     </div>
   </li>
 </template>

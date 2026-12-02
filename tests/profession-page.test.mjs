@@ -30,13 +30,16 @@ test("the profession form is filled in again when the character's professions ar
   assert.equal(guideForm.from, 165);
 });
 
-test("the profession form aims for 300 without a plan, or once the plan's target is reached", () => {
+test("the profession form aims for the end of the next trainer rank without a plan, or once the plan's target is reached", () => {
   engineerWithPlan(50, null);
   chooseProfession("Engineering");
-  assert.equal(guideForm.to, 300);
+  assert.equal(guideForm.to, 75);
+  engineerWithPlan(75, null);
+  chooseProfession("Engineering");
+  assert.equal(guideForm.to, 150);
   engineerWithPlan(160, 150);
   chooseProfession("Engineering");
-  assert.equal(guideForm.to, 300);
+  assert.equal(guideForm.to, 225);
 });
 
 test("Refresh moves the from skill up to the character's new skill and keeps the target", () => {
@@ -50,7 +53,7 @@ test("Refresh moves the from skill up to the character's new skill and keeps the
   assert.equal(guideForm.to, 200);
 });
 
-test("Refresh aims the form at the plan's target or 300 once the new skill reaches the old target", () => {
+test("Refresh aims the form at the plan's target or the next rank's end once the new skill reaches the old target", () => {
   const snapshot = engineerWithPlan(50, 150);
   chooseProfession("Engineering");
   guideForm.to = 100;
@@ -59,5 +62,5 @@ test("Refresh aims the form at the plan's target or 300 once the new skill reach
   assert.equal(guideForm.to, 150);
   snapshot.professions[0].skillPoints = 160;
   refreshGuideForm();
-  assert.equal(guideForm.to, 300);
+  assert.equal(guideForm.to, 225);
 });

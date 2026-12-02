@@ -3,12 +3,12 @@ import assert from "node:assert/strict";
 import { resetPlanner, run } from "./helpers/realm.mjs";
 import { buyOffer, buyOneOffer, defaultCraftingList, vendorOffer } from "../web/src/crafting-plan.ts";
 import { crafting } from "../web/src/ui/crafting-settings.ts";
-import { buildGuide, levelingCosts, netCost, recipeColor, skillRankAt, skillUpChance, workingOvertimeBonus } from "../web/src/profession-guide.ts";
+import { buildGuide, levelingCosts, netCost, patternSkipCosts, recipeColor, skillRankAt, skillUpChance, workingOvertimeBonus } from "../web/src/profession-guide.ts";
 import { exportText } from "../web/src/ui/shopping-export.ts";
 import { lessonCostToday, madeAboveCount, mailPostage, mergeSameCraftSteps, planSteps, prepMaterials, stepMaterials } from "../web/src/profession-plan.ts";
 import { ignoredCharactersOf, newPlanHint, professionChoices, skipPattern, skippedPatternRows, startGuidePage, toggleIgnoredCharacter, togglePrep, toggleSteps, toggleTask, unskipPattern } from "../web/src/ui/profession-page.ts";
 import { compareProfessions, comparisonRows } from "../web/src/ui/profession-comparison.ts";
-import { bankTaking, buyGroups, costStillToBuy, guideSummary, otherCharacterTaking, shoppingRows, stageRows } from "../web/src/ui/profession-stage-rows.ts";
+import { bankTaking, buyGroups, costStillToBuy, guideSummary, otherCharacterTaking, shoppingRows, skipNote, stageRows } from "../web/src/ui/profession-stage-rows.ts";
 import { currentSupply } from "../web/src/ui/price-scope.ts";
 
 const LINEN = 2589;
@@ -282,14 +282,14 @@ test("a saved plan shows today's prices for its steps, stages and total, and its
   assert.match(guideSummary(saved, stages).made, /^Prices from /);
 });
 
-test("counts the money back for what you make: a dearer craft that sells back for more wins, and the stages and total show it", () => {
+test("counts the money back for what you make: a craft that costs a little more but sells back for more wins, and the stages and total show it", () => {
   const character = setUp({
     recipes: [
       { id: 1, profession: "Tailoring", itemId: 100, quantity: 1, reagents: [[LINEN, 1]] },
       { id: 2, profession: "Tailoring", itemId: 101, quantity: 1, reagents: [[WOOL, 1]] }
     ],
     levels: { 1: [1, 100, 120, 140], 2: [1, 100, 120, 140] },
-    prices: { [LINEN]: auction(40), [WOOL]: auction(45) }
+    prices: { [LINEN]: auction(40), [WOOL]: auction(42) }
   });
   globalThis.FOREVER_CRAFT_PRODUCTS = { 100: [0, 1, 10, ""], 101: [30, 1, 10, ""] };
   try {
@@ -299,9 +299,32 @@ test("counts the money back for what you make: a dearer craft that sells back fo
     assert.equal(netCost(guide), guide.total - 300);
     const saved = { createdAt: 0, guide: guide, doneSteps: [], boughtMaterials: [] };
     const stages = stageRows(saved, null, character);
-    assert.deepEqual(stages.map(function totals(stage) { return [stage.cost, stage.moneyBack, stage.runningTotal]; }), [[225, 150, 75], [225, 150, 150]]);
-    assert.deepEqual(stages[0].steps[0].moneyBack, { total: 150, label: "Money back (vendor)", net: 75, detail: "5 × about 30c: vendor 30c" });
+    assert.deepEqual(stages.map(function totals(stage) { return [stage.cost, stage.moneyBack, stage.runningTotal]; }), [[210, 150, 60], [210, 150, 120]]);
+    assert.deepEqual(stages[0].steps[0].moneyBack, { total: 150, label: "Money back (vendor)", net: 60, detail: "5 × about 30c: vendor 30c" });
     assert.equal(guideSummary(saved, stages).moneyBack, 300);
+  } finally {
+    globalThis.FOREVER_CRAFT_PRODUCTS = undefined;
+  }
+});
+
+test("easy leveling lets money back raise what you spend by at most 10%, and profit as far as the net cost goes down", () => {
+  setUp({
+    recipes: [
+      { id: 1, profession: "Tailoring", itemId: 100, quantity: 1, reagents: [[LINEN, 1]] },
+      { id: 2, profession: "Tailoring", itemId: 101, quantity: 1, reagents: [[WOOL, 1]] }
+    ],
+    levels: { 1: [1, 100, 120, 140], 2: [1, 100, 120, 140] },
+    prices: { [LINEN]: auction(40), [WOOL]: auction(45) }
+  });
+  globalThis.FOREVER_CRAFT_PRODUCTS = { 100: [0, 1, 10, ""], 101: [30, 1, 10, ""] };
+  try {
+    const easy = buildGuide("Tailoring", 70, 80, { knownRecipeIds: [1, 2], canCraft: ANYONE, ownedTools: [] }, currentSupply());
+    assert.deepEqual(easy.steps.map(function recipeOf(step) { return step.recipeId; }), [1, 1]);
+    assert.equal(easy.total, 400);
+    const profit = buildGuide("Tailoring", 70, 80, { knownRecipeIds: [1, 2], canCraft: ANYONE, ownedTools: [], countsAuctionSales: true }, currentSupply());
+    assert.deepEqual(profit.steps.map(function recipeOf(step) { return step.recipeId; }), [2, 2]);
+    assert.equal(profit.total, 450);
+    assert.equal(netCost(profit), 150);
   } finally {
     globalThis.FOREVER_CRAFT_PRODUCTS = undefined;
   }
@@ -500,16 +523,33 @@ test("skipping a pattern makes a new plan without it, and Undo brings it back", 
     levels: { 1: [1, 30, 40, 50], 2: [1, 30, 40, 50] },
     prices: { [LINEN]: auction(10), [WOOL]: auction(30), [PATTERN]: auction(50) }
   });
-  character.professionGuides = { Tailoring: { createdAt: 0, guide: buildGuide("Tailoring", 1, 20, { knownRecipeIds: [], canCraft: ANYONE, ownedTools: [] }, currentSupply()), doneSteps: [], boughtMaterials: [] } };
+  const options = { knownRecipeIds: [], canCraft: ANYONE, ownedTools: [] };
+  const guide = buildGuide("Tailoring", 1, 20, options, currentSupply());
+  assert.deepEqual(patternSkipCosts(guide, options, currentSupply()), [{ recipeId: 2, extra: 19 * 30 - (50 + 19 * 10), stuckAt: null }]);
+  character.professionGuides = { Tailoring: { createdAt: 0, guide: guide, doneSteps: [], boughtMaterials: [] } };
   assert.deepEqual(character.professionGuides.Tailoring.guide.steps.map(function idOf(step) { return step.recipeId; }), [2]);
   skipPattern(character.professionGuides.Tailoring, 2);
   const skipped = character.professionGuides.Tailoring;
   assert.deepEqual(skipped.guide.steps.map(function idOf(step) { return step.recipeId; }), [1]);
   assert.deepEqual(skipped.guide.lessons.map(function idOf(lesson) { return lesson.recipeId; }), [1]);
+  assert.deepEqual(skipped.guide.skipCosts, []);
   assert.deepEqual(skippedPatternRows(skipped).map(function idOf(row) { return row.recipeId; }), [2]);
   unskipPattern(skipped, 2);
-  assert.deepEqual(character.professionGuides.Tailoring.guide.steps.map(function idOf(step) { return step.recipeId; }), [2]);
-  assert.deepEqual(character.professionGuides.Tailoring.guide.skippedRecipeIds, []);
+  const remade = character.professionGuides.Tailoring;
+  assert.deepEqual(remade.guide.steps.map(function idOf(step) { return step.recipeId; }), [2]);
+  assert.deepEqual(remade.guide.skippedRecipeIds, []);
+  assert.deepEqual(remade.guide.skipCosts, [{ recipeId: 2, extra: 330, stuckAt: null }]);
+  const patterns = stageRows(remade, null, character)[0].groups.flatMap(function linesOf(group) { return group.lines; }).filter(function isPattern(line) { return line.pattern !== null; });
+  assert.deepEqual(patterns.map(function noteOf(line) { return line.pattern.skipNote; }), [{ text: "the plan costs ", copper: 330, after: " more" }]);
+});
+
+test("a pattern's skip note says what skipping does: costs more, saves, the same, or where the plan stops", () => {
+  const guide = { skipCosts: [{ recipeId: 5, extra: 0, stuckAt: 40 }, { recipeId: 6, extra: -120, stuckAt: null }, { recipeId: 7, extra: 0, stuckAt: null }, { recipeId: 8, extra: 250, stuckAt: null }] };
+  assert.deepEqual(skipNote(guide, 5), { text: "the plan stops at 40 without it", copper: null, after: "" });
+  assert.deepEqual(skipNote(guide, 6), { text: "saves ", copper: 120, after: "" });
+  assert.deepEqual(skipNote(guide, 7), { text: "the plan costs the same", copper: null, after: "" });
+  assert.deepEqual(skipNote(guide, 8), { text: "the plan costs ", copper: 250, after: " more" });
+  assert.equal(skipNote({}, 8), null);
 });
 
 const SHIRTS_FROM_BOLTS = {
