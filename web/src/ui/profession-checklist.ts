@@ -117,7 +117,7 @@ export function isTaskDone(saved: SavedGuide, key: string): boolean {
   return (saved.doneTasks || []).indexOf(key) !== -1;
 }
 
-export function partsText(parts: Record<string, number>): string {
+function partsText(parts: Record<string, number>): string {
   const texts: string[] = [];
   const places: Record<string, number> = {};
   for (const part of Object.keys(parts)) {

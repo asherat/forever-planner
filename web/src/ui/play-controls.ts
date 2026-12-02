@@ -57,7 +57,7 @@ export function goldLimitText(character: Character): string {
   return String(character.maxGoldPerUpgrade);
 }
 
-export function goldLimitFromInput(value: string): number | null {
+function goldLimitFromInput(value: string): number | null {
   const gold = Number(value);
   if (value.trim() === "" || !Number.isFinite(gold) || gold < 0) {
     return null;

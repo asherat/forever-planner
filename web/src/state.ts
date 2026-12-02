@@ -145,7 +145,7 @@ export function listedCharacters(): Character[] {
   });
 }
 
-export function addonPerkRank(slug: string, perkName: string): number | null {
+function addonPerkRank(slug: string, perkName: string): number | null {
   if (state.addonCharacters === null) {
     return null;
   }
@@ -169,7 +169,7 @@ function defaultPerkRank(character: Character, perkName: string): number {
   return character[PERK_FIELDS[perkName]] || 0;
 }
 
-export function perkRankOf(character: Character | null, perkName: string): number {
+function perkRankOf(character: Character | null, perkName: string): number {
   if (character === null) {
     return 0;
   }

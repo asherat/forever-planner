@@ -318,7 +318,7 @@ function rulesetName(gameRules: LuaTable): string {
   return window.GAME_RULES.normalRuleset;
 }
 
-export function portraitUrl(guid: string): string | null {
+function portraitUrl(guid: string): string | null {
   const parts = guid.split("-");
   const characterId = parseInt(parts[parts.length - 1], 16);
   if (parts[0] !== "Player" || !(characterId > 0)) {

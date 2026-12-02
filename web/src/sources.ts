@@ -6,7 +6,7 @@ import { barteringRankOf, knowsRecipe, professionOf } from "./state.ts";
 import { entriesFor, forgetEntries, keyedCache } from "./keyed-cache.ts";
 
 export const CLASS_BITS: Record<string, number> = { Warrior: 1, Paladin: 2, Hunter: 4, Rogue: 8, Priest: 16, Shaman: 64, Mage: 128, Warlock: 256, Druid: 1024 };
-export const REPUTATION_TIER_NAMES = ["Hated", "Hostile", "Unfriendly", "Neutral", "Friendly", "Honored", "Revered", "Exalted"];
+const REPUTATION_TIER_NAMES = ["Hated", "Hostile", "Unfriendly", "Neutral", "Friendly", "Honored", "Revered", "Exalted"];
 const NEUTRAL_REPUTATION_TIER = 3;
 const REPUTATION_TIERS_WITHIN_REACH = 1;
 const COPPER_PER_GOLD = 10000;
@@ -206,14 +206,14 @@ export function isLevelEstimated(item: Item, snapshot: Snapshot, folder: FolderD
   return Boolean(item.levelEstimated) && itemRequiredLevel(item, snapshot, folder) === item.usableLevel && itemUsableLevel(item, snapshot, folder) === item.usableLevel;
 }
 
-export function questieQuest(questId: number | undefined, folder: FolderData): QuestieQuest | null {
+function questieQuest(questId: number | undefined, folder: FolderData): QuestieQuest | null {
   if (folder.questie === null || !folder.questie.quests || questId === undefined) {
     return null;
   }
   return folder.questie.quests[questId] || null;
 }
 
-export function isQuestForCharacter(questId: number | undefined, snapshot: Snapshot, folder: FolderData): boolean {
+function isQuestForCharacter(questId: number | undefined, snapshot: Snapshot, folder: FolderData): boolean {
   if (questId === undefined) {
     return false;
   }

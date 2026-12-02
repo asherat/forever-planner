@@ -83,7 +83,7 @@ function hasEnchantingInBags(character: InventoryCharacter): boolean {
   });
 }
 
-export function hasEnchanterInScope(): boolean {
+function hasEnchanterInScope(): boolean {
   const slugs = state.settings.characters.map(function slugOf(character) {
     return character.slug;
   });
