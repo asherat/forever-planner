@@ -5,10 +5,10 @@ import { buyOffer, buyOneOffer, defaultCraftingList, vendorOffer } from "../web/
 import { crafting } from "../web/src/ui/crafting-settings.ts";
 import { buildGuide, buildGuideCheckingPatterns, levelingCosts, netCost, recipeColor, skillRankAt, skillUpChance, workingOvertimeBonus } from "../web/src/profession-guide.ts";
 import { exportText } from "../web/src/ui/shopping-export.ts";
-import { combinedPart, lessonCostToday, madeAboveCount, mailPostage, mergeSameCraftSteps, planSteps, prepMaterials, stepMaterials } from "../web/src/profession-plan.ts";
-import { ignoredCharactersOf, newPlanHint, professionChoices, skipPattern, skippedPatternRows, startGuidePage, toggleIgnoredCharacter, togglePrep, toggleSteps, toggleTask, unskipPattern } from "../web/src/ui/profession-page.ts";
-import { compareProfessions, comparisonRows } from "../web/src/ui/profession-comparison.ts";
-import { bankTaking, buyGroups, costStillToBuy, guideSummary, otherCharacterTaking, shoppingRows, skipNote, stageRows } from "../web/src/ui/profession-stage-rows.ts";
+import { combinedPart, lessonCostToday, madeAboveCount, mailPostage, mergeSameCraftSteps, planSteps, prepMaterials, salesPartOf, stepMaterials } from "../web/src/profession-plan.ts";
+import { choosePlanPath, discardGuide, guideForm, ignoredCharactersOf, madeLine, makeGuide, newPlanHint, openPlanPath, professionChoices, savedGuide, skipPattern, skippedPatternRows, startGuidePage, toggleIgnoredCharacter, togglePrep, toggleSteps, toggleTask, unskipPattern } from "../web/src/ui/profession-page.ts";
+import { compareProfessions, comparison, comparisonNote, comparisonRows, hideComparison, refreshComparison } from "../web/src/ui/profession-comparison.ts";
+import { bankTaking, buyGroups, costStillToBuy, guideSummary, otherCharacterTaking, planTabs, planTotals, shoppingRows, skipNote, stageRows } from "../web/src/ui/profession-stage-rows.ts";
 import { currentSupply } from "../web/src/ui/price-scope.ts";
 
 const LINEN = 2589;
@@ -424,9 +424,117 @@ test("shows two steps of the same recipe in a row as one, and ticks them togethe
   assert.deepEqual(rows[0].materialTree.map(function itemOf(entry) { return [entry.itemId, entry.count]; }), [[LINEN, "0 / 5 ×"]]);
   toggleSteps(saved, rows[0].indexes);
   assert.deepEqual(saved.doneSteps, [0, 1]);
-  assert.equal(guideSummary(saved, stageRows(saved, null, character)).progress, "2 of 2 steps done");
+  assert.equal(stageRows(saved, null, character)[0].steps[0].done, true);
   toggleSteps(saved, rows[0].indexes);
   assert.deepEqual(saved.doneSteps, []);
+});
+
+const SELLS_BETTER = {
+  recipes: [
+    { id: 1, profession: "Tailoring", itemId: 100, quantity: 1, reagents: [[LINEN, 1]] },
+    { id: 2, profession: "Tailoring", itemId: 101, quantity: 1, reagents: [[WOOL, 1]] }
+  ],
+  levels: { 1: [1, 100, 120, 140], 2: [1, 100, 120, 140] },
+  prices: {}
+};
+
+function sellsBetterPrices() {
+  run("state").tsm = { scope: "Normal-Horde", prices: { [LINEN]: auction(40), [WOOL]: auction(45), 101: auction(100) }, saleRates: { 101: 1 }, soldPerDay: { 101: 100 } };
+  globalThis.FOREVER_CRAFT_PRODUCTS = { 100: [0, 1, 10, ""], 101: [30, 1, 10, ""] };
+}
+
+test("one click makes an easy and a profit plan, each kept in its own tab, and the open tab is remembered", () => {
+  const character = setUp(SELLS_BETTER);
+  sellsBetterPrices();
+  try {
+    run("state").snapshots[character.slug].professions = [{ name: "Tailoring", skillPoints: 70, recipeIds: [1, 2] }];
+    guideForm.profession = "Tailoring";
+    guideForm.from = 70;
+    guideForm.to = 80;
+    assert.equal(openPlanPath(), "easy");
+    makeGuide("easy");
+    makeGuide("profit");
+    const easy = savedGuide(character, "Tailoring", "easy");
+    const profit = savedGuide(character, "Tailoring", "profit");
+    assert.equal(easy.guide.countsAuctionSales, false);
+    assert.equal(profit.guide.countsAuctionSales, true);
+    assert.equal(savedGuide(character, "Tailoring"), easy);
+    choosePlanPath("profit");
+    assert.equal(run("state").settings.professionPlanPath, "profit");
+    assert.equal(savedGuide(character, "Tailoring"), profit);
+    discardGuide("Tailoring", "profit");
+    assert.equal(savedGuide(character, "Tailoring", "profit"), null);
+    assert.equal(savedGuide(character, "Tailoring", "easy"), easy);
+  } finally {
+    globalThis.FOREVER_CRAFT_PRODUCTS = undefined;
+  }
+});
+
+test("each tab shows what its plan costs, gets back and nets, and how much of that needs auction house sales", () => {
+  const character = setUp(SELLS_BETTER);
+  sellsBetterPrices();
+  try {
+    guideForm.profession = "Tailoring";
+    guideForm.from = 70;
+    guideForm.to = 80;
+    makeGuide("easy");
+    makeGuide("profit");
+    const easy = planTotals(savedGuide(character, "Tailoring", "easy"), 70, character);
+    const profit = planTotals(savedGuide(character, "Tailoring", "profit"), 70, character);
+    assert.equal(easy.salesBack, 0);
+    assert.ok(profit.salesBack > 0);
+    assert.ok(profit.total - profit.moneyBack < easy.total - easy.moneyBack);
+    const tabs = planTabs("easy", easy, profit, "");
+    assert.deepEqual(tabs.map(function tabOf(tab) { return [tab.path, tab.title, tab.open, tab.hasPlan, tab.showsRisk]; }), [["easy", "Easy leveling", true, true, false], ["profit", "Profit: sell what you make", false, true, true]]);
+    assert.equal(tabs[1].net, profit.total - profit.moneyBack);
+    assert.equal(tabs[1].salesBack, profit.salesBack);
+    const making = planTabs("easy", easy, null, "tab:profit");
+    assert.deepEqual(making.map(function stateOf(tab) { return [tab.hasPlan, tab.busy]; }), [[true, false], [false, true]]);
+  } finally {
+    globalThis.FOREVER_CRAFT_PRODUCTS = undefined;
+  }
+});
+
+test("only the money back above what a vendor pays depends on selling", () => {
+  assert.equal(salesPartOf({ count: 4, total: 400, back: { vendor: 30 } }), 400 - 4 * 30);
+  assert.equal(salesPartOf({ count: 4, total: 120, back: { vendor: 30 } }), 0);
+});
+
+test("a profit plan saved before the tabs moves to the profit tab, and an easy one stays", () => {
+  const character = setUp(LINEN_FROM_70_TO_80);
+  const easyGuide = buildGuide("Tailoring", 70, 75, { knownRecipeIds: [], canCraft: ANYONE, ownedTools: [] }, currentSupply());
+  const profitGuide = buildGuide("Tailoring", 70, 75, { knownRecipeIds: [], canCraft: ANYONE, ownedTools: [], countsAuctionSales: true }, currentSupply());
+  character.professionGuides = { Tailoring: { createdAt: 0, guide: profitGuide, doneSteps: [0], boughtMaterials: [] }, Leatherworking: { createdAt: 0, guide: easyGuide, doneSteps: [], boughtMaterials: [] } };
+  startGuidePage();
+  assert.equal(character.professionGuides.Tailoring, undefined);
+  assert.equal(character.profitGuides.Tailoring.guide, profitGuide);
+  assert.deepEqual(character.profitGuides.Tailoring.doneSteps, [0]);
+  assert.equal(character.professionGuides.Leatherworking.guide, easyGuide);
+});
+
+test("the comparison follows the open tab and says how it counts the money back", () => {
+  setUp(LINEN_FROM_70_TO_80);
+  const state = run("state");
+  state.tsm = { scope: "Normal-Horde", prices: { [LINEN]: auction(10) } };
+  choosePlanPath("easy");
+  compareProfessions();
+  assert.equal(comparison.path, "easy");
+  assert.ok(comparisonRows(null).length > 0);
+  choosePlanPath("profit");
+  assert.deepEqual(comparisonRows(null), []);
+  refreshComparison();
+  assert.equal(comparison.path, "profit");
+  assert.ok(comparisonRows(null).length > 0);
+  assert.equal(comparisonNote("easy"), "minus what a vendor pays for what you make");
+  assert.equal(comparisonNote("profit"), "minus what you'd get back selling what you make on the auction house");
+  hideComparison();
+  assert.deepEqual(comparisonRows(null), []);
+  choosePlanPath("easy");
+});
+
+test("the plan's header line says when it was made and the character's skill", () => {
+  assert.equal(madeLine("Planned 2 Dec, 15:24 · today's prices", 165), "Planned 2 Dec, 15:24 · today's prices · your skill 165");
+  assert.equal(madeLine("Prices from 2 Dec, 15:24", null), "Prices from 2 Dec, 15:24");
 });
 
 test("moves materials ticked before stages existed into the stages that use them", () => {

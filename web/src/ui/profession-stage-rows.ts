@@ -6,14 +6,14 @@ import { planStages, recipeById, summedAltCrafts, summedTaking } from "../profes
 import type { AltCraft, CrafterContext, PlannedStage, PlannedStep } from "../profession-plan.ts";
 import { placesText } from "./inventory-text.ts";
 import { saveSettings, state } from "../state.ts";
-import type { Character, SavedGuide } from "../types.ts";
+import type { Character, PlanPath, SavedGuide } from "../types.ts";
 import { recipeSource, trainerSource } from "./recipe-sources.ts";
 import { shortDateTime } from "../dates.ts";
 import type { RecipeSourceView } from "./recipe-sources.ts";
 import type { ExportLine } from "./shopping-export.ts";
 import { checklistDone, checklistGroups, craftsNote, requirementRows, unpaidPostage } from "./profession-checklist.ts";
 import type { CharacterLook, ChecklistGroup, ChecklistLine, LessonRow, MaterialRow, RequirementRow, SkipNote } from "./profession-checklist.ts";
-import { boughtKey, characterLook, crafterContext, ignoredCharactersOf, nameOf } from "./profession-page.ts";
+import { PLAN_PATHS, boughtKey, characterLook, crafterContext, ignoredCharactersOf, nameOf } from "./profession-page.ts";
 import type { LearnRow, StepRow } from "./profession-step-rows.ts";
 import { attachLearnRows, learnRows, stepRow } from "./profession-step-rows.ts";
 import { currentSupply } from "./price-scope.ts";
@@ -164,6 +164,7 @@ export interface StageRow {
   trainers: RecipeSourceView | null;
   cost: number;
   moneyBack: number;
+  salesBack: number;
   runningTotal: number;
   steps: StepRow[];
   lessons: LessonRow[];
@@ -285,6 +286,7 @@ function stageRow(saved: SavedGuide, planned: PlannedStage, context: CrafterCont
     trainers: trainers,
     cost: planned.cost,
     moneyBack: planned.moneyBack,
+    salesBack: planned.salesBack,
     runningTotal: planned.runningTotal,
     steps: steps,
     lessons: lessons,
@@ -494,25 +496,72 @@ export function costStillToBuy(stages: StageRow[]): number {
 export interface GuideSummary {
   title: string;
   made: string;
-  progress: string;
   total: number;
   moneyBack: number;
+  salesBack: number;
   stuck: string;
 }
 
-function addDoneSteps(total: number, row: StepRow): number {
-  if (!row.done) {
-    return total;
+export interface PlanTotals {
+  total: number;
+  moneyBack: number;
+  salesBack: number;
+}
+
+interface StageTotals {
+  cost: number;
+  moneyBack: number;
+  salesBack: number;
+}
+
+function addStageTotals(totals: PlanTotals, stage: StageTotals): PlanTotals {
+  return { total: totals.total + stage.cost, moneyBack: totals.moneyBack + stage.moneyBack, salesBack: totals.salesBack + stage.salesBack };
+}
+
+export function stageTotals(stages: StageTotals[]): PlanTotals {
+  return stages.reduce(addStageTotals, { total: 0, moneyBack: 0, salesBack: 0 });
+}
+
+export function planTotals(saved: SavedGuide, skill: number | null, character: Character | null): PlanTotals {
+  const context = crafterContext(character, saved.guide.profession, skill, ignoredCharactersOf(saved));
+  return stageTotals(planStages(saved, context, currentSupply()));
+}
+
+export interface PlanTab {
+  path: PlanPath;
+  title: string;
+  open: boolean;
+  hasPlan: boolean;
+  busy: boolean;
+  total: number;
+  moneyBack: number;
+  net: number;
+  salesBack: number;
+  showsRisk: boolean;
+}
+
+const MIN_SHOWN_SALES_BACK = 100;
+
+const PLAN_TAB_TITLES: Record<PlanPath, string> = { easy: "Easy leveling", profit: "Profit: sell what you make" };
+
+export function planTabTitle(path: PlanPath): string {
+  return PLAN_TAB_TITLES[path];
+}
+
+export function planTab(path: PlanPath, totals: PlanTotals | null, open: boolean, busy: boolean): PlanTab {
+  if (totals === null) {
+    return { path: path, title: planTabTitle(path), open: open, hasPlan: false, busy: busy, total: 0, moneyBack: 0, net: 0, salesBack: 0, showsRisk: false };
   }
-  return total + row.indexes.length;
+  return { path: path, title: planTabTitle(path), open: open, hasPlan: true, busy: busy, total: totals.total, moneyBack: totals.moneyBack, net: totals.total - totals.moneyBack, salesBack: totals.salesBack, showsRisk: !busy && totals.salesBack >= MIN_SHOWN_SALES_BACK };
 }
 
-function addStageMoneyBack(total: number, stage: StageRow): number {
-  return total + stage.moneyBack;
-}
-
-function addStageCost(total: number, stage: StageRow): number {
-  return total + stage.cost;
+export function planTabs(openPath: PlanPath, openTotals: PlanTotals | null, otherTotals: PlanTotals | null, busyKey: string): PlanTab[] {
+  return PLAN_PATHS.map(function tabOf(path) {
+    if (path === openPath) {
+      return planTab(path, openTotals, true, busyKey === "tab:" + path);
+    }
+    return planTab(path, otherTotals, false, busyKey === "tab:" + path);
+  });
 }
 
 function pricesText(createdAt: number): string {
@@ -522,12 +571,9 @@ function pricesText(createdAt: number): string {
   return "Planned " + shortDateTime(createdAt) + " · today's prices";
 }
 
-function countDoneSteps(total: number, stage: StageRow): number {
-  return stage.steps.reduce(addDoneSteps, total);
-}
-
 export function guideSummary(saved: SavedGuide, stages: StageRow[]): GuideSummary {
   const guide = saved.guide;
+  const totals = stageTotals(stages);
   let stuck = "";
   if (guide.stuckAt !== null) {
     stuck = "No recipe with known prices gives skill at " + guide.stuckAt + ". Connect your WoW folder for more prices, or check the auction house for patterns.";
@@ -535,9 +581,9 @@ export function guideSummary(saved: SavedGuide, stages: StageRow[]): GuideSummar
   return {
     title: guide.profession + " " + guide.from + " → " + guide.to,
     made: pricesText(saved.createdAt),
-    progress: stages.reduce(countDoneSteps, 0) + " of " + guide.steps.length + " steps done",
-    total: stages.reduce(addStageCost, 0),
-    moneyBack: stages.reduce(addStageMoneyBack, 0),
+    total: totals.total,
+    moneyBack: totals.moneyBack,
+    salesBack: totals.salesBack,
     stuck: stuck
   };
 }

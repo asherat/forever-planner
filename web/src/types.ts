@@ -139,6 +139,7 @@ export interface Character {
   maxGoldPerUpgrade?: number | null;
   route?: SavedRoute;
   professionGuides?: Record<string, SavedGuide>;
+  profitGuides?: Record<string, SavedGuide>;
   workingOvertimeRank?: number;
   barteringRank?: number;
   perkChoices?: Record<string, number>;
@@ -146,6 +147,8 @@ export interface Character {
 }
 
 export type MaterialSource = "ah" | "vendor" | "craft";
+
+export type PlanPath = "easy" | "profit";
 
 export interface PrepTick {
   step: number;
@@ -170,6 +173,7 @@ export interface Settings {
   characters: Character[];
   selectedCharacterSlug: string | null;
   lookaheadLevels: number;
+  professionPlanPath?: PlanPath;
   [field: string]: unknown;
 }
 

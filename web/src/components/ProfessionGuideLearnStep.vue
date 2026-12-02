@@ -31,7 +31,7 @@ function toggled(): void {
         <span v-if="learn.learnable" class="muted guide-check-detail">{{ learn.learnable }}</span>
         <span v-if="learn.cost > 0" class="guide-step-cost"><MoneyAmount :copper="learn.cost" /></span>
       </div>
-      <p v-if="learn.source" class="muted guide-step-reagents"><RecipeSourceLines :source="learn.source" /></p>
+      <p v-if="learn.source" class="muted guide-step-reagents guide-learn-sources"><RecipeSourceLines :source="learn.source" /></p>
     </div>
   </li>
 </template>

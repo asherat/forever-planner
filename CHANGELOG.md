@@ -2,6 +2,13 @@
 
 All notable changes to Forever Planner. Versions follow `vX.Y.Z` tags on `main`; the live site shows the current version in its header.
 
+## v0.124.0 — 2026-12-02
+
+- The Professions page makes an Easy and a Profit plan at once and shows them as two tabs. Each tab shows what its plan costs, gets back and nets, and the Profit tab says how much of the money back needs auction house sales, so you can weigh the gold and the risk at a glance. The "Plan for" dropdown is gone; a Profit plan you saved before moves to its tab.
+- "Compare professions" follows the open tab, says how it counts the money back, and can be hidden.
+- When two trainers teach a recipe, they're listed one per line instead of running together.
+- The plan header shows your skill, the sidebar starts with what's still to buy, and the cooldown checkbox no longer drops below its label on a phone.
+
 ## v0.123.1 — 2026-12-02
 
 - The buttons that make a profession plan (Make a plan, Make a new plan, Skip this pattern, Undo) say "Making the plan…" while the plan is made, instead of the page freezing without a word.
