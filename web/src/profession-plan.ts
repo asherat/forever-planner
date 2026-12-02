@@ -3,6 +3,8 @@ import type { CraftCheck, GuideLesson, GuideStep, MadeForStep, SkillRank } from 
 import { aggregatePlans, buyOffer, buyOneOffer, cheapestRecipeFor, collectNodes, stackSize } from "./crafting-plan.ts";
 import type { CrafterLookup, Plan, PlanNode, Recipe, ShoppingLine, Supply, TakingLine } from "./crafting-plan.ts";
 import type { MaterialSource, PrepTick, SavedGuide } from "./types.ts";
+import { moneyBackOf } from "./money-back.ts";
+import type { MoneyBack } from "./money-back.ts";
 
 export interface CrafterContext {
   name: string;
@@ -58,6 +60,12 @@ export interface StepPart {
   cooldowns: Cooldowns;
 }
 
+export interface StepMoneyBack {
+  count: number;
+  total: number;
+  back: MoneyBack;
+}
+
 export interface PlannedStep {
   index: number;
   indexes: number[];
@@ -68,6 +76,7 @@ export interface PlannedStep {
   firstCrafts: CraftRun[];
   parts: StepPart[];
   plans: Plan[];
+  moneyBack: StepMoneyBack | null;
 }
 
 export interface MaterialNode {
@@ -112,6 +121,7 @@ export interface PlannedStage {
   steps: PlannedStep[];
   lessons: GuideLesson[];
   cost: number;
+  moneyBack: number;
   runningTotal: number;
   shopping: ShoppingLine[];
   taking: TakingLine[];
@@ -297,7 +307,8 @@ function unplannedStep(saved: SavedGuide, step: GuideStep, index: number, skill:
     prep: [],
     firstCrafts: [],
     parts: [{ kept: [], used: [], cooldowns: stepCooldowns(saved.guide.profession, step, []) }],
-    plans: []
+    plans: [],
+    moneyBack: null
   };
 }
 
@@ -327,9 +338,19 @@ function continuesSameCraft(planned: PlannedStep, next: PlannedStep): boolean {
   return planned.step.recipeId === next.step.recipeId && planned.done === next.done && next.prep.length === 0 && next.firstCrafts.length === 0;
 }
 
+function mergedMoneyBack(first: StepMoneyBack | null, second: StepMoneyBack | null): StepMoneyBack | null {
+  if (first === null) {
+    return second;
+  }
+  if (second === null) {
+    return first;
+  }
+  return { count: first.count + second.count, total: first.total + second.total, back: first.back };
+}
+
 function mergedStep(planned: PlannedStep, next: PlannedStep): PlannedStep {
   const step = Object.assign({}, planned.step, { to: next.step.to, crafts: planned.step.crafts + next.step.crafts, cost: planned.step.cost + next.step.cost });
-  return Object.assign({}, planned, { step: step, indexes: planned.indexes.concat(next.indexes), parts: planned.parts.concat(next.parts), plans: planned.plans.concat(next.plans) });
+  return Object.assign({}, planned, { step: step, indexes: planned.indexes.concat(next.indexes), parts: planned.parts.concat(next.parts), plans: planned.plans.concat(next.plans), moneyBack: mergedMoneyBack(planned.moneyBack, next.moneyBack) });
 }
 
 export function mergeSameCraftSteps(steps: PlannedStep[]): PlannedStep[] {
@@ -746,27 +767,89 @@ function withoutStock(supply: Supply): Supply {
   return Object.assign({}, supply, { stock: [] });
 }
 
-function stepCostsToday(saved: SavedGuide, context: CrafterContext, supply: Supply): (number | null)[] {
-  const guide = saved.guide;
-  const craftCheck = stepCraftCheck(guide.profession, context.knownRecipeIds, context.canCraft, Boolean(guide.usesCooldowns), skippedRecipesOf(saved), supply);
-  const options = { crafterName: context.name, crafters: context.crafterElsewhere, restChoices: saved.materialChoices || {}, ignoredCharacters: context.ignoredCharacters };
-  return planStepMaterials(guide.steps, craftCheck, options, [], withoutStock(supply)).map(function costOf(plans) {
-    const totals = aggregatePlans(plans);
-    if (totals.missing) {
+interface StepToday {
+  cost: number | null;
+  moneyBack: StepMoneyBack | null;
+}
+
+function usedLater(plans: Plan[][], producer: number, itemId: number): number {
+  let used = 0;
+  for (const stepPlans of plans) {
+    for (const plan of stepPlans) {
+      for (const node of collectNodes(plan.root, [])) {
+        for (const taken of node.taken) {
+          if (taken.character === MADE_EARLIER && taken.place === String(producer) && node.itemId === itemId) {
+            used += taken.count;
+          }
+        }
+      }
+    }
+  }
+  return used;
+}
+
+function stepMoneyBacks(steps: GuideStep[], plans: Plan[][], supply: Supply): (StepMoneyBack | null)[] {
+  const values = new Map<number, MoneyBack>();
+  const soldSoFar = new Map<number, number>();
+  return steps.map(function backOf(step, index): StepMoneyBack | null {
+    if (step.itemId === null) {
       return null;
     }
-    return totals.total;
+    const count = Math.max(0, step.crafts * (step.makes || 1) - usedLater(plans, index, step.itemId));
+    if (count === 0) {
+      return null;
+    }
+    let back = values.get(step.itemId);
+    if (back === undefined) {
+      back = moneyBackOf(step.itemId, supply);
+      values.set(step.itemId, back);
+    }
+    const sold = soldSoFar.get(step.itemId) || 0;
+    const atAuction = Math.max(0, Math.min(count, back.sellable - sold));
+    soldSoFar.set(step.itemId, sold + atAuction);
+    const total = atAuction * back.each + (count - atAuction) * back.fallback;
+    if (total <= 0) {
+      return null;
+    }
+    return { count: count, total: total, back: back };
   });
 }
 
-function pricedToday(steps: PlannedStep[], costs: (number | null)[]): PlannedStep[] {
+function stepsToday(saved: SavedGuide, context: CrafterContext, supply: Supply): StepToday[] {
+  const guide = saved.guide;
+  const craftCheck = stepCraftCheck(guide.profession, context.knownRecipeIds, context.canCraft, Boolean(guide.usesCooldowns), skippedRecipesOf(saved), supply);
+  const options = { crafterName: context.name, crafters: context.crafterElsewhere, restChoices: saved.materialChoices || {}, ignoredCharacters: context.ignoredCharacters };
+  const plans = planStepMaterials(guide.steps, craftCheck, options, [], withoutStock(supply));
+  const backs = stepMoneyBacks(guide.steps, plans, supply);
+  return plans.map(function todayOf(stepPlans, index): StepToday {
+    const totals = aggregatePlans(stepPlans);
+    let cost: number | null = totals.total;
+    if (totals.missing) {
+      cost = null;
+    }
+    return { cost: cost, moneyBack: backs[index] };
+  });
+}
+
+function pricedToday(steps: PlannedStep[], todays: StepToday[]): PlannedStep[] {
   return steps.map(function priced(planned) {
-    const cost = costs[planned.index];
-    if (cost === null || cost === undefined) {
+    const today = todays[planned.index];
+    if (today === undefined) {
       return planned;
     }
-    return Object.assign({}, planned, { step: Object.assign({}, planned.step, { cost: cost }) });
+    let step = planned.step;
+    if (today.cost !== null) {
+      step = Object.assign({}, planned.step, { cost: today.cost });
+    }
+    return Object.assign({}, planned, { step: step, moneyBack: today.moneyBack });
   });
+}
+
+function addStepMoneyBack(total: number, planned: PlannedStep): number {
+  if (planned.moneyBack === null) {
+    return total;
+  }
+  return total + planned.moneyBack.total;
 }
 
 export function lessonCostToday(lesson: GuideLesson, supply: Supply): number {
@@ -782,7 +865,7 @@ export function lessonCostToday(lesson: GuideLesson, supply: Supply): number {
 
 export function planStages(saved: SavedGuide, context: CrafterContext, supply: Supply): PlannedStage[] {
   const guide = saved.guide;
-  const steps = pricedToday(planSteps(saved, context, supply), stepCostsToday(saved, context, supply));
+  const steps = pricedToday(planSteps(saved, context, supply), stepsToday(saved, context, supply));
   const stages: PlannedStage[] = [];
   let runningTotal = 0;
   for (const rank of SKILL_RANKS) {
@@ -801,7 +884,8 @@ export function planStages(saved: SavedGuide, context: CrafterContext, supply: S
     if (needsRankTraining(rank, guide.from)) {
       cost += rankTrainingCost(guide.profession, rank.name);
     }
-    runningTotal += cost;
+    const moneyBack = stageSteps.reduce(addStepMoneyBack, 0);
+    runningTotal += cost - moneyBack;
     const plans: Plan[] = [];
     for (const planned of stageSteps) {
       plans.push(...planned.plans);
@@ -812,6 +896,7 @@ export function planStages(saved: SavedGuide, context: CrafterContext, supply: S
       steps: mergeSameCraftSteps(stageSteps),
       lessons: lessons,
       cost: cost,
+      moneyBack: moneyBack,
       runningTotal: runningTotal,
       shopping: totals.shopping,
       taking: totals.taking.filter(isFromACharacter),

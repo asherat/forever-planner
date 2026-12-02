@@ -14,6 +14,26 @@ export interface TsmPrices {
   prices: Record<string, TsmPriceRow>;
   scope: string | null;
   downloadedAt: number;
+  saleRates?: Record<string, number>;
+  soldPerDay?: Record<string, number>;
+}
+
+export interface DisenchantSource {
+  kind: string;
+  quality: number;
+  minItemLevel: number;
+  maxItemLevel: number;
+  amount: number;
+}
+
+export interface DisenchantMaterial {
+  itemId: number;
+  sources: DisenchantSource[];
+}
+
+export interface DisenchantTable {
+  materials: DisenchantMaterial[];
+  excluded: number[];
 }
 
 export interface TsmProfession {
@@ -40,6 +60,14 @@ const FIELDS_PATTERN = /fields=\{([^}]*)\}/;
 const DOWNLOAD_TIME_PATTERN = /downloadTime=(\d+)/;
 const ROW_PATTERN = /\{([^{}]*)\}/g;
 const LOCAL_SETS = ["AUCTIONDB_NON_COMMODITY_DATA", "AUCTIONDB_NON_COMMODITY_SCAN_STAT", "AUCTIONDB_NON_COMMODITY_HISTORICAL"];
+const REGION_SALE_SET = "AUCTIONDB_REGION_SALE";
+const SALE_RATE_FIELD = "regionSalePercent";
+const SOLD_PER_DAY_FIELD = "regionSoldPerDay";
+const SALE_RATE_SCALE = 1000;
+const FOREVER_DISENCHANT_START = "DATA.Forever = {";
+const DISENCHANT_MATERIAL_PATTERN = /\["i:(\d+)"\]\s*=\s*\{/g;
+const DISENCHANT_SOURCE_PATTERN = /class = Disenchant\.ITEM_CLASSES\.([A-Z]+), quality = (\d+), minItemLevel = (\d+), maxItemLevel = (\d+),[^}]*?amountOfMats = ([\d.]+)/g;
+const NON_DISENCHANTABLE_PATTERN = /\["i:(\d+)"\]\s*=\s*true/g;
 const INVENTORY_LINE_PATTERN = /^\s*\["s@(.+?) - (Horde|Alliance) - (.+?)@internalData@(\w+)"\] = (.*)$/;
 const PENDING_MAIL_PATTERN = /^\s*\["f@(Horde|Alliance) - (.+?)@internalData@pendingMail"\] = (.*)$/;
 const INVENTORY_FIELDS = ["bagQuantity", "bankQuantity", "mailQuantity", "auctionQuantity", "money", "playerProfessions", "classKey"];
@@ -119,6 +147,22 @@ function scopeForCharacter(sets: TsmPriceSet[], rulesetName: string, factionName
   return null;
 }
 
+function regionSaleField(sets: TsmPriceSet[], field: string, limit: number): Record<string, number> {
+  const values: Record<string, number> = {};
+  for (const set of sets) {
+    if (set.setName !== REGION_SALE_SET) {
+      continue;
+    }
+    for (const itemId of Object.keys(set.rows)) {
+      const value = set.rows[itemId][field];
+      if (value !== undefined) {
+        values[itemId] = Math.min(limit, value / SALE_RATE_SCALE);
+      }
+    }
+  }
+  return values;
+}
+
 function mergePrices(sets: TsmPriceSet[], localScope: string | null): TsmPrices {
   const prices: Record<string, TsmPriceRow> = {};
   let newestDownload = 0;
@@ -131,7 +175,56 @@ function mergePrices(sets: TsmPriceSet[], localScope: string | null): TsmPrices 
       prices[itemId] = Object.assign(prices[itemId] || {}, set.rows[itemId]);
     }
   }
-  return { prices: prices, scope: localScope, downloadedAt: newestDownload };
+  return { prices: prices, scope: localScope, downloadedAt: newestDownload, saleRates: regionSaleField(sets, SALE_RATE_FIELD, 1), soldPerDay: regionSaleField(sets, SOLD_PER_DAY_FIELD, Infinity) };
+}
+
+function foreverDisenchantText(text: string): string {
+  const start = text.indexOf(FOREVER_DISENCHANT_START);
+  if (start === -1) {
+    return "";
+  }
+  const end = text.indexOf("\nDATA.", start + FOREVER_DISENCHANT_START.length);
+  if (end === -1) {
+    return text.slice(start);
+  }
+  return text.slice(start, end);
+}
+
+function disenchantSources(text: string): DisenchantSource[] {
+  const sources: DisenchantSource[] = [];
+  DISENCHANT_SOURCE_PATTERN.lastIndex = 0;
+  let match = DISENCHANT_SOURCE_PATTERN.exec(text);
+  while (match !== null) {
+    sources.push({ kind: match[1].toLowerCase(), quality: Number(match[2]), minItemLevel: Number(match[3]), maxItemLevel: Number(match[4]), amount: Number(match[5]) });
+    match = DISENCHANT_SOURCE_PATTERN.exec(text);
+  }
+  return sources;
+}
+
+export function parseDisenchantTable(disenchantText: string, nonDisenchantableText: string): DisenchantTable {
+  const forever = foreverDisenchantText(disenchantText);
+  const starts: { itemId: number; index: number }[] = [];
+  DISENCHANT_MATERIAL_PATTERN.lastIndex = 0;
+  let match = DISENCHANT_MATERIAL_PATTERN.exec(forever);
+  while (match !== null) {
+    starts.push({ itemId: Number(match[1]), index: match.index });
+    match = DISENCHANT_MATERIAL_PATTERN.exec(forever);
+  }
+  const materials = starts.map(function materialAt(start, position): DisenchantMaterial {
+    let end = forever.length;
+    if (position + 1 < starts.length) {
+      end = starts[position + 1].index;
+    }
+    return { itemId: start.itemId, sources: disenchantSources(forever.slice(start.index, end)) };
+  });
+  const excluded: number[] = [];
+  NON_DISENCHANTABLE_PATTERN.lastIndex = 0;
+  let excludedMatch = NON_DISENCHANTABLE_PATTERN.exec(nonDisenchantableText);
+  while (excludedMatch !== null) {
+    excluded.push(Number(excludedMatch[1]));
+    excludedMatch = NON_DISENCHANTABLE_PATTERN.exec(nonDisenchantableText);
+  }
+  return { materials: materials, excluded: excluded };
 }
 
 export function readTsmPrices(text: string, rulesetName: string, factionName: string): TsmPrices {
@@ -293,7 +386,11 @@ export const TSM = {
   addonName: "TradeSkillMaster_AppHelper",
   fileName: "AppData.lua",
   savedVariablesFile: "TradeSkillMaster.lua",
+  mainAddonName: "TradeSkillMaster",
+  disenchantFile: "LibTSMData/Destroy/Disenchant.lua",
+  nonDisenchantableFile: "LibTSMData/Item/NonDisenchantable.lua",
   readPrices: readTsmPrices,
+  readDisenchanting: parseDisenchantTable,
   parseInventory: parseTsmInventory,
   parseAppData: parseTsmAppData
 };

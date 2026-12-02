@@ -14,7 +14,7 @@ function chosen(profession: string): void {
 <template>
   <section class="panel guide-comparison">
     <h2>What each primary profession costs to level</h2>
-    <p class="muted">For a new character: from scratch, crafting only in that profession, no Legacy perks. Today's prices on the {{ place }} auction house, cheapest to 300 first. Cooking and First Aid aren't listed: they give no legacy points.</p>
+    <p class="muted">For a new character: from scratch, crafting only in that profession, no Legacy perks. Today's prices on the {{ place }} auction house, minus the money back for what you make, cheapest to 300 first. Cooking and First Aid aren't listed: they give no legacy points.</p>
     <div class="guide-comparison-scroll">
       <table>
         <thead>

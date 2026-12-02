@@ -2,7 +2,7 @@ import { reactive, shallowRef } from "vue";
 import type { AddonCharacter } from "./addon.ts";
 import type { Inventory } from "./crafting-plan.ts";
 import type { QuestieDetails } from "./questie.ts";
-import type { TsmPrices } from "./tsm.ts";
+import type { DisenchantTable, TsmPrices } from "./tsm.ts";
 import type { Character, PairedUpgradeOptions, Settings, Snapshot, UpgradeOptions } from "./types.ts";
 
 export const STORAGE_KEYS = {
@@ -23,6 +23,7 @@ export interface PlannerState {
   tsm: TsmPrices | null;
   questie: QuestieDetails | null;
   inventory: Inventory | null;
+  disenchant: DisenchantTable | null;
   wowFolderConnected: boolean;
   folderErrors: Record<string, string>;
   upgradeOptions: (UpgradeOptions | PairedUpgradeOptions)[];
@@ -45,6 +46,7 @@ export const state: PlannerState = reactive({
   tsm: shallowRef(null),
   questie: shallowRef(null),
   inventory: shallowRef(null),
+  disenchant: shallowRef(null),
   wowFolderConnected: false,
   folderErrors: {},
   upgradeOptions: shallowRef([]),

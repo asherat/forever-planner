@@ -1,0 +1,79 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import "./helpers/realm.mjs";
+import { disenchantValue, moneyBackForCount, moneyBackOf } from "../web/src/money-back.ts";
+
+const VEST = 15100;
+const BRACERS = 15101;
+const DUST = 10940;
+const ESSENCE = 10938;
+
+const TABLE = {
+  materials: [
+    { itemId: DUST, sources: [{ kind: "armor", quality: 2, minItemLevel: 5, maxItemLevel: 15, amount: 1.2 }] },
+    { itemId: ESSENCE, sources: [{ kind: "weapon", quality: 2, minItemLevel: 5, maxItemLevel: 15, amount: 0.3 }] }
+  ],
+  excluded: [9999]
+};
+
+function supplyWith(options) {
+  return {
+    tsm: { prices: options.prices || {}, saleRates: options.saleRates || {}, soldPerDay: options.soldPerDay || {} },
+    questie: null,
+    factionLetter: "H",
+    barteringRank: 0,
+    stock: [],
+    disenchant: TABLE,
+    hasEnchanter: options.hasEnchanter !== false
+  };
+}
+
+function setProducts() {
+  globalThis.FOREVER_CRAFT_PRODUCTS = { [VEST]: [1860, 1, 30, "armor"], [BRACERS]: [20, 2, 10, "armor"], 9999: [20, 2, 10, "armor"] };
+  globalThis.FOREVER_CRAFTING_ITEMS = { [VEST]: { name: "Vest", quality: "COMMON", icon: 1 }, [BRACERS]: { name: "Bracers", quality: "UNCOMMON", icon: 2 } };
+}
+
+function price(copper) {
+  return { minBuyout: copper, numAuctions: 3, marketValue: copper };
+}
+
+test("a craft nobody buys is worth what a vendor pays", () => {
+  setProducts();
+  const back = moneyBackOf(VEST, supplyWith({ prices: { [VEST]: price(3000) } }));
+  assert.equal(back.each, 1860);
+  assert.equal(back.vendor, 1860);
+});
+
+test("selling counts as often as the item sells, and never below disenchant or vendor", () => {
+  setProducts();
+  const selling = moneyBackOf(VEST, supplyWith({ prices: { [VEST]: price(3000) }, saleRates: { [VEST]: 0.38 } }));
+  assert.equal(selling.auction, 2850);
+  assert.ok(Math.abs(selling.each - (0.38 * 2850 + 0.62 * 1860)) < 0.001);
+  const cheapOnTheAuctionHouse = moneyBackOf(VEST, supplyWith({ prices: { [VEST]: price(1000) }, saleRates: { [VEST]: 0.9 } }));
+  assert.equal(cheapOnTheAuctionHouse.each, 1860);
+});
+
+test("disenchanting counts when one of your characters on that side has Enchanting, at the materials' own sale rate", () => {
+  setProducts();
+  const supply = supplyWith({ prices: { [DUST]: price(100) }, saleRates: { [DUST]: 0.5 } });
+  assert.ok(Math.abs(disenchantValue(BRACERS, supply) - 1.2 * 100 * 0.95 * 0.5) < 0.001);
+  assert.ok(Math.abs(moneyBackOf(BRACERS, supply).each - 57) < 0.001);
+  assert.equal(disenchantValue(BRACERS, supplyWith({ prices: { [DUST]: price(100) }, saleRates: { [DUST]: 0.5 }, hasEnchanter: false })), null);
+  assert.equal(disenchantValue(9999, supply), null);
+  assert.equal(disenchantValue(VEST, supply), null);
+});
+
+test("an item that binds when picked up isn't counted on the auction house", () => {
+  setProducts();
+  globalThis.FOREVER_CRAFTING_ITEMS[VEST].bindOnPickup = true;
+  const back = moneyBackOf(VEST, supplyWith({ prices: { [VEST]: price(9000) }, saleRates: { [VEST]: 1 } }));
+  assert.equal(back.auction, null);
+  assert.equal(back.each, 1860);
+});
+
+test("the auction house takes about a day's sales; the rest goes at disenchant or vendor value", () => {
+  setProducts();
+  const back = moneyBackOf(VEST, supplyWith({ prices: { [VEST]: price(3000) }, saleRates: { [VEST]: 0.38 }, soldPerDay: { [VEST]: 10 } }));
+  assert.ok(Math.abs(moneyBackForCount(back, 32) - (10 * back.each + 22 * 1860)) < 0.001);
+  assert.ok(Math.abs(moneyBackForCount(back, 4) - 4 * back.each) < 0.001);
+});

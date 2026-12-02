@@ -84,6 +84,7 @@ jobs:
           set -o pipefail
           python -I data/build.py 2>&1 | tee rebuild.log
           node tools/build-stack-sizes.js 2>&1 | tee -a rebuild.log
+          node tools/build-craft-products.js 2>&1 | tee -a rebuild.log
           node tools/build-item-effects.js 2>&1 | tee -a rebuild.log
           node tools/build-scan-list.js 2>&1 | tee -a rebuild.log
       - name: Report a failed rebuild

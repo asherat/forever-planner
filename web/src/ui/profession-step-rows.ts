@@ -5,11 +5,11 @@ import { INVENTORY_PLACES, craftingItem } from "../crafting-plan.ts";
 import { includedInventoryCharacters } from "./price-scope.ts";
 import type { PlanNode } from "../crafting-plan.ts";
 import { isCraftedInThisPlan, madeAboveCount, materialOptions, prepMaterials, recipeById, stepMaterials } from "../profession-plan.ts";
-import type { Cooldowns, CraftCount, CraftRun, CrafterContext, KeptFor, MaterialNode, MaterialOption, PlannedStep, PrepPart, StepPart } from "../profession-plan.ts";
+import type { Cooldowns, CraftCount, CraftRun, CrafterContext, KeptFor, MaterialNode, MaterialOption, PlannedStep, PrepPart, StepMoneyBack, StepPart } from "../profession-plan.ts";
 import { placesText } from "./inventory-text.ts";
 import type { MaterialSource, PrepTick, SavedGuide } from "../types.ts";
 import { trainerSource } from "./recipe-sources.ts";
-import { classIconUrl, qualityClass } from "../prices.ts";
+import { classIconUrl, formatMoney, qualityClass } from "../prices.ts";
 import type { Tooltip, TooltipLine } from "./upgrade-card.ts";
 import type { RecipeSourceView } from "./recipe-sources.ts";
 import { craftsNote, isTaskDone, taskKey, taskLine } from "./profession-checklist.ts";
@@ -174,6 +174,7 @@ export interface StepRow {
   firstCrafts: ChecklistLine[];
   keep: string;
   uses: string;
+  moneyBack: string;
   cooldown: string;
   recipe: Tooltip;
   materialTree: MaterialTreeRow[];
@@ -397,6 +398,43 @@ function spareName(entry: KeptFor): string {
   return " " + craftingItem(entry.spareItemId).name;
 }
 
+function coins(copper: number): string {
+  return formatMoney(Math.round(copper));
+}
+
+function auctionText(moneyBack: StepMoneyBack): string {
+  const back = moneyBack.back;
+  if (back.auction === null || back.saleRate <= 0) {
+    return "";
+  }
+  let text = "auction house " + coins(back.auction) + " each after the 5% cut, sells " + Math.round(back.saleRate * 100) + "% of the time";
+  if (moneyBack.count > back.sellable) {
+    text += ", about " + Math.round(back.sellable * 10) / 10 + " a day";
+  }
+  return text;
+}
+
+function isNotEmpty(text: string): boolean {
+  return text !== "";
+}
+
+export function moneyBackText(moneyBack: StepMoneyBack | null): string {
+  if (moneyBack === null) {
+    return "";
+  }
+  const back = moneyBack.back;
+  let disenchant = "";
+  if (back.disenchant !== null) {
+    disenchant = "disenchant " + coins(back.disenchant);
+  }
+  let vendor = "";
+  if (back.vendor > 0) {
+    vendor = "vendor " + coins(back.vendor);
+  }
+  const ways = [auctionText(moneyBack), disenchant, vendor].filter(isNotEmpty);
+  return "Money back for " + moneyBack.count + ": about " + coins(moneyBack.total) + " (" + ways.join("; ") + ")";
+}
+
 function keptText(part: StepPart): string {
   if (part.kept.length === 0) {
     return "";
@@ -484,6 +522,7 @@ export function stepRow(saved: SavedGuide, rankName: string, planned: PlannedSte
     firstCrafts: firstCraftLines(saved, rankName, planned),
     keep: joinedPartNotes(planned.parts, keptText),
     uses: joinedPartNotes(planned.parts, usedText),
+    moneyBack: moneyBackText(planned.moneyBack),
     cooldown: joinedPartNotes(planned.parts, partCooldownText),
     recipe: recipeTooltip(profession, step),
     materialTree: materialTreeRows(stepMaterials(planned), context, profession, "step:")
