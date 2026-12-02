@@ -2,6 +2,10 @@
 
 All notable changes to Forever Planner. Versions follow `vX.Y.Z` tags on `main`; the live site shows the current version in its header.
 
+## v0.132.1 — 2026-12-03
+
+- The Forever Planner addon 0.3.1 reads a profession's recipes on every update of its window again. 0.3.0 read them once on opening and once on closing, but the game still shows the previous window's recipes on the first update and has no profession name at closing, so recipes were saved under the wrong profession. Open each profession window once after updating to put them right.
+
 ## v0.132.0 — 2026-12-03
 
 - Settings → Characters shows when the addon last saved each character (in orange after a month) and has a Remove button with Undo. A removed character is left out of every page, its TSM bags too, until the addon saves it again, so a deleted or renamed character goes away for good.

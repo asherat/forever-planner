@@ -1,4 +1,4 @@
-local ADDON_VERSION = "0.3.0"
+local ADDON_VERSION = "0.3.1"
 local DATA_VERSION = 1
 local REFRESH_DELAY_SECONDS = 5
 local CHANGE_DELAY_SECONDS = 2
@@ -28,7 +28,6 @@ local LISTENED_EVENTS = {
   "QUEST_LOG_UPDATE",
   "UPDATE_FACTION",
   "QUEST_TURNED_IN",
-  "TRADE_SKILL_CLOSE",
   "BAG_UPDATE_DELAYED",
   "BANKFRAME_OPENED",
   "BANKFRAME_CLOSED",
@@ -46,7 +45,6 @@ local reputationsScheduled = false
 local equipmentDetailsScheduled = false
 local rejectedEvents = {}
 local isNewCharacter = false
-local recipesReadFor = nil
 local bankOpen = false
 local mailOpen = false
 
@@ -347,7 +345,7 @@ local function recordOpenProfession()
     return nil
   end
   local open = C_TradeSkillUI.GetBaseProfessionInfo()
-  if not open or not open.professionName then
+  if not open or not open.professionName or open.professionName == "" then
     return nil
   end
   local recipeIds = learnedRecipeIds()
@@ -369,34 +367,6 @@ local function recordOpenProfession()
   profession.recipesSeenAt = time()
   current.savedAt = time()
   return open.professionName
-end
-
-local function openProfessionName()
-  local open = C_TradeSkillUI.GetBaseProfessionInfo()
-  if open then
-    return open.professionName
-  end
-  return nil
-end
-
-local function readsOnlyOnOpenAndClose()
-  return rejectedEvents.TRADE_SKILL_CLOSE == nil
-end
-
-local function readRecipesOnOpen()
-  local succeeded, openName = pcall(openProfessionName)
-  if readsOnlyOnOpenAndClose() and succeeded and openName ~= nil and openName == recipesReadFor then
-    return
-  end
-  local recorded, readName = pcall(recordOpenProfession)
-  if recorded and readName then
-    recipesReadFor = readName
-  end
-end
-
-local function readRecipesOnClose()
-  pcall(recordOpenProfession)
-  recipesReadFor = nil
 end
 
 local function lastBagIndex()
@@ -644,9 +614,7 @@ local function onEvent(_, event, ...)
   elseif event == "SKILL_LINES_CHANGED" then
     update("professions", professions)
   elseif event == "TRADE_SKILL_LIST_UPDATE" then
-    readRecipesOnOpen()
-  elseif event == "TRADE_SKILL_CLOSE" then
-    readRecipesOnClose()
+    pcall(recordOpenProfession)
   elseif event == "BAG_UPDATE_DELAYED" then
     update("bags", bags)
     update("bank", bank)
