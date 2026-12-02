@@ -2,6 +2,10 @@
 
 All notable changes to Forever Planner. Versions follow `vX.Y.Z` tags on `main`; the live site shows the current version in its header.
 
+## v0.130.5 — 2026-12-02
+
+- Newer versions underneath, nothing changed for players: Vue 3.5.46, Vite 8.4.1, Vitest 5.1.2, Playwright 1.65.2, knip 6.50.0, eslint-plugin-vue 10.13.0, @vitejs/plugin-vue 6.1.1, and the GitHub Actions on their latest versions. TypeScript stays on 6.0.3, because vue-tsc can't run on TypeScript 7 yet.
+
 ## v0.130.4 — 2026-12-02
 
 - The footer and the README credit Wowhead for trainer recipe levels, trainer fees and vendor stock limits.
