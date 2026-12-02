@@ -2,6 +2,10 @@
 
 All notable changes to Forever Planner. Versions follow `vX.Y.Z` tags on `main`; the live site shows the current version in its header.
 
+## v0.123.1 — 2026-12-02
+
+- The buttons that make a profession plan (Make a plan, Make a new plan, Skip this pattern, Undo) say "Making the plan…" while the plan is made, instead of the page freezing without a word.
+
 ## v0.123.0 — 2026-12-02
 
 - Profession plans leave out patterns that don't pay for themselves: making a plan now also tries it without each pattern and keeps the cheaper plan. On PvP Horde prices no plan got more expensive, and some got much cheaper: Tailoring 1 to 300 on Easy leveling from 277g to 236g, a druid's Leatherworking 165 to 300 from 134g to 118g. Making a long plan can take a few seconds.
