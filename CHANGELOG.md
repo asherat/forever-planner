@@ -2,6 +2,12 @@
 
 All notable changes to Forever Planner. Versions follow `vX.Y.Z` tags on `main`; the live site shows the current version in its header.
 
+## v0.125.0 — 2026-12-02
+
+- The gear page shows your character's gold: in the header, on a card whose item costs more than you have ("More than the 33g 68s you have"), and above your gear plan, which now adds up what its picks cost to buy.
+- Dungeon bosses Questie has no location for (about one drop source in six, such as High Interrogator Gerstahn in Blackrock Depths) are named with their dungeon, get "Skip <dungeon>", and sit under their dungeon in the gear plan. The location comes from the Forever simulator's database.
+- On the crafting page, a recipe none of your characters knows says where it's learned, which character comes closest and what it costs to learn, and the total adds those recipes.
+
 ## v0.124.0 — 2026-12-02
 
 - The Professions page makes an Easy and a Profit plan at once and shows them as two tabs. Each tab shows what its plan costs, gets back and nets, and the Profit tab says how much of the money back needs auction house sales, so you can weigh the gold and the risk at a glance. The "Plan for" dropdown is gone; a Profit plan you saved before moves to its tab.

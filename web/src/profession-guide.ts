@@ -283,7 +283,7 @@ function rankFeesFor(profession: string, from: number, to: number): number {
   return total;
 }
 
-function learnCost(recipe: Recipe, supply: Supply): number | null {
+export function learnCost(recipe: Recipe, supply: Supply): number | null {
   if (!recipe.teachingItemId) {
     return trainerFee(recipe.id);
   }

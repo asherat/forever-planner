@@ -4,7 +4,7 @@ import "../legacy.ts";
 import { aggregatePlans } from "../crafting-plan.ts";
 import { crafting } from "../ui/crafting-settings.ts";
 import type { Plan } from "../crafting-plan.ts";
-import { addByName, plannedList, searchNames, shareMaterials } from "../ui/crafting-page.ts";
+import { addByName, plannedList, recipesToLearnCost, searchNames, shareMaterials } from "../ui/crafting-page.ts";
 import { dataStatusText } from "../ui/folder-controls.ts";
 import CraftingEntry from "./CraftingEntry.vue";
 import CraftingSummary from "./CraftingSummary.vue";
@@ -77,6 +77,12 @@ const totals = computed(function planTotals() {
   }));
 });
 
+const learning = computed(function recipesToLearn() {
+  return recipesToLearnCost(plans.value.map(function planOf(row) {
+    return row.plan;
+  }));
+});
+
 const hasPlans = computed(function anyPlans() {
   return plans.value.length > 0;
 });
@@ -126,6 +132,6 @@ function addSearched(): void {
         </ol>
       </template>
     </div>
-    <CraftingSummary :totals="totals" />
+    <CraftingSummary :totals="totals" :learning="learning" />
   </section>
 </template>

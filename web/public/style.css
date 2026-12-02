@@ -698,6 +698,19 @@ button:disabled {
   color: var(--accent);
 }
 
+.option-price-note {
+  font-size: var(--text-xs);
+}
+
+.plan-cost {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 2px 12px;
+  margin: 0 0 10px;
+  font-size: var(--text-sm);
+}
+
 .option-requirement {
   color: var(--error);
   font-size: var(--text-sm);

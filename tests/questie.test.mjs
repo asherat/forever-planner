@@ -41,6 +41,22 @@ test("lists vendors with their friendliness and derives a vendor-only faction", 
   assert.equal(item.vendorFaction, "HORDE");
 });
 
+test("a creature Questie has no zone for takes the zone the simulator gives it, and Questie's own zone wins", () => {
+  const toc = buildToc([
+    tocLine("Item-400-2", encodeBase64([9018, 2])),
+    tocLine("Npc-9018-S", encodeBase64({ 1: "High Interrogator Gerstahn", 4: 52, 5: 52, 6: 1 })),
+    tocLine("Npc-2-S", encodeBase64({ 1: "Chief Ukorz", 4: 48, 5: 48, 6: 3, 9: 1176 }))
+  ]);
+  const withZones = Object.assign({ 1584: "Blackrock Depths" }, zones);
+  const details = questie.buildDetails(toc, [400], withZones, [], { 9018: 1584, 2: 440 });
+  const zoneOf = {};
+  for (const source of details.items[400].sources) {
+    zoneOf[source.npc] = source.zone;
+  }
+  assert.deepEqual(zoneOf, { "High Interrogator Gerstahn": "Blackrock Depths", "Chief Ukorz": "Zul'Farrak" });
+  assert.equal(questie.buildDetails(toc, [400], withZones, []).items[400].sources.find(function isGerstahn(source) { return source.npcId === 9018; }).zone, "");
+});
+
 test("puts bosses first among drops and summarises long drop lists as a world drop", () => {
   const dropLines = [tocLine("Item-200-2", encodeBase64([1, 2]))];
   dropLines.push(tocLine("Npc-1-S", encodeBase64({ 1: "Trash Mob", 4: 44, 5: 45, 9: 1176 })));

@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { planner, resetPlanner } from "./helpers/realm.mjs";
-import { addBestUpgrades, characterPlan, emptiedPlan, emptyPlan, isPicked, moveOldListsIntoPlans, planGroups, plannedItemsBySlot, pruneGearPlan, removePick, togglePick, undoEmptyPlan } from "../web/src/ui/gear-plan.ts";
+import { addBestUpgrades, characterPlan, emptiedPlan, emptyPlan, isPicked, moveOldListsIntoPlans, planCost, planGroups, plannedItemsBySlot, pruneGearPlan, removePick, togglePick, undoEmptyPlan } from "../web/src/ui/gear-plan.ts";
 import { offPathText } from "../web/src/ui/upgrade-card.ts";
 import { upgradeRows } from "../web/src/ui/upgrade-rows.ts";
 
@@ -203,4 +203,15 @@ test("the upgrade list puts a pick that's off your path on its slot's row, or gi
   assert.equal(rings.priority, rings.parts[0].offPath[0].gain);
   removePick("FEET", valeBoots);
   assert.deepEqual(summary(upgradeRows(ranked, character, snapshot)).sort(), ["FEET Other Boots / ", "FINGER_2 - / Vale Ring", "HEAD Tanaris Helm / "]);
+});
+
+test("the plan adds up what its picks cost to buy, and says when that is more than the character has", () => {
+  function entry(price) {
+    return { price: price };
+  }
+  const groups = [{ key: "auction", title: "Buy", entries: [entry(940000), entry(307090)] }, { key: "zone", title: "Tanaris", entries: [entry(null), entry(27818)] }];
+  assert.deepEqual(planCost(groups, { money: 336831 }), { total: 1274908, money: 336831, isShort: true, moneyClass: "verdict-bad" });
+  assert.deepEqual(planCost(groups, { money: 2000000 }), { total: 1274908, money: 2000000, isShort: false, moneyClass: "muted" });
+  assert.deepEqual(planCost(groups, {}), { total: 1274908, money: null, isShort: false, moneyClass: "muted" });
+  assert.equal(planCost([{ key: "zone", title: "Tanaris", entries: [entry(null)] }], { money: 1 }), null);
 });

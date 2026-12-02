@@ -1,7 +1,7 @@
 import "../legacy.ts";
 import { dungeonForArea, guideZone, routeLegs } from "../route.ts";
 import { activeSpec, characterWeights, countedEffects, effectValue, gearShare, isPercentStat, isTwoHanded, mainHandSwing, specPreset, weaponDamageWeight } from "../scoring.ts";
-import { averageMaterialCost, isBuyableOnAuctionHouse, isLevelEstimated, itemUsableLevel, obtainableSources, onlySkippedDungeons } from "../sources.ts";
+import { averageMaterialCost, cheapestCost, isBuyableOnAuctionHouse, isLevelEstimated, itemUsableLevel, obtainableSources, onlySkippedDungeons } from "../sources.ts";
 import type { Candidate, Character, CountedEffect, CraftSource, EffectValue, Item, ItemSource, SlotDefinition, Snapshot, Stats, Swing } from "../types.ts";
 import { tierColor } from "./tiers.ts";
 import { placeForSource } from "../map-popover.ts";
@@ -424,6 +424,17 @@ export function priceParts(item: Item, craftSource: CraftSource | null, snapshot
     }
   }
   return parts;
+}
+
+export function goldShortOf(item: Item, snapshot: Snapshot, character: Character): number | null {
+  if (typeof snapshot.money !== "number") {
+    return null;
+  }
+  const cost = cheapestCost(item, snapshot, character, state);
+  if (cost === null || cost <= snapshot.money) {
+    return null;
+  }
+  return snapshot.money;
 }
 
 export function auctionOnlyText(item: Item, snapshot: Snapshot, character: Character): string {
