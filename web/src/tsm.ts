@@ -128,7 +128,7 @@ function parseLine(line: string): TsmPriceSet | null {
   return { setName: lineMatch[1], scope: lineMatch[2], downloadTime: downloadTime, rows: rows };
 }
 
-export function parseTsmAppData(text: string): TsmPriceSet[] {
+function parseTsmAppData(text: string): TsmPriceSet[] {
   const sets: TsmPriceSet[] = [];
   for (const line of text.split(/\r?\n/)) {
     const parsed = parseLine(line);
@@ -203,7 +203,7 @@ function disenchantSources(text: string): DisenchantSource[] {
   return sources;
 }
 
-export function parseDisenchantTable(disenchantText: string, nonDisenchantableText: string): DisenchantTable {
+function parseDisenchantTable(disenchantText: string, nonDisenchantableText: string): DisenchantTable {
   const forever = foreverDisenchantText(disenchantText);
   const starts: { itemId: number; index: number }[] = [];
   DISENCHANT_MATERIAL_PATTERN.lastIndex = 0;
@@ -229,7 +229,7 @@ export function parseDisenchantTable(disenchantText: string, nonDisenchantableTe
   return { materials: materials, excluded: excluded };
 }
 
-export function readTsmPrices(text: string, rulesetName: string, factionName: string): TsmPrices {
+function readTsmPrices(text: string, rulesetName: string, factionName: string): TsmPrices {
   const sets = parseTsmAppData(text);
   if (sets.length === 0) {
     throw new Error("That file has no TSM price data. Pick AppData.lua from the TradeSkillMaster_AppHelper folder.");
@@ -346,7 +346,7 @@ function addPendingMail(characters: Record<string, TsmInventoryCharacter>, pendi
   }
 }
 
-export function parseTsmInventory(text: string): Record<string, TsmInventoryCharacter> {
+function parseTsmInventory(text: string): Record<string, TsmInventoryCharacter> {
   const characters: Record<string, TsmInventoryCharacter> = {};
   const pendingMails: PendingMail[] = [];
   const lines = text.split(/\r?\n/);

@@ -118,7 +118,7 @@ export function isVendorSoldFor(questie: QuestieDetails | null, itemId: number, 
   return false;
 }
 
-export function hasLimitedVendorStock(itemId: number, factionLetter: string): boolean {
+function hasLimitedVendorStock(itemId: number, factionLetter: string): boolean {
   const limits = window.FOREVER_VENDOR_LIMITS[itemId];
   return limits !== undefined && limits[factionLetter] !== undefined;
 }

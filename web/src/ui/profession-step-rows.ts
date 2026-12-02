@@ -432,7 +432,7 @@ export interface StepMoneyBackView {
   detail: string;
 }
 
-export function moneyBackView(moneyBack: StepMoneyBack | null, cost: number): StepMoneyBackView | null {
+function moneyBackView(moneyBack: StepMoneyBack | null, cost: number): StepMoneyBackView | null {
   if (moneyBack === null) {
     return null;
   }

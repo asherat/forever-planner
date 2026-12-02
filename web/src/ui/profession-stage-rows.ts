@@ -518,7 +518,7 @@ function addStageTotals(totals: PlanTotals, stage: StageTotals): PlanTotals {
   return { total: totals.total + stage.cost, moneyBack: totals.moneyBack + stage.moneyBack, salesBack: totals.salesBack + stage.salesBack };
 }
 
-export function stageTotals(stages: StageTotals[]): PlanTotals {
+function stageTotals(stages: StageTotals[]): PlanTotals {
   return stages.reduce(addStageTotals, { total: 0, moneyBack: 0, salesBack: 0 });
 }
 
@@ -548,7 +548,7 @@ export function planTabTitle(path: PlanPath): string {
   return PLAN_TAB_TITLES[path];
 }
 
-export function planTab(path: PlanPath, totals: PlanTotals | null, open: boolean, busy: boolean): PlanTab {
+function planTab(path: PlanPath, totals: PlanTotals | null, open: boolean, busy: boolean): PlanTab {
   if (totals === null) {
     return { path: path, title: planTabTitle(path), open: open, hasPlan: false, busy: busy, total: 0, moneyBack: 0, net: 0, salesBack: 0, showsRisk: false };
   }

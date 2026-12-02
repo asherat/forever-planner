@@ -49,7 +49,7 @@ export function isOffPath(item: Item, snapshot: Snapshot, character: Character, 
   return isRouteActive(character) && routeAvailability(item, snapshot, character, folder) === null;
 }
 
-export function isOutOfReach(item: Item, snapshot: Snapshot, character: Character, folder: FolderData): boolean {
+function isOutOfReach(item: Item, snapshot: Snapshot, character: Character, folder: FolderData): boolean {
   return isOffPath(item, snapshot, character, folder) || onlySkippedDungeons(item, snapshot, character, folder).length > 0;
 }
 
@@ -65,7 +65,7 @@ export function offPathCandidates(slotDefinition: SlotDefinition, snapshot: Snap
   return candidates.sort(compareCandidates);
 }
 
-export function isFreeOnRoute(item: Item, snapshot: Snapshot, character: Character, folder: FolderData): boolean {
+function isFreeOnRoute(item: Item, snapshot: Snapshot, character: Character, folder: FolderData): boolean {
   for (const source of obtainableSources(item, snapshot, character, folder)) {
     if (isFreeSource(source) && legsForSource(character, snapshot, source).some(isZoneLeg)) {
       return true;
@@ -121,7 +121,7 @@ export function rankedCandidatesForSlot(slotDefinition: SlotDefinition, snapshot
   return candidates;
 }
 
-export function isUsableNow(candidate: Candidate, snapshot: Snapshot): boolean {
+function isUsableNow(candidate: Candidate, snapshot: Snapshot): boolean {
   return candidate.availableLevel <= snapshot.level;
 }
 

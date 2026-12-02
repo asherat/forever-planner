@@ -2,8 +2,8 @@ const HANDLE_DATABASE_NAME = "foreverPlannerFiles";
 const HANDLE_STORE_NAME = "handles";
 const FOREVER_FOLDER_NAME = "_forever_";
 
-export const WOW_FOLDER_KEY = "wowFolder";
-export const LEGACY_TSM_FILE_KEY = "tsmAppData";
+const WOW_FOLDER_KEY = "wowFolder";
+const LEGACY_TSM_FILE_KEY = "tsmAppData";
 
 interface PermissionHandle {
   queryPermission(options: { mode: string }): Promise<string>;

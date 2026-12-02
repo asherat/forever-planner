@@ -613,7 +613,7 @@ export function questChain(details: QuestieDetails, questId: number): ChainStep[
   return steps;
 }
 
-export function buildQuestieDetails(text: string, itemIds: number[], zones: Zones, questIds: number[], npcZones?: Record<string, number>): QuestieDetails {
+function buildQuestieDetails(text: string, itemIds: number[], zones: Zones, questIds: number[], npcZones?: Record<string, number>): QuestieDetails {
   const index = indexToc(text);
   const reader: QuestieReader = { entries: index.entries, cache: new Map(), npcZones: npcZones || {} };
   const items: Record<string, QuestieItemDetail> = {};

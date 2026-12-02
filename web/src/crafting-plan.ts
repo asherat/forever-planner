@@ -110,7 +110,7 @@ export interface PlanOptions {
   ignoredCharacters: string[];
 }
 
-export function defaultPlanOptions(crafterName: string): PlanOptions {
+function defaultPlanOptions(crafterName: string): PlanOptions {
   return { crafterName: crafterName, crafters: noOtherCrafter, restChoices: {}, ignoredCharacters: [] };
 }
 

@@ -101,7 +101,7 @@ export function describeSource(source: ItemSource): string {
   return "Unknown source";
 }
 
-export function levelText(item: Item, snapshot: Snapshot, prefix: string): string {
+function levelText(item: Item, snapshot: Snapshot, prefix: string): string {
   const level = itemUsableLevel(item, snapshot, state);
   if (isLevelEstimated(item, snapshot, state)) {
     return "about " + prefix + level;

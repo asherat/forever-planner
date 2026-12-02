@@ -15,19 +15,19 @@ const PASTE_HINTS: Record<ExportKind, string> = {
   text: "Paste it anywhere."
 };
 
-export function tsmSearchText(lines: ExportLine[]): string {
+function tsmSearchText(lines: ExportLine[]): string {
   return lines.map(function itemSearch(line) {
     return "i:" + line.itemId + "/x" + line.quantity;
   }).join(";");
 }
 
-export function auctionatorListText(listName: string, lines: ExportLine[]): string {
+function auctionatorListText(listName: string, lines: ExportLine[]): string {
   return [listName].concat(lines.map(function exactName(line) {
     return "\"" + craftingItem(line.itemId).name + "\"";
   })).join("^");
 }
 
-export function plainListText(lines: ExportLine[]): string {
+function plainListText(lines: ExportLine[]): string {
   return lines.map(function amountAndName(line) {
     return line.quantity + "x " + craftingItem(line.itemId).name;
   }).join("\n");
@@ -37,7 +37,7 @@ function isForTheAuctionHouse(line: ExportLine): boolean {
   return !line.fromVendor;
 }
 
-export function exportedLines(kind: ExportKind, lines: ExportLine[]): ExportLine[] {
+function exportedLines(kind: ExportKind, lines: ExportLine[]): ExportLine[] {
   if (kind === "text") {
     return lines;
   }

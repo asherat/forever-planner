@@ -147,7 +147,7 @@ export function recipeById(profession: string, recipeId: number): Recipe | null 
   return null;
 }
 
-export function isStepDone(saved: SavedGuide, step: GuideStep, index: number, skill: number | null): boolean {
+function isStepDone(saved: SavedGuide, step: GuideStep, index: number, skill: number | null): boolean {
   if (saved.doneSteps.indexOf(index) !== -1) {
     return true;
   }
@@ -736,8 +736,8 @@ function altCraftsOf(plans: Plan[], ownName: string): AltCraft[] {
   return Array.from(crafts.values());
 }
 
-export const POSTAGE_PER_STACK = 30;
-export const ATTACHMENTS_PER_MAIL = 12;
+const POSTAGE_PER_STACK = 30;
+const ATTACHMENTS_PER_MAIL = 12;
 
 export interface Postage {
   stacks: number;

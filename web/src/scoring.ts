@@ -95,7 +95,7 @@ export function specPreset(specKey: string) {
   return rules().specPresets[rules().specs[specKey].preset];
 }
 
-export const HASTE_RATING_PER_PERCENT = 10;
+const HASTE_RATING_PER_PERCENT = 10;
 
 const SPEED_STATS: Record<AttackSpeed, string[]> = {
   melee: ["ATTACK_SPEED_PERCENT", "MELEE_SPEED_PERCENT"],
@@ -145,7 +145,7 @@ export function characterWeights(character: Character, snapshot: Snapshot): Weig
   return weightsForSpec(character, snapshot, activeSpec(character, snapshot));
 }
 
-export function isRangedWeapon(item: Item): boolean {
+function isRangedWeapon(item: Item): boolean {
   return item.slot === "RANGED" || item.slot === "RANGEDRIGHT" || item.slot === "THROWN";
 }
 
@@ -406,7 +406,7 @@ export function slotDefinitionByKey(slotKey: string): SlotDefinition | null {
   return null;
 }
 
-export const WORTHWHILE_GEAR_SHARE = 0.02;
+const WORTHWHILE_GEAR_SHARE = 0.02;
 export const FREE_ON_PATH_GEAR_SHARE = 0.01;
 
 export function gearScore(snapshot: Snapshot, weights: Weights): number {

@@ -261,7 +261,7 @@ function trainingCosts(): { recipes: Record<string, number>; ranks: Record<strin
   return window.FOREVER_TRAINING_COSTS || NO_TRAINING_COSTS;
 }
 
-export function trainerFee(recipeId: number): number {
+function trainerFee(recipeId: number): number {
   return trainingCosts().recipes[recipeId] || 0;
 }
 
