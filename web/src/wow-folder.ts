@@ -33,7 +33,7 @@ function openHandleDatabase(): Promise<IDBDatabase> {
   });
 }
 
-export async function storeHandle(key: string, handle: FileSystemHandle): Promise<void> {
+async function storeHandle(key: string, handle: FileSystemHandle): Promise<void> {
   const database = await openHandleDatabase();
   return new Promise(function executeStore(resolve, reject) {
     const transaction = database.transaction(HANDLE_STORE_NAME, "readwrite");
@@ -47,7 +47,7 @@ export async function storeHandle(key: string, handle: FileSystemHandle): Promis
   });
 }
 
-export async function loadHandle(key: string): Promise<FileSystemDirectoryHandle | FileSystemFileHandle | null> {
+async function loadHandle(key: string): Promise<FileSystemDirectoryHandle | FileSystemFileHandle | null> {
   const database = await openHandleDatabase();
   return new Promise(function executeLoad(resolve, reject) {
     const request = database.transaction(HANDLE_STORE_NAME).objectStore(HANDLE_STORE_NAME).get(key);
@@ -60,7 +60,7 @@ export async function loadHandle(key: string): Promise<FileSystemDirectoryHandle
   });
 }
 
-export async function forgetHandle(key: string): Promise<void> {
+async function forgetHandle(key: string): Promise<void> {
   const database = await openHandleDatabase();
   return new Promise(function executeDelete(resolve) {
     const transaction = database.transaction(HANDLE_STORE_NAME, "readwrite");
@@ -71,7 +71,7 @@ export async function forgetHandle(key: string): Promise<void> {
   });
 }
 
-export async function ensureReadPermission(handle: FileSystemHandle, askPermission: boolean): Promise<boolean> {
+async function ensureReadPermission(handle: FileSystemHandle, askPermission: boolean): Promise<boolean> {
   const permissionHandle = handle as unknown as PermissionHandle;
   let permission = await permissionHandle.queryPermission({ mode: "read" });
   if (permission !== "granted" && askPermission) {

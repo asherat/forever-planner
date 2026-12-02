@@ -2,6 +2,10 @@
 
 All notable changes to Forever Planner. Versions follow `vX.Y.Z` tags on `main`; the live site shows the current version in its header.
 
+## v0.130.3 — 2026-12-02
+
+- Development: `npm run lint` also runs knip, which fails on unused files, exports, types and dependencies; 33 names it found are no longer exported. Nothing changes for players.
+
 ## v0.130.2 — 2026-12-02
 
 - The leveling path and the README no longer mention a video.

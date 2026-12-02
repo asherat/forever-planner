@@ -229,7 +229,7 @@ function singleVendorOffer(itemId: number, supply: Supply): Offer | null {
   return null;
 }
 
-export function auctionOffer(itemId: number, supply: Supply): Offer | null {
+function auctionOffer(itemId: number, supply: Supply): Offer | null {
   const auctionPrice = unitCost(supply.tsm, itemId);
   if (auctionPrice !== null && auctionPrice > 0 && !isBindOnPickup(itemId)) {
     return { price: auctionPrice, where: "auction house" };

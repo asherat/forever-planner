@@ -1,7 +1,7 @@
 import type { ItemSource, QuestieData, QuestieItemDetail, QuestieQuest } from "./types.ts";
 
-export type CborValue = number | string | boolean | null | CborValue[] | CborMap;
-export interface CborMap {
+type CborValue = number | string | boolean | null | CborValue[] | CborMap;
+interface CborMap {
   [key: string]: CborValue;
 }
 
@@ -180,7 +180,7 @@ function readValue(cursor: CborCursor): CborValue {
   throw new Error("Unsupported CBOR major type " + majorType);
 }
 
-export function decodeCbor(bytes: Uint8Array): CborValue {
+function decodeCbor(bytes: Uint8Array): CborValue {
   return readValue({ bytes: bytes, view: new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength), offset: 0 });
 }
 
@@ -568,7 +568,7 @@ export function trainersTitled(details: QuestieDetails, title: string): Trainer[
   });
 }
 
-export function questStarterFor(details: QuestieDetails, questId: number): Place | null {
+function questStarterFor(details: QuestieDetails, questId: number): Place | null {
   if (!details.starterCache) {
     details.starterCache = new Map();
   }
@@ -580,7 +580,7 @@ export function questStarterFor(details: QuestieDetails, questId: number): Place
   return starter;
 }
 
-export function parseDungeonEntrances(text: string, zones: Zones): Record<string, { zone: string; x: number; y: number }> {
+function parseDungeonEntrances(text: string, zones: Zones): Record<string, { zone: string; x: number; y: number }> {
   const entrances: Record<string, { zone: string; x: number; y: number }> = {};
   const names: Record<string, string> = {};
   const entryPattern = /\[(\d+)\] = \{"((?:[^"\\]|\\.)+)",(?:\{[^}]*\}|nil),(\d+),\{\{(\d+),\s*([\d.]+),\s*([\d.]+)\}/g;
@@ -601,7 +601,7 @@ export function parseDungeonEntrances(text: string, zones: Zones): Record<string
   return entrances;
 }
 
-export function questChain(details: QuestieDetails, questId: number): ChainStep[] {
+function questChain(details: QuestieDetails, questId: number): ChainStep[] {
   const ordered: number[] = [];
   collectChain(details.reader, questId, ordered, new Set());
   const steps: ChainStep[] = [];
@@ -655,7 +655,7 @@ function isStepUnlocked(step: ChainStep, completed: Set<number>, stepIds: Set<nu
   return false;
 }
 
-export function availableSteps(steps: ChainStep[], completed: Set<number>): ChainStep[] {
+function availableSteps(steps: ChainStep[], completed: Set<number>): ChainStep[] {
   const stepIds = new Set<number>();
   for (const step of steps) {
     stepIds.add(step.id);

@@ -1,9 +1,9 @@
 import { braceBalance, isLuaTable, parseLuaValue } from "./lua.ts";
 import type { LuaTable, LuaValue } from "./lua.ts";
 
-export type TsmPriceRow = Record<string, number>;
+type TsmPriceRow = Record<string, number>;
 
-export interface TsmPriceSet {
+interface TsmPriceSet {
   setName: string;
   scope: string;
   downloadTime: number;
@@ -19,7 +19,7 @@ export interface TsmPrices {
   salePrices?: Record<string, number>;
 }
 
-export interface DisenchantSource {
+interface DisenchantSource {
   kind: string;
   quality: number;
   minItemLevel: number;
@@ -27,7 +27,7 @@ export interface DisenchantSource {
   amount: number;
 }
 
-export interface DisenchantMaterial {
+interface DisenchantMaterial {
   itemId: number;
   sources: DisenchantSource[];
 }
@@ -37,7 +37,7 @@ export interface DisenchantTable {
   excluded: number[];
 }
 
-export interface TsmProfession {
+interface TsmProfession {
   name: string;
   level: number;
   maxLevel: number;

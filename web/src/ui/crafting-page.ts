@@ -145,7 +145,7 @@ function charactersKnowingRecipe(recipe: Recipe): string[] {
   return names;
 }
 
-export interface RecipeRequirement {
+interface RecipeRequirement {
   key: string;
   profession: string;
   itemId: number;
@@ -188,7 +188,7 @@ export function recipesToLearnCost(plans: Plan[]): number {
   return total;
 }
 
-export interface BindOnPickupRequirement {
+interface BindOnPickupRequirement {
   key: string;
   itemId: number;
   text: string;
