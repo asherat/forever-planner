@@ -3,7 +3,6 @@ const HANDLE_STORE_NAME = "handles";
 const FOREVER_FOLDER_NAME = "_forever_";
 
 const WOW_FOLDER_KEY = "wowFolder";
-const LEGACY_TSM_FILE_KEY = "tsmAppData";
 
 interface PermissionHandle {
   queryPermission(options: { mode: string }): Promise<string>;
@@ -176,7 +175,6 @@ export async function readAddonFile(rootHandle: FileSystemDirectoryHandle, addon
 
 export const WOW_FOLDER = {
   folderKey: WOW_FOLDER_KEY,
-  legacyTsmFileKey: LEGACY_TSM_FILE_KEY,
   storeHandle: storeHandle,
   loadHandle: loadHandle,
   forgetHandle: forgetHandle,

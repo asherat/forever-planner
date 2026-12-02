@@ -141,8 +141,6 @@ export interface Character {
   route?: SavedRoute;
   professionGuides?: Record<string, SavedGuide>;
   profitGuides?: Record<string, SavedGuide>;
-  workingOvertimeRank?: number;
-  barteringRank?: number;
   perkChoices?: Record<string, number>;
   [field: string]: unknown;
 }
@@ -165,7 +163,6 @@ export interface SavedGuide {
   donePrep?: PrepTick[];
   doneTasks?: string[];
   boughtMaterials: string[];
-  boughtItemIds?: number[];
   materialChoices?: Record<string, MaterialSource>;
   ignoredCharacters?: string[];
 }
@@ -182,13 +179,11 @@ export interface SavedLeg {
   zone: string | null;
   toLevel: number;
   removedZones?: string[];
-  dungeons?: boolean;
 }
 
 export interface SavedRoute {
   startLevel: number | null;
   legs: SavedLeg[];
-  dungeons?: unknown;
 }
 
 export interface SlotDefinition {

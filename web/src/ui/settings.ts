@@ -90,7 +90,6 @@ export async function connectWowFolder(): Promise<void> {
       return;
     }
     await WOW_FOLDER.storeHandle(WOW_FOLDER.folderKey, folder);
-    await WOW_FOLDER.forgetHandle(WOW_FOLDER.legacyTsmFileKey);
     setStatus("Reading your WoW folder…", "info");
     await readWowFolder(true);
     setStatus("WoW folder connected.", "success");
@@ -104,7 +103,6 @@ export async function connectWowFolder(): Promise<void> {
 
 export async function disconnectWowFolder(): Promise<void> {
   await WOW_FOLDER.forgetHandle(WOW_FOLDER.folderKey);
-  await WOW_FOLDER.forgetHandle(WOW_FOLDER.legacyTsmFileKey);
   state.tsm = null;
   state.questie = null;
   state.inventory = null;

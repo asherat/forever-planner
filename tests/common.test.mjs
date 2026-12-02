@@ -33,7 +33,7 @@ test("applies five percent per Bartering rank, using the selected character's ra
   assert.equal(vendorDiscountRate(0), 0);
   assert.equal(Math.round(vendorDiscountRate(2) * 100), 10);
   assert.equal(savedBarteringRank(), 0);
-  character.barteringRank = 2;
+  character.perkChoices = { Bartering: 2 };
   assert.equal(savedBarteringRank(), 2);
 });
 
