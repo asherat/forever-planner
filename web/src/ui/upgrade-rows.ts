@@ -2,6 +2,7 @@ import "../legacy.ts";
 import type { Candidate, Character, PairedUpgradeOptions, SlotDefinition, Snapshot, UpgradeOptions } from "../types.ts";
 import { compareUpgradeOptions, offPathCandidates } from "../upgrades.ts";
 import { plannedItemsBySlot } from "./gear-plan.ts";
+import { state } from "../state.ts";
 
 export interface SlotUpgradeRow {
   slotDefinition: SlotDefinition;
@@ -48,7 +49,7 @@ function isListedSlot(slotDefinition: SlotDefinition): boolean {
 export function upgradeRows(options: (UpgradeOptions | PairedUpgradeOptions)[], character: Character, snapshot: Snapshot): UpgradeRow[] {
   const planned = plannedItemsBySlot(character);
   function offPathOf(slotDefinition: SlotDefinition): Candidate[] {
-    return offPathCandidates(slotDefinition, snapshot, character, planned[slotDefinition.key] || []);
+    return offPathCandidates(slotDefinition, snapshot, character, planned[slotDefinition.key] || [], state);
   }
   function rowWithOffPath(part: UpgradeOptions): SlotUpgradeRow {
     return rankedRow(part, offPathOf(part.slotDefinition));

@@ -3,6 +3,7 @@ import { computed } from "vue";
 import "../legacy.ts";
 import { activeSpec, specPreset } from "../scoring.ts";
 import { firstCraftSource, itemReputationRequirement, meetsReputation, reputationRequirementText, skippableDungeons, unskippedSources } from "../sources.ts";
+import { state } from "../state.ts";
 import type { Candidate, Character, SlotDefinition, Snapshot } from "../types.ts";
 import { hideItem, skipDungeon } from "../ui/not-interested.ts";
 import { isPicked, togglePick } from "../ui/gear-plan.ts";
@@ -59,7 +60,7 @@ const reputationNote = computed(function reputationText() {
 });
 
 const sources = computed(function itemSources() {
-  return unskippedSources(props.candidate.item, props.snapshot, props.character);
+  return unskippedSources(props.candidate.item, props.snapshot, props.character, state);
 });
 
 const auctionOnly = computed(function onlyOnAuctionHouse() {
@@ -94,7 +95,7 @@ const prices = computed(function priceLine() {
 });
 
 const dungeons = computed(function cardDungeons() {
-  return skippableDungeons(props.candidate.item, props.snapshot, props.character);
+  return skippableDungeons(props.candidate.item, props.snapshot, props.character, state);
 });
 
 const picked = computed(function isThisPicked() {

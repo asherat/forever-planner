@@ -1,6 +1,6 @@
 import "./legacy.ts";
 import { armorTrainingLevel, itemById, itemFaction, itemUsableLevel } from "./sources.ts";
-import type { Character, CountedEffect, EffectValue, Item, Swing, Proficiencies, RandomSuffix, SlotDefinition, Snapshot, Stats, TalentSpecializations, Weights } from "./types.ts";
+import type { Character, CountedEffect, EffectValue, FolderData, Item, Swing, Proficiencies, RandomSuffix, SlotDefinition, Snapshot, Stats, TalentSpecializations, Weights } from "./types.ts";
 
 type TalentGroup = NonNullable<TalentSpecializations["specialization_groups"]>[number];
 
@@ -307,12 +307,12 @@ function weaponProficiency(proficiencies: Proficiencies, item: Item): string[] {
   return proficiencies.oneHand;
 }
 
-export function canUseItem(item: Item, snapshot: Snapshot): boolean {
+export function canUseItem(item: Item, snapshot: Snapshot, folder: FolderData): boolean {
   const proficiencies = rules().classProficiencies[snapshot.className];
   if (item.classes && item.classes.indexOf(snapshot.className) === -1) {
     return false;
   }
-  const faction = itemFaction(item);
+  const faction = itemFaction(item, folder);
   if (faction !== null && faction !== snapshot.factionType) {
     return false;
   }
@@ -347,11 +347,11 @@ export function bestArmorType(className: string, level: number): string | null {
   return best;
 }
 
-export function suitsSpec(item: Item, specKey: string, snapshot: Snapshot): boolean {
+export function suitsSpec(item: Item, specKey: string, snapshot: Snapshot, folder: FolderData): boolean {
   if (!rules().specs[specKey].bestArmorOnly || item.slot === "CLOAK" || ARMOR_TYPES.indexOf(item.itemSubclass) === -1) {
     return true;
   }
-  const levelWorn = Math.max(snapshot.level, itemUsableLevel(item, snapshot));
+  const levelWorn = Math.max(snapshot.level, itemUsableLevel(item, snapshot, folder));
   return item.itemSubclass === bestArmorType(snapshot.className, levelWorn);
 }
 
