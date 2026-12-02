@@ -5,7 +5,7 @@ import { buyOffer, buyOneOffer, defaultCraftingList, vendorOffer } from "../web/
 import { crafting } from "../web/src/ui/crafting-settings.ts";
 import { buildGuide, levelingCosts, netCost, patternSkipCosts, recipeColor, skillRankAt, skillUpChance, workingOvertimeBonus } from "../web/src/profession-guide.ts";
 import { exportText } from "../web/src/ui/shopping-export.ts";
-import { lessonCostToday, madeAboveCount, mailPostage, mergeSameCraftSteps, planSteps, prepMaterials, stepMaterials } from "../web/src/profession-plan.ts";
+import { combinedPart, lessonCostToday, madeAboveCount, mailPostage, mergeSameCraftSteps, planSteps, prepMaterials, stepMaterials } from "../web/src/profession-plan.ts";
 import { ignoredCharactersOf, newPlanHint, professionChoices, skipPattern, skippedPatternRows, startGuidePage, toggleIgnoredCharacter, togglePrep, toggleSteps, toggleTask, unskipPattern } from "../web/src/ui/profession-page.ts";
 import { compareProfessions, comparisonRows } from "../web/src/ui/profession-comparison.ts";
 import { bankTaking, buyGroups, costStillToBuy, guideSummary, otherCharacterTaking, shoppingRows, skipNote, stageRows } from "../web/src/ui/profession-stage-rows.ts";
@@ -541,6 +541,28 @@ test("skipping a pattern makes a new plan without it, and Undo brings it back", 
   assert.deepEqual(remade.guide.skipCosts, [{ recipeId: 2, extra: 330, stuckAt: null }]);
   const patterns = stageRows(remade, null, character)[0].groups.flatMap(function linesOf(group) { return group.lines; }).filter(function isPattern(line) { return line.pattern !== null; });
   assert.deepEqual(patterns.map(function noteOf(line) { return line.pattern.skipNote; }), [{ text: "the plan costs ", copper: 330, after: " more" }]);
+});
+
+test("skipping a pattern is counted with the money back, so a pattern that costs less up front but earns more back costs more to skip", () => {
+  setUp({
+    recipes: [
+      { id: 1, profession: "Tailoring", itemId: 100, quantity: 1, reagents: [[LINEN, 1]] },
+      { id: 2, profession: "Tailoring", itemId: 101, quantity: 1, reagents: [[WOOL, 1]], teachingItemId: PATTERN }
+    ],
+    levels: { 1: [1, 100, 120, 140], 2: [1, 100, 120, 140] },
+    prices: { [LINEN]: auction(40), [WOOL]: auction(42), [PATTERN]: auction(10) }
+  });
+  globalThis.FOREVER_CRAFT_PRODUCTS = { 100: [0, 1, 10, ""], 101: [30, 1, 10, ""] };
+  try {
+    const options = { knownRecipeIds: [1], canCraft: ANYONE, ownedTools: [] };
+    const guide = buildGuide("Tailoring", 70, 80, options, currentSupply());
+    assert.deepEqual(guide.steps.map(function recipeOf(step) { return step.recipeId; }), [2, 2]);
+    assert.equal(guide.total, 430);
+    assert.equal(netCost(guide), 130);
+    assert.deepEqual(patternSkipCosts(guide, options, currentSupply()), [{ recipeId: 2, extra: 400 - 130, stuckAt: null }]);
+  } finally {
+    globalThis.FOREVER_CRAFT_PRODUCTS = undefined;
+  }
 });
 
 test("a pattern's skip note says what skipping does: costs more, saves, the same, or where the plan stops", () => {
@@ -1090,6 +1112,20 @@ test("steps of one recipe in a row merge into one, keeping each step's notes apa
   const merged = mergeSameCraftSteps(planSteps({ createdAt: 0, guide: guide, doneSteps: [], boughtMaterials: [] }, heroContext(), currentSupply()));
   assert.deepEqual(merged.map(function stepOf(planned) { return [planned.indexes, planned.step.from, planned.step.to, planned.step.crafts, planned.parts.length, planned.plans.length]; }), [[[0, 1], 70, 75, 5, 2, 2]]);
   assert.deepEqual(stepMaterials(merged[0]).map(materialOf), [[LINEN, 5, false]]);
+});
+
+test("a row made of several steps says once how many to keep for each later step, uses and cooldowns added up", () => {
+  const mystic = { recipeId: 9, itemId: 900, from: 196, to: 219 };
+  const later = { recipeId: 10, itemId: 901, from: 219, to: 225 };
+  const parts = [
+    { kept: [{ step: mystic, count: 1, spareItemId: null }], used: [{ itemId: 5, count: 2 }], cooldowns: { crafts: 1, waiting: 10, longest: 10 } },
+    { kept: [{ step: mystic, count: 18, spareItemId: null }, { step: later, count: 2, spareItemId: null }, { step: mystic, count: 1, spareItemId: 7 }], used: [{ itemId: 5, count: 3 }], cooldowns: { crafts: 2, waiting: 20, longest: 10 } }
+  ];
+  const combined = combinedPart(parts);
+  assert.deepEqual(combined.kept.map(function keptOf(entry) { return [entry.step.recipeId, entry.count, entry.spareItemId]; }), [[9, 19, null], [10, 2, null], [9, 1, 7]]);
+  assert.deepEqual(combined.used, [{ itemId: 5, count: 5 }]);
+  assert.deepEqual(combined.cooldowns, { crafts: 3, waiting: 30, longest: 10 });
+  assert.equal(parts[0].kept[0].count, 1);
 });
 
 test("postage is 30 copper a stack, a mail holds 12 stacks, and unpaid postage counts as still to buy", () => {
