@@ -26,6 +26,7 @@
 ## Saved plans
 
 - Your plan is saved per character and profession. Tick every line as you go and come back later.
+- A saved plan keeps its recipes and steps, but its costs are always today's auction house prices: Refresh after TSM updates and every step, stage and the whole plan show what they cost now. "Make a new plan" picks the recipes again with today's prices.
 - Steps below your skill and patterns you know tick themselves after a Refresh, and From skill moves up to your current skill (a /reload in game saves it for the addon).
 
 ## Comparing professions

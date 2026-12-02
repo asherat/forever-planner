@@ -5,7 +5,7 @@ import type { ShoppingLine, TakingLine } from "../crafting-plan.ts";
 import { planStages, recipeById, summedAltCrafts, summedTaking } from "../profession-plan.ts";
 import type { AltCraft, CrafterContext, PlannedStage, PlannedStep } from "../profession-plan.ts";
 import { placesText } from "./inventory-text.ts";
-import { saveSettings } from "../state.ts";
+import { saveSettings, state } from "../state.ts";
 import type { Character, SavedGuide } from "../types.ts";
 import { recipeSource, trainerSource } from "./recipe-sources.ts";
 import { shortDateTime } from "../dates.ts";
@@ -482,6 +482,17 @@ function addDoneSteps(total: number, row: StepRow): number {
   return total + row.indexes.length;
 }
 
+function addStageCost(total: number, stage: StageRow): number {
+  return total + stage.cost;
+}
+
+function pricesText(createdAt: number): string {
+  if (state.tsm === null) {
+    return "Prices from " + shortDateTime(createdAt);
+  }
+  return "Planned " + shortDateTime(createdAt) + " · today's prices";
+}
+
 function countDoneSteps(total: number, stage: StageRow): number {
   return stage.steps.reduce(addDoneSteps, total);
 }
@@ -494,9 +505,9 @@ export function guideSummary(saved: SavedGuide, stages: StageRow[]): GuideSummar
   }
   return {
     title: guide.profession + " " + guide.from + " → " + guide.to,
-    made: "Prices from " + shortDateTime(saved.createdAt),
+    made: pricesText(saved.createdAt),
     progress: stages.reduce(countDoneSteps, 0) + " of " + guide.steps.length + " steps done",
-    total: guide.total,
+    total: stages.reduce(addStageCost, 0),
     stuck: stuck
   };
 }

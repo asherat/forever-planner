@@ -5,7 +5,7 @@ import { buyOffer, buyOneOffer, defaultCraftingList, vendorOffer } from "../web/
 import { crafting } from "../web/src/ui/crafting-settings.ts";
 import { buildGuide, levelingCosts, recipeColor, skillRankAt, skillUpChance, workingOvertimeBonus } from "../web/src/profession-guide.ts";
 import { exportText } from "../web/src/ui/shopping-export.ts";
-import { madeAboveCount, mailPostage, mergeSameCraftSteps, planSteps, prepMaterials, stepMaterials } from "../web/src/profession-plan.ts";
+import { lessonCostToday, madeAboveCount, mailPostage, mergeSameCraftSteps, planSteps, prepMaterials, stepMaterials } from "../web/src/profession-plan.ts";
 import { ignoredCharactersOf, professionChoices, skipPattern, skippedPatternRows, startGuidePage, toggleIgnoredCharacter, togglePrep, toggleSteps, toggleTask, unskipPattern } from "../web/src/ui/profession-page.ts";
 import { compareProfessions, comparisonRows } from "../web/src/ui/profession-comparison.ts";
 import { bankTaking, buyGroups, costStillToBuy, guideSummary, otherCharacterTaking, shoppingRows, stageRows } from "../web/src/ui/profession-stage-rows.ts";
@@ -264,6 +264,29 @@ test("splits a plan into rank stages, each with its own shopping list and a runn
   assert.equal(stages[1].materials[0].bought, false);
   assert.deepEqual(shoppingRows(stages).map(function row(entry) { return [entry.itemId, entry.quantity, entry.cost]; }), [[LINEN, "5×", 50]]);
   assert.equal(costStillToBuy(stages), 50);
+});
+
+test("a saved plan shows today's prices for its steps, stages and total, and its own prices without TSM", () => {
+  const character = setUp(LINEN_FROM_70_TO_80);
+  const guide = buildGuide("Tailoring", 70, 80, { knownRecipeIds: [], canCraft: ANYONE, ownedTools: [] }, currentSupply());
+  const saved = { createdAt: 0, guide: guide, doneSteps: [], boughtMaterials: [] };
+  run("state.tsm = { prices: { " + LINEN + ": { marketValue: 20 } } }");
+  let stages = stageRows(saved, null, character);
+  assert.deepEqual(stages.map(function totals(stage) { return [stage.cost, stage.runningTotal]; }), [[100, 100], [100, 200]]);
+  assert.deepEqual(stages.map(function stepCost(stage) { return stage.steps[0].step.cost; }), [100, 100]);
+  assert.equal(guideSummary(saved, stages).total, 200);
+  assert.match(guideSummary(saved, stages).made, /^Planned .* · today's prices$/);
+  run("state.tsm = null");
+  stages = stageRows(saved, null, character);
+  assert.deepEqual(stages.map(function totals(stage) { return [stage.cost, stage.runningTotal]; }), [[50, 50], [50, 100]]);
+  assert.match(guideSummary(saved, stages).made, /^Prices from /);
+});
+
+test("a pattern is priced at today's price, and a trainer fee or a pattern no one sells keeps the plan's price", () => {
+  setUp({ recipes: [], levels: {}, prices: { [PATTERN]: auction(700) } });
+  assert.equal(lessonCostToday({ recipeId: 1, itemId: 100, learnAt: 10, teachingItemId: PATTERN, cost: 500 }, currentSupply()), 700);
+  assert.equal(lessonCostToday({ recipeId: 2, itemId: 101, learnAt: 10, teachingItemId: 9999, cost: 500 }, currentSupply()), 500);
+  assert.equal(lessonCostToday({ recipeId: 3, itemId: 102, learnAt: 10, teachingItemId: null, cost: 300 }, currentSupply()), 300);
 });
 
 test("counts trainer fees: each new trainer recipe, and each rank trained during the plan", () => {
