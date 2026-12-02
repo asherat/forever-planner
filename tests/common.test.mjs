@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { resetPlanner } from "./helpers/realm.mjs";
-import { formatMoney, iconUrlForItem, isVendorSoldFor, preferredOffer, priceFor, unitCost, vendorDiscountRate, wowheadUrl } from "../web/src/prices.ts";
+import { formatMoney, roundedMoney, iconUrlForItem, isVendorSoldFor, preferredOffer, priceFor, unitCost, vendorDiscountRate, wowheadUrl } from "../web/src/prices.ts";
 import { savedBarteringRank } from "../web/src/state.ts";
 
 test("formats copper as gold, silver and copper", () => {
@@ -10,6 +10,14 @@ test("formats copper as gold, silver and copper", () => {
   assert.equal(formatMoney(1950), "19s 50c");
   assert.equal(formatMoney(203512), "20g 35s 12c");
   assert.equal(formatMoney(100000), "10g");
+});
+
+test("short amounts keep gold only from 10g, gold and silver from 1g, everything below", () => {
+  assert.equal(roundedMoney(939912), 940000);
+  assert.equal(roundedMoney(32310), 32300);
+  assert.equal(roundedMoney(32360), 32400);
+  assert.equal(roundedMoney(8832), 8832);
+  assert.equal(roundedMoney(-213006), -210000);
 });
 
 test("prefers the vendor unless the auction house is clearly cheaper", () => {

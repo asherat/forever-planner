@@ -10,14 +10,15 @@ import { recipeSource } from "./recipe-sources.ts";
 import type { RecipeSourceView } from "./recipe-sources.ts";
 import { currentSupply } from "./price-scope.ts";
 import { learnCost } from "../profession-guide.ts";
+import { ICON_PATHS } from "./icons.ts";
 type ChoosableMode = Exclude<PlanMode, "buy">;
 
 const CRAFTING_MODES: Record<ChoosableMode, string> = { own: "Have", vendor: "Vendor", ah: "AH", craft: "Craft" };
 const MODE_ICON_PATHS: Record<ChoosableMode, string> = {
-  own: "M5 7h14l-1.2 12.2a2 2 0 0 1-2 1.8H8.2a2 2 0 0 1-2-1.8L5 7zm4 0V6a3 3 0 0 1 6 0v1",
-  vendor: "M3 9l2-5h14l2 5M3 9h18M3 9v1a3 3 0 0 0 6 0V9m0 1a3 3 0 0 0 6 0V9m0 1a3 3 0 0 0 6 0V9M5 13v7h14v-7M10 20v-4h4v4",
-  ah: "M12 3c4.4 0 8 1.3 8 3s-3.6 3-8 3-8-1.3-8-3 3.6-3 8-3zm-8 3v4c0 1.7 3.6 3 8 3s8-1.3 8-3V6m-16 4v4c0 1.7 3.6 3 8 3s8-1.3 8-3v-4m-16 4v4c0 1.7 3.6 3 8 3s8-1.3 8-3v-4",
-  craft: "M14.5 4.5l5 5-2 2-1.5-1.5-8.5 8.5a1.8 1.8 0 0 1-2.5-2.5L13.5 7.5 12 6l2.5-1.5z"
+  own: ICON_PATHS.owned,
+  vendor: ICON_PATHS.vendor,
+  ah: ICON_PATHS.auction,
+  craft: ICON_PATHS.craft
 };
 
 export interface ModeChoice {

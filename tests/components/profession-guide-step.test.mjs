@@ -27,6 +27,13 @@ test("a step with money back shows cost, money back and net on the right, with t
   expect(view.find(".guide-step-cost").exists()).toBe(false);
 });
 
+test("a step that earns money shows its net in green", () => {
+  const earning = step({ total: 112000, label: "Money back (vendor)", net: -21306, detail: "" });
+  expect(earning.find("dd.guide-step-money-net").classes()).toContain("gain-positive");
+  const costing = step({ total: 89516, label: "Money back (vendor)", net: 1859, detail: "" });
+  expect(costing.find("dd.guide-step-money-net").classes()).not.toContain("gain-positive");
+});
+
 test("a step without money back shows only its cost", () => {
   const view = step(null);
   expect(view.find("dl.guide-step-money").exists()).toBe(false);

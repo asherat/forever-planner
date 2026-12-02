@@ -56,14 +56,16 @@ const addonUrl = ADDON_DOWNLOAD_URL;
 
   <div class="planner-layout">
     <div class="planner-main">
-      <section id="armory" class="armory" :hidden="isWaiting">
+      <section id="armory" class="armory character-pane" :hidden="isWaiting">
         <template v-if="header">
-          <div class="character-header">
-            <h1 id="character-name">{{ header.name }}</h1>
-            <p id="character-meta" class="muted">{{ header.meta }}</p>
-            <p id="character-specs" class="muted">{{ header.specs }}</p>
-          </div>
-          <div id="play-controls" class="play-controls"><PlayControls /></div>
+          <header class="pane-title">
+            <img v-if="header.classIcon" class="pane-portrait" :style="header.classRingStyle" :src="header.classIcon" alt="">
+            <div class="pane-name">
+              <h1 id="character-name">{{ header.name }}</h1>
+              <p id="character-meta">{{ header.meta }}</p>
+            </div>
+            <p v-if="header.saved" class="pane-saved">{{ header.saved }}</p>
+          </header>
           <div id="paperdoll" class="paperdoll" :data-faction="header.faction">
             <div id="slots-left" class="slot-column slot-column-left"><SlotColumn column="left" /></div>
             <div id="character-render" :class="header.portrait.renderClass" :style="header.portrait.renderStyle" role="img" :aria-label="header.name">
@@ -73,12 +75,13 @@ const addonUrl = ADDON_DOWNLOAD_URL;
             <div id="slots-right" class="slot-column slot-column-right"><SlotColumn column="right" /></div>
             <div id="slots-bottom" class="slot-row"><SlotColumn column="bottom" /></div>
           </div>
+          <div id="play-controls" class="pane-boxes"><PlayControls /></div>
         </template>
       </section>
 
       <section id="priorities" :hidden="isWaiting">
         <h2>What to get next</h2>
-        <p class="muted">Most valuable first. Each slot shows the best upgrade within <span id="lookahead-label">{{ lookahead }}</span> levels of you, and a quicker option you can use now when there is one.</p>
+        <p class="muted">Biggest gain first, within <span id="lookahead-label">{{ lookahead }}</span> levels of you. Click one to add it to your plan.</p>
         <div id="undo-notice"><UndoNotice /></div>
         <ol id="priority-list" class="priority-list"><PriorityList /></ol>
         <div id="not-interested"><NotInterested /></div>

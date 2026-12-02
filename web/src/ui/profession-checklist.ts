@@ -2,7 +2,7 @@ import { craftingItem } from "../crafting-plan.ts";
 import { mailPostage } from "../profession-plan.ts";
 import type { CharacterTally, CountedItem, CraftedItem, Postage } from "../profession-plan.ts";
 import type { SavedGuide } from "../types.ts";
-import { placesText } from "./inventory-text.ts";
+import { wherePlaced } from "./inventory-text.ts";
 import type { RecipeSourceView } from "./recipe-sources.ts";
 
 export interface MaterialRow {
@@ -117,7 +117,7 @@ export function isTaskDone(saved: SavedGuide, key: string): boolean {
   return (saved.doneTasks || []).indexOf(key) !== -1;
 }
 
-function partsText(parts: Record<string, number>): string {
+function partsText(parts: Record<string, number>, total: number): string {
   const texts: string[] = [];
   const places: Record<string, number> = {};
   for (const part of Object.keys(parts)) {
@@ -128,7 +128,7 @@ function partsText(parts: Record<string, number>): string {
     }
   }
   if (Object.keys(places).length > 0) {
-    texts.unshift(placesText(places));
+    texts.unshift(wherePlaced(places, total));
   }
   return texts.join(", ");
 }
@@ -138,7 +138,7 @@ function countedItems(items: Map<string, CountedItem>, keyPrefix: string, withDe
   for (const [key, item] of items) {
     let detail = "";
     if (withDetail) {
-      detail = partsText(item.parts);
+      detail = partsText(item.parts, item.count);
     }
     list.push({ key: keyPrefix + key, itemId: Number(key), quantity: item.count + "×", detail: detail });
   }

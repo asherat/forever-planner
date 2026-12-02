@@ -10,6 +10,14 @@ export function placesText(placeCounts: Record<string, number>): string {
   return places.join(", ");
 }
 
+export function wherePlaced(placeCounts: Record<string, number>, total: number): string {
+  const places = Object.keys(placeCounts);
+  if (places.length === 1 && placeCounts[places[0]] === total) {
+    return "in " + PLACE_LABELS[places[0]];
+  }
+  return placesText(placeCounts);
+}
+
 export function takingPlaces(line: TakingLine): string {
   return line.character + ": " + placesText(line.places);
 }
