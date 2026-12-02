@@ -2,6 +2,10 @@
 
 All notable changes to Forever Planner. Versions follow `vX.Y.Z` tags on `main`; the live site shows the current version in its header.
 
+## v0.121.1 — 2026-12-02
+
+- Profession plans only count on selling about a day's worth of an item when picking recipes, instead of only at the end. Plans no longer make piles of an item that then mostly goes to a vendor: Leatherworking 1 to 300 nets about 52g instead of 102g on PvP Horde prices, now cheaper than every guide we compared, and no plan got dearer.
+
 ## v0.121.0 — 2026-12-02
 
 - Profession plans count the money back for what you make: selling it on the auction house (weighted by how often that item sells, and only about a day's worth), disenchanting it (when one of your characters has Enchanting, using your TSM install's disenchant table) or selling it to a vendor, whichever pays most. Recipes are now picked on the net cost, each step shows its money back, and stages and the total show cost, money back and net. Checked on real prices: no plan got dearer, and a druid's Leatherworking 165 to 300 went from 103g to 71g net. The profession comparison shows net costs too.

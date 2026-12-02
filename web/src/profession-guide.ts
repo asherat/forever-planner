@@ -133,7 +133,7 @@ interface OwnCraft {
 interface Candidate {
   info: RecipeInfo;
   inputs: CandidateInput[];
-  moneyBack: number;
+  moneyBack: MoneyBack;
 }
 
 export interface PlanStyle {
@@ -395,7 +395,7 @@ function candidateFor(pricing: Pricing, info: RecipeInfo, from: number, supply: 
     }
     inputs.push({ itemId: reagent[0], quantity: reagent[1], unitCost: price.cost, parts: parts, ownCraft: ownCraft });
   }
-  return { info: info, inputs: inputs, moneyBack: moneyBackOf(info.recipe.itemId, supply).each * info.recipe.quantity };
+  return { info: info, inputs: inputs, moneyBack: moneyBackOf(info.recipe.itemId, supply) };
 }
 
 function candidatesFor(pricing: Pricing, from: number, supply: Supply): Candidate[] {
@@ -483,16 +483,21 @@ function craftForPointsWherePaysOff(bundle: Bundle, inputs: CandidateInput[], sk
   }
 }
 
-function countedMoneyBack(candidate: Candidate, style: PlanStyle): number {
-  if (style.countsMoneyBack) {
-    return candidate.moneyBack;
+function countedMoneyBack(candidate: Candidate, style: PlanStyle, made: Map<number, number>): number {
+  const itemId = candidate.info.recipe.itemId;
+  if (!style.countsMoneyBack || itemId === null) {
+    return 0;
   }
-  return 0;
+  let each = candidate.moneyBack.each;
+  if ((made.get(itemId) || 0) >= candidate.moneyBack.sellable) {
+    each = candidate.moneyBack.fallback;
+  }
+  return each * candidate.info.recipe.quantity;
 }
 
 function bundleOf(candidate: Candidate, skill: number, made: Map<number, number>, style: PlanStyle): Bundle {
   const chance = chanceOf(candidate.info, skill);
-  const bundle: Bundle = { cost: 0, stockValue: 0, moneyBack: countedMoneyBack(candidate, style), points: chance, fromStock: [], parts: [], craftedForPoints: [] };
+  const bundle: Bundle = { cost: 0, stockValue: 0, moneyBack: countedMoneyBack(candidate, style, made), points: chance, fromStock: [], parts: [], craftedForPoints: [] };
   const bought: CandidateInput[] = [];
   for (const input of candidate.inputs) {
     if (chance > 0 && (made.get(input.itemId) || 0) >= input.quantity / chance) {
