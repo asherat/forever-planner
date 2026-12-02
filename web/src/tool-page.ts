@@ -33,8 +33,7 @@ export function startToolPage(page: Component, mountSelector: string, startPage:
     }
   }
 
-  window.TSM = TSM;
-  window.QUESTIE = QUESTIE;
+  exposeForDebugging({ TSM: TSM, QUESTIE: QUESTIE });
   exposeForDebugging(plannerState);
   exposeForDebugging({ WOW_FOLDER: WOW_FOLDER, readWowFolder: readWowFolder });
   useFolderScope({ currentPriceScope: currentPriceScope, questieItemIds: questieItemIds, questieQuestIds: questieQuestIds });

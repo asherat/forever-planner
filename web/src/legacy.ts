@@ -1,5 +1,3 @@
-import type { QUESTIE } from "./questie.ts";
-import type { TSM } from "./tsm.ts";
 import type { CountedEffect, GameRules, GuideDungeon, Item, ItemScan, ZoneGuide } from "./types.ts";
 import type { Recipe } from "./crafting-plan.ts";
 import type { MapZone } from "./map-popover.ts";
@@ -7,8 +5,6 @@ import type { Tools } from "./profession-guide.ts";
 
 declare global {
   interface Window {
-    TSM: typeof TSM;
-    QUESTIE: typeof QUESTIE;
     GAME_RULES: GameRules;
     FOREVER_ITEMS: Item[];
     FOREVER_ITEM_SCAN?: ItemScan;

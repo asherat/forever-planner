@@ -6,6 +6,7 @@ import type { Candidate, Character, CountedEffect, CraftSource, EffectValue, Ite
 import { tierColor } from "./tiers.ts";
 import { placeForSource } from "../map-popover.ts";
 import { priceFor, qualityClass, unitCost } from "../prices.ts";
+import { QUESTIE } from "../questie.ts";
 import { state } from "../state.ts";
 
 const CREATURE_RANKS: Record<string, string> = { 1: "elite", 2: "rare elite", 3: "boss", 4: "rare" };
@@ -356,11 +357,11 @@ export function offPathText(item: Item, snapshot: Snapshot, character: Character
 
 export function sourcePlace(source: ItemSource): PlaceOnMap | null {
   if (source.type === "quest") {
-    const details = state.questie as Parameters<typeof window.QUESTIE.questStarterFor>[0] | null;
+    const details = state.questie as Parameters<typeof QUESTIE.questStarterFor>[0] | null;
     if (details === null || !details.reader || source.questId === undefined) {
       return null;
     }
-    const starter = window.QUESTIE.questStarterFor(details, source.questId);
+    const starter = QUESTIE.questStarterFor(details, source.questId);
     if (starter === null || !starter.zone) {
       return null;
     }
