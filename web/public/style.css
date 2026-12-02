@@ -2966,3 +2966,41 @@ legend {
   height: 22px;
   border-width: 1px;
 }
+
+.item-search-tooltip {
+  position: absolute;
+  z-index: 41;
+  top: calc(100% + 4px);
+  left: calc(100% + 8px);
+}
+
+.item-search-tooltip .tooltip,
+.item-hover:hover .tooltip,
+.item-hover:focus-visible .tooltip {
+  display: flex;
+}
+
+.item-search-tooltip .tooltip {
+  position: static;
+  transform: none;
+}
+
+.item-hover {
+  position: relative;
+  display: inline-flex;
+}
+
+.item-hover .tooltip {
+  left: 0;
+  top: calc(100% + 6px);
+  bottom: auto;
+  transform: none;
+  font-size: var(--text-sm);
+  font-weight: 400;
+}
+
+@media (max-width: 900px) {
+  .item-search-tooltip {
+    display: none;
+  }
+}

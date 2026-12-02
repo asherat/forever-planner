@@ -2,6 +2,10 @@
 
 All notable changes to Forever Planner. Versions follow `vX.Y.Z` tags on `main`; the live site shows the current version in its header.
 
+## v0.130.0 — 2026-12-02
+
+- The crafting tool shows an item's stats when you point at it in the search list or in your crafting list: armor, stats, effects and required level for gear, and what a vendor pays for anything else, plus the skill that makes it. The stats load the first time you point at an item.
+
 ## v0.129.0 — 2026-12-02
 
 - The crafting tool's search no longer lists every item when you click it. Type two letters and a short list appears, with each item's icon, its name in its quality colour and its profession; names that start with what you typed come first. Use the arrow keys and Enter to add one, or click it to see its icon and set the amount first.
