@@ -17,6 +17,7 @@ const CACHE_DAYS = 30;
 const DAY_IN_MILLISECONDS = 24 * 60 * 60 * 1000;
 const MAXIMUM_MISMATCH_SHARE = 0.05;
 const LEARNED_WITH_PROFESSION = "1";
+const TRAINER_SOURCE = 6;
 const PROFESSIONS = {
   Alchemy: 171,
   Blacksmithing: 164,
@@ -29,7 +30,7 @@ const PROFESSIONS = {
 };
 
 function cacheFile(skillId) {
-  return path.join(CACHE_DIRECTORY, "skill-" + skillId + "-v2.json");
+  return path.join(CACHE_DIRECTORY, "skill-" + skillId + "-v3.json");
 }
 
 function isFresh(file) {
@@ -42,7 +43,7 @@ function readSkillPage() {
   for (const view of views) {
     if (view.id === "recipes" && view.data) {
       page.recipes = view.data.map(function rowOf(row) {
-        return { id: row.id, name: row.name, colors: row.colors, learnedAt: row.learnedat, trainingCost: row.trainingcost || 0 };
+        return { id: row.id, name: row.name, colors: row.colors, learnedAt: row.learnedat, trainingCost: row.trainingcost || 0, source: row.source || [] };
       });
     }
     if (view.id === "spells" && view.data) {
@@ -146,6 +147,24 @@ function recipeLevels(ability, row, patternRank) {
   return [learnedAt, yellow, Math.floor((yellow + grey) / 2), grey];
 }
 
+function isLearnedElsewhere(row) {
+  return row === undefined || (row.source.length > 0 && row.source.indexOf(TRAINER_SOURCE) === -1);
+}
+
+function recipesNotFromTrainers(recipes, abilities, wowheadRows, recipeCosts) {
+  const spells = new Map();
+  for (const ability of abilities) {
+    spells.set(Number(ability.ID), Number(ability.Spell));
+  }
+  return recipes.filter(function isNotTrained(recipe) {
+    return spells.has(recipe.id) && !recipe.teachingItemId && recipeCosts[recipe.id] === undefined && isLearnedElsewhere(wowheadRows.get(spells.get(recipe.id)));
+  }).map(function idOf(recipe) {
+    return recipe.id;
+  }).sort(function byNumber(first, second) {
+    return first - second;
+  });
+}
+
 function hasColors(row) {
   return Array.isArray(row.colors) && row.colors.length === 4;
 }
@@ -205,8 +224,9 @@ async function main() {
   }
   fs.writeFileSync(OUTPUT_FILE, "window.FOREVER_RECIPE_LEVELS = " + JSON.stringify(levels) + ";\nwindow.FOREVER_RECIPE_NAMES = " + JSON.stringify(recipeNames) + ";\n");
   console.error("Wrote " + Object.keys(levels).length + " recipes to " + path.relative(ROOT, OUTPUT_FILE));
-  fs.writeFileSync(TRAINING_FILE, "window.FOREVER_TRAINING_COSTS = " + JSON.stringify({ recipes: recipeCosts, ranks: rankCosts }) + ";\n");
-  console.error("Wrote trainer fees for " + Object.keys(recipeCosts).length + " recipes and the ranks of " + Object.keys(rankCosts).length + " professions to " + path.relative(ROOT, TRAINING_FILE));
+  const notFromTrainers = recipesNotFromTrainers(planner.FOREVER_RECIPES, abilities, wowheadRows, recipeCosts);
+  fs.writeFileSync(TRAINING_FILE, "window.FOREVER_TRAINING_COSTS = " + JSON.stringify({ recipes: recipeCosts, ranks: rankCosts, notFromTrainers: notFromTrainers }) + ";\n");
+  console.error("Wrote trainer fees for " + Object.keys(recipeCosts).length + " recipes and the ranks of " + Object.keys(rankCosts).length + " professions, and " + notFromTrainers.length + " recipes no trainer teaches, to " + path.relative(ROOT, TRAINING_FILE));
 }
 
 main();

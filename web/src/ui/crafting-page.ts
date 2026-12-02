@@ -9,7 +9,7 @@ import { characterPlan, slotPicks } from "./gear-plan.ts";
 import { recipeSource } from "./recipe-sources.ts";
 import type { RecipeSourceView } from "./recipe-sources.ts";
 import { currentSupply } from "./price-scope.ts";
-import { learnCost, recipeLevels } from "../profession-guide.ts";
+import { learnCost } from "../profession-guide.ts";
 type ChoosableMode = Exclude<PlanMode, "buy">;
 
 const CRAFTING_MODES: Record<ChoosableMode, string> = { own: "Have", vendor: "Vendor", ah: "AH", craft: "Craft" };
@@ -150,34 +150,17 @@ export interface RecipeRequirement {
   itemId: number;
   knownBy: string;
   source: RecipeSourceView | null;
-  learnText: string;
   learnCost: number | null;
 }
 
-function bestCrafter(profession: string): Crafter | null {
-  let best: Crafter | null = null;
-  for (const crafter of knownCrafters(profession)) {
-    if (crafter.level !== undefined && (best === null || best.level === undefined || crafter.level > best.level)) {
-      best = crafter;
-    }
-  }
-  return best;
-}
-
-export function learnText(recipe: Recipe): string {
-  const levels = recipeLevels(recipe.id);
-  if (levels === null) {
+export function knownByText(names: string[]): string {
+  if (names.length === 0) {
     return "";
   }
-  const learnAt = Math.max(1, levels[0]);
-  const best = bestCrafter(recipe.profession);
-  if (best === null || best.level === undefined) {
-    return "Learned at " + recipe.profession + " " + learnAt;
+  if (names.length === 1) {
+    return names[0] + " knows this recipe";
   }
-  if (best.level >= learnAt) {
-    return "Learned at " + recipe.profession + " " + learnAt + " · " + best.name + " can learn it now";
-  }
-  return "Learned at " + recipe.profession + " " + learnAt + " · " + best.name + " has " + best.level;
+  return names.slice(0, -1).join(", ") + " and " + names[names.length - 1] + " know this recipe";
 }
 
 function unknownRecipes(plan: Plan): Recipe[] {
@@ -236,14 +219,12 @@ export function planRequirements(plan: Plan): Requirements {
     const recipe = node.recipe as Recipe;
     const knownBy = charactersKnowingRecipe(recipe);
     let source: RecipeSourceView | null = null;
-    let learning = "";
     let cost: number | null = null;
     if (knownBy.length === 0) {
       source = recipeSource(recipe, true);
-      learning = learnText(recipe);
       cost = learnCost(recipe, currentSupply());
     }
-    recipeRows.push({ key: "recipe-" + recipe.id, profession: recipe.profession + " recipe: ", itemId: node.itemId, knownBy: knownBy.join(", "), source: source, learnText: learning, learnCost: cost });
+    recipeRows.push({ key: "recipe-" + recipe.id, profession: recipe.profession + " recipe: ", itemId: node.itemId, knownBy: knownByText(knownBy), source: source, learnCost: cost });
   }
   const bindRows: BindOnPickupRequirement[] = [];
   for (const itemId of bindOnPickup.keys()) {

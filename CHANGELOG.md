@@ -2,6 +2,13 @@
 
 All notable changes to Forever Planner. Versions follow `vX.Y.Z` tags on `main`; the live site shows the current version in its header.
 
+## v0.126.0 — 2026-12-02
+
+- The crafting page's recipe line is shorter: "(Asherat Vaelthorn knows this recipe)", or for a recipe nobody knows, what learning it costs and who sells the pattern.
+- Profession plans no longer count a recipe as free from a trainer when no trainer teaches it: recipes only a quest teaches and recipes Forever doesn't have are left out unless you know them.
+- Patterns now come from the game files, which also know the patterns Forever hides from Battle.net, such as Plans: Rough Bronze Bracers. They arrive with the next game data refresh; plans that used such a recipe as a free trainer one will then cost a little more, as they should.
+- Trainer fees and recipe learn levels read again from Wowhead: Cooking's rank fees, 4 recipe fees and 3 Leatherworking learn levels changed.
+
 ## v0.125.1 — 2026-12-02
 
 - Development only: a tool that makes every character's profession plans from your WoW folder and checks the page text they produce, and 39 functions that nothing else used are no longer exported. Nothing you see changes.

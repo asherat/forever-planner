@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { resetPlanner, run } from "./helpers/realm.mjs";
 import { buyOffer, buyOneOffer, defaultCraftingList, vendorOffer } from "../web/src/crafting-plan.ts";
 import { crafting } from "../web/src/ui/crafting-settings.ts";
-import { buildGuide, buildGuideCheckingPatterns, levelingCosts, netCost, recipeColor, skillRankAt, skillUpChance, workingOvertimeBonus } from "../web/src/profession-guide.ts";
+import { buildGuide, buildGuideCheckingPatterns, learnCost, levelingCosts, netCost, patternOf, recipeColor, skillRankAt, skillUpChance, workingOvertimeBonus } from "../web/src/profession-guide.ts";
 import { exportText } from "../web/src/ui/shopping-export.ts";
 import { combinedPart, lessonCostToday, madeAboveCount, mailPostage, mergeSameCraftSteps, planSteps, prepMaterials, salesPartOf, stepMaterials } from "../web/src/profession-plan.ts";
 import { choosePlanPath, discardGuide, guideForm, ignoredCharactersOf, madeLine, makeGuide, newPlanHint, openPlanPath, professionChoices, savedGuide, skipPattern, skippedPatternRows, startGuidePage, toggleIgnoredCharacter, togglePrep, toggleSteps, toggleTask, unskipPattern } from "../web/src/ui/profession-page.ts";
@@ -234,6 +234,33 @@ const BANDAGES = {
   prices: { [LINEN]: auction(10) },
   trainingCosts: { recipes: { 2: 300 }, ranks: {} }
 };
+
+test("a recipe only a quest teaches, or one Forever doesn't have, can't be learned; one Wowhead says nothing about counts as a trainer's", () => {
+  setUp({
+    recipes: [
+      { id: 1, profession: "Tailoring", itemId: 100, quantity: 1, reagents: [[LINEN, 1]] },
+      { id: 2, profession: "Tailoring", itemId: 101, quantity: 1, reagents: [[LINEN, 1]] },
+      { id: 3, profession: "Tailoring", itemId: 102, quantity: 1, reagents: [[LINEN, 1]], teachingItemId: PATTERN },
+      { id: 4, profession: "Tailoring", itemId: 103, quantity: 1, reagents: [[LINEN, 1]], teachingItemId: PATTERN },
+      { id: 5, profession: "Tailoring", itemId: 104, quantity: 1, reagents: [[LINEN, 1]] }
+    ],
+    levels: { 1: [1, 10, 20, 30], 2: [40, 50, 60, 70], 3: [40, 50, 60, 70], 4: [40, 50, 60, 70], 5: [40, 50, 60, 70] },
+    prices: { [LINEN]: auction(10), [PATTERN]: auction(500) },
+    trainingCosts: { recipes: { 4: 250 }, ranks: {}, notFromTrainers: [1, 2] }
+  });
+  const recipes = globalThis.FOREVER_RECIPES;
+  assert.equal(learnCost(recipes[0], currentSupply()), 0);
+  assert.equal(learnCost(recipes[1], currentSupply()), null);
+  assert.equal(learnCost(recipes[4], currentSupply()), 0);
+  globalThis.FOREVER_TRAINING_COSTS.notFromTrainers.push(5);
+  assert.equal(learnCost(recipes[2], currentSupply()), 500);
+  assert.equal(patternOf(recipes[2]), PATTERN);
+  assert.equal(learnCost(recipes[3], currentSupply()), 250);
+  assert.equal(patternOf(recipes[3]), null);
+  const guide = buildGuide("Tailoring", 40, 50, { knownRecipeIds: [], canCraft: ANYONE, ownedTools: [] }, currentSupply());
+  assert.deepEqual(guide.steps.map(function recipeOf(step) { return step.recipeId; }), [4]);
+  assert.deepEqual(guide.lessons.map(function lessonOf(lesson) { return [lesson.recipeId, lesson.teachingItemId, lesson.cost]; }), [[4, null, 250]]);
+});
 
 test("doesn't hold off a recipe for its fee when the plan learns it anyway", () => {
   setUp(BANDAGES);
