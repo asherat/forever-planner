@@ -122,6 +122,36 @@ test("doesn't start a fading recipe that is cheaper for a point or two over a su
   assert.equal(guide.steps[0].crafts, 10);
 });
 
+test("makes all the parts while they give sure points, then the item made from them, instead of using the parts up early", () => {
+  setUp({
+    recipes: [
+      { id: 1, profession: "Tailoring", itemId: 100, quantity: 1, reagents: [[LINEN, 1]] },
+      { id: 2, profession: "Tailoring", itemId: 101, quantity: 1, reagents: [[100, 1], [WOOL, 1]] }
+    ],
+    levels: { 1: [1, 20, 25, 30], 2: [10, 30, 35, 40] },
+    prices: { [LINEN]: auction(30), [WOOL]: auction(10), 100: auction(25) }
+  });
+  const guide = buildGuide("Tailoring", 1, 35, { knownRecipeIds: [1], canCraft: ANYONE, ownedTools: [] }, currentSupply());
+  assert.deepEqual(guide.steps.map(function recipeOf(step) { return step.recipeId; }), [1, 2]);
+  assert.equal(guide.total, 830);
+});
+
+test("still uses up parts made for skill when nothing later needs them", () => {
+  setUp({
+    recipes: [
+      { id: 1, profession: "Tailoring", itemId: 100, quantity: 1, reagents: [[LINEN, 1]] },
+      { id: 2, profession: "Tailoring", itemId: 101, quantity: 1, reagents: [[100, 1], [WOOL, 1]] },
+      { id: 3, profession: "Tailoring", itemId: 102, quantity: 1, reagents: [[DUST, 1]] }
+    ],
+    levels: { 1: [1, 10, 15, 20], 2: [15, 25, 30, 35], 3: [15, 25, 30, 35] },
+    prices: { [LINEN]: auction(5), [WOOL]: auction(10), [DUST]: auction(12), 100: auction(20) }
+  });
+  const guide = buildGuide("Tailoring", 1, 25, { knownRecipeIds: [1, 2, 3], canCraft: ANYONE, ownedTools: [] }, currentSupply());
+  const recipes = guide.steps.map(function recipeOf(step) { return step.recipeId; });
+  assert.ok(recipes.indexOf(2) !== -1);
+  assert.equal(recipes.indexOf(3), -1);
+});
+
 test("does not use a recipe before it can be learned", () => {
   setUp({
     recipes: [
