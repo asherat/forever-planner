@@ -4,6 +4,7 @@ import type { ChecklistLine } from "../ui/profession-checklist.ts";
 import CraftingItemLabel from "./CraftingItemLabel.vue";
 import MoneyAmount from "./MoneyAmount.vue";
 import RecipeSourceLines from "./RecipeSourceLines.vue";
+import { planning, planningLabel } from "../ui/planning.ts";
 
 const props = defineProps<{ line: ChecklistLine }>();
 const emit = defineEmits<{ toggle: []; skipPattern: [recipeId: number] }>();
@@ -25,6 +26,24 @@ const lineClasses = computed(function lineState() {
 function toggled(): void {
   emit("toggle");
 }
+
+const skipKey = computed(function patternSkipKey() {
+  if (props.line.pattern === null) {
+    return "";
+  }
+  return "skip:" + props.line.pattern.key;
+});
+
+const skipLabel = computed(function skipButtonLabel() {
+  return planningLabel(skipKey.value, "Skip this pattern");
+});
+
+const shownSkipNote = computed(function skipNoteWhileIdle() {
+  if (props.line.pattern === null || planning.key === skipKey.value) {
+    return null;
+  }
+  return props.line.pattern.skipNote;
+});
 
 function patternSkipped(): void {
   if (props.line.pattern !== null) {
@@ -48,7 +67,7 @@ function patternSkipped(): void {
     <span v-if="line.hasCost" class="guide-check-cost"><MoneyAmount v-if="line.hasPrice" :copper="line.cost" /><span v-else class="muted">no price</span></span>
     <div v-if="line.pattern" class="guide-check-pattern">
       <RecipeSourceLines :source="line.pattern.source" />
-      <span class="guide-check-skip"><button type="button" class="link" @click="patternSkipped">Skip this pattern</button><span v-if="line.pattern.skipNote" class="muted">: {{ line.pattern.skipNote.text }}<MoneyAmount v-if="line.pattern.skipNote.copper !== null" :copper="line.pattern.skipNote.copper" />{{ line.pattern.skipNote.after }}</span></span>
+      <span class="guide-check-skip"><button type="button" class="link" :disabled="planning.busy" @click="patternSkipped">{{ skipLabel }}</button><span v-if="shownSkipNote" class="muted">: {{ shownSkipNote.text }}<MoneyAmount v-if="shownSkipNote.copper !== null" :copper="shownSkipNote.copper" />{{ shownSkipNote.after }}</span></span>
     </div>
   </li>
 </template>

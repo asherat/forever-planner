@@ -5,6 +5,7 @@ import { dataStatusText } from "../ui/folder-controls.ts";
 import { listedCharacters, selectedCharacter, state } from "../state.ts";
 import { BARTERING_CHOICES, MAX_SKILL, WORKING_OVERTIME_CHOICES, characterBarteringRank, characterSkill, chooseBarteringRank, chooseCharacter, chooseProfession, discardGuide, guideForm, makeGuide, newPlanHint, remakeFromSkill, professionChoices, savedGuide, ignoredCharactersOf, skillLine, skipPattern, skippedPatternRows, toggleBought, toggleIgnoredCharacter, togglePrep, toggleSteps, toggleTask, unskipPattern } from "../ui/profession-page.ts";
 import { compareProfessions, comparison, comparisonRows } from "../ui/profession-comparison.ts";
+import { planning, planningLabel, whilePlanning } from "../ui/planning.ts";
 import { bankTaking, costStillToBuy, guideSummary, otherCharacterTaking, shoppingRows, stageRows, toggleStageBought } from "../ui/profession-stage-rows.ts";
 import type { StageRow } from "../ui/profession-stage-rows.ts";
 import type { PrepTick } from "../types.ts";
@@ -62,10 +63,18 @@ const hasNoPrices = computed(function pricesMissing() {
 
 const makeLabel = computed(function makeButtonLabel() {
   if (saved.value !== null) {
-    return "Make a new plan";
+    return planningLabel("form", "Make a new plan");
   }
-  return "Make a plan";
+  return planningLabel("form", "Make a plan");
 });
+
+const freshPlanLabel = computed(function freshPlanButtonLabel() {
+  return planningLabel("hint", "Make a new plan");
+});
+
+function formPlanMade(): void {
+  whilePlanning("form", makeGuide);
+}
 
 const comparedRows = computed(function comparedRowsView() {
   return comparisonRows(selectedCharacter());
@@ -87,8 +96,12 @@ const newPlan = computed(function newPlanView() {
 });
 
 function freshPlanMade(): void {
-  if (saved.value !== null && newPlan.value !== null) {
-    remakeFromSkill(saved.value, newPlan.value.from);
+  const current = saved.value;
+  const hint = newPlan.value;
+  if (current !== null && hint !== null) {
+    whilePlanning("hint", function remakeFromHint() {
+      remakeFromSkill(current, hint.from);
+    });
   }
 }
 
@@ -158,15 +171,25 @@ function comparedChosen(profession: string): void {
 }
 
 function patternSkipped(recipeId: number): void {
-  if (saved.value !== null) {
-    skipPattern(saved.value, recipeId);
+  const current = saved.value;
+  if (current !== null) {
+    whilePlanning("skip:" + recipeId, function remakeWithoutPattern() {
+      skipPattern(current, recipeId);
+    });
   }
 }
 
 function patternUnskipped(recipeId: number): void {
-  if (saved.value !== null) {
-    unskipPattern(saved.value, recipeId);
+  const current = saved.value;
+  if (current !== null) {
+    whilePlanning("undo:" + recipeId, function remakeWithPattern() {
+      unskipPattern(current, recipeId);
+    });
   }
+}
+
+function undoLabel(recipeId: number): string {
+  return planningLabel("undo:" + recipeId, "Undo");
 }
 
 const skippedPatterns = computed(function skippedPatternsView() {
@@ -226,7 +249,7 @@ function discard(): void {
         <option v-for="choice in BARTERING_CHOICES" :key="choice.rank" :value="choice.rank">{{ choice.label }}</option>
       </select>
     </label>
-    <button type="button" class="primary" :disabled="hasNoPrices" @click="makeGuide">{{ makeLabel }}</button>
+    <button type="button" class="primary" :disabled="hasNoPrices || planning.busy" @click="formPlanMade">{{ makeLabel }}</button>
     <button type="button" :disabled="hasNoPrices" @click="compareProfessions">Compare professions</button>
     <p class="muted guide-form-note">{{ skillText }}</p>
   </section>
@@ -237,9 +260,9 @@ function discard(): void {
     <div class="crafting-list-column">
       <h2>{{ summary.title }}</h2>
       <p class="muted">{{ summary.made }} · {{ summary.progress }}</p>
-      <p v-if="newPlan" class="verdict-good guide-new-plan">{{ newPlan.text }} <button type="button" class="link" @click="freshPlanMade">Make a new plan</button></p>
+      <p v-if="newPlan" class="verdict-good guide-new-plan">{{ newPlan.text }} <button type="button" class="link" :disabled="planning.busy" @click="freshPlanMade">{{ freshPlanLabel }}</button></p>
       <p v-if="summary.stuck" class="verdict-bad">{{ summary.stuck }}</p>
-      <p v-if="hasSkippedPatterns" class="muted">{{ "Skipped patterns: " }}<template v-for="pattern in skippedPatterns" :key="pattern.recipeId">{{ pattern.separator }}{{ pattern.name }} <button type="button" class="link" @click="patternUnskipped(pattern.recipeId)">Undo</button></template></p>
+      <p v-if="hasSkippedPatterns" class="muted">{{ "Skipped patterns: " }}<template v-for="pattern in skippedPatterns" :key="pattern.recipeId">{{ pattern.separator }}{{ pattern.name }} <button type="button" class="link" :disabled="planning.busy" @click="patternUnskipped(pattern.recipeId)">{{ undoLabel(pattern.recipeId) }}</button></template></p>
       <ProfessionGuideStage v-for="stage in stages" :key="stage.key" :stage="stage" @toggle-step="stepToggled" @toggle-prep="prepToggled" @toggle-bought="materialToggled" @toggle-task="taskToggled" @toggle-all="stageToggled(stage)" @skip-pattern="patternSkipped" />
       <div><button type="button" class="link" @click="discard">Remove this plan</button></div>
     </div>

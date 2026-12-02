@@ -1,6 +1,7 @@
 import { expect, test } from "vitest";
 import { mount } from "@vue/test-utils";
 import ProfessionGuideChecklistLine from "../../web/src/components/ProfessionGuideChecklistLine.vue";
+import { planning } from "../../web/src/ui/planning.ts";
 
 function patternLine(skipNote) {
   const pattern = { key: 7, name: "Great Rage Potion", where: "from skill 186", cost: 1800, hasCost: true, source: { text: "", lines: [] }, skipNote: skipNote };
@@ -22,6 +23,26 @@ test("a pattern says what skipping it does to the plan, and Skip asks for the pl
 test("a pattern from a plan made before skip costs shows only Skip", () => {
   const view = patternLine(null);
   expect(view.find(".guide-check-skip").text()).toBe("Skip this pattern");
+});
+
+test("while skipping a pattern makes the plan again, its button says so, its note hides and other skips wait", async () => {
+  planning.busy = true;
+  planning.key = "skip:7";
+  try {
+    const view = patternLine({ text: "the plan costs ", copper: 12000, after: " more" });
+    const button = view.find(".guide-check-skip button");
+    expect(button.text()).toBe("Making the plan…");
+    expect(button.attributes("disabled")).toBeDefined();
+    expect(view.find(".guide-check-skip").text()).toBe("Making the plan…");
+    planning.key = "skip:8";
+    await view.vm.$nextTick();
+    expect(button.text()).toBe("Skip this pattern");
+    expect(button.attributes("disabled")).toBeDefined();
+    expect(view.find(".guide-check-skip").text()).toBe("Skip this pattern: the plan costs  more");
+  } finally {
+    planning.busy = false;
+    planning.key = "";
+  }
 });
 
 test("a pattern the plan can't do without says where the plan stops", () => {
