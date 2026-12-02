@@ -3,7 +3,7 @@ import { computed } from "vue";
 import "../legacy.ts";
 import { dataStatusText } from "../ui/folder-controls.ts";
 import { listedCharacters, selectedCharacter, state } from "../state.ts";
-import { BARTERING_CHOICES, MAX_SKILL, WORKING_OVERTIME_CHOICES, characterBarteringRank, characterSkill, chooseBarteringRank, chooseCharacter, chooseProfession, discardGuide, guideForm, makeGuide, professionChoices, savedGuide, ignoredCharactersOf, skillLine, skipPattern, skippedPatternRows, toggleBought, toggleIgnoredCharacter, togglePrep, toggleSteps, toggleTask, unskipPattern } from "../ui/profession-page.ts";
+import { BARTERING_CHOICES, MAX_SKILL, WORKING_OVERTIME_CHOICES, characterBarteringRank, characterSkill, chooseBarteringRank, chooseCharacter, chooseProfession, discardGuide, guideForm, makeGuide, newPlanHint, remakeFromSkill, professionChoices, savedGuide, ignoredCharactersOf, skillLine, skipPattern, skippedPatternRows, toggleBought, toggleIgnoredCharacter, togglePrep, toggleSteps, toggleTask, unskipPattern } from "../ui/profession-page.ts";
 import { compareProfessions, comparison, comparisonRows } from "../ui/profession-comparison.ts";
 import { bankTaking, costStillToBuy, guideSummary, otherCharacterTaking, shoppingRows, stageRows, toggleStageBought } from "../ui/profession-stage-rows.ts";
 import type { StageRow } from "../ui/profession-stage-rows.ts";
@@ -81,6 +81,16 @@ const stages = computed(function stagesView() {
   }
   return stageRows(saved.value, skill.value, selectedCharacter());
 });
+
+const newPlan = computed(function newPlanView() {
+  return newPlanHint(saved.value, selectedCharacter(), skill.value);
+});
+
+function freshPlanMade(): void {
+  if (saved.value !== null && newPlan.value !== null) {
+    remakeFromSkill(saved.value, newPlan.value.from);
+  }
+}
 
 const summary = computed(function summaryView() {
   if (saved.value === null) {
@@ -221,6 +231,7 @@ function discard(): void {
     <div class="crafting-list-column">
       <h2>{{ summary.title }}</h2>
       <p class="muted">{{ summary.made }} · {{ summary.progress }}</p>
+      <p v-if="newPlan" class="verdict-good guide-new-plan">{{ newPlan.text }} <button type="button" class="link" @click="freshPlanMade">Make a new plan</button></p>
       <p v-if="summary.stuck" class="verdict-bad">{{ summary.stuck }}</p>
       <p v-if="hasSkippedPatterns" class="muted">{{ "Skipped patterns: " }}<template v-for="pattern in skippedPatterns" :key="pattern.recipeId">{{ pattern.separator }}{{ pattern.name }} <button type="button" class="link" @click="patternUnskipped(pattern.recipeId)">Undo</button></template></p>
       <ProfessionGuideStage v-for="stage in stages" :key="stage.key" :stage="stage" @toggle-step="stepToggled" @toggle-prep="prepToggled" @toggle-bought="materialToggled" @toggle-task="taskToggled" @toggle-all="stageToggled(stage)" @skip-pattern="patternSkipped" />
