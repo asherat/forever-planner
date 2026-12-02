@@ -33,7 +33,7 @@ function zoneAllowedForFaction(zone: GuideZone, factionType: string): boolean {
   return zone.faction === "both" || zone.faction === String(factionType).toLowerCase();
 }
 
-export function characterRoute(character: Character): SavedRoute {
+function characterRoute(character: Character): SavedRoute {
   if (!character.route) {
     character.route = { startLevel: null, legs: [] };
   }

@@ -82,7 +82,7 @@ export interface Guide {
   skipCosts?: GuideSkipCost[];
 }
 
-export interface GuideSkipCost {
+interface GuideSkipCost {
   recipeId: number;
   extra: number;
   stuckAt: number | null;
@@ -151,7 +151,7 @@ interface Candidate {
   moneyBack: MoneyBack;
 }
 
-export interface PlanStyle {
+interface PlanStyle {
   valuesStock: boolean;
   countsMoneyBack: boolean;
 }

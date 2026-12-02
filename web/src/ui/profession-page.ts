@@ -82,7 +82,7 @@ export function characterSkill(character: Character | null, profession: string):
   return entry.skillPoints;
 }
 
-export function knownRecipeIds(character: Character | null, profession: string): number[] {
+function knownRecipeIds(character: Character | null, profession: string): number[] {
   const entry = professionOf(snapshotOf(character), profession);
   if (entry === null) {
     return [];

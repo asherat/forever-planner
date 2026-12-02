@@ -9,7 +9,7 @@
     "preview": "vite preview",
     "typecheck": "vue-tsc --noEmit",
     "test": "node --test \"tests/*.test.mjs\" && vitest run",
-    "lint": "eslint web/src",
+    "lint": "eslint web/src && knip",
     "test:release": "node tests/release/check-release.mjs"
   },
   "devDependencies": {
@@ -19,6 +19,7 @@
     "eslint-plugin-vue": "10.12.1",
     "happy-dom": "21.0.4",
     "jpeg-js": "0.4.4",
+    "knip": "6.45.1",
     "playwright-core": "1.65.0",
     "typescript": "6.0.3",
     "typescript-eslint": "8.74.0",

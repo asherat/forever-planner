@@ -1,0 +1,15 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "entry": [
+    "web/src/crafting.ts",
+    "web/src/professions.ts",
+    "tests/**/*.test.mjs",
+    "tests/helpers/cbor.js",
+    "tools/*.{js,mjs}"
+  ],
+  "project": [
+    "web/src/**/*.{ts,vue}",
+    "tests/**/*.{js,mjs}",
+    "tools/**/*.{js,mjs}"
+  ]
+}

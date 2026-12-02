@@ -17,7 +17,7 @@ import type { ChecklistItem, ChecklistLine } from "./profession-checklist.ts";
 import { nameClassOf } from "./profession-page.ts";
 import { currentSupply } from "./price-scope.ts";
 
-export interface SkillRange {
+interface SkillRange {
   key: string;
   name: string;
   range: string;

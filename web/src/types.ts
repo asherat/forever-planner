@@ -18,7 +18,7 @@ export interface FolderData {
 
 export type Stats = Record<string, number>;
 
-export interface EffectBuff {
+interface EffectBuff {
   stat: string;
   amount: number;
   seconds: number;
@@ -49,7 +49,7 @@ export interface EffectValue {
 }
 export type Weights = Record<string, number>;
 
-export interface WeaponStats {
+interface WeaponStats {
   minimumDamage?: number;
   maximumDamage?: number;
   speed?: number;
@@ -205,7 +205,7 @@ export interface Proficiencies {
   dualWield: boolean;
 }
 
-export interface SpecDefinition {
+interface SpecDefinition {
   label: string;
   icon?: string;
   preset: string;
@@ -213,7 +213,7 @@ export interface SpecDefinition {
   bestArmorOnly?: boolean;
 }
 
-export interface Playstyle {
+interface Playstyle {
   label: string;
   multipliers: Weights;
   pvpRulesetLabel?: string;
