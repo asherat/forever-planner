@@ -89,6 +89,7 @@ export const SKILL_RANKS: SkillRank[] = [
 ];
 
 const SWITCH_SAVING = 0.1;
+const LOOKAHEAD_POINTS = 5;
 export const MADE_EARLIER = "made earlier";
 export const TICKED_PREP = "ticked";
 
@@ -501,7 +502,21 @@ function newLessons(candidate: Candidate, bundle: Bundle, learned: Set<number>):
   return infos;
 }
 
-function costPerPoint(candidate: Candidate, skill: number, learned: Set<number>, obtained: number[], made: Map<number, number>, supply: Supply): number | null {
+function averageBundleCost(candidate: Candidate, skill: number, made: Map<number, number>, first: Bundle, points: number): number {
+  let total = first.cost / first.points;
+  let counted = 1;
+  for (let next = skill + 1; next < skill + points; next += 1) {
+    if (chanceOf(candidate.info, next) <= 0) {
+      break;
+    }
+    const bundle = bundleOf(candidate, next, made);
+    total += bundle.cost / bundle.points;
+    counted += 1;
+  }
+  return total / counted;
+}
+
+function costPerPoint(candidate: Candidate, skill: number, learned: Set<number>, obtained: number[], made: Map<number, number>, points: number, supply: Supply): number | null {
   if (isNew(candidate.info, learned) && candidate.info.levels[0] > skill) {
     return null;
   }
@@ -516,22 +531,26 @@ function costPerPoint(candidate: Candidate, skill: number, learned: Set<number>,
       oneOff += info.learnCost || 0;
     }
   }
-  return bundle.cost / bundle.points + oneOff / Math.max(1, candidate.info.levels[2] - skill);
+  return averageBundleCost(candidate, skill, made, bundle, points) + oneOff / Math.max(1, candidate.info.levels[2] - skill);
 }
 
 function bestCandidate(candidates: Candidate[], skill: number, learned: Set<number>, obtained: number[], made: Map<number, number>, current: Candidate | null, supply: Supply): Candidate | null {
   let best: Candidate | null = null;
   let bestCost = Infinity;
   for (const candidate of candidates) {
-    const cost = costPerPoint(candidate, skill, learned, obtained, made, supply);
+    const cost = costPerPoint(candidate, skill, learned, obtained, made, LOOKAHEAD_POINTS, supply);
     if (cost !== null && cost < bestCost) {
       best = candidate;
       bestCost = cost;
     }
   }
+  if (best === null) {
+    return null;
+  }
   if (current !== null && best !== current) {
-    const currentCost = costPerPoint(current, skill, learned, obtained, made, supply);
-    if (currentCost !== null && currentCost * (1 - SWITCH_SAVING) <= bestCost) {
+    const currentCost = costPerPoint(current, skill, learned, obtained, made, 1, supply);
+    const bestCostNow = costPerPoint(best, skill, learned, obtained, made, 1, supply);
+    if (currentCost !== null && bestCostNow !== null && currentCost * (1 - SWITCH_SAVING) <= bestCostNow) {
       return current;
     }
   }
