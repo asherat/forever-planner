@@ -3,7 +3,7 @@ import { mount } from "@vue/test-utils";
 import ProfessionGuideSidebar from "../../web/src/components/ProfessionGuideSidebar.vue";
 
 function takingRow(itemId, quantity) {
-  return { key: "row-" + itemId, itemId: itemId, character: "Gominolo", recipient: "", count: 1, placeCounts: {}, quantity: quantity, places: "bank", note: "" };
+  return { key: "row-" + itemId, itemId: itemId, character: "Pell", recipient: "", count: 1, placeCounts: {}, quantity: quantity, places: "bank", note: "" };
 }
 
 function otherCharacter(name, included, rows) {
@@ -18,13 +18,13 @@ function sidebar(otherCharacters, moneyBack) {
 }
 
 test("each other character has a tick box that reports its name", async () => {
-  const view = sidebar([otherCharacter("Gominolo", true, [takingRow(2589, "20×")]), otherCharacter("Salmonbane", true, [])]);
+  const view = sidebar([otherCharacter("Pell", true, [takingRow(2589, "20×")]), otherCharacter("Wren", true, [])]);
   await view.findAll("input[type=checkbox]")[1].trigger("change");
-  expect(view.emitted("toggleCharacter")).toEqual([["Salmonbane"]]);
+  expect(view.emitted("toggleCharacter")).toEqual([["Wren"]]);
 });
 
 test("an unticked character stays listed, greyed and without its materials", () => {
-  const view = sidebar([otherCharacter("Gominolo", false, [takingRow(2589, "20×")])]);
+  const view = sidebar([otherCharacter("Pell", false, [takingRow(2589, "20×")])]);
   const label = view.find("label");
   expect(label.classes()).toContain("guide-character-ignored");
   expect(label.text()).toContain("ignored for this plan");
@@ -33,7 +33,7 @@ test("an unticked character stays listed, greyed and without its materials", () 
 });
 
 test("a ticked character lists what to collect from it", () => {
-  const view = sidebar([otherCharacter("Gominolo", true, [takingRow(2589, "20×"), takingRow(2592, "5×")])]);
+  const view = sidebar([otherCharacter("Pell", true, [takingRow(2589, "20×"), takingRow(2592, "5×")])]);
   expect(view.find("label").classes()).not.toContain("guide-character-ignored");
   expect(view.findAll(".guide-collect")).toHaveLength(2);
 });

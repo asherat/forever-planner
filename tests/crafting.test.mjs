@@ -168,7 +168,7 @@ test("changing the Bartering rank updates the plan without a manual redraw", asy
     return aggregatePlans(planList(crafting.list, "Test Hero", currentSupply())).total;
   });
   assert.equal(total.value, 4 * 50 + 2 * 10);
-  run("state.settings.characters[0].barteringRank = 2");
+  run("state.settings.characters[0].perkChoices = { Bartering: 2 }");
   assert.equal(total.value, 4 * 50 + 2 * 9);
 });
 
@@ -272,7 +272,7 @@ test("a recipe says which of your characters knows it, or what learning it costs
   assert.equal(requirement.learnCost, null);
   assert.equal(requirement.source, null);
   assert.equal(recipesToLearnCost(plans), 0);
-  assert.equal(knownByText(["Asherat Vaelthorn", "Gominolo"]), "Asherat Vaelthorn and Gominolo know this recipe");
+  assert.equal(knownByText(["Mira Stonebrook", "Pell"]), "Mira Stonebrook and Pell know this recipe");
   assert.equal(knownByText(["One", "Two", "Three"]), "One, Two and Three know this recipe");
   globalThis.FOREVER_RECIPE_LEVELS = {};
   globalThis.FOREVER_TRAINING_COSTS = undefined;

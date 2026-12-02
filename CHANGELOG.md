@@ -2,6 +2,10 @@
 
 All notable changes to Forever Planner. Versions follow `vX.Y.Z` tags on `main`; the live site shows the current version in its header.
 
+## v0.130.1 — 2026-12-02
+
+- Tidy-up before 1.0, with nothing changed for players: the one-time conversions of data saved by older versions are removed (the old shared gear plan, quest list and crafting cart, bought ticks from before stages, Profit plans from before the tabs, the single TSM file, old perk fields and retired settings), along with unused styles. Tests and notes use made-up character names, and the README credits TSM's disenchant data.
+
 ## v0.130.0 — 2026-12-02
 
 - The crafting tool shows an item's stats when you point at it in the search list or in your crafting list: armor, stats, effects and required level for gear, and what a vendor pays for anything else, plus the skill that makes it. The stats load the first time you point at an item.
@@ -33,7 +37,7 @@ All notable changes to Forever Planner. Versions follow `vX.Y.Z` tags on `main`;
 
 ## v0.126.0 — 2026-12-02
 
-- The crafting page's recipe line is shorter: "(Asherat Vaelthorn knows this recipe)", or for a recipe nobody knows, what learning it costs and who sells the pattern.
+- The crafting page's recipe line is shorter: "(Mira Stonebrook knows this recipe)", or for a recipe nobody knows, what learning it costs and who sells the pattern.
 - Profession plans no longer count a recipe as free from a trainer when no trainer teaches it: recipes only a quest teaches and recipes Forever doesn't have are left out unless you know them.
 - Patterns now come from the game files, which also know the patterns Forever hides from Battle.net, such as Plans: Rough Bronze Bracers. They arrive with the next game data refresh; plans that used such a recipe as a free trainer one will then cost a little more, as they should.
 - Trainer fees and recipe learn levels read again from Wowhead: Cooking's rank fees, 4 recipe fees and 3 Leatherworking learn levels changed.
@@ -388,12 +392,12 @@ All notable changes to Forever Planner. Versions follow `vX.Y.Z` tags on `main`;
 ## v0.100.0 — 2026-11-29
 
 - Professions: the list on the right follows how you play it. "From your other characters" says per character what to mail and what to craft first ("12× Copper Bar, craft 3 more, buy 1× Copper Ore"), and "In your bank" lists what to take out of your crafter's bank and mailbox.
-- Professions: a character that crafts for you uses its own materials first; another character mails it the rest ("1× Copper Ore, to Asherat Oathbreaker"), and only then is it bought.
+- Professions: a character that crafts for you uses its own materials first; another character mails it the rest ("1× Copper Ore, to Doran Kettleby"), and only then is it bought.
 - Professions and crafting: when several of your characters have a material, it comes from the one that has the most, so you pay postage once instead of mailing a few from each.
 
 ## v0.99.0 — 2026-11-29
 
-- Professions: your other characters' recipes count. When another character on the same realm type and faction already knows how to make a material, and buying its materials is cheaper than buying it ready-made, the step says so: "Have Asherat Oathbreaker craft 18× Tin Bar, 18× Copper Bar and mail them", and the buy list has the ore instead of the bars.
+- Professions: your other characters' recipes count. When another character on the same realm type and faction already knows how to make a material, and buying its materials is cheaper than buying it ready-made, the step says so: "Have Doran Kettleby craft 18× Tin Bar, 18× Copper Bar and mail them", and the buy list has the ore instead of the bars.
 
 ## v0.98.2 — 2026-11-29
 

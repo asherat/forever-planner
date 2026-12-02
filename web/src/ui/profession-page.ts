@@ -113,10 +113,6 @@ export function savedGuide(character: Character | null, profession: string, path
   return guides[profession] || null;
 }
 
-function allSavedGuides(character: Character): SavedGuide[] {
-  return Object.values(character.professionGuides || {}).concat(Object.values(character.profitGuides || {}));
-}
-
 function savedWorkingOvertimeRank(character: Character | null): number {
   return workingOvertimeRankOf(character);
 }
@@ -174,52 +170,6 @@ export function boughtKey(rank: SkillRank, itemId: number): string {
   return rank.name + ":" + itemId;
 }
 
-function stageKeysOfBoughtItems(saved: SavedGuide, boughtItemIds: number[]): string[] {
-  const keys: string[] = [];
-  for (const step of saved.guide.steps) {
-    for (const reagent of step.reagents) {
-      const key = boughtKey(skillRankAt(step.from), reagent[0]);
-      if (boughtItemIds.indexOf(reagent[0]) !== -1 && keys.indexOf(key) === -1) {
-        keys.push(key);
-      }
-    }
-  }
-  return keys;
-}
-
-function moveProfitPlansToTheirTab(): boolean {
-  let hasMoved = false;
-  for (const character of state.settings.characters) {
-    for (const [profession, saved] of Object.entries(character.professionGuides || {})) {
-      if (saved.guide.countsAuctionSales) {
-        const profitGuides = writableGuidesOf(character, "profit");
-        if (!profitGuides[profession]) {
-          profitGuides[profession] = saved;
-        }
-        delete writableGuidesOf(character, "easy")[profession];
-        hasMoved = true;
-      }
-    }
-  }
-  return hasMoved;
-}
-
-function moveBoughtItemsToStages(): void {
-  let hasMoved = moveProfitPlansToTheirTab();
-  for (const character of state.settings.characters) {
-    for (const saved of allSavedGuides(character)) {
-      if (saved.boughtItemIds !== undefined) {
-        saved.boughtMaterials = stageKeysOfBoughtItems(saved, saved.boughtItemIds);
-        delete saved.boughtItemIds;
-        hasMoved = true;
-      }
-    }
-  }
-  if (hasMoved) {
-    saveSettings();
-  }
-}
-
 function reportFolderError(error: Error): void {
   setStatus("Could not read your WoW folder: " + error.message, "error");
 }
@@ -232,7 +182,6 @@ export function chooseCharacter(slug: string): void {
 }
 
 export function startGuidePage(): void {
-  moveBoughtItemsToStages();
   chooseProfession(professionChoices(selectedCharacter())[0].name);
 }
 

@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { planner, resetPlanner } from "./helpers/realm.mjs";
-import { addBestUpgrades, characterPlan, emptiedPlan, emptyPlan, isPicked, moveOldListsIntoPlans, planCost, planGroups, plannedItemsBySlot, pruneGearPlan, removePick, togglePick, undoEmptyPlan } from "../web/src/ui/gear-plan.ts";
+import { addBestUpgrades, characterPlan, emptiedPlan, emptyPlan, isPicked, planCost, planGroups, plannedItemsBySlot, pruneGearPlan, removePick, togglePick, undoEmptyPlan } from "../web/src/ui/gear-plan.ts";
 import { offPathText } from "../web/src/ui/upgrade-card.ts";
 import { upgradeRows } from "../web/src/ui/upgrade-rows.ts";
 
@@ -26,15 +26,6 @@ test("clicking a card picks it, clicking again unpicks it, and a slot can hold s
   assert.equal(isPicked(character, "HEAD", otherHelm), true);
   removePick("HEAD", otherHelm);
   assert.deepEqual(Object.keys(characterPlan(character)), []);
-});
-
-test("a plan saved before plans were per spec moves to the spec you're gearing", () => {
-  const helm = sampleItem({ id: 4, name: "Old Helm" });
-  const { character } = resetPlanner([helm], { plan: { HEAD: { itemId: 4 } } });
-  moveOldListsIntoPlans();
-  assert.equal(character.plan, undefined);
-  assert.deepEqual(characterPlan(character).HEAD, [{ itemId: 4 }]);
-  assert.equal(isPicked(character, "HEAD", helm), true);
 });
 
 test("each spec has its own plan, cat and bear included", () => {
@@ -105,22 +96,6 @@ test("Refresh drops picks you equipped or outgrew", () => {
   snapshot.equipment.FEET = sampleItem({ id: 23, name: "Better Boots", slot: "FEET", stats: { AGILITY: 20 } });
   assert.deepEqual(pruneGearPlan(character, snapshot).sort(), ["Picked Boots", "Picked Helm"]);
   assert.equal(Object.keys(characterPlan(character)).length, 1);
-});
-
-test("the old quest list and crafting list become picks once", () => {
-  const helm = sampleItem({ id: 30, name: "Quest Helm", slot: "HEAD" });
-  const gloves = sampleItem({ id: 31, name: "Crafted Gloves", slot: "HAND" });
-  const { character, state } = resetPlanner([helm, gloves], { questList: [{ questId: 300, itemId: 30 }] });
-  delete character.plan;
-  localStorage.setItem("foreverPlanner.craftingCart", JSON.stringify([{ itemId: 31, quantity: 1 }]));
-  moveOldListsIntoPlans();
-  const plan = characterPlan(character);
-  assert.deepEqual(Object.values(plan).flat().map(function idOf(pick) { return pick.itemId; }).sort(), [30, 31]);
-  assert.equal(character.questList, undefined);
-  moveOldListsIntoPlans();
-  assert.equal(Object.keys(plan).length, 2);
-  localStorage.clear();
-  assert.equal(state.settings.characters.length, 1);
 });
 
 test("adds the best upgrade of every slot, pairs included, and empties the plan with an undo", () => {
