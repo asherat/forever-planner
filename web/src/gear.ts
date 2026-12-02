@@ -45,7 +45,7 @@ export function render(): void {
     if (slotDefinition.pairedWith) {
       handledPairs.add(slotDefinition.key);
       handledPairs.add(slotDefinition.pairedWith);
-      const group = pairedUpgradeOptions(slotDefinition, snapshot, character, lookaheadLevels);
+      const group = pairedUpgradeOptions(slotDefinition, snapshot, character, lookaheadLevels, state);
       for (const part of group.parts) {
         optionsBySlot[part.slotDefinition.key] = part;
       }
@@ -58,12 +58,12 @@ export function render(): void {
     if (slotDefinition.key === "MAIN_HAND" || slotDefinition.key === "OFF_HAND") {
       blocked = weaponQuests;
     }
-    const options = upgradeOptions(slotDefinition, snapshot, character, blocked, lookaheadLevels);
+    const options = upgradeOptions(slotDefinition, snapshot, character, blocked, lookaheadLevels, state);
     if (options === null) {
       continue;
     }
     if (slotDefinition.key === "MAIN_HAND") {
-      blockQuestPicks(options, snapshot, character, weaponQuests);
+      blockQuestPicks(options, snapshot, character, weaponQuests, state);
     }
     optionsBySlot[slotDefinition.key] = options;
     allOptions.push(options);

@@ -1,4 +1,13 @@
+import type { Inventory } from "./crafting-plan.ts";
 import type { Guide } from "./profession-guide.ts";
+import type { QuestieDetails } from "./questie.ts";
+import type { TsmPrices } from "./tsm.ts";
+
+export interface FolderData {
+  questie: QuestieDetails | null;
+  tsm: TsmPrices | null;
+  inventory: Inventory | null;
+}
 
 export type Stats = Record<string, number>;
 

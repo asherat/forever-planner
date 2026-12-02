@@ -93,7 +93,7 @@ export function pruneNotInterested(character: Character, snapshot: Snapshot): st
   const keptItems: number[] = [];
   for (const itemId of character.hiddenItemIds || []) {
     const item = itemById(itemId);
-    if (item !== null && isUpgradeForAnySpec(item, character, snapshot)) {
+    if (item !== null && isUpgradeForAnySpec(item, character, snapshot, state)) {
       keptItems.push(itemId);
     } else {
       removedNames.push(itemName(itemId));
@@ -101,7 +101,7 @@ export function pruneNotInterested(character: Character, snapshot: Snapshot): st
   }
   const keptDungeons: string[] = [];
   for (const dungeonName of character.skippedDungeons || []) {
-    if (state.questie === null || dungeonHasUpgrades(dungeonName, character, snapshot)) {
+    if (state.questie === null || dungeonHasUpgrades(dungeonName, character, snapshot, state)) {
       keptDungeons.push(dungeonName);
     } else {
       removedNames.push(dungeonName);

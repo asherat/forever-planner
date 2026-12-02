@@ -2,6 +2,10 @@
 
 All notable changes to Forever Planner. Versions follow `vX.Y.Z` tags on `main`; the live site shows the current version in its header.
 
+## v0.120.8 — 2026-12-02
+
+- Nothing changes on the pages. The code that finds where an item comes from no longer reads the shared state: Questie, the auction house prices and your bags are handed to it, and so to the gear ranking that uses it.
+
 ## v0.120.7 — 2026-12-01
 
 - Nothing changes on the pages. The price code no longer reads the shared state: the auction house prices and vendor data are handed to it, so it can be tested on its own.

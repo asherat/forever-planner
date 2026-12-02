@@ -242,11 +242,11 @@ export function plannedItemsBySlot(character: Character): Record<string, Item[]>
 }
 
 function offPathPlanNote(item: Item, snapshot: Snapshot, character: Character): string {
-  const skipped = onlySkippedDungeons(item, snapshot, character);
+  const skipped = onlySkippedDungeons(item, snapshot, character, state);
   if (skipped.length > 0) {
     return "Only from " + skipped.join(" and ") + ", which you skipped";
   }
-  if (isOffPath(item, snapshot, character)) {
+  if (isOffPath(item, snapshot, character, state)) {
     return "Not on your path";
   }
   return "";
@@ -286,7 +286,7 @@ function routePlacement(item: Item, snapshot: Snapshot, character: Character, so
   if (!isRouteActive(character)) {
     return null;
   }
-  const availability = routeAvailability(item, snapshot, character);
+  const availability = routeAvailability(item, snapshot, character, state);
   if (availability === null || availability.leg === null || availability.leg.dungeon) {
     return null;
   }
@@ -374,7 +374,7 @@ function freePlacement(sources: ItemSource[], snapshot: Snapshot, character: Cha
 }
 
 function placement(item: Item, snapshot: Snapshot, character: Character): Placement {
-  const sources = obtainableSources(item, snapshot, character);
+  const sources = obtainableSources(item, snapshot, character, state);
   const owned = firstOfType(sources, "owned");
   if (owned !== null) {
     return { key: "owned", title: "You have it", order: OWNED_ORDER, sortName: "Owned", kind: "owned", source: owned };
@@ -395,7 +395,7 @@ function placement(item: Item, snapshot: Snapshot, character: Character): Placem
   if (craft !== null) {
     return { key: "craft", title: "Craft", order: CRAFT_ORDER, sortName: "Craft", kind: "craft", source: craft };
   }
-  if (isBuyableOnAuctionHouse(item, character)) {
+  if (isBuyableOnAuctionHouse(item, character, state)) {
     return { key: "buy", title: "Buy on the auction house", order: BUY_ORDER, sortName: "Buy", kind: "auction", source: null };
   }
   return { key: "other", title: "Other", order: OTHER_ORDER, sortName: "Other", kind: "unknown", source: null };
@@ -409,7 +409,7 @@ function entryPrice(kind: PlanKind, item: Item, source: ItemSource | null, snaps
     return source.price as number;
   }
   if (kind === "craft" && source !== null) {
-    const cost = averageMaterialCost(source as CraftSource, snapshot, character);
+    const cost = averageMaterialCost(source as CraftSource, snapshot, character, state);
     if (cost.missing === 0) {
       return cost.total;
     }
