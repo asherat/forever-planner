@@ -29,7 +29,7 @@ async function savedCharacter(wow) {
 
 test("the companion addon listens for every event it saves on", async () => {
   const wow = await playedCharacter();
-  for (const event of ["PLAYER_LOGIN", "PLAYER_ENTERING_WORLD", "PLAYER_EQUIPMENT_CHANGED", "PLAYER_MONEY", "PLAYER_LEVEL_UP", "TRAIT_CONFIG_UPDATED", "SKILL_LINES_CHANGED", "TRADE_SKILL_LIST_UPDATE", "QUEST_LOG_UPDATE", "UPDATE_FACTION", "QUEST_TURNED_IN", "TRADE_SKILL_CLOSE", "BAG_UPDATE_DELAYED", "BANKFRAME_OPENED", "BANKFRAME_CLOSED", "PLAYERBANKSLOTS_CHANGED", "MAIL_SHOW", "MAIL_INBOX_UPDATE", "MAIL_CLOSED"]) {
+  for (const event of ["PLAYER_LOGIN", "PLAYER_ENTERING_WORLD", "PLAYER_EQUIPMENT_CHANGED", "PLAYER_MONEY", "PLAYER_LEVEL_UP", "TRAIT_CONFIG_UPDATED", "SKILL_LINES_CHANGED", "TRADE_SKILL_LIST_UPDATE", "QUEST_LOG_UPDATE", "UPDATE_FACTION", "QUEST_TURNED_IN", "BAG_UPDATE_DELAYED", "BANKFRAME_OPENED", "BANKFRAME_CLOSED", "PLAYERBANKSLOTS_CHANGED", "MAIL_SHOW", "MAIL_INBOX_UPDATE", "MAIL_CLOSED"]) {
     assert.equal(await wow.run("return isListening(\"" + event + "\")"), true, event);
   }
   wow.close();
@@ -130,25 +130,23 @@ const LEATHERWORKING_WINDOW = [
   "fireEvent(\"PLAYER_LOGIN\")"
 ].join("; ");
 
-test("recipes are read when a profession window opens and when it closes, not after every craft", async () => {
+test("recipes are read on every update of a profession window, so the last read wins when you switch windows", async () => {
   const wow = await playedCharacter();
-  await wow.run(LEATHERWORKING_WINDOW + "; fireEvent(\"TRADE_SKILL_LIST_UPDATE\"); fireEvent(\"TRADE_SKILL_LIST_UPDATE\"); fireEvent(\"TRADE_SKILL_LIST_UPDATE\")");
-  assert.equal(await wow.run("return recipeScans"), 1);
-  assert.equal(await savedField(wow, "saved.professions[1].skillLineId"), 165);
-  assert.equal(await savedField(wow, "#saved.professions[1].recipeIds"), 1);
-  await wow.run("player.recipes[2].learned = true; fireEvent(\"TRADE_SKILL_CLOSE\")");
-  assert.equal(await wow.run("return recipeScans"), 2);
-  assert.equal(await savedField(wow, "#saved.professions[1].recipeIds"), 2);
-  await wow.run("fireEvent(\"TRADE_SKILL_LIST_UPDATE\")");
-  assert.equal(await wow.run("return recipeScans"), 3);
+  await wow.run(LEATHERWORKING_WINDOW + "; fireEvent(\"TRADE_SKILL_LIST_UPDATE\")");
+  await wow.run("player.openProfession = { professionName = \"Kochkunst\", professionID = 185, skillLevel = 225, maxSkillLevel = 225 }; fireEvent(\"TRADE_SKILL_LIST_UPDATE\")");
+  assert.equal(await savedField(wow, "saved.professions[2].recipeIds[1]"), 2149);
+  await wow.run("player.recipes = { { recipeID = 9, learned = true, skillLineAbilityID = 1535 } }; fireEvent(\"TRADE_SKILL_LIST_UPDATE\")");
+  assert.equal(await savedField(wow, "#saved.professions[2].recipeIds"), 1);
+  assert.equal(await savedField(wow, "saved.professions[2].recipeIds[1]"), 1535);
+  assert.equal(await savedField(wow, "saved.professions[2].skillLineId"), 185);
+  assert.equal(await savedField(wow, "saved.professions[1].recipeIds[1]"), 2149);
   wow.close();
 });
 
-test("a game without the closing event reads the recipes on every update, as before", async () => {
-  const wow = await playedCharacter("unknownEvents.TRADE_SKILL_CLOSE = true");
-  await wow.run(LEATHERWORKING_WINDOW + "; fireEvent(\"TRADE_SKILL_LIST_UPDATE\"); fireEvent(\"TRADE_SKILL_LIST_UPDATE\")");
-  assert.equal(await wow.run("return recipeScans"), 2);
-  assert.equal(await wow.run("return ForeverPlannerDB.rejectedEvents.TRADE_SKILL_CLOSE ~= nil"), true);
+test("a profession window the game gives no name is not saved", async () => {
+  const wow = await playedCharacter();
+  await wow.run(LEATHERWORKING_WINDOW + "; player.openProfession = { professionName = \"\", professionID = 0 }; fireEvent(\"TRADE_SKILL_LIST_UPDATE\")");
+  assert.equal(await savedField(wow, "saved.professions == nil"), true);
   wow.close();
 });
 

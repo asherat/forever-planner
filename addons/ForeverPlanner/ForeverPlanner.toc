@@ -1,7 +1,7 @@
 ## Interface: 16001
 ## Title: Forever Planner
 ## Notes: Saves your character for the Forever Planner website: gear, talents, legacy perks, professions, reputations, quests, and what's in your bags, bank and mailbox. It only reads; nothing changes in game.
-## Version: 0.3.0
+## Version: 0.3.1
 ## IconTexture: Interface\Icons\INV_Misc_Note_01
 ## X-Website: https://asherat.github.io/forever-planner/
 ## SavedVariables: ForeverPlannerDB
