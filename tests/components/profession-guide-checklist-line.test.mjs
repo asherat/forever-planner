@@ -1,0 +1,31 @@
+import { expect, test } from "vitest";
+import { mount } from "@vue/test-utils";
+import ProfessionGuideChecklistLine from "../../web/src/components/ProfessionGuideChecklistLine.vue";
+
+function patternLine(skipNote) {
+  const pattern = { key: 7, name: "Great Rage Potion", where: "from skill 186", cost: 1800, hasCost: true, source: { text: "", lines: [] }, skipNote: skipNote };
+  return mount(ProfessionGuideChecklistLine, {
+    props: { line: { key: "Expert:pattern:7", tick: "task", done: false, label: "Buy and learn", labelStart: "Buy and learn", person: "", personClass: "", labelEnd: "", note: "", items: [], hasCost: true, hasPrice: true, cost: 1800, postage: 0, pattern: pattern } },
+    global: { stubs: { CraftingItemLabel: true, MoneyAmount: true, RecipeSourceLines: true } }
+  });
+}
+
+test("a pattern says what skipping it does to the plan, and Skip asks for the plan without it", async () => {
+  const view = patternLine({ text: "the plan costs ", copper: 12000, after: " more" });
+  const skip = view.find(".guide-check-skip");
+  expect(skip.text()).toBe("Skip this pattern: the plan costs  more");
+  expect(skip.find("money-amount-stub").attributes("copper")).toBe("12000");
+  await skip.find("button").trigger("click");
+  expect(view.emitted("skipPattern")).toEqual([[7]]);
+});
+
+test("a pattern from a plan made before skip costs shows only Skip", () => {
+  const view = patternLine(null);
+  expect(view.find(".guide-check-skip").text()).toBe("Skip this pattern");
+});
+
+test("a pattern the plan can't do without says where the plan stops", () => {
+  const view = patternLine({ text: "the plan stops at 205 without it", copper: null, after: "" });
+  expect(view.find(".guide-check-skip").text()).toBe("Skip this pattern: the plan stops at 205 without it");
+  expect(view.find(".guide-check-skip money-amount-stub").exists()).toBe(false);
+});

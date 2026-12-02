@@ -12,7 +12,7 @@ import { shortDateTime } from "../dates.ts";
 import type { RecipeSourceView } from "./recipe-sources.ts";
 import type { ExportLine } from "./shopping-export.ts";
 import { checklistDone, checklistGroups, craftsNote, requirementRows, unpaidPostage } from "./profession-checklist.ts";
-import type { CharacterLook, ChecklistGroup, ChecklistLine, LessonRow, MaterialRow, RequirementRow } from "./profession-checklist.ts";
+import type { CharacterLook, ChecklistGroup, ChecklistLine, LessonRow, MaterialRow, RequirementRow, SkipNote } from "./profession-checklist.ts";
 import { boughtKey, characterLook, crafterContext, ignoredCharactersOf, nameOf } from "./profession-page.ts";
 import type { LearnRow, StepRow } from "./profession-step-rows.ts";
 import { attachLearnRows, learnRows, stepRow } from "./profession-step-rows.ts";
@@ -35,13 +35,32 @@ function stageTools(profession: string, steps: PlannedStep[]): { name: string; o
   });
 }
 
-function lessonRow(profession: string, lesson: GuideLesson): LessonRow {
-  const recipe = recipeById(profession, lesson.recipeId);
+export function skipNote(guide: Guide, recipeId: number): SkipNote | null {
+  const found = (guide.skipCosts || []).find(function isRecipe(skipCost) {
+    return skipCost.recipeId === recipeId;
+  });
+  if (found === undefined) {
+    return null;
+  }
+  if (found.stuckAt !== null) {
+    return { text: "the plan stops at " + found.stuckAt + " without it", copper: null, after: "" };
+  }
+  if (found.extra > 0) {
+    return { text: "the plan costs ", copper: found.extra, after: " more" };
+  }
+  if (found.extra < 0) {
+    return { text: "saves ", copper: -found.extra, after: "" };
+  }
+  return { text: "the plan costs the same", copper: null, after: "" };
+}
+
+function lessonRow(guide: Guide, lesson: GuideLesson): LessonRow {
+  const recipe = recipeById(guide.profession, lesson.recipeId);
   let source: RecipeSourceView = { text: "", lines: [] };
   if (recipe !== null) {
     source = recipeSource(recipe, false);
   }
-  return { key: lesson.recipeId, name: stepName(lesson.recipeId, lesson.itemId), where: "from skill " + lesson.learnAt, cost: lesson.cost, hasCost: lesson.cost > 0, source: source };
+  return { key: lesson.recipeId, name: stepName(lesson.recipeId, lesson.itemId), where: "from skill " + lesson.learnAt, cost: lesson.cost, hasCost: lesson.cost > 0, source: source, skipNote: skipNote(guide, lesson.recipeId) };
 }
 
 function buyerSuffix(buyer: string): string {
@@ -248,7 +267,7 @@ function stageRow(saved: SavedGuide, planned: PlannedStage, context: CrafterCont
   const from = Math.max(rank.from, guide.from);
   const training = trainingLine(rank, guide.from);
   const lessons = planned.lessons.filter(isFromPattern).map(function rowOf(lesson) {
-    return lessonRow(guide.profession, lesson);
+    return lessonRow(guide, lesson);
   });
   const steps = planned.steps.map(function rowOf(step) {
     return stepRow(saved, rank.name, step, context);
