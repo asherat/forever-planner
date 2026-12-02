@@ -101,8 +101,8 @@ export function describeSource(source: ItemSource): string {
 }
 
 export function levelText(item: Item, snapshot: Snapshot, prefix: string): string {
-  const level = itemUsableLevel(item, snapshot);
-  if (isLevelEstimated(item, snapshot)) {
+  const level = itemUsableLevel(item, snapshot, state);
+  if (isLevelEstimated(item, snapshot, state)) {
     return "about " + prefix + level;
   }
   return prefix + level;
@@ -254,7 +254,7 @@ export function itemTooltip(item: Item, slotLabel: string, mainHand: Swing): Too
 export function comparisonTooltip(slotDefinition: SlotDefinition, snapshot: Snapshot, character: Character, candidate: Candidate): Tooltip {
   const upgradeItem = candidate.item;
   let subtitle = slotSubtitle(slotDefinition.label, upgradeItem);
-  if (itemUsableLevel(upgradeItem, snapshot) > snapshot.level) {
+  if (itemUsableLevel(upgradeItem, snapshot, state) > snapshot.level) {
     subtitle += " · " + levelText(upgradeItem, snapshot, "level ");
   }
   const lines: TooltipLine[] = [];
@@ -290,7 +290,7 @@ export function optionSubtitle(candidate: Candidate, snapshot: Snapshot): string
   if (candidate.availableLevel <= snapshot.level) {
     return item.itemSubclass + " · usable now";
   }
-  if (candidate.availableLevel > itemUsableLevel(item, snapshot)) {
+  if (candidate.availableLevel > itemUsableLevel(item, snapshot, state)) {
     return item.itemSubclass + " · from level " + candidate.availableLevel;
   }
   return item.itemSubclass + " · " + levelText(item, snapshot, "level ");
@@ -327,7 +327,7 @@ export function routeBadge(candidate: Candidate): { className: string; text: str
 
 function freeSourceZone(item: Item, snapshot: Snapshot, character: Character): string | null {
   for (const type of ["quest", "drop"]) {
-    for (const source of obtainableSources(item, snapshot, character)) {
+    for (const source of obtainableSources(item, snapshot, character, state)) {
       if (source.type === type && source.zone && dungeonForArea(source.zone) === null) {
         return source.zone;
       }
@@ -337,7 +337,7 @@ function freeSourceZone(item: Item, snapshot: Snapshot, character: Character): s
 }
 
 export function offPathText(item: Item, snapshot: Snapshot, character: Character): string {
-  const skipped = onlySkippedDungeons(item, snapshot, character);
+  const skipped = onlySkippedDungeons(item, snapshot, character, state);
   if (skipped.length > 0) {
     return "Only from " + skipped.join(" and ") + ", which you skipped";
   }
@@ -402,7 +402,7 @@ export function priceParts(item: Item, craftSource: CraftSource | null, snapshot
     }
   }
   if (craftSource !== null) {
-    const cost = averageMaterialCost(craftSource, snapshot, character);
+    const cost = averageMaterialCost(craftSource, snapshot, character, state);
     if (auctionPrice !== null) {
       parts.push(textPart(" · "));
     }
@@ -419,7 +419,7 @@ export function priceParts(item: Item, craftSource: CraftSource | null, snapshot
 }
 
 export function auctionOnlyText(item: Item, snapshot: Snapshot, character: Character): string {
-  if (obtainableSources(item, snapshot, character).length > 0 || !isBuyableOnAuctionHouse(item, character)) {
+  if (obtainableSources(item, snapshot, character, state).length > 0 || !isBuyableOnAuctionHouse(item, character, state)) {
     return "";
   }
   const price = priceFor(state.tsm, item.id);
