@@ -7,7 +7,7 @@ import CraftingItemLabel from "./CraftingItemLabel.vue";
 import MoneyAmount from "./MoneyAmount.vue";
 import ShoppingCopyButtons from "./ShoppingCopyButtons.vue";
 
-const props = defineProps<{ title: string; total: number; stillToBuy: number; shopping: ShoppingRow[]; otherCharacters: CharacterTaking[]; bank: TakingRow[] }>();
+const props = defineProps<{ title: string; total: number; moneyBack: number; stillToBuy: number; shopping: ShoppingRow[]; otherCharacters: CharacterTaking[]; bank: TakingRow[] }>();
 
 const emit = defineEmits<{ toggleCharacter: [name: string] }>();
 
@@ -62,6 +62,8 @@ const hasOtherCharacters = computed(function anyOtherCharacters() {
     <section class="panel">
       <h2>Total</h2>
       <div>{{ "Whole plan: " }}<MoneyAmount :copper="total" /></div>
+      <div v-if="moneyBack > 0">{{ "Money back: " }}<MoneyAmount :copper="moneyBack" /></div>
+      <div v-if="moneyBack > 0">{{ "Net: " }}<MoneyAmount :copper="total - moneyBack" /></div>
       <div>{{ "Still to buy: " }}<MoneyAmount :copper="stillToBuy" /></div>
     </section>
     <details v-if="hasShopping" class="panel summary-details">

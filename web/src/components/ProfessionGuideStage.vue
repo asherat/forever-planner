@@ -43,7 +43,7 @@ function patternSkipped(recipeId: number): void {
     <header class="guide-stage-header">
       <h2>{{ stage.title }}</h2>
       <span class="muted guide-stage-progress">{{ stage.progress }}</span>
-      <span class="guide-stage-cost">{{ "Cost " }}<MoneyAmount :copper="stage.cost" /><span class="muted">{{ " · running total " }}<MoneyAmount :copper="stage.runningTotal" /></span></span>
+      <span class="guide-stage-cost">{{ "Cost " }}<MoneyAmount :copper="stage.cost" /><span v-if="stage.moneyBack > 0" class="muted">{{ " · back " }}<MoneyAmount :copper="stage.moneyBack" /></span><span class="muted">{{ " · running total " }}<MoneyAmount :copper="stage.runningTotal" /></span></span>
     </header>
     <div v-if="stage.hasRequirements" class="guide-requirements">
       <p class="guide-requirements-label">Needs</p>
@@ -61,7 +61,7 @@ function patternSkipped(recipeId: number): void {
         <ProfessionGuideLearnStep v-for="learn in row.learn" :key="learn.key" :learn="learn" @toggle="taskToggled(learn.tickKey)" />
         <ProfessionGuideChecklistLine v-for="line in row.firstCrafts" :key="line.key" :line="line" class="panel guide-first-craft" @toggle="taskToggled(line.key)" />
         <ProfessionGuidePrepStep v-for="prep in row.prep" :key="prep.key" :prep="prep" @toggle="prepToggled(prep.tick)" />
-        <ProfessionGuideStep :step="row.step" :from="row.from" :crafts-text="row.craftsText" :crafts-hint="row.craftsHint" :bar="row.bar" :done="row.done" :keep="row.keep" :uses="row.uses" :cooldown="row.cooldown" :recipe="row.recipe" :material-tree="row.materialTree" @toggle="stepToggled(row.indexes)" />
+        <ProfessionGuideStep :step="row.step" :from="row.from" :crafts-text="row.craftsText" :crafts-hint="row.craftsHint" :bar="row.bar" :done="row.done" :keep="row.keep" :uses="row.uses" :money-back="row.moneyBack" :cooldown="row.cooldown" :recipe="row.recipe" :material-tree="row.materialTree" @toggle="stepToggled(row.indexes)" />
       </template>
     </ol>
   </section>

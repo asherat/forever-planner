@@ -27,6 +27,7 @@
 
 - Your plan is saved per character and profession. Tick every line as you go and come back later.
 - A saved plan keeps its recipes and steps, but its costs are always today's auction house prices: Refresh after TSM updates and every step, stage and the whole plan show what they cost now. "Make a new plan" picks the recipes again with today's prices.
+- Plans count the money you get back for what you make and don't use later: selling it on the auction house (as often as that item sells, and only about as many as sell in a day), disenchanting it (green or better armor and weapons, when one of your characters has Enchanting; read from your TSM install), or selling it to a vendor, whichever pays most. Each step says how much and how, each stage shows its cost and money back, and the total shows the net cost. Recipes are picked on that net cost, so a plan can lean toward crafts that sell or disenchant well.
 - Steps below your skill and patterns you know tick themselves after a Refresh, and From skill moves up to your current skill (a /reload in game saves it for the addon).
 
 ## Comparing professions

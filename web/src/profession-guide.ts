@@ -1,3 +1,5 @@
+import { moneyBackForCount, moneyBackOf } from "./money-back.ts";
+import type { MoneyBack } from "./money-back.ts";
 import "./legacy.ts";
 import type { CraftingEntry, Holding, Plan, PlanMode, PlanNode, PlanOptions, Recipe, StockPool, Supply } from "./crafting-plan.ts";
 import { MAX_RECIPE_DEPTH, buyOffer, buyOneOffer, cheapestRecipeFor, collectNodes, createStockPool, isCheaperToCraft, marketCost, planEntries } from "./crafting-plan.ts";
@@ -33,6 +35,7 @@ export interface GuideStep {
   colorTo?: RecipeColor;
   craftedForPoints?: number[];
   extraCrafts?: [number, number][];
+  backSoFar?: number;
 }
 
 export interface GuideOptions {
@@ -67,6 +70,7 @@ export interface Guide {
   lessons: GuideLesson[];
   materials: GuideMaterial[];
   total: number;
+  moneyBack?: number;
   stuckAt: number | null;
   usesCooldowns?: boolean;
   workingOvertimeRank?: number;
@@ -129,6 +133,12 @@ interface OwnCraft {
 interface Candidate {
   info: RecipeInfo;
   inputs: CandidateInput[];
+  moneyBack: number;
+}
+
+export interface PlanStyle {
+  valuesStock: boolean;
+  countsMoneyBack: boolean;
 }
 
 interface Priced {
@@ -147,6 +157,7 @@ interface Pricing {
 interface Bundle {
   cost: number;
   stockValue: number;
+  moneyBack: number;
   points: number;
   fromStock: CandidateInput[];
   parts: Part[];
@@ -384,7 +395,7 @@ function candidateFor(pricing: Pricing, info: RecipeInfo, from: number, supply: 
     }
     inputs.push({ itemId: reagent[0], quantity: reagent[1], unitCost: price.cost, parts: parts, ownCraft: ownCraft });
   }
-  return { info: info, inputs: inputs };
+  return { info: info, inputs: inputs, moneyBack: moneyBackOf(info.recipe.itemId, supply).each * info.recipe.quantity };
 }
 
 function candidatesFor(pricing: Pricing, from: number, supply: Supply): Candidate[] {
@@ -463,7 +474,7 @@ function craftForPointsWherePaysOff(bundle: Bundle, inputs: CandidateInput[], sk
     }
     const cost = bundle.cost + (input.ownCraft.unitCost - input.unitCost) * input.quantity;
     const points = bundle.points + pointsFrom(input.ownCraft.parts, skill);
-    if ((cost + bundle.stockValue) / points < (bundle.cost + bundle.stockValue) / bundle.points) {
+    if ((cost + bundle.stockValue - bundle.moneyBack) / points < (bundle.cost + bundle.stockValue - bundle.moneyBack) / bundle.points) {
       bundle.cost = cost;
       bundle.points = points;
       bundle.parts.push(...input.ownCraft.parts);
@@ -472,14 +483,21 @@ function craftForPointsWherePaysOff(bundle: Bundle, inputs: CandidateInput[], sk
   }
 }
 
-function bundleOf(candidate: Candidate, skill: number, made: Map<number, number>, valuesStock: boolean): Bundle {
+function countedMoneyBack(candidate: Candidate, style: PlanStyle): number {
+  if (style.countsMoneyBack) {
+    return candidate.moneyBack;
+  }
+  return 0;
+}
+
+function bundleOf(candidate: Candidate, skill: number, made: Map<number, number>, style: PlanStyle): Bundle {
   const chance = chanceOf(candidate.info, skill);
-  const bundle: Bundle = { cost: 0, stockValue: 0, points: chance, fromStock: [], parts: [], craftedForPoints: [] };
+  const bundle: Bundle = { cost: 0, stockValue: 0, moneyBack: countedMoneyBack(candidate, style), points: chance, fromStock: [], parts: [], craftedForPoints: [] };
   const bought: CandidateInput[] = [];
   for (const input of candidate.inputs) {
     if (chance > 0 && (made.get(input.itemId) || 0) >= input.quantity / chance) {
       bundle.fromStock.push(input);
-      if (valuesStock) {
+      if (style.valuesStock) {
         bundle.stockValue += input.unitCost * input.quantity;
       }
       continue;
@@ -506,21 +524,21 @@ function newLessons(candidate: Candidate, bundle: Bundle, learned: Set<number>):
   return infos;
 }
 
-function averageBundleCost(candidate: Candidate, skill: number, made: Map<number, number>, valuesStock: boolean, first: Bundle, points: number): number {
-  let total = (first.cost + first.stockValue) / first.points;
+function averageBundleCost(candidate: Candidate, skill: number, made: Map<number, number>, style: PlanStyle, first: Bundle, points: number): number {
+  let total = (first.cost + first.stockValue - first.moneyBack) / first.points;
   let counted = 1;
   for (let next = skill + 1; next < skill + points; next += 1) {
     if (chanceOf(candidate.info, next) <= 0) {
       break;
     }
-    const bundle = bundleOf(candidate, next, made, valuesStock);
-    total += (bundle.cost + bundle.stockValue) / bundle.points;
+    const bundle = bundleOf(candidate, next, made, style);
+    total += (bundle.cost + bundle.stockValue - bundle.moneyBack) / bundle.points;
     counted += 1;
   }
   return total / counted;
 }
 
-function costPerPoint(candidate: Candidate, skill: number, learned: Set<number>, obtained: number[], made: Map<number, number>, valuesStock: boolean, points: number, supply: Supply): number | null {
+function costPerPoint(candidate: Candidate, skill: number, learned: Set<number>, obtained: number[], made: Map<number, number>, style: PlanStyle, points: number, supply: Supply): number | null {
   if (isNew(candidate.info, learned) && candidate.info.levels[0] > skill) {
     return null;
   }
@@ -528,21 +546,21 @@ function costPerPoint(candidate: Candidate, skill: number, learned: Set<number>,
   if (chanceOf(candidate.info, skill) <= 0 || tools === null) {
     return null;
   }
-  const bundle = bundleOf(candidate, skill, made, valuesStock);
+  const bundle = bundleOf(candidate, skill, made, style);
   let oneOff = tools;
   for (const info of newLessons(candidate, bundle, learned)) {
     if (!info.isLearnedAnyway) {
       oneOff += info.learnCost || 0;
     }
   }
-  return averageBundleCost(candidate, skill, made, valuesStock, bundle, points) + oneOff / Math.max(1, candidate.info.levels[2] - skill);
+  return averageBundleCost(candidate, skill, made, style, bundle, points) + oneOff / Math.max(1, candidate.info.levels[2] - skill);
 }
 
-function bestCandidate(candidates: Candidate[], skill: number, learned: Set<number>, obtained: number[], made: Map<number, number>, valuesStock: boolean, current: Candidate | null, supply: Supply): Candidate | null {
+function bestCandidate(candidates: Candidate[], skill: number, learned: Set<number>, obtained: number[], made: Map<number, number>, style: PlanStyle, current: Candidate | null, supply: Supply): Candidate | null {
   let best: Candidate | null = null;
   let bestCost = Infinity;
   for (const candidate of candidates) {
-    const cost = costPerPoint(candidate, skill, learned, obtained, made, valuesStock, LOOKAHEAD_POINTS, supply);
+    const cost = costPerPoint(candidate, skill, learned, obtained, made, style, LOOKAHEAD_POINTS, supply);
     if (cost !== null && cost < bestCost) {
       best = candidate;
       bestCost = cost;
@@ -552,8 +570,8 @@ function bestCandidate(candidates: Candidate[], skill: number, learned: Set<numb
     return null;
   }
   if (current !== null && best !== current) {
-    const currentCost = costPerPoint(current, skill, learned, obtained, made, valuesStock, 1, supply);
-    const bestCostNow = costPerPoint(best, skill, learned, obtained, made, valuesStock, 1, supply);
+    const currentCost = costPerPoint(current, skill, learned, obtained, made, style, 1, supply);
+    const bestCostNow = costPerPoint(best, skill, learned, obtained, made, style, 1, supply);
     if (currentCost !== null && bestCostNow !== null && currentCost * (1 - SWITCH_SAVING) <= bestCostNow) {
       return current;
     }
@@ -640,14 +658,14 @@ interface LoneCraft {
   bundle: Bundle;
 }
 
-function cheapestLoneCraft(candidates: Candidate[], skill: number, points: number, learned: Set<number>, obtained: number[], made: Map<number, number>, valuesStock: boolean): LoneCraft | null {
+function cheapestLoneCraft(candidates: Candidate[], skill: number, points: number, learned: Set<number>, obtained: number[], made: Map<number, number>, style: PlanStyle): LoneCraft | null {
   let best: LoneCraft | null = null;
   for (const candidate of candidates) {
     const info = candidate.info;
     if (isNew(info, learned) || missingTools(info.recipe, obtained).length > 0 || !isOrangeFor(info, skill, points)) {
       continue;
     }
-    const bundle = bundleOf(candidate, skill, made, valuesStock);
+    const bundle = bundleOf(candidate, skill, made, style);
     if (bundle.points !== 1 || bundle.craftedForPoints.length > 0) {
       continue;
     }
@@ -699,31 +717,67 @@ function hasCost(lesson: GuideLesson): boolean {
   return lesson.cost > 0;
 }
 
+const PLAN_STYLES: PlanStyle[] = [
+  { valuesStock: false, countsMoneyBack: false },
+  { valuesStock: true, countsMoneyBack: false },
+  { valuesStock: false, countsMoneyBack: true },
+  { valuesStock: true, countsMoneyBack: true }
+];
+
+export function netCost(guide: Guide): number {
+  return guide.total - (guide.moneyBack || 0);
+}
+
 function cheaperGuide(first: Guide, second: Guide): Guide {
-  if (second.total < first.total) {
+  if (netCost(second) < netCost(first)) {
     return second;
   }
   return first;
 }
 
-function guideCountingLessons(profession: string, from: number, to: number, options: GuideOptions, valuesStock: boolean, supply: Supply): Guide {
-  const first = planGuide(profession, from, to, options, [], valuesStock, supply);
+function guideCountingLessons(profession: string, from: number, to: number, options: GuideOptions, style: PlanStyle, supply: Supply): Guide {
+  const first = planGuide(profession, from, to, options, [], style, supply);
   const paidLessons = first.lessons.filter(hasCost);
   if (paidLessons.length === 0) {
     return first;
   }
-  const second = planGuide(profession, from, to, options, paidLessons.map(lessonRecipeId), valuesStock, supply);
-  if (second.total <= first.total) {
+  const second = planGuide(profession, from, to, options, paidLessons.map(lessonRecipeId), style, supply);
+  if (netCost(second) <= netCost(first)) {
     return second;
   }
   return first;
 }
 
 export function buildGuide(profession: string, from: number, to: number, options: GuideOptions, supply: Supply): Guide {
-  return cheaperGuide(guideCountingLessons(profession, from, to, options, false, supply), guideCountingLessons(profession, from, to, options, true, supply));
+  let best: Guide | null = null;
+  for (const style of PLAN_STYLES) {
+    const guide = guideCountingLessons(profession, from, to, options, style, supply);
+    if (best === null) {
+      best = guide;
+    } else {
+      best = cheaperGuide(best, guide);
+    }
+  }
+  return best as Guide;
 }
 
-function planGuide(profession: string, from: number, to: number, options: GuideOptions, learnedAnyway: number[], valuesStock: boolean, supply: Supply): Guide {
+function leftoverValue(made: Map<number, number>, values: Map<number, MoneyBack>, supply: Supply): number {
+  let total = 0;
+  made.forEach(function addValue(count, itemId) {
+    if (count <= 0) {
+      return;
+    }
+    let back = values.get(itemId);
+    if (back === undefined) {
+      back = moneyBackOf(itemId, supply);
+      values.set(itemId, back);
+    }
+    total += moneyBackForCount(back, count);
+  });
+  return total;
+}
+
+function planGuide(profession: string, from: number, to: number, options: GuideOptions, learnedAnyway: number[], style: PlanStyle, supply: Supply): Guide {
   const pricing: Pricing = { profession: profession, canCraft: options.canCraft, usesCooldowns: Boolean(options.usesCooldowns), infos: recipeInfos(profession, options.knownRecipeIds, workingOvertimeBonus(options.workingOvertimeRank), options.skippedRecipeIds || [], learnedAnyway, supply), cache: new Map() };
   const candidates = candidatesFor(pricing, from, supply);
   const learned = new Set<number>();
@@ -735,9 +789,18 @@ function planGuide(profession: string, from: number, to: number, options: GuideO
   let lastBundle: Bundle | null = null;
   let expectedCrafts = 0;
   let expectedCost = 0;
+  const values = new Map<number, MoneyBack>();
+  function pushFinished(finished: GuideStep): void {
+    const steps = finishedSteps(finished);
+    const back = leftoverValue(made, values, supply);
+    for (const done of steps) {
+      done.backSoFar = back;
+    }
+    guide.steps.push(...steps);
+  }
   function finishedSteps(finished: GuideStep): GuideStep[] {
     const leftover = leftoverPoints(expectedCrafts, lastBundle);
-    const lone = cheapestLoneCraft(candidates, finished.to - leftover, leftover, learned, obtained, made, valuesStock);
+    const lone = cheapestLoneCraft(candidates, finished.to - leftover, leftover, learned, obtained, made, style);
     if (leftover === 0 || lone === null) {
       return [finishStep(finished, expectedCrafts, expectedCost)];
     }
@@ -757,13 +820,13 @@ function planGuide(profession: string, from: number, to: number, options: GuideO
     return [pairs, finishStep(single, leftover, lone.bundle.cost * leftover)];
   }
   for (let skill = from; skill < to; skill += 1) {
-    const candidate = bestCandidate(candidates, skill, learned, obtained, made, valuesStock, current, supply);
+    const candidate = bestCandidate(candidates, skill, learned, obtained, made, style, current, supply);
     current = candidate;
     if (candidate === null) {
       guide.stuckAt = skill;
       break;
     }
-    const bundle = bundleOf(candidate, skill, made, valuesStock);
+    const bundle = bundleOf(candidate, skill, made, style);
     for (const info of newLessons(candidate, bundle, learned)) {
       learned.add(info.recipe.id);
       guide.lessons.push(lessonFor(info, skill));
@@ -772,7 +835,7 @@ function planGuide(profession: string, from: number, to: number, options: GuideO
     const newTools = missingTools(recipe, obtained);
     if (step === null || startsNewStep(step, recipe.id, skill, bundle.craftedForPoints) || newTools.length > 0) {
       if (step !== null) {
-        guide.steps.push(...finishedSteps(step));
+        pushFinished(step);
       }
       step = { recipeId: recipe.id, itemId: recipe.itemId, from: skill, to: skill, crafts: 0, unitCost: 0, cost: 0, color: recipeColor(candidate.info.levels, skill), reagents: recipe.reagents, makes: recipe.quantity, craftedForPoints: bundle.craftedForPoints };
       expectedCrafts = 0;
@@ -798,8 +861,9 @@ function planGuide(profession: string, from: number, to: number, options: GuideO
     step.to = skill + 1;
   }
   if (step !== null) {
-    guide.steps.push(...finishedSteps(step));
+    pushFinished(step);
   }
+  guide.moneyBack = leftoverValue(made, values, supply);
   for (const finished of guide.steps) {
     guide.total += finished.cost;
   }
@@ -815,11 +879,14 @@ export const COMPARED_SKILLS = [150, 225, 300];
 
 function costUpTo(guide: Guide, skill: number): number {
   let total = 0;
+  let back = 0;
   for (const step of guide.steps) {
     if (step.to <= skill) {
       total += step.cost;
+      back = step.backSoFar || 0;
     }
   }
+  total -= back;
   for (const lesson of guide.lessons) {
     if (lesson.learnAt < skill) {
       total += lesson.cost;

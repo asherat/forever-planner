@@ -141,6 +141,7 @@ export interface StageRow {
   training: string;
   trainers: RecipeSourceView | null;
   cost: number;
+  moneyBack: number;
   runningTotal: number;
   steps: StepRow[];
   lessons: LessonRow[];
@@ -261,6 +262,7 @@ function stageRow(saved: SavedGuide, planned: PlannedStage, context: CrafterCont
     training: training,
     trainers: trainers,
     cost: planned.cost,
+    moneyBack: planned.moneyBack,
     runningTotal: planned.runningTotal,
     steps: steps,
     lessons: lessons,
@@ -472,6 +474,7 @@ export interface GuideSummary {
   made: string;
   progress: string;
   total: number;
+  moneyBack: number;
   stuck: string;
 }
 
@@ -480,6 +483,10 @@ function addDoneSteps(total: number, row: StepRow): number {
     return total;
   }
   return total + row.indexes.length;
+}
+
+function addStageMoneyBack(total: number, stage: StageRow): number {
+  return total + stage.moneyBack;
 }
 
 function addStageCost(total: number, stage: StageRow): number {
@@ -508,6 +515,7 @@ export function guideSummary(saved: SavedGuide, stages: StageRow[]): GuideSummar
     made: pricesText(saved.createdAt),
     progress: stages.reduce(countDoneSteps, 0) + " of " + guide.steps.length + " steps done",
     total: stages.reduce(addStageCost, 0),
+    moneyBack: stages.reduce(addStageMoneyBack, 0),
     stuck: stuck
   };
 }

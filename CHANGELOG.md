@@ -2,6 +2,10 @@
 
 All notable changes to Forever Planner. Versions follow `vX.Y.Z` tags on `main`; the live site shows the current version in its header.
 
+## v0.121.0 — 2026-12-02
+
+- Profession plans count the money back for what you make: selling it on the auction house (weighted by how often that item sells, and only about a day's worth), disenchanting it (when one of your characters has Enchanting, using your TSM install's disenchant table) or selling it to a vendor, whichever pays most. Recipes are now picked on the net cost, each step shows its money back, and stages and the total show cost, money back and net. Checked on real prices: no plan got dearer, and a druid's Leatherworking 165 to 300 went from 103g to 71g net. The profession comparison shows net costs too.
+
 ## v0.120.15 — 2026-12-02
 
 - Attack and casting speed effects count on the gear page: Kiss of the Spider, Mind Quickening Gem, Scrolls of Blinding Light and Ragehammer's Enrage. A speed buff counts as haste, 10 haste rating per 1% as in the Forever simulator, for the specs that use that speed (melee, ranged or spells), and its tooltip line says so, for example "counted as +2.5% Attack speed (20% Attack speed for 15 sec, every 2 min)".

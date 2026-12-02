@@ -226,6 +226,6 @@ function discard(): void {
       <ProfessionGuideStage v-for="stage in stages" :key="stage.key" :stage="stage" @toggle-step="stepToggled" @toggle-prep="prepToggled" @toggle-bought="materialToggled" @toggle-task="taskToggled" @toggle-all="stageToggled(stage)" @skip-pattern="patternSkipped" />
       <div><button type="button" class="link" @click="discard">Remove this plan</button></div>
     </div>
-    <ProfessionGuideSidebar :title="summary.title" :total="summary.total" :still-to-buy="materialsCost" :shopping="shopping" :other-characters="otherCharacters" :bank="bank" @toggle-character="characterToggled" />
+    <ProfessionGuideSidebar :title="summary.title" :total="summary.total" :money-back="summary.moneyBack" :still-to-buy="materialsCost" :shopping="shopping" :other-characters="otherCharacters" :bank="bank" @toggle-character="characterToggled" />
   </section>
 </template>
