@@ -354,6 +354,23 @@ test("upgrades under 2% of the whole gear's worth are not suggested", () => {
   assert.equal(context.isUpgradeForAnySpec(tinyLegs, character, snapshot, context.state), false);
 });
 
+test("an upgrade row shows its gain as a share of your gear, and its auction price with the gold per point on hover", async () => {
+  const { gainView, rowPrices, slotGainBadge } = await import("../web/src/ui/upgrade-card.ts");
+  const legs = sampleItem({ id: 114, name: "Real Legs", slot: "LEGS", stats: { AGILITY: 13 } });
+  const { context, character, snapshot, state } = loadPlanner([legs]);
+  snapshot.equipment.MAIN_HAND = sampleItem({ id: 115, slot: "TWOHWEAPON", itemClass: "Weapon", itemSubclass: "Mace", stats: { STRENGTH: 100 } });
+  const weights = context.characterWeights(character, snapshot);
+  const gain = Math.round(context.gearScore(snapshot, weights) * 0.104 * 10) / 10;
+  const view = gainView({ item: legs, availableLevel: 40, routeLeg: null, gain: gain }, character);
+  assert.equal(view.share, "+10.4%");
+  assert.equal(view.amount.startsWith("+" + gain + " "), true);
+  assert.equal(slotGainBadge({ item: legs, availableLevel: 40, routeLeg: null, gain: gain }, character), "+10%");
+  assert.equal(slotGainBadge({ item: legs, availableLevel: 40, routeLeg: null, gain: 0 }, character), "");
+  state.tsm = { prices: { 114: { marketValue: 50000 } } };
+  const prices = rowPrices(legs, null, snapshot, character, 10, "attack power");
+  assert.deepEqual(prices.map(function brief(price) { return [price.label, price.copper, price.title]; }), [["AH", 50000, "About 50s per attack power"]]);
+});
+
 test("a small upgrade still shows when it is free in a zone on your leveling path", () => {
   const pendant = sampleItem({ id: 120, name: "Corrupted Riverglades Pendant", slot: "NECK", itemSubclass: "Miscellaneous", requiredLevel: 36, usableLevel: 36, stats: { AGILITY: 3 }, sources: [{ type: "drop", npcId: 7, npc: "Mad Marrius", zone: "Stranglethorn Vale" }] });
   const tinyCharm = sampleItem({ id: 122, name: "Tiny Charm", slot: "NECK", itemSubclass: "Miscellaneous", requiredLevel: 36, usableLevel: 36, stats: { AGILITY: 1 }, sources: [{ type: "drop", npcId: 8, npc: "Small Rare", zone: "Stranglethorn Vale" }] });

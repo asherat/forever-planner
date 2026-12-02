@@ -2,12 +2,10 @@
 import { computed } from "vue";
 import type { Character, Snapshot } from "../types.ts";
 import type { PairedUpgradeRow, SlotUpgradeRow, UpgradeRow } from "../ui/upgrade-rows.ts";
-import UpgradeCard from "./UpgradeCard.vue";
+import UpgradeOption from "./UpgradeOption.vue";
 import WowheadLink from "./WowheadLink.vue";
 
 const props = defineProps<{ options: UpgradeRow; character: Character; snapshot: Snapshot }>();
-
-const OFF_PATH_LABEL = "In your plan, off your path";
 
 function isGroup(options: UpgradeRow): options is PairedUpgradeRow {
   return "group" in options;
@@ -46,11 +44,11 @@ const single = computed(function singleView() {
         <template v-if="part.equipped">Replace <WowheadLink :item="part.equipped" /></template>
         <template v-else>{{ part.emptyText }}</template>
       </h4>
-      <div class="option-row">
-        <UpgradeCard v-if="part.options.best" label="Best upgrade" :candidate="part.options.best" :character="character" :snapshot="snapshot" :slot-definition="part.options.slotDefinition" />
-        <UpgradeCard v-if="part.options.quicker" label="Quicker option" :candidate="part.options.quicker" :character="character" :snapshot="snapshot" :slot-definition="part.options.slotDefinition" />
-        <UpgradeCard v-if="part.options.onTheWay" label="On your way" :candidate="part.options.onTheWay" :character="character" :snapshot="snapshot" :slot-definition="part.options.slotDefinition" />
-        <UpgradeCard v-for="candidate in part.options.offPath" :key="candidate.item.id" :label="OFF_PATH_LABEL" :candidate="candidate" :character="character" :snapshot="snapshot" :slot-definition="part.options.slotDefinition" off-path />
+      <div class="upgrade-options">
+        <UpgradeOption v-if="part.options.best" kind="best" :candidate="part.options.best" :character="character" :snapshot="snapshot" :slot-definition="part.options.slotDefinition" />
+        <UpgradeOption v-if="part.options.quicker" kind="quicker" :candidate="part.options.quicker" :character="character" :snapshot="snapshot" :slot-definition="part.options.slotDefinition" />
+        <UpgradeOption v-if="part.options.onTheWay" kind="onTheWay" :candidate="part.options.onTheWay" :character="character" :snapshot="snapshot" :slot-definition="part.options.slotDefinition" />
+        <UpgradeOption v-for="candidate in part.options.offPath" :key="candidate.item.id" kind="offPath" :candidate="candidate" :character="character" :snapshot="snapshot" :slot-definition="part.options.slotDefinition" />
       </div>
     </div>
   </li>
@@ -59,11 +57,11 @@ const single = computed(function singleView() {
       <span>{{ single.options.slotDefinition.label }}</span>
       <span v-if="single.equipped" class="priority-current muted">now <WowheadLink :item="single.equipped" /></span>
     </h3>
-    <div class="option-row">
-      <UpgradeCard v-if="single.options.best" label="Best upgrade" :candidate="single.options.best" :character="character" :snapshot="snapshot" :slot-definition="single.options.slotDefinition" />
-      <UpgradeCard v-if="single.options.quicker" label="Quicker option" :candidate="single.options.quicker" :character="character" :snapshot="snapshot" :slot-definition="single.options.slotDefinition" />
-      <UpgradeCard v-if="single.options.onTheWay" label="On your way" :candidate="single.options.onTheWay" :character="character" :snapshot="snapshot" :slot-definition="single.options.slotDefinition" />
-      <UpgradeCard v-for="candidate in single.options.offPath" :key="candidate.item.id" :label="OFF_PATH_LABEL" :candidate="candidate" :character="character" :snapshot="snapshot" :slot-definition="single.options.slotDefinition" off-path />
+    <div class="upgrade-options">
+      <UpgradeOption v-if="single.options.best" kind="best" :candidate="single.options.best" :character="character" :snapshot="snapshot" :slot-definition="single.options.slotDefinition" />
+      <UpgradeOption v-if="single.options.quicker" kind="quicker" :candidate="single.options.quicker" :character="character" :snapshot="snapshot" :slot-definition="single.options.slotDefinition" />
+      <UpgradeOption v-if="single.options.onTheWay" kind="onTheWay" :candidate="single.options.onTheWay" :character="character" :snapshot="snapshot" :slot-definition="single.options.slotDefinition" />
+      <UpgradeOption v-for="candidate in single.options.offPath" :key="candidate.item.id" kind="offPath" :candidate="candidate" :character="character" :snapshot="snapshot" :slot-definition="single.options.slotDefinition" />
     </div>
   </li>
 </template>

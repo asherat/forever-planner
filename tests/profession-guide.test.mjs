@@ -920,9 +920,9 @@ test("an alt crafts with its own stock, another alt mails it the rest, the rest 
   assert.deepEqual(describe(otherCharacterTaking(stages, character, [])), expected);
   assert.deepEqual(bankTaking(stages, character).map(function rowOf(row) { return [row.quantity, row.itemId, row.places]; }), [["1×", BOLT, "1 in bank"]]);
   assert.deepEqual(describeGroups(stages[0].groups), [
-    [1, "Other", "log in, mail", [["Mail to Alt Smith", "postage for 1 stack", [["1×", LINEN, "1 in bags"]]]], []],
+    [1, "Other", "log in, mail", [["Mail to Alt Smith", "postage for 1 stack", [["1×", LINEN, "in bags"]]]], []],
     [2, "Alt Smith", "log in, collect the mail, buy, craft, mail", [["Collect the mail from Other", "", [["1×", LINEN]]], ["Buy", "on the auction house", [["1×", LINEN]]], ["Craft", "", [["1×", BOLT]]], ["Mail to Test Hero (your crafter)", "postage for 1 stack", [["3×", BOLT, "2 in bank, 1 crafted"]]]], []],
-    [3, "Test Hero · bank and mailbox", "", [["Collect the mail from Alt Smith", "", [["3×", BOLT]]], ["Take", "", [["1×", BOLT, "1 in bank"]]]], []]
+    [3, "Test Hero · bank and mailbox", "", [["Collect the mail from Alt Smith", "", [["3×", BOLT]]], ["Take", "", [["1×", BOLT, "in bank"]]]], []]
   ]);
 });
 

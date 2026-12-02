@@ -141,6 +141,24 @@ export function preferredOffer<Offer extends { price: number }>(vendorOffer: Off
   return auctionOffer;
 }
 
+const COPPER_PER_SILVER = 100;
+const COPPER_PER_GOLD = 10000;
+const GOLD_ONLY_FROM = 10 * COPPER_PER_GOLD;
+
+export function roundedMoney(copper: number): number {
+  const amount = Math.abs(Math.round(copper));
+  let rounded = amount;
+  if (amount >= GOLD_ONLY_FROM) {
+    rounded = Math.round(amount / COPPER_PER_GOLD) * COPPER_PER_GOLD;
+  } else if (amount >= COPPER_PER_GOLD) {
+    rounded = Math.round(amount / COPPER_PER_SILVER) * COPPER_PER_SILVER;
+  }
+  if (copper < 0) {
+    return -rounded;
+  }
+  return rounded;
+}
+
 export function formatMoney(copper: number): string {
   const gold = Math.floor(copper / 10000);
   const silver = Math.floor((copper % 10000) / 100);
