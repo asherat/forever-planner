@@ -1,12 +1,14 @@
 import "../legacy.ts";
-import { collectNodes, crafting, craftingItem, inventory, isBindOnPickup, isInScope, planList } from "../crafting-plan.ts";
-import { saveCraftingList } from "./crafting-settings.ts";
+import { collectNodes, craftingItem, isBindOnPickup, planList, recipesByItem } from "../crafting-plan.ts";
+import { crafting, saveCraftingList } from "./crafting-settings.ts";
+import { isInScope } from "./price-scope.ts";
 import { vendorDiscountRate } from "../prices.ts";
-import type { CraftingEntry, Plan, PlanMode, PlanNode, Recipe, ShoppingLine } from "../crafting-plan.ts";
+import type { CraftingEntry, Inventory, Plan, PlanMode, PlanNode, Recipe, ShoppingLine } from "../crafting-plan.ts";
 import { knowsRecipe, professionOf, savedBarteringRank, selectedCharacter, setStatus, state } from "../state.ts";
 import { characterPlan, slotPicks } from "./gear-plan.ts";
 import { recipeSource } from "./recipe-sources.ts";
 import type { RecipeSourceView } from "./recipe-sources.ts";
+import { currentSupply } from "./price-scope.ts";
 type ChoosableMode = Exclude<PlanMode, "buy">;
 
 const CRAFTING_MODES: Record<ChoosableMode, string> = { own: "Have", vendor: "Vendor", ah: "AH", craft: "Craft" };
@@ -213,7 +215,7 @@ function crafterListed(crafters: Crafter[], name: string): boolean {
 
 function knownCrafters(profession: string): Crafter[] {
   const crafters: Crafter[] = [];
-  const known = inventory();
+  const known = state.inventory as Inventory | null;
   if (known !== null) {
     for (const name of Object.keys(known.characters)) {
       const character = known.characters[name];
@@ -271,7 +273,7 @@ export interface InventoryRow {
 }
 
 function compareByAccount(first: string, second: string): number {
-  const characters = (inventory() as NonNullable<ReturnType<typeof inventory>>).characters;
+  const characters = (state.inventory as Inventory).characters;
   const firstAccount = characters[first].account || "";
   const secondAccount = characters[second].account || "";
   if (firstAccount !== secondAccount) {
@@ -281,7 +283,7 @@ function compareByAccount(first: string, second: string): number {
 }
 
 export function inventoryRows(): InventoryRow[] | null {
-  const known = inventory();
+  const known = state.inventory as Inventory | null;
   if (known === null) {
     return null;
   }
@@ -304,7 +306,7 @@ export function inventoryRows(): InventoryRow[] | null {
 
 export function searchNames(): string[] {
   const seen = new Set<string>();
-  for (const itemId of crafting.recipesByItem.keys()) {
+  for (const itemId of recipesByItem().keys()) {
     seen.add(craftingItem(itemId).name);
   }
   return Array.from(seen);
@@ -312,7 +314,7 @@ export function searchNames(): string[] {
 
 function craftableItemByName(name: string): number | null {
   const wanted = name.trim().toLowerCase();
-  for (const itemId of crafting.recipesByItem.keys()) {
+  for (const itemId of recipesByItem().keys()) {
     if (craftingItem(itemId).name.toLowerCase() === wanted) {
       return itemId;
     }
@@ -403,7 +405,7 @@ function entriesFromPlan(): CraftingEntry[] {
     return slotPicks(plan, slotKey);
   });
   return picks.filter(function hasRecipe(pick) {
-    return crafting.recipesByItem.has(pick.itemId);
+    return recipesByItem().has(pick.itemId);
   }).map(function entryOf(pick) {
     return { itemId: pick.itemId, quantity: 1 };
   });
@@ -438,5 +440,5 @@ function crafterNameOf(): string {
 }
 
 export function plannedList(): Plan[] {
-  return planList(crafterNameOf());
+  return planList(crafting.list, crafterNameOf(), currentSupply());
 }

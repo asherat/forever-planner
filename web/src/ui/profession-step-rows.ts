@@ -1,7 +1,8 @@
 import "../legacy.ts";
 import { recipeColor, recipeLevels, skillUpChance, stepName, workingOvertimeBonus } from "../profession-guide.ts";
 import type { GuideLesson, GuideStep, RecipeColor, RecipeLevels, SkillRank } from "../profession-guide.ts";
-import { INVENTORY_PLACES, craftingItem, includedInventoryCharacters } from "../crafting-plan.ts";
+import { INVENTORY_PLACES, craftingItem } from "../crafting-plan.ts";
+import { includedInventoryCharacters } from "./price-scope.ts";
 import type { PlanNode } from "../crafting-plan.ts";
 import { isCraftedInThisPlan, madeAboveCount, materialOptions, prepMaterials, recipeById, stepMaterials } from "../profession-plan.ts";
 import type { Cooldowns, CraftCount, CraftRun, CrafterContext, KeptFor, MaterialNode, MaterialOption, PlannedStep, PrepPart, StepPart } from "../profession-plan.ts";
@@ -14,6 +15,7 @@ import type { RecipeSourceView } from "./recipe-sources.ts";
 import { craftsNote, isTaskDone, taskKey, taskLine } from "./profession-checklist.ts";
 import type { ChecklistItem, ChecklistLine } from "./profession-checklist.ts";
 import { nameClassOf } from "./profession-page.ts";
+import { currentSupply } from "./price-scope.ts";
 
 export interface SkillRange {
   key: string;
@@ -292,7 +294,7 @@ function materialTreeRow(material: MaterialNode, context: CrafterContext, profes
   if (material.madeAbove) {
     return madeAboveRow(node, key, context);
   }
-  const options = materialOptions(node, context, profession).map(sourceOption);
+  const options = materialOptions(node, context, profession, currentSupply()).map(sourceOption);
   const children = material.children.map(function childRow(child, index) {
     return materialTreeRow(child, context, profession, key + "." + index);
   });

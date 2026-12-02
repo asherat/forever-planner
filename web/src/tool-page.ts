@@ -1,7 +1,7 @@
 import { createApp } from "vue";
 import type { Component } from "vue";
 import FolderTopControls from "./components/FolderTopControls.vue";
-import { currentPriceScope, indexRecipes } from "./crafting-plan.ts";
+import { currentPriceScope } from "./ui/price-scope.ts";
 import { loadCraftingList } from "./ui/crafting-settings.ts";
 import { exposeForDebugging } from "./legacy.ts";
 import { QUESTIE } from "./questie.ts";
@@ -44,7 +44,6 @@ export function startToolPage(page: Component, mountSelector: string, startPage:
   loadState();
   restoreAddonCharacters();
   loadCraftingList();
-  indexRecipes();
   startPage();
   createApp(page).mount(mountSelector);
   createApp(FolderTopControls).mount("#crafting-top-controls");

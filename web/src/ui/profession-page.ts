@@ -2,7 +2,8 @@ import { reactive } from "vue";
 import "../legacy.ts";
 import { WORKING_OVERTIME_RANKS, buildGuide, skillRankAt, stepName, toolCategoryOfItem, workingOvertimeBonus } from "../profession-guide.ts";
 import type { CraftCheck, SkillRank } from "../profession-guide.ts";
-import { INVENTORY_PLACES, includedInventoryCharacters } from "../crafting-plan.ts";
+import { INVENTORY_PLACES } from "../crafting-plan.ts";
+import { includedInventoryCharacters } from "./price-scope.ts";
 import type { CrafterLookup, Recipe } from "../crafting-plan.ts";
 import { recipeById, skippedRecipesOf, toggledPrepTicks } from "../profession-plan.ts";
 import type { CrafterContext } from "../profession-plan.ts";
@@ -11,6 +12,7 @@ import { barteringRankOf, choosePerkRank, classKeyOf, knowsRecipe, professionOf,
 import type { Character, MaterialSource, PrepTick, SavedGuide } from "../types.ts";
 import { classIconUrl } from "../prices.ts";
 import type { CharacterLook } from "./profession-checklist.ts";
+import { currentSupply } from "./price-scope.ts";
 
 export const PROFESSIONS = ["Alchemy", "Blacksmithing", "Cooking", "Enchanting", "Engineering", "First Aid", "Leatherworking", "Tailoring"];
 export const MAX_SKILL = 300;
@@ -202,7 +204,7 @@ interface GuideRequest {
 function saveNewGuide(character: Character, request: GuideRequest): void {
   const previous = savedGuide(character, request.profession);
   const ignored = ignoredCharactersOf(previous);
-  const guide = buildGuide(request.profession, request.from, request.to, { knownRecipeIds: knownRecipeIds(character, request.profession), canCraft: canCraftFor(character, request.profession, ignored), ownedTools: ownedToolCategories(), usesCooldowns: request.usesCooldowns, workingOvertimeRank: request.workingOvertimeRank, skippedRecipeIds: request.skippedRecipeIds });
+  const guide = buildGuide(request.profession, request.from, request.to, { knownRecipeIds: knownRecipeIds(character, request.profession), canCraft: canCraftFor(character, request.profession, ignored), ownedTools: ownedToolCategories(), usesCooldowns: request.usesCooldowns, workingOvertimeRank: request.workingOvertimeRank, skippedRecipeIds: request.skippedRecipeIds }, currentSupply());
   if (!character.professionGuides) {
     character.professionGuides = {};
   }

@@ -2,7 +2,7 @@ import "./legacy.ts";
 import { addonCharacterFor } from "./addon.ts";
 import { shortDateTime } from "./dates.ts";
 import { readWowFolder, useFolderScope } from "./folder-data.ts";
-import type { PriceScope } from "./crafting-plan.ts";
+import type { PriceScope } from "./types.ts";
 import { enableMapPopovers } from "./map-popover.ts";
 import { dropFinishedZones } from "./route.ts";
 import { itemsInGame } from "./sources.ts";

@@ -1,6 +1,7 @@
 import { toRaw } from "vue";
 import "../legacy.ts";
-import { craftingItem, ownFactionLetter } from "../crafting-plan.ts";
+import { craftingItem } from "../crafting-plan.ts";
+import { ownFactionLetter } from "./price-scope.ts";
 import type { Recipe } from "../crafting-plan.ts";
 import { placeForSource } from "../map-popover.ts";
 import { WOWHEAD_URL } from "../prices.ts";

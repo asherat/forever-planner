@@ -1,5 +1,5 @@
 import "./legacy.ts";
-import type { CraftingEntry, Holding, Plan, PlanMode, PlanNode, PlanOptions, Recipe, StockPool } from "./crafting-plan.ts";
+import type { CraftingEntry, Holding, Plan, PlanMode, PlanNode, PlanOptions, Recipe, StockPool, Supply } from "./crafting-plan.ts";
 import { MAX_RECIPE_DEPTH, buyOffer, buyOneOffer, cheapestRecipeFor, collectNodes, createStockPool, isCheaperToCraft, marketCost, planEntries } from "./crafting-plan.ts";
 
 export type RecipeLevels = [number, number, number, number];
@@ -254,28 +254,28 @@ function rankFeesFor(profession: string, from: number, to: number): number {
   return total;
 }
 
-function learnCost(recipe: Recipe): number | null {
+function learnCost(recipe: Recipe, supply: Supply): number | null {
   if (!recipe.teachingItemId) {
     return trainerFee(recipe.id);
   }
-  const offer = buyOneOffer(recipe.teachingItemId);
+  const offer = buyOneOffer(recipe.teachingItemId, supply);
   if (offer === null) {
     return null;
   }
   return offer.price;
 }
 
-function learnCostUnlessSkipped(recipe: Recipe, skippedRecipeIds: number[]): number | null {
+function learnCostUnlessSkipped(recipe: Recipe, skippedRecipeIds: number[], supply: Supply): number | null {
   if (skippedRecipeIds.indexOf(recipe.id) !== -1) {
     return null;
   }
-  return learnCost(recipe);
+  return learnCost(recipe, supply);
 }
 
-function recipeInfos(profession: string, knownRecipeIds: number[], chanceBonus: number, skippedRecipeIds: number[], learnedAnyway: number[]): Map<number, RecipeInfo> {
+function recipeInfos(profession: string, knownRecipeIds: number[], chanceBonus: number, skippedRecipeIds: number[], learnedAnyway: number[], supply: Supply): Map<number, RecipeInfo> {
   const infos = new Map<number, RecipeInfo>();
   for (const recipe of professionRecipes(profession)) {
-    infos.set(recipe.id, { recipe: recipe, levels: recipeLevels(recipe.id) as RecipeLevels, learnCost: learnCostUnlessSkipped(recipe, skippedRecipeIds), isKnown: knownRecipeIds.indexOf(recipe.id) !== -1, isLearnedAnyway: learnedAnyway.indexOf(recipe.id) !== -1, chanceBonus: chanceBonus });
+    infos.set(recipe.id, { recipe: recipe, levels: recipeLevels(recipe.id) as RecipeLevels, learnCost: learnCostUnlessSkipped(recipe, skippedRecipeIds, supply), isKnown: knownRecipeIds.indexOf(recipe.id) !== -1, isLearnedAnyway: learnedAnyway.indexOf(recipe.id) !== -1, chanceBonus: chanceBonus });
   }
   return infos;
 }
@@ -295,10 +295,10 @@ function canCraftAt(pricing: Pricing, recipe: Recipe, skill: number): boolean {
   return recipe.profession !== pricing.profession || isLearnedBy(pricing.infos.get(recipe.id), skill);
 }
 
-function craftedPrice(pricing: Pricing, recipe: Recipe, skill: number, path: number[]): number | null {
+function craftedPrice(pricing: Pricing, recipe: Recipe, skill: number, path: number[], supply: Supply): number | null {
   let total = 0;
   for (const reagent of recipe.reagents) {
-    const reagentPrice = priceAt(pricing, reagent[0], skill, path);
+    const reagentPrice = priceAt(pricing, reagent[0], skill, path, supply);
     if (reagentPrice === null) {
       return null;
     }
@@ -307,20 +307,20 @@ function craftedPrice(pricing: Pricing, recipe: Recipe, skill: number, path: num
   return total / recipe.quantity;
 }
 
-function priceAt(pricing: Pricing, itemId: number, skill: number, path: number[]): Priced | null {
+function priceAt(pricing: Pricing, itemId: number, skill: number, path: number[], supply: Supply): Priced | null {
   const key = itemId + ":" + skill;
   const isOnPath = path.indexOf(itemId) !== -1;
   if (!isOnPath && pricing.cache.has(key)) {
     return pricing.cache.get(key) || null;
   }
-  const offer = buyOffer(itemId);
+  const offer = buyOffer(itemId, supply);
   let best: Priced | null = null;
   if (offer !== null) {
     best = { cost: offer.price, recipe: null };
   }
-  const recipe = cheapestRecipeFor(itemId);
+  const recipe = cheapestRecipeFor(itemId, supply);
   if (recipe !== null && !isOnPath && path.length < MAX_RECIPE_DEPTH && canCraftAt(pricing, recipe, skill)) {
-    const crafted = craftedPrice(pricing, recipe, skill, path.concat([itemId]));
+    const crafted = craftedPrice(pricing, recipe, skill, path.concat([itemId]), supply);
     if (crafted !== null && (best === null || crafted < best.cost)) {
       best = { cost: crafted, recipe: recipe };
     }
@@ -331,64 +331,64 @@ function priceAt(pricing: Pricing, itemId: number, skill: number, path: number[]
   return best;
 }
 
-function addRecipeParts(pricing: Pricing, recipe: Recipe, quantity: number, skill: number, path: number[], parts: Part[]): void {
+function addRecipeParts(pricing: Pricing, recipe: Recipe, quantity: number, skill: number, path: number[], parts: Part[], supply: Supply): void {
   const perCraft = quantity / recipe.quantity;
   const info = pricing.infos.get(recipe.id);
   if (info !== undefined && recipe.profession === pricing.profession) {
     parts.push({ info: info, perCraft: perCraft });
   }
   for (const reagent of recipe.reagents) {
-    addParts(pricing, reagent[0], reagent[1] * perCraft, skill, path, parts);
+    addParts(pricing, reagent[0], reagent[1] * perCraft, skill, path, parts, supply);
   }
 }
 
-function addParts(pricing: Pricing, itemId: number, quantity: number, skill: number, path: number[], parts: Part[]): void {
-  const price = priceAt(pricing, itemId, skill, path);
+function addParts(pricing: Pricing, itemId: number, quantity: number, skill: number, path: number[], parts: Part[], supply: Supply): void {
+  const price = priceAt(pricing, itemId, skill, path, supply);
   if (price !== null && price.recipe !== null) {
-    addRecipeParts(pricing, price.recipe, quantity, skill, path.concat([itemId]), parts);
+    addRecipeParts(pricing, price.recipe, quantity, skill, path.concat([itemId]), parts, supply);
   }
 }
 
-function ownCraftOf(pricing: Pricing, itemId: number, quantity: number, skill: number): OwnCraft | null {
-  const recipe = cheapestRecipeFor(itemId);
+function ownCraftOf(pricing: Pricing, itemId: number, quantity: number, skill: number, supply: Supply): OwnCraft | null {
+  const recipe = cheapestRecipeFor(itemId, supply);
   if (recipe === null || recipe.profession !== pricing.profession || !pricing.infos.has(recipe.id) || !canCraftAt(pricing, recipe, skill)) {
     return null;
   }
-  const unitCost = craftedPrice(pricing, recipe, skill, [itemId]);
+  const unitCost = craftedPrice(pricing, recipe, skill, [itemId], supply);
   if (unitCost === null) {
     return null;
   }
   const parts: Part[] = [];
-  addRecipeParts(pricing, recipe, quantity, skill, [itemId], parts);
+  addRecipeParts(pricing, recipe, quantity, skill, [itemId], parts, supply);
   return { unitCost: unitCost, parts: parts };
 }
 
-function candidateFor(pricing: Pricing, info: RecipeInfo, from: number): Candidate | null {
+function candidateFor(pricing: Pricing, info: RecipeInfo, from: number, supply: Supply): Candidate | null {
   if (isOnAnUnusedCooldown(pricing, info.recipe) || (!info.isKnown && info.learnCost === null)) {
     return null;
   }
   const skill = Math.max(info.levels[0], from);
   const inputs: CandidateInput[] = [];
   for (const reagent of info.recipe.reagents) {
-    const price = priceAt(pricing, reagent[0], skill, []);
+    const price = priceAt(pricing, reagent[0], skill, [], supply);
     if (price === null) {
       return null;
     }
     const parts: Part[] = [];
-    addParts(pricing, reagent[0], reagent[1], skill, [], parts);
+    addParts(pricing, reagent[0], reagent[1], skill, [], parts, supply);
     let ownCraft: OwnCraft | null = null;
     if (price.recipe === null) {
-      ownCraft = ownCraftOf(pricing, reagent[0], reagent[1], skill);
+      ownCraft = ownCraftOf(pricing, reagent[0], reagent[1], skill, supply);
     }
     inputs.push({ itemId: reagent[0], quantity: reagent[1], unitCost: price.cost, parts: parts, ownCraft: ownCraft });
   }
   return { info: info, inputs: inputs };
 }
 
-function candidatesFor(pricing: Pricing, from: number): Candidate[] {
+function candidatesFor(pricing: Pricing, from: number, supply: Supply): Candidate[] {
   const candidates: Candidate[] = [];
   pricing.infos.forEach(function addCandidate(info) {
-    const candidate = candidateFor(pricing, info, from);
+    const candidate = candidateFor(pricing, info, from, supply);
     if (candidate !== null) {
       candidates.push(candidate);
     }
@@ -422,18 +422,18 @@ function missingTools(recipe: Recipe, obtained: number[]): number[] {
   });
 }
 
-function toolCost(categoryId: number): number | null {
+function toolCost(categoryId: number, supply: Supply): number | null {
   const itemId = toolCategory(categoryId).itemId;
   if (itemId === null) {
     return null;
   }
-  return marketCost(itemId);
+  return marketCost(itemId, supply);
 }
 
-function missingToolsCost(recipe: Recipe, obtained: number[]): number | null {
+function missingToolsCost(recipe: Recipe, obtained: number[], supply: Supply): number | null {
   let total = 0;
   for (const need of missingTools(recipe, obtained)) {
-    const price = toolCost(need);
+    const price = toolCost(need, supply);
     if (price === null) {
       return null;
     }
@@ -501,11 +501,11 @@ function newLessons(candidate: Candidate, bundle: Bundle, learned: Set<number>):
   return infos;
 }
 
-function costPerPoint(candidate: Candidate, skill: number, learned: Set<number>, obtained: number[], made: Map<number, number>): number | null {
+function costPerPoint(candidate: Candidate, skill: number, learned: Set<number>, obtained: number[], made: Map<number, number>, supply: Supply): number | null {
   if (isNew(candidate.info, learned) && candidate.info.levels[0] > skill) {
     return null;
   }
-  const tools = missingToolsCost(candidate.info.recipe, obtained);
+  const tools = missingToolsCost(candidate.info.recipe, obtained, supply);
   if (chanceOf(candidate.info, skill) <= 0 || tools === null) {
     return null;
   }
@@ -519,18 +519,18 @@ function costPerPoint(candidate: Candidate, skill: number, learned: Set<number>,
   return bundle.cost / bundle.points + oneOff / Math.max(1, candidate.info.levels[2] - skill);
 }
 
-function bestCandidate(candidates: Candidate[], skill: number, learned: Set<number>, obtained: number[], made: Map<number, number>, current: Candidate | null): Candidate | null {
+function bestCandidate(candidates: Candidate[], skill: number, learned: Set<number>, obtained: number[], made: Map<number, number>, current: Candidate | null, supply: Supply): Candidate | null {
   let best: Candidate | null = null;
   let bestCost = Infinity;
   for (const candidate of candidates) {
-    const cost = costPerPoint(candidate, skill, learned, obtained, made);
+    const cost = costPerPoint(candidate, skill, learned, obtained, made, supply);
     if (cost !== null && cost < bestCost) {
       best = candidate;
       bestCost = cost;
     }
   }
   if (current !== null && best !== current) {
-    const currentCost = costPerPoint(current, skill, learned, obtained, made);
+    const currentCost = costPerPoint(current, skill, learned, obtained, made, supply);
     if (currentCost !== null && currentCost * (1 - SWITCH_SAVING) <= bestCost) {
       return current;
     }
@@ -556,16 +556,16 @@ export function sumMaterials(steps: GuideStep[], pricing: MaterialPricing): Guid
   return Array.from(materials.values()).sort(compareByCost);
 }
 
-function guidePricing(pricing: Pricing, from: number): MaterialPricing {
+function guidePricing(pricing: Pricing, from: number, supply: Supply): MaterialPricing {
   function unitCost(itemId: number): number {
-    const price = priceAt(pricing, itemId, from, []);
+    const price = priceAt(pricing, itemId, from, [], supply);
     if (price === null) {
       return 0;
     }
     return price.cost;
   }
   function isCrafted(itemId: number): boolean {
-    const price = priceAt(pricing, itemId, from, []);
+    const price = priceAt(pricing, itemId, from, [], supply);
     return price !== null && price.recipe !== null;
   }
   return { unitCost: unitCost, isCrafted: isCrafted };
@@ -639,9 +639,9 @@ function lessonFor(info: RecipeInfo, skill: number): GuideLesson {
   return { recipeId: info.recipe.id, itemId: info.recipe.itemId, learnAt: Math.max(skill, info.levels[0]), teachingItemId: info.recipe.teachingItemId || null, cost: info.learnCost || 0 };
 }
 
-function toolRecipe(pricing: Pricing, categoryId: number): RecipeInfo | null {
+function toolRecipe(pricing: Pricing, categoryId: number, supply: Supply): RecipeInfo | null {
   const itemId = toolCategory(categoryId).itemId;
-  if (itemId === null || !isCheaperToCraft(itemId)) {
+  if (itemId === null || !isCheaperToCraft(itemId, supply)) {
     return null;
   }
   let found: RecipeInfo | null = null;
@@ -676,22 +676,22 @@ function hasCost(lesson: GuideLesson): boolean {
   return lesson.cost > 0;
 }
 
-export function buildGuide(profession: string, from: number, to: number, options: GuideOptions): Guide {
-  const first = planGuide(profession, from, to, options, []);
+export function buildGuide(profession: string, from: number, to: number, options: GuideOptions, supply: Supply): Guide {
+  const first = planGuide(profession, from, to, options, [], supply);
   const paidLessons = first.lessons.filter(hasCost);
   if (paidLessons.length === 0) {
     return first;
   }
-  const second = planGuide(profession, from, to, options, paidLessons.map(lessonRecipeId));
+  const second = planGuide(profession, from, to, options, paidLessons.map(lessonRecipeId), supply);
   if (second.total <= first.total) {
     return second;
   }
   return first;
 }
 
-function planGuide(profession: string, from: number, to: number, options: GuideOptions, learnedAnyway: number[]): Guide {
-  const pricing: Pricing = { profession: profession, canCraft: options.canCraft, usesCooldowns: Boolean(options.usesCooldowns), infos: recipeInfos(profession, options.knownRecipeIds, workingOvertimeBonus(options.workingOvertimeRank), options.skippedRecipeIds || [], learnedAnyway), cache: new Map() };
-  const candidates = candidatesFor(pricing, from);
+function planGuide(profession: string, from: number, to: number, options: GuideOptions, learnedAnyway: number[], supply: Supply): Guide {
+  const pricing: Pricing = { profession: profession, canCraft: options.canCraft, usesCooldowns: Boolean(options.usesCooldowns), infos: recipeInfos(profession, options.knownRecipeIds, workingOvertimeBonus(options.workingOvertimeRank), options.skippedRecipeIds || [], learnedAnyway, supply), cache: new Map() };
+  const candidates = candidatesFor(pricing, from, supply);
   const learned = new Set<number>();
   const obtained = options.ownedTools.slice();
   const made = new Map<number, number>();
@@ -723,7 +723,7 @@ function planGuide(profession: string, from: number, to: number, options: GuideO
     return [pairs, finishStep(single, leftover, lone.bundle.cost * leftover)];
   }
   for (let skill = from; skill < to; skill += 1) {
-    const candidate = bestCandidate(candidates, skill, learned, obtained, made, current);
+    const candidate = bestCandidate(candidates, skill, learned, obtained, made, current, supply);
     current = candidate;
     if (candidate === null) {
       guide.stuckAt = skill;
@@ -746,10 +746,10 @@ function planGuide(profession: string, from: number, to: number, options: GuideO
     }
     if (newTools.length > 0) {
       step.tools = newTools;
-      step.toolCost = missingToolsCost(recipe, obtained) || 0;
+      step.toolCost = missingToolsCost(recipe, obtained, supply) || 0;
       for (const categoryId of newTools) {
         obtained.push(categoryId);
-        const recipeForTool = toolRecipe(pricing, categoryId);
+        const recipeForTool = toolRecipe(pricing, categoryId, supply);
         if (recipeForTool !== null && isNew(recipeForTool, learned)) {
           learned.add(recipeForTool.recipe.id);
           guide.lessons.push(lessonFor(recipeForTool, skill));
@@ -773,7 +773,7 @@ function planGuide(profession: string, from: number, to: number, options: GuideO
     guide.total += lesson.cost;
   }
   guide.total += rankFeesFor(profession, from, to);
-  guide.materials = sumMaterials(guide.steps, guidePricing(pricing, from));
+  guide.materials = sumMaterials(guide.steps, guidePricing(pricing, from, supply));
   return guide;
 }
 
@@ -794,8 +794,8 @@ function costUpTo(guide: Guide, skill: number): number {
   return total;
 }
 
-export function levelingCosts(profession: string, canCraft: CraftCheck, usesCooldowns: boolean, workingOvertimeRank: number): (number | null)[] {
-  const guide = buildGuide(profession, 1, COMPARED_SKILLS[COMPARED_SKILLS.length - 1], { knownRecipeIds: [], canCraft: canCraft, ownedTools: [], usesCooldowns: usesCooldowns, workingOvertimeRank: workingOvertimeRank });
+export function levelingCosts(profession: string, canCraft: CraftCheck, usesCooldowns: boolean, workingOvertimeRank: number, supply: Supply): (number | null)[] {
+  const guide = buildGuide(profession, 1, COMPARED_SKILLS[COMPARED_SKILLS.length - 1], { knownRecipeIds: [], canCraft: canCraft, ownedTools: [], usesCooldowns: usesCooldowns, workingOvertimeRank: workingOvertimeRank }, supply);
   return COMPARED_SKILLS.map(function costTo(skill) {
     if (guide.stuckAt !== null && guide.stuckAt < skill) {
       return null;
@@ -820,8 +820,8 @@ function stepEntries(step: GuideStep): CraftingEntry[] {
   return entries;
 }
 
-export function stepCraftCheck(profession: string, knownRecipeIds: number[], canCraft: CraftCheck, usesCooldowns: boolean, skippedRecipeIds: number[]): StepCraftCheck {
-  const pricing: Pricing = { profession: profession, canCraft: canCraft, usesCooldowns: usesCooldowns, infos: recipeInfos(profession, knownRecipeIds, 0, skippedRecipeIds, []), cache: new Map() };
+export function stepCraftCheck(profession: string, knownRecipeIds: number[], canCraft: CraftCheck, usesCooldowns: boolean, skippedRecipeIds: number[], supply: Supply): StepCraftCheck {
+  const pricing: Pricing = { profession: profession, canCraft: canCraft, usesCooldowns: usesCooldowns, infos: recipeInfos(profession, knownRecipeIds, 0, skippedRecipeIds, [], supply), cache: new Map() };
   return function canCraftInStep(recipe: Recipe, step: GuideStep): boolean {
     return canCraftAt(pricing, recipe, step.from);
   };
@@ -878,23 +878,23 @@ export function tickedPrepCount(node: PlanNode): number {
   return count;
 }
 
-function planSteps(steps: GuideStep[], overrides: Record<string, PlanMode>[], options: PlanOptions, made: MadeForStep[]): Plan[][] {
-  const pool = createStockPool(options.crafterName, options.ignoredCharacters);
+function planSteps(steps: GuideStep[], overrides: Record<string, PlanMode>[], options: PlanOptions, made: MadeForStep[], supply: Supply): Plan[][] {
+  const pool = createStockPool(options.crafterName, options.ignoredCharacters, supply);
   return steps.map(function planned(step, position) {
     addMadeForStep(pool, made, position);
-    const plans = planEntries(stepEntries(step), pool, overrides[position], options);
+    const plans = planEntries(stepEntries(step), pool, overrides[position], options, supply);
     dropMadeForStep(pool, made, position);
     keepProducts(pool, step, position);
     return plans;
   });
 }
 
-function buyInstead(planned: Plan[][], steps: GuideStep[], canCraft: StepCraftCheck, overrides: Record<string, PlanMode>[]): boolean {
+function buyInstead(planned: Plan[][], steps: GuideStep[], canCraft: StepCraftCheck, overrides: Record<string, PlanMode>[], supply: Supply): boolean {
   let hasChanged = false;
   planned.forEach(function check(plans, position) {
     for (const plan of plans) {
       for (const node of collectNodes(plan.root, [])) {
-        if (node.recipe !== null && !canCraft(node.recipe, steps[position]) && !overrides[position][node.itemId] && buyOffer(node.itemId) !== null) {
+        if (node.recipe !== null && !canCraft(node.recipe, steps[position]) && !overrides[position][node.itemId] && buyOffer(node.itemId, supply) !== null) {
           overrides[position][node.itemId] = "buy";
           hasChanged = true;
         }
@@ -904,7 +904,7 @@ function buyInstead(planned: Plan[][], steps: GuideStep[], canCraft: StepCraftCh
   return hasChanged;
 }
 
-export function planStepMaterials(steps: GuideStep[], canCraft: StepCraftCheck, options: PlanOptions, made: MadeForStep[]): Plan[][] {
+export function planStepMaterials(steps: GuideStep[], canCraft: StepCraftCheck, options: PlanOptions, made: MadeForStep[], supply: Supply): Plan[][] {
   const overrides = steps.map(function craftedForPoints(step, position): Record<string, PlanMode> {
     const modes: Record<string, PlanMode> = {};
     const forSkill = (step.craftedForPoints || []).concat((step.extraCrafts || []).map(function itemOf(extra) {
@@ -917,12 +917,12 @@ export function planStepMaterials(steps: GuideStep[], canCraft: StepCraftCheck, 
     }
     return modes;
   });
-  let planned = planSteps(steps, overrides, options, made);
+  let planned = planSteps(steps, overrides, options, made, supply);
   for (let round = 0; round < MAX_RECIPE_DEPTH; round += 1) {
-    if (!buyInstead(planned, steps, canCraft, overrides)) {
+    if (!buyInstead(planned, steps, canCraft, overrides, supply)) {
       break;
     }
-    planned = planSteps(steps, overrides, options, made);
+    planned = planSteps(steps, overrides, options, made, supply);
   }
   return planned;
 }
