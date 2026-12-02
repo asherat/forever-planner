@@ -293,6 +293,9 @@ function professionsOf(value: LuaValue | undefined): Snapshot["professions"] {
   const professions: Snapshot["professions"] = [];
   for (const entry of listOf(value)) {
     const profession = tableOf(entry);
+    if (professionName(profession) === "") {
+      continue;
+    }
     professions.push({ name: professionName(profession), skillPoints: numberOf(profession.skillPoints), recipeIds: numbersOf(profession.recipeIds) });
   }
   return professions;
