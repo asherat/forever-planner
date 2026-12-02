@@ -2,6 +2,11 @@
 
 All notable changes to Forever Planner. Versions follow `vX.Y.Z` tags on `main`; the live site shows the current version in its header.
 
+## v0.131.0 — 2026-12-03
+
+- The Forever Planner addon 0.3.0 also saves what's in your bags, your bank (when you visit it) and your mailbox (when you open it), so owned gear and materials count without TSM. It says once in chat when it first saves a character, and reads a profession's recipes when you open and close its window instead of after every craft.
+- A game in another language works: class, faction, professions and the Bartering and Working Overtime perks are matched by the game's IDs, not their names.
+
 ## v0.130.6 — 2026-12-02
 
 - Development and the site's build move to Node 26, the current long-term version. Nothing changes for players.

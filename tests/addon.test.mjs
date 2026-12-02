@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { resetPlanner, run } from "./helpers/realm.mjs";
-import { addonSnapshot, applyAddonCharacters, parseAddonSave, parseItemLink, rememberAddonCharacters, restoreAddonCharacters } from "../web/src/addon.ts";
+import { addonInventory, addonSnapshot, applyAddonCharacters, parseAddonSave, parseItemLink, rememberAddonCharacters, restoreAddonCharacters } from "../web/src/addon.ts";
 import { barteringRankOf, choosePerkRank, listedCharacters, workingOvertimeRankOf } from "../web/src/state.ts";
 
 const SUFFIX_BOOTS_LINK = "|cnIQ2:|Hitem:100:8204:::::::28:1482::1:1:12720:1:28:5249:::::|h[Buccaneer's Boots]|h|r";
@@ -198,6 +198,34 @@ test("characters come only from the addon saves, are added by themselves, and ar
   restoreAddonCharacters();
   assert.deepEqual(namesOf(listedCharacters()), []);
   assert.equal(run("localStorage.getItem('foreverPlanner.addonCharacters')"), null);
+});
+
+test("professions and perks are known by their IDs, so a game in another language still matches", () => {
+  resetPlanner();
+  const german = heroRecord("Test", "true").map(function translated(line) {
+    return line.replace("[\"name\"] = \"Leatherworking\",", "[\"name\"] = \"Lederverarbeitung\", [\"skillLineId\"] = 165,").replace("[\"className\"] = \"Druid\",", "[\"className\"] = \"Druide\",").replace("[\"factionName\"] = \"Horde\",", "[\"factionName\"] = \"Horda\",");
+  });
+  const perkStart = german.indexOf("[110450] = {");
+  german.splice(perkStart, 4, "[110286] = {", "[\"name\"] = \"Feilschen\",", "[\"rank\"] = 2,", "[\"maxRank\"] = 2,", "},", "[110290] = {", "[\"name\"] = \"Überstunden\",", "[\"rank\"] = 3,", "[\"maxRank\"] = 5,");
+  const characters = parseAddonSave(savedFile([german]));
+  assert.deepEqual(characters[0].perks, { Bartering: 2, "Working Overtime": 3 });
+  const snapshot = addonSnapshot(characters[0]);
+  assert.deepEqual(snapshot.professions.map(function nameOf(profession) { return profession.name; }), ["Leatherworking"]);
+  assert.equal(snapshot.className, "Druid");
+  assert.equal(snapshot.faction, "Horde");
+});
+
+test("without TSM, what the addon saved in bags, bank and mailbox counts as the characters' inventory", () => {
+  resetPlanner();
+  assert.equal(addonInventory(parseAddonSave(savedFile([heroRecord("Test", "true")]))), null);
+  const holding = heroRecord("Test", "true");
+  holding.splice(holding.length - 1, 0, "[\"money\"] = 5000,", "[\"bags\"] = {", "[2589] = 25,", "},", "[\"bank\"] = {", "[2592] = 10,", "},", "[\"mail\"] = {", "},");
+  const inventory = addonInventory(parseAddonSave(savedFile([holding, heroRecord("Other", "false")])));
+  assert.deepEqual(Object.keys(inventory.characters), ["Test Hero"]);
+  const hero = inventory.characters["Test Hero"];
+  assert.deepEqual([hero.faction, hero.ruleset, hero.classKey, hero.money], ["Horde", "PvP", "DRUID", 5000]);
+  assert.deepEqual([hero.bags, hero.bank, hero.mail, hero.auctions], [{ 2589: 25 }, { 2592: 10 }, {}, {}]);
+  assert.deepEqual(hero.professions, [{ name: "Leatherworking", level: 165, maxLevel: 0 }]);
 });
 
 test("reads the legacy perks the addon saved, and a pick of your own counts only when it differs", () => {
