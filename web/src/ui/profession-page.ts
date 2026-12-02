@@ -20,7 +20,7 @@ export const MAX_SKILL = 300;
 const SECONDARY_PROFESSIONS = ["Cooking", "First Aid", "Fishing"];
 const PRIMARY_PROFESSION_LIMIT = 2;
 
-export const guideForm = reactive({ profession: "", from: 1, to: MAX_SKILL, usesCooldowns: false, workingOvertimeRank: 0 });
+export const guideForm = reactive({ profession: "", from: 1, to: MAX_SKILL, usesCooldowns: false, countsAuctionSales: false, workingOvertimeRank: 0 });
 
 export function characterSkill(character: Character | null, profession: string): number | null {
   const entry = professionOf(snapshotOf(character), profession);
@@ -198,12 +198,13 @@ interface GuideRequest {
   from: number;
   to: number;
   usesCooldowns: boolean;
+  countsAuctionSales: boolean;
   workingOvertimeRank: number;
   skippedRecipeIds: number[];
 }
 
 function plannedGuide(character: Character, request: GuideRequest, ignored: string[]): Guide {
-  return buildGuide(request.profession, request.from, request.to, { knownRecipeIds: knownRecipeIds(character, request.profession), canCraft: canCraftFor(character, request.profession, ignored), ownedTools: ownedToolCategories(), usesCooldowns: request.usesCooldowns, workingOvertimeRank: request.workingOvertimeRank, skippedRecipeIds: request.skippedRecipeIds }, currentSupply());
+  return buildGuide(request.profession, request.from, request.to, { knownRecipeIds: knownRecipeIds(character, request.profession), canCraft: canCraftFor(character, request.profession, ignored), ownedTools: ownedToolCategories(), usesCooldowns: request.usesCooldowns, countsAuctionSales: request.countsAuctionSales, workingOvertimeRank: request.workingOvertimeRank, skippedRecipeIds: request.skippedRecipeIds }, currentSupply());
 }
 
 function saveNewGuide(character: Character, request: GuideRequest): void {
@@ -229,7 +230,7 @@ export function makeGuide(): void {
   const from = Math.max(1, Math.min(MAX_SKILL - 1, Math.floor(guideForm.from)));
   const to = Math.max(from + 1, Math.min(MAX_SKILL, Math.floor(guideForm.to)));
   choosePerkRank(character, "Working Overtime", guideForm.workingOvertimeRank);
-  saveNewGuide(character, { profession: guideForm.profession, from: from, to: to, usesCooldowns: guideForm.usesCooldowns, workingOvertimeRank: guideForm.workingOvertimeRank, skippedRecipeIds: skippedRecipesOf(savedGuide(character, guideForm.profession)) });
+  saveNewGuide(character, { profession: guideForm.profession, from: from, to: to, usesCooldowns: guideForm.usesCooldowns, countsAuctionSales: guideForm.countsAuctionSales, workingOvertimeRank: guideForm.workingOvertimeRank, skippedRecipeIds: skippedRecipesOf(savedGuide(character, guideForm.profession)) });
 }
 
 function remakeWithSkipped(saved: SavedGuide, skippedRecipeIds: number[]): void {
@@ -238,7 +239,7 @@ function remakeWithSkipped(saved: SavedGuide, skippedRecipeIds: number[]): void 
     return;
   }
   const guide = saved.guide;
-  saveNewGuide(character, { profession: guide.profession, from: guide.from, to: guide.to, usesCooldowns: Boolean(guide.usesCooldowns), workingOvertimeRank: guide.workingOvertimeRank || 0, skippedRecipeIds: skippedRecipeIds });
+  saveNewGuide(character, { profession: guide.profession, from: guide.from, to: guide.to, usesCooldowns: Boolean(guide.usesCooldowns), countsAuctionSales: Boolean(guide.countsAuctionSales), workingOvertimeRank: guide.workingOvertimeRank || 0, skippedRecipeIds: skippedRecipeIds });
 }
 
 const NEW_PLAN_MIN_SAVING = 10000;
@@ -254,7 +255,7 @@ const newPlanHints = keyedCache<NewPlanHint | null>();
 
 function requestFromSkill(saved: SavedGuide, from: number): GuideRequest {
   const guide = saved.guide;
-  return { profession: guide.profession, from: from, to: guide.to, usesCooldowns: Boolean(guide.usesCooldowns), workingOvertimeRank: guide.workingOvertimeRank || 0, skippedRecipeIds: skippedRecipesOf(saved) };
+  return { profession: guide.profession, from: from, to: guide.to, usesCooldowns: Boolean(guide.usesCooldowns), countsAuctionSales: Boolean(guide.countsAuctionSales), workingOvertimeRank: guide.workingOvertimeRank || 0, skippedRecipeIds: skippedRecipesOf(saved) };
 }
 
 function comparedNewPlan(saved: SavedGuide, character: Character, skill: number): NewPlanHint | null {

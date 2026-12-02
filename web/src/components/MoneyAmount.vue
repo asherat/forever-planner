@@ -11,8 +11,12 @@ interface Coin {
   classes: string;
 }
 
+const isNegative = computed(function negativeAmount() {
+  return Math.round(props.copper) < 0;
+});
+
 const rounded = computed(function roundedCopper() {
-  return Math.round(props.copper);
+  return Math.abs(Math.round(props.copper));
 });
 
 const coins = computed(function shownCoins() {
@@ -32,10 +36,13 @@ const coins = computed(function shownCoins() {
 });
 
 const spoken = computed(function readableMoney() {
+  if (isNegative.value) {
+    return "minus " + formatMoney(rounded.value);
+  }
   return formatMoney(rounded.value);
 });
 </script>
 
 <template>
-  <span class="money"><span v-for="part in coins" :key="part.coin" class="money-part" aria-hidden="true">{{ part.value }}<span :class="part.classes"></span></span><span class="visually-hidden">{{ spoken }}</span></span>
+  <span class="money"><span v-if="isNegative" class="money-sign" aria-hidden="true">−</span><span v-for="part in coins" :key="part.coin" class="money-part" aria-hidden="true">{{ part.value }}<span :class="part.classes"></span></span><span class="visually-hidden">{{ spoken }}</span></span>
 </template>

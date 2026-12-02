@@ -4,7 +4,7 @@ import "../legacy.ts";
 import { craftingItem } from "../crafting-plan.ts";
 import { stepName } from "../profession-guide.ts";
 import type { GuideStep } from "../profession-guide.ts";
-import type { MaterialTreeRow, SkillBar } from "../ui/profession-step-rows.ts";
+import type { MaterialTreeRow, SkillBar, StepMoneyBackView } from "../ui/profession-step-rows.ts";
 import type { Tooltip } from "../ui/upgrade-card.ts";
 import ComparisonTooltip from "./ComparisonTooltip.vue";
 import CraftingItemLabel from "./CraftingItemLabel.vue";
@@ -12,7 +12,7 @@ import MoneyAmount from "./MoneyAmount.vue";
 import ProfessionGuideMaterialTree from "./ProfessionGuideMaterialTree.vue";
 import ProfessionGuideSkillBar from "./ProfessionGuideSkillBar.vue";
 
-const props = defineProps<{ step: GuideStep; from: number; craftsText: string; craftsHint: string; bar: SkillBar; done: boolean; keep: string; uses: string; moneyBack: string; cooldown: string; recipe: Tooltip; materialTree: MaterialTreeRow[] }>();
+const props = defineProps<{ step: GuideStep; from: number; craftsText: string; craftsHint: string; bar: SkillBar; done: boolean; keep: string; uses: string; moneyBack: StepMoneyBackView | null; cooldown: string; recipe: Tooltip; materialTree: MaterialTreeRow[] }>();
 const emit = defineEmits<{ toggle: [] }>();
 
 const hasMaterialTree = computed(function materialTreeShown() {
@@ -64,14 +64,21 @@ function toggled(): void {
           <strong v-else tabindex="0">{{ name }}</strong>
           <ComparisonTooltip :tooltip="recipe" extra-class="tooltip-recipe" />
         </span>
-        <span class="guide-step-cost"><MoneyAmount :copper="step.cost" /></span>
+        <dl v-if="moneyBack" class="guide-step-money" :title="moneyBack.detail">
+          <dt>Cost</dt>
+          <dd><MoneyAmount :copper="step.cost" /></dd>
+          <dt>{{ moneyBack.label }}</dt>
+          <dd><MoneyAmount :copper="moneyBack.total" /></dd>
+          <dt class="guide-step-money-net">Net</dt>
+          <dd class="guide-step-money-net"><MoneyAmount :copper="moneyBack.net" /></dd>
+        </dl>
+        <span v-else class="guide-step-cost"><MoneyAmount :copper="step.cost" /></span>
       </div>
       <ProfessionGuideMaterialTree v-if="hasMaterialTree" :rows="materialTree" />
       <p v-else class="muted guide-step-reagents">{{ reagents }}</p>
       <p v-if="cooldown" class="guide-step-reagents verdict-bad">{{ cooldown }}</p>
       <p v-if="uses" class="muted guide-step-reagents">{{ uses }}</p>
       <p v-if="keep" class="guide-step-craft-first">{{ keep }}</p>
-      <p v-if="moneyBack" class="muted guide-step-reagents guide-step-money-back">{{ moneyBack }}</p>
     </div>
   </li>
 </template>

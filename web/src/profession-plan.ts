@@ -788,7 +788,7 @@ function usedLater(plans: Plan[][], producer: number, itemId: number): number {
   return used;
 }
 
-function stepMoneyBacks(steps: GuideStep[], plans: Plan[][], supply: Supply): (StepMoneyBack | null)[] {
+function stepMoneyBacks(steps: GuideStep[], plans: Plan[][], supply: Supply, sellsOnAuctionHouse: boolean): (StepMoneyBack | null)[] {
   const values = new Map<number, MoneyBack>();
   const soldSoFar = new Map<number, number>();
   return steps.map(function backOf(step, index): StepMoneyBack | null {
@@ -801,7 +801,7 @@ function stepMoneyBacks(steps: GuideStep[], plans: Plan[][], supply: Supply): (S
     }
     let back = values.get(step.itemId);
     if (back === undefined) {
-      back = moneyBackOf(step.itemId, supply);
+      back = moneyBackOf(step.itemId, supply, sellsOnAuctionHouse);
       values.set(step.itemId, back);
     }
     const sold = soldSoFar.get(step.itemId) || 0;
@@ -820,7 +820,7 @@ function stepsToday(saved: SavedGuide, context: CrafterContext, supply: Supply):
   const craftCheck = stepCraftCheck(guide.profession, context.knownRecipeIds, context.canCraft, Boolean(guide.usesCooldowns), skippedRecipesOf(saved), supply);
   const options = { crafterName: context.name, crafters: context.crafterElsewhere, restChoices: saved.materialChoices || {}, ignoredCharacters: context.ignoredCharacters };
   const plans = planStepMaterials(guide.steps, craftCheck, options, [], withoutStock(supply));
-  const backs = stepMoneyBacks(guide.steps, plans, supply);
+  const backs = stepMoneyBacks(guide.steps, plans, supply, Boolean(guide.countsAuctionSales));
   return plans.map(function todayOf(stepPlans, index): StepToday {
     const totals = aggregatePlans(stepPlans);
     let cost: number | null = totals.total;

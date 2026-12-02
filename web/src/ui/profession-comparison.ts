@@ -5,13 +5,14 @@ import { currentPriceScope } from "./price-scope.ts";
 import type { Recipe } from "../crafting-plan.ts";
 import { state } from "../state.ts";
 import type { Character } from "../types.ts";
-import { PROFESSIONS, isSecondary, professionChoices } from "./profession-page.ts";
+import { PROFESSIONS, guideForm, isSecondary, professionChoices } from "./profession-page.ts";
 import { currentSupply } from "./price-scope.ts";
 
 export interface ComparisonCell {
   key: number;
   copper: number;
   hasCost: boolean;
+  earns: boolean;
 }
 
 export interface ComparisonRow {
@@ -38,12 +39,12 @@ function ownCraftsOnly(profession: string): CraftCheck {
 }
 
 function comparisonRow(profession: string): ComparisonRow {
-  const costs = levelingCosts(profession, ownCraftsOnly(profession), false, 0, currentSupply());
+  const costs = levelingCosts(profession, ownCraftsOnly(profession), false, 0, guideForm.countsAuctionSales, currentSupply());
   return {
     key: profession,
     name: profession,
     cells: costs.map(function cellOf(cost, index) {
-      return { key: COMPARED_SKILLS[index], copper: cost || 0, hasCost: cost !== null };
+      return { key: COMPARED_SKILLS[index], copper: Math.abs(cost || 0), hasCost: cost !== null, earns: cost !== null && cost < 0 };
     }),
     choosable: false
   };

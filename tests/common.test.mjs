@@ -38,6 +38,11 @@ test("only counts vendors that are friendly to the character's faction", () => {
   assert.equal(isVendorSoldFor(null, 2321, "H"), false);
 });
 
+test("an Agent of the Black Market doesn't count as a vendor", () => {
+  const questie = { items: { 249399: { sources: [{ type: "vendor", friendlyTo: "AH", title: "Agent of the Black Market" }] } } };
+  assert.equal(isVendorSoldFor(questie, 249399, "H"), false);
+});
+
 test("prices an item at its cheapest listing, or at its market value when nothing is listed", () => {
   const tsm = { prices: { 2589: { minBuyout: 120, numAuctions: 4, marketValue: 150 }, 2592: { marketValue: 300 } } };
   assert.deepEqual(priceFor(tsm, 2589), { buyNow: 120, listed: 4, usual: 150 });

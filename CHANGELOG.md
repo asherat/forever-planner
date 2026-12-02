@@ -2,6 +2,13 @@
 
 All notable changes to Forever Planner. Versions follow `vX.Y.Z` tags on `main`; the live site shows the current version in its header.
 
+## v0.121.3 — 2026-12-02
+
+- Counting on auction house sales is now a choice on the Professions page, off by default: without it, only what a vendor pays for what you make counts, which is sure. With it, a sale counts at most at what the item really sells for in the region.
+- Each step shows its cost, money back and net on the right, with the details on hover, instead of a line of small text.
+- Items sold by an "Agent of the Black Market" are no longer treated as cheap vendor goods (Frilled Lichen at 1s instead of 64s made Alchemy look like it earned 137g).
+- Amounts below zero show one minus sign, and the comparison shows a profit as "+X back".
+
 ## v0.121.2 — 2026-12-02
 
 - When prices change, a saved profession plan tells you if a new plan from your current skill would be clearly cheaper (at least 1g and 10%, counting the money back), with a button that makes it. The plan itself still never changes by itself.

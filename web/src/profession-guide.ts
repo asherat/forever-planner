@@ -43,6 +43,7 @@ export interface GuideOptions {
   canCraft: CraftCheck;
   ownedTools: number[];
   usesCooldowns?: boolean;
+  countsAuctionSales?: boolean;
   workingOvertimeRank?: number;
   skippedRecipeIds?: number[];
 }
@@ -73,6 +74,7 @@ export interface Guide {
   moneyBack?: number;
   stuckAt: number | null;
   usesCooldowns?: boolean;
+  countsAuctionSales?: boolean;
   workingOvertimeRank?: number;
   skippedRecipeIds?: number[];
 }
@@ -150,6 +152,7 @@ interface Pricing {
   profession: string;
   canCraft: CraftCheck;
   usesCooldowns: boolean;
+  countsAuctionSales: boolean;
   infos: Map<number, RecipeInfo>;
   cache: Map<string, Priced | null>;
 }
@@ -395,7 +398,7 @@ function candidateFor(pricing: Pricing, info: RecipeInfo, from: number, supply: 
     }
     inputs.push({ itemId: reagent[0], quantity: reagent[1], unitCost: price.cost, parts: parts, ownCraft: ownCraft });
   }
-  return { info: info, inputs: inputs, moneyBack: moneyBackOf(info.recipe.itemId, supply) };
+  return { info: info, inputs: inputs, moneyBack: moneyBackOf(info.recipe.itemId, supply, pricing.countsAuctionSales) };
 }
 
 function candidatesFor(pricing: Pricing, from: number, supply: Supply): Candidate[] {
@@ -766,7 +769,7 @@ export function buildGuide(profession: string, from: number, to: number, options
   return best as Guide;
 }
 
-function leftoverValue(made: Map<number, number>, values: Map<number, MoneyBack>, supply: Supply): number {
+function leftoverValue(made: Map<number, number>, values: Map<number, MoneyBack>, supply: Supply, sellsOnAuctionHouse: boolean): number {
   let total = 0;
   made.forEach(function addValue(count, itemId) {
     if (count <= 0) {
@@ -774,7 +777,7 @@ function leftoverValue(made: Map<number, number>, values: Map<number, MoneyBack>
     }
     let back = values.get(itemId);
     if (back === undefined) {
-      back = moneyBackOf(itemId, supply);
+      back = moneyBackOf(itemId, supply, sellsOnAuctionHouse);
       values.set(itemId, back);
     }
     total += moneyBackForCount(back, count);
@@ -783,12 +786,12 @@ function leftoverValue(made: Map<number, number>, values: Map<number, MoneyBack>
 }
 
 function planGuide(profession: string, from: number, to: number, options: GuideOptions, learnedAnyway: number[], style: PlanStyle, supply: Supply): Guide {
-  const pricing: Pricing = { profession: profession, canCraft: options.canCraft, usesCooldowns: Boolean(options.usesCooldowns), infos: recipeInfos(profession, options.knownRecipeIds, workingOvertimeBonus(options.workingOvertimeRank), options.skippedRecipeIds || [], learnedAnyway, supply), cache: new Map() };
+  const pricing: Pricing = { profession: profession, canCraft: options.canCraft, usesCooldowns: Boolean(options.usesCooldowns), countsAuctionSales: Boolean(options.countsAuctionSales), infos: recipeInfos(profession, options.knownRecipeIds, workingOvertimeBonus(options.workingOvertimeRank), options.skippedRecipeIds || [], learnedAnyway, supply), cache: new Map() };
   const candidates = candidatesFor(pricing, from, supply);
   const learned = new Set<number>();
   const obtained = options.ownedTools.slice();
   const made = new Map<number, number>();
-  const guide: Guide = { profession: profession, from: from, to: to, steps: [], lessons: [], materials: [], total: 0, stuckAt: null, usesCooldowns: Boolean(options.usesCooldowns), workingOvertimeRank: Number(options.workingOvertimeRank) || 0, skippedRecipeIds: (options.skippedRecipeIds || []).slice() };
+  const guide: Guide = { profession: profession, from: from, to: to, steps: [], lessons: [], materials: [], total: 0, stuckAt: null, usesCooldowns: Boolean(options.usesCooldowns), countsAuctionSales: Boolean(options.countsAuctionSales), workingOvertimeRank: Number(options.workingOvertimeRank) || 0, skippedRecipeIds: (options.skippedRecipeIds || []).slice() };
   let step: GuideStep | null = null;
   let current: Candidate | null = null;
   let lastBundle: Bundle | null = null;
@@ -797,7 +800,7 @@ function planGuide(profession: string, from: number, to: number, options: GuideO
   const values = new Map<number, MoneyBack>();
   function pushFinished(finished: GuideStep): void {
     const steps = finishedSteps(finished);
-    const back = leftoverValue(made, values, supply);
+    const back = leftoverValue(made, values, supply, pricing.countsAuctionSales);
     for (const done of steps) {
       done.backSoFar = back;
     }
@@ -868,7 +871,7 @@ function planGuide(profession: string, from: number, to: number, options: GuideO
   if (step !== null) {
     pushFinished(step);
   }
-  guide.moneyBack = leftoverValue(made, values, supply);
+  guide.moneyBack = leftoverValue(made, values, supply, pricing.countsAuctionSales);
   for (const finished of guide.steps) {
     guide.total += finished.cost;
   }
@@ -900,8 +903,8 @@ function costUpTo(guide: Guide, skill: number): number {
   return total;
 }
 
-export function levelingCosts(profession: string, canCraft: CraftCheck, usesCooldowns: boolean, workingOvertimeRank: number, supply: Supply): (number | null)[] {
-  const guide = buildGuide(profession, 1, COMPARED_SKILLS[COMPARED_SKILLS.length - 1], { knownRecipeIds: [], canCraft: canCraft, ownedTools: [], usesCooldowns: usesCooldowns, workingOvertimeRank: workingOvertimeRank }, supply);
+export function levelingCosts(profession: string, canCraft: CraftCheck, usesCooldowns: boolean, workingOvertimeRank: number, countsAuctionSales: boolean, supply: Supply): (number | null)[] {
+  const guide = buildGuide(profession, 1, COMPARED_SKILLS[COMPARED_SKILLS.length - 1], { knownRecipeIds: [], canCraft: canCraft, ownedTools: [], usesCooldowns: usesCooldowns, workingOvertimeRank: workingOvertimeRank, countsAuctionSales: countsAuctionSales }, supply);
   return COMPARED_SKILLS.map(function costTo(skill) {
     if (guide.stuckAt !== null && guide.stuckAt < skill) {
       return null;
@@ -927,7 +930,7 @@ function stepEntries(step: GuideStep): CraftingEntry[] {
 }
 
 export function stepCraftCheck(profession: string, knownRecipeIds: number[], canCraft: CraftCheck, usesCooldowns: boolean, skippedRecipeIds: number[], supply: Supply): StepCraftCheck {
-  const pricing: Pricing = { profession: profession, canCraft: canCraft, usesCooldowns: usesCooldowns, infos: recipeInfos(profession, knownRecipeIds, 0, skippedRecipeIds, [], supply), cache: new Map() };
+  const pricing: Pricing = { profession: profession, canCraft: canCraft, usesCooldowns: usesCooldowns, countsAuctionSales: false, infos: recipeInfos(profession, knownRecipeIds, 0, skippedRecipeIds, [], supply), cache: new Map() };
   return function canCraftInStep(recipe: Recipe, step: GuideStep): boolean {
     return canCraftAt(pricing, recipe, step.from);
   };
