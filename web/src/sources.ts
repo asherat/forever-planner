@@ -65,36 +65,58 @@ export function itemsInGame(items: Item[], scan: ItemScan | undefined): Item[] {
   });
 }
 
-export function itemReputationRequirement(item: Item): ReputationRequirement | null {
-  if (item.reputationRequirement) {
-    return { factionId: item.reputationRequirement.factionId, tier: item.reputationRequirement.tier, text: item.reputation };
+function isVendorFor(source: ItemSource, letter: string): boolean {
+  const friendlyTo = source.friendlyTo as string | undefined;
+  return source.type === "vendor" && (!friendlyTo || friendlyTo.indexOf(letter) !== -1);
+}
+
+function vendorReputation(item: Item, snapshot: Snapshot, folder: FolderData): ReputationRequirement | null {
+  const reputations = window.FOREVER_VENDOR_REPUTATIONS;
+  const detail = questieDetail(item, folder);
+  if (reputations === undefined || reputations.items[item.id] === undefined || detail === null) {
+    return null;
+  }
+  const tier = reputations.items[item.id];
+  const letter = factionLetter(snapshot.factionType);
+  for (const source of detail.sources) {
+    const faction = reputations.templates[source.factionTemplate as number];
+    if (faction !== undefined && isVendorFor(source, letter)) {
+      return { factionId: faction[0], tier: tier, text: "Requires " + faction[1] + " - " + REPUTATION_TIER_NAMES[tier] };
+    }
   }
   return null;
 }
 
-export function meetsReputation(item: Item, snapshot: Snapshot): boolean {
-  const requirement = itemReputationRequirement(item);
+export function itemReputationRequirement(item: Item, snapshot: Snapshot, folder: FolderData): ReputationRequirement | null {
+  if (item.reputationRequirement) {
+    return { factionId: item.reputationRequirement.factionId, tier: item.reputationRequirement.tier, text: item.reputation };
+  }
+  return vendorReputation(item, snapshot, folder);
+}
+
+export function meetsReputation(item: Item, snapshot: Snapshot, folder: FolderData): boolean {
+  const requirement = itemReputationRequirement(item, snapshot, folder);
   if (requirement === null) {
     return true;
   }
   return reputationTier(snapshot, requirement.factionId) >= requirement.tier;
 }
 
-export function isReputationWithinReach(item: Item, snapshot: Snapshot): boolean {
-  const requirement = itemReputationRequirement(item);
+export function isReputationWithinReach(item: Item, snapshot: Snapshot, folder: FolderData): boolean {
+  const requirement = itemReputationRequirement(item, snapshot, folder);
   if (requirement === null) {
     return true;
   }
   return reputationTier(snapshot, requirement.factionId) >= requirement.tier - REPUTATION_TIERS_WITHIN_REACH;
 }
 
-export function reputationRequirementText(item: Item, snapshot: Snapshot): string {
-  const requirement = itemReputationRequirement(item);
+export function reputationRequirementText(item: Item, snapshot: Snapshot, folder: FolderData): string {
+  const requirement = itemReputationRequirement(item, snapshot, folder);
   if (requirement === null) {
     return "";
   }
   const current = REPUTATION_TIER_NAMES[reputationTier(snapshot, requirement.factionId)];
-  if (meetsReputation(item, snapshot)) {
+  if (meetsReputation(item, snapshot, folder)) {
     return requirement.text + " (you have it)";
   }
   return requirement.text + " (you're " + current + ")";
@@ -562,7 +584,7 @@ export function isEasySource(source: ItemSource, snapshot: Snapshot, character: 
 }
 
 export function hasEasySource(item: Item, snapshot: Snapshot, character: Character, folder: FolderData): boolean {
-  if (!meetsReputation(item, snapshot)) {
+  if (!meetsReputation(item, snapshot, folder)) {
     return false;
   }
   if (isBuyableOnAuctionHouse(item, character, folder)) {
