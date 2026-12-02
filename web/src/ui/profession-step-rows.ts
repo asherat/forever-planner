@@ -390,12 +390,19 @@ function stepRange(step: GuideStep): string {
   return step.from + " → " + step.to;
 }
 
+function spareName(entry: KeptFor): string {
+  if (entry.spareItemId === null) {
+    return "";
+  }
+  return " " + craftingItem(entry.spareItemId).name;
+}
+
 function keptText(part: StepPart): string {
   if (part.kept.length === 0) {
     return "";
   }
   return "Keep " + part.kept.map(function noteOf(entry: KeptFor) {
-    return entry.count + " for " + stepName(entry.step.recipeId, entry.step.itemId) + " (" + stepRange(entry.step) + ")";
+    return entry.count + spareName(entry) + " for " + stepName(entry.step.recipeId, entry.step.itemId) + " (" + stepRange(entry.step) + ")";
   }).join(", ");
 }
 
