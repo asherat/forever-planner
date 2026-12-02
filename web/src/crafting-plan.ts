@@ -174,6 +174,16 @@ export function recipesByItem(): Map<number, Recipe[]> {
   return index;
 }
 
+export function craftingAndPatternItemIds(): number[] {
+  const ids = new Set(Object.keys(window.FOREVER_CRAFTING_ITEMS).map(Number));
+  for (const recipe of window.FOREVER_RECIPES) {
+    if (recipe.teachingItemId) {
+      ids.add(recipe.teachingItemId);
+    }
+  }
+  return Array.from(ids);
+}
+
 export function craftingItem(itemId: number): CraftingItem {
   const known = window.FOREVER_CRAFTING_ITEMS[itemId];
   if (known) {

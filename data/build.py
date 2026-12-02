@@ -31,6 +31,7 @@ WAGO_USER_AGENT = "forever-planner-data-builder"
 WAGO_THROTTLE_SECONDS = 1
 CONTINENT_MAP_TYPE = "2"
 ZONE_MAP_TYPES = {"3", "4"}
+LEARN_SPELL_TRIGGER = "6"
 TEACHING_ITEM_PREFIXES = ["Pattern: ", "Plans: ", "Formula: ", "Recipe: ", "Schematic: ", "Design: ", "Manual: "]
 
 EQUIPPABLE_ITEM_CLASSES = {"Armor", "Weapon"}
@@ -548,12 +549,40 @@ def teaching_items():
     return by_name
 
 
+def teaching_items_by_spell():
+    learned_spells = {}
+    for row in wago_table("ItemEffect"):
+        if row["TriggerType"] == LEARN_SPELL_TRIGGER:
+            learned_spells[row["ID"]] = row["SpellID"]
+    items = {}
+    for row in wago_table("ItemXItemEffect"):
+        spell = learned_spells.get(row["ItemEffectID"])
+        if spell is not None:
+            items.setdefault(spell, []).append(int(row["ItemID"]))
+    return items
+
+
+def chosen_teaching_item(item_ids, named_item_id, items_in_game_files):
+    if named_item_id in item_ids:
+        return named_item_id
+    in_game_files = [item_id for item_id in item_ids if item_id in items_in_game_files]
+    if in_game_files:
+        return min(in_game_files)
+    return min(item_ids)
+
+
 def add_teaching_items(recipes):
     by_name = teaching_items()
+    spells = {}
+    for ability in wago_table("SkillLineAbility"):
+        spells[ability["ID"]] = ability["Spell"]
+    by_spell = teaching_items_by_spell()
+    items_in_game_files = set(int(row["ID"]) for row in wago_table("ItemSparse"))
     for recipe in recipes:
-        teaching_item_id = by_name.get(recipe.pop("name"))
-        if teaching_item_id is not None:
-            recipe["teachingItemId"] = teaching_item_id
+        named_item_id = by_name.get(recipe.pop("name"))
+        item_ids = by_spell.get(spells.get(str(recipe["id"])))
+        if item_ids:
+            recipe["teachingItemId"] = chosen_teaching_item(item_ids, named_item_id, items_in_game_files)
 
 
 def add_recipe_tools(recipes):

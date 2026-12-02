@@ -255,9 +255,15 @@ export function professionRecipes(profession: string): Recipe[] {
 export type CraftCheck = (recipe: Recipe) => boolean;
 export type StepCraftCheck = (recipe: Recipe, step: GuideStep) => boolean;
 
-const NO_TRAINING_COSTS: { recipes: Record<string, number>; ranks: Record<string, Record<string, number>> } = { recipes: {}, ranks: {} };
+export interface TrainingCosts {
+  recipes: Record<string, number>;
+  ranks: Record<string, Record<string, number>>;
+  notFromTrainers?: number[];
+}
 
-function trainingCosts(): { recipes: Record<string, number>; ranks: Record<string, Record<string, number>> } {
+const NO_TRAINING_COSTS: TrainingCosts = { recipes: {}, ranks: {} };
+
+function trainingCosts(): TrainingCosts {
   return window.FOREVER_TRAINING_COSTS || NO_TRAINING_COSTS;
 }
 
@@ -283,15 +289,49 @@ function rankFeesFor(profession: string, from: number, to: number): number {
   return total;
 }
 
-export function learnCost(recipe: Recipe, supply: Supply): number | null {
-  if (!recipe.teachingItemId) {
-    return trainerFee(recipe.id);
-  }
-  const offer = buyOneOffer(recipe.teachingItemId, supply);
-  if (offer === null) {
+function hasTrainerFee(recipe: Recipe): boolean {
+  return trainingCosts().recipes[recipe.id] !== undefined;
+}
+
+function comesWithProfession(recipe: Recipe): boolean {
+  const levels = recipeLevels(recipe.id);
+  return levels !== null && levels[0] <= 1;
+}
+
+export function patternOf(recipe: Recipe): number | null {
+  if (hasTrainerFee(recipe) || !recipe.teachingItemId) {
     return null;
   }
-  return offer.price;
+  return recipe.teachingItemId;
+}
+
+function isNotFromTrainers(recipe: Recipe): boolean {
+  return (trainingCosts().notFromTrainers || []).indexOf(recipe.id) !== -1;
+}
+
+export function isTaughtByTrainer(recipe: Recipe): boolean {
+  if (hasTrainerFee(recipe)) {
+    return true;
+  }
+  if (recipe.teachingItemId) {
+    return false;
+  }
+  return comesWithProfession(recipe) || !isNotFromTrainers(recipe);
+}
+
+export function learnCost(recipe: Recipe, supply: Supply): number | null {
+  const pattern = patternOf(recipe);
+  if (pattern !== null) {
+    const offer = buyOneOffer(pattern, supply);
+    if (offer === null) {
+      return null;
+    }
+    return offer.price;
+  }
+  if (isTaughtByTrainer(recipe)) {
+    return trainerFee(recipe.id);
+  }
+  return null;
 }
 
 function learnCostUnlessSkipped(recipe: Recipe, skippedRecipeIds: number[], supply: Supply): number | null {
@@ -698,7 +738,7 @@ function cheapestLoneCraft(candidates: Candidate[], skill: number, points: numbe
 }
 
 function lessonFor(info: RecipeInfo, skill: number): GuideLesson {
-  return { recipeId: info.recipe.id, itemId: info.recipe.itemId, learnAt: Math.max(skill, info.levels[0]), teachingItemId: info.recipe.teachingItemId || null, cost: info.learnCost || 0 };
+  return { recipeId: info.recipe.id, itemId: info.recipe.itemId, learnAt: Math.max(skill, info.levels[0]), teachingItemId: patternOf(info.recipe), cost: info.learnCost || 0 };
 }
 
 function toolRecipe(pricing: Pricing, categoryId: number, supply: Supply): RecipeInfo | null {

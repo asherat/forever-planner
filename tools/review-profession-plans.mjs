@@ -74,7 +74,7 @@ const { currentPriceScope } = await import(moduleUrl("web/src/ui/price-scope.ts"
 const page = await import(moduleUrl("web/src/ui/profession-page.ts"));
 const rows = await import(moduleUrl("web/src/ui/profession-stage-rows.ts"));
 const { skillRankAt, stepName } = await import(moduleUrl("web/src/profession-guide.ts"));
-const { craftingItem } = await import(moduleUrl("web/src/crafting-plan.ts"));
+const { craftingAndPatternItemIds, craftingItem } = await import(moduleUrl("web/src/crafting-plan.ts"));
 const { professionOf } = await import(moduleUrl("web/src/state.ts"));
 const { formatMoney } = await import(moduleUrl("web/src/prices.ts"));
 
@@ -83,7 +83,7 @@ WOW_FOLDER.loadHandle = async function fakeHandle() {
 };
 useFolderScope({
   currentPriceScope: currentPriceScope,
-  questieItemIds: function craftingItemIds() { return Object.keys(globalThis.FOREVER_CRAFTING_ITEMS).map(Number); },
+  questieItemIds: craftingAndPatternItemIds,
   questieQuestIds: function noQuests() { return []; }
 });
 run("loadState()");

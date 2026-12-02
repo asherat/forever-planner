@@ -1,7 +1,7 @@
 import type { CountedEffect, GameRules, GuideDungeon, Item, ItemScan, ZoneGuide } from "./types.ts";
 import type { Recipe } from "./crafting-plan.ts";
 import type { MapZone } from "./map-popover.ts";
-import type { Tools } from "./profession-guide.ts";
+import type { Tools, TrainingCosts } from "./profession-guide.ts";
 
 declare global {
   interface Window {
@@ -18,7 +18,7 @@ declare global {
     FOREVER_VENDOR_LIMITS: Record<string, Record<string, number>>;
     FOREVER_STACK_SIZES?: Record<string, number>;
     FOREVER_CRAFT_PRODUCTS?: Record<string, [number, number, number, string]>;
-    FOREVER_TRAINING_COSTS?: { recipes: Record<string, number>; ranks: Record<string, Record<string, number>> };
+    FOREVER_TRAINING_COSTS?: TrainingCosts;
     FOREVER_DUNGEONS: GuideDungeon[];
     ZONE_GUIDE: ZoneGuide;
     FOREVER_MAPS: { zones: Record<string, MapZone>; continents: Record<string, { uiMapId: number }> };

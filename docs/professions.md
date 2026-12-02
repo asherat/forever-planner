@@ -13,7 +13,7 @@
 
 ## Stages and checklists
 
-- The plan is split by trainer rank (Apprentice, Journeyman, Expert, Artisan), with when to train the next rank. Each stage lists its recipes to learn (trainer, or a pattern with where to get it and its price), the materials to buy for it, and its cost with a running total. The side panel adds up everything still to buy.
+- The plan is split by trainer rank (Apprentice, Journeyman, Expert, Artisan), with when to train the next rank. Each stage lists its recipes to learn (trainer, or a pattern with where to get it and its price), the materials to buy for it, and its cost with a running total. The side panel adds up everything still to buy. A recipe only a quest teaches, or one Forever doesn't have yet, is only used once you know it.
 - Each stage is a numbered checklist in the order you play it: first what it needs (training, recipes, tools), then each other character to log into (collect, buy, craft, mail), then your crafter at the auction house and vendor, at the bank and mailbox, and finally the crafting steps.
 - Expert and Artisan recipes and rank training name the trainer you need (like "Artisan Leatherworker: Una in Thunder Bluff"), linked to Wowhead and the map, when Questie is connected. Hover a step's item to see its recipe for one craft.
 - Each pattern to buy says what skipping it does to the plan, for example "Skip this pattern: the plan costs 1g 20s more" (counting the money back, like the running total). Skipping makes the plan again without it, and the skipped patterns under the plan title can be brought back. On Easy leveling, a skip that would only save money by spending more up front says how much more you'd spend instead.
