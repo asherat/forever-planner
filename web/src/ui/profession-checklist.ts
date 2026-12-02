@@ -41,7 +41,7 @@ export interface ChecklistItem {
   detail: string;
 }
 
-export type TickKind = "bought" | "task";
+type TickKind = "bought" | "task";
 
 export interface ChecklistLine {
   key: string;

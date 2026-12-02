@@ -9,7 +9,7 @@ import { PROFESSIONS, countsSalesOn, isSecondary, openPlanPath, professionChoice
 import type { PlanPath } from "../types.ts";
 import { currentSupply } from "./price-scope.ts";
 
-export interface ComparisonCell {
+interface ComparisonCell {
   key: number;
   copper: number;
   hasCost: boolean;

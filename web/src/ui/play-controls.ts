@@ -5,7 +5,7 @@ import type { Character, Snapshot } from "../types.ts";
 import { saveSettings, selectedCharacter } from "../state.ts";
 import { render } from "../gear.ts";
 
-export interface Choice {
+interface Choice {
   value: string;
   label: string;
   iconUrl?: string;

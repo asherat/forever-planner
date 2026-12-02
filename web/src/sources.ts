@@ -87,7 +87,7 @@ function vendorReputation(item: Item, snapshot: Snapshot, folder: FolderData): R
   return null;
 }
 
-export function itemReputationRequirement(item: Item, snapshot: Snapshot, folder: FolderData): ReputationRequirement | null {
+function itemReputationRequirement(item: Item, snapshot: Snapshot, folder: FolderData): ReputationRequirement | null {
   if (item.reputationRequirement) {
     return { factionId: item.reputationRequirement.factionId, tier: item.reputationRequirement.tier, text: item.reputation };
   }

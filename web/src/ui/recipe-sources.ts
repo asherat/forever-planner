@@ -32,7 +32,7 @@ function teachingSources(itemId: number): ItemSource[] {
   return sources;
 }
 
-export interface RecipeSourceLine {
+interface RecipeSourceLine {
   key: number;
   prefix: string;
   npcUrl: string;
