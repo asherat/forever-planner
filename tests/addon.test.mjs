@@ -166,6 +166,14 @@ test("a character without the PvP rule gets the normal ruleset", () => {
   assert.equal(addonSnapshot(character).ruleset, "Normal");
 });
 
+test("the character's gold comes from the addon, and is unknown when the save has none", () => {
+  resetPlanner(CATALOG);
+  const character = parseAddonSave(savedFile([heroRecord("Test", "false")]))[0];
+  assert.equal(addonSnapshot(character).money, null);
+  character.record.money = 337012;
+  assert.equal(addonSnapshot(character).money, 337012);
+});
+
 test("characters come only from the addon saves, are added by themselves, and are remembered for the next visit", () => {
   const { state } = resetPlanner(CATALOG);
   function namesOf(characters) {

@@ -2,7 +2,8 @@
 import { computed } from "vue";
 import "../legacy.ts";
 import { selectedCharacter, state } from "../state.ts";
-import { addBestUpgrades, craftAllHref, craftedPlanItemIds, emptiedPlan, emptyPlan, planGroups, undoEmptyPlan } from "../ui/gear-plan.ts";
+import { addBestUpgrades, craftAllHref, craftedPlanItemIds, emptiedPlan, emptyPlan, planCost, planGroups, undoEmptyPlan } from "../ui/gear-plan.ts";
+import MoneyAmount from "./MoneyAmount.vue";
 import PlanEntry from "./PlanEntry.vue";
 
 const view = computed(function planView() {
@@ -18,6 +19,7 @@ const view = computed(function planView() {
     isEmpty: groups.length === 0,
     hasPicks: groups.length > 0,
     hasUpgrades: state.upgradeOptions.length > 0,
+    cost: planCost(groups, snapshot),
     groups: groups.map(function withCraftLink(group) {
       return { key: group.key, title: group.title, entries: group.entries, showsCraftAll: group.key === "craft", craftAll: craftAll };
     })
@@ -36,6 +38,10 @@ const canUndoEmpty = computed(function emptiedRecently() {
       <p class="muted">Click the upgrades you want on the left. They show up here, grouped by where to get them along your leveling path.</p>
       <button v-if="view.hasUpgrades" type="button" class="primary" @click="addBestUpgrades">Add the best upgrade for every slot</button>
     </template>
+    <p v-if="view.cost" class="plan-cost">
+      <span>{{ "Buying it all: " }}<MoneyAmount :copper="view.cost.total" /></span>
+      <span v-if="view.cost.money !== null" :class="view.cost.moneyClass">{{ "you have " }}<MoneyAmount :copper="view.cost.money" /></span>
+    </p>
     <section v-for="group in view.groups" :key="group.key" class="plan-group">
       <h3 class="plan-group-title">{{ group.title }}</h3>
       <ol class="plan-entries">

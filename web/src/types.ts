@@ -125,6 +125,7 @@ export interface Snapshot {
   faction?: string;
   lastLogout?: number;
   render?: string | null;
+  money?: number | null;
   [field: string]: unknown;
 }
 

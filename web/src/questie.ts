@@ -10,6 +10,7 @@ type Zones = Record<string, string>;
 interface QuestieReader {
   entries: Map<string, string>;
   cache: Map<string, CborValue | null>;
+  npcZones: Record<string, number>;
 }
 
 export interface Place {
@@ -317,6 +318,14 @@ function zoneName(zones: Zones, zoneId: CborValue | undefined): string {
   return "";
 }
 
+function npcZoneName(reader: QuestieReader, zones: Zones, row: CborMap, npcId: number): string {
+  const named = zoneName(zones, row[NPC_FIELDS.zone]);
+  if (named !== "") {
+    return named;
+  }
+  return zoneName(zones, reader.npcZones[npcId]);
+}
+
 function npcInfo(reader: QuestieReader, zones: Zones, npcId: number): NpcInfo {
   const row = entityScalars(reader, "Npc", npcId);
   return {
@@ -326,7 +335,7 @@ function npcInfo(reader: QuestieReader, zones: Zones, npcId: number): NpcInfo {
     minLevel: asNumber(row[NPC_FIELDS.minLevel]),
     maxLevel: asNumber(row[NPC_FIELDS.maxLevel]),
     rank: asNumber(row[NPC_FIELDS.rank]),
-    zone: zoneName(zones, row[NPC_FIELDS.zone]),
+    zone: npcZoneName(reader, zones, row, npcId),
     friendlyTo: asText(row[NPC_FIELDS.friendlyTo], "")
   };
 }
@@ -441,7 +450,7 @@ function placeAt(kind: string, name: string, title: string, spawn: { zone: strin
 function npcLocation(reader: QuestieReader, zones: Zones, npcId: number): Place {
   const row = entityScalars(reader, "Npc", npcId);
   const spawn = centralSpawn(decodedTocValue(reader, "Npc-" + npcId + "-" + NPC_FIELDS.spawns), row[NPC_FIELDS.zone], zones);
-  return placeAt("npc", asText(row[NPC_FIELDS.name], "Unknown creature"), asText(row[NPC_FIELDS.title], ""), spawn, zoneName(zones, row[NPC_FIELDS.zone]));
+  return placeAt("npc", asText(row[NPC_FIELDS.name], "Unknown creature"), asText(row[NPC_FIELDS.title], ""), spawn, npcZoneName(reader, zones, row, npcId));
 }
 
 function objectLocation(reader: QuestieReader, zones: Zones, objectId: number): Place {
@@ -604,9 +613,9 @@ export function questChain(details: QuestieDetails, questId: number): ChainStep[
   return steps;
 }
 
-export function buildQuestieDetails(text: string, itemIds: number[], zones: Zones, questIds: number[]): QuestieDetails {
+export function buildQuestieDetails(text: string, itemIds: number[], zones: Zones, questIds: number[], npcZones?: Record<string, number>): QuestieDetails {
   const index = indexToc(text);
-  const reader: QuestieReader = { entries: index.entries, cache: new Map() };
+  const reader: QuestieReader = { entries: index.entries, cache: new Map(), npcZones: npcZones || {} };
   const items: Record<string, QuestieItemDetail> = {};
   for (const itemId of itemIds) {
     const itemDetail = itemDetails(reader, zones, itemId);

@@ -221,6 +221,24 @@ test("an item you can only buy says so instead of listing chance drops and chest
   assert.equal(auctionOnlyText(ring, snapshot, character), "");
 });
 
+test("a card says when even the cheapest way to get an item costs more than the character's gold", async () => {
+  const { goldShortOf } = await import("../web/src/ui/upgrade-card.ts");
+  const ring = sampleItem({ id: 7552, name: "Falcon's Hook", slot: "FINGER" });
+  const { character, snapshot, state } = loadPlanner([ring]);
+  state.tsm = { prices: { 7552: tsmPrice(5581, 9000, 18) } };
+  planner.resetSourceCaches();
+  assert.equal(goldShortOf(ring, snapshot, character), null);
+  snapshot.money = 8000;
+  planner.resetSourceCaches();
+  assert.equal(goldShortOf(ring, snapshot, character), 8000);
+  snapshot.money = 9000;
+  assert.equal(goldShortOf(ring, snapshot, character), null);
+  snapshot.money = 8000;
+  state.questie = { items: { 7552: { sources: [{ type: "quest", questId: 900, quest: "Ring Quest", zone: "Stranglethorn Vale" }], quests: [] } } };
+  planner.resetSourceCaches();
+  assert.equal(goldShortOf(ring, snapshot, character), null);
+});
+
 test("feral only gets leather armor; resto may still use cloth, and cloaks are fine for both", () => {
   const source = [{ type: "quest", questId: 950, quest: "Mask Quest", zone: "Tanaris" }];
   const clothMask = sampleItem({ id: 80, name: "White Bandit Mask", slot: "HEAD", itemSubclass: "Cloth", stats: { AGILITY: 11, STRENGTH: 11, INTELLECT: 9 }, sources: source });

@@ -1,8 +1,6 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import "../legacy.ts";
-import { shortDateTime } from "../dates.ts";
-import { activeSpec, specLabel } from "../scoring.ts";
 import GearPlan from "./GearPlan.vue";
 import NotInterested from "./NotInterested.vue";
 import PlayControls from "./PlayControls.vue";
@@ -11,7 +9,8 @@ import RoutePanel from "./RoutePanel.vue";
 import SlotColumn from "./SlotColumn.vue";
 import UndoNotice from "./UndoNotice.vue";
 import { selectedCharacter, state } from "../state.ts";
-import { ADDON_DOWNLOAD_URL, portraitFailed, portraitView } from "../ui/portrait.ts";
+import { ADDON_DOWNLOAD_URL, portraitFailed } from "../ui/portrait.ts";
+import { characterHeader } from "../ui/character-header.ts";
 import { connectWowFolder } from "../ui/settings.ts";
 
 const header = computed(function headerView() {
@@ -19,14 +18,7 @@ const header = computed(function headerView() {
   if (character === null || !state.snapshots[character.slug]) {
     return null;
   }
-  const snapshot = state.snapshots[character.slug];
-  return {
-    name: character.displayName,
-    meta: "Level " + snapshot.level + " " + snapshot.raceName + " " + snapshot.className + " · " + snapshot.faction + " · " + snapshot.ruleset,
-    specs: "Comparing for " + specLabel(activeSpec(character, snapshot)) + " · gear as the addon saved it on " + shortDateTime(snapshot.lastLogout as number),
-    faction: String(snapshot.factionType || "").toLowerCase(),
-    portrait: portraitView(snapshot)
-  };
+  return characterHeader(character, state.snapshots[character.slug]);
 });
 
 function portraitMissing(): void {

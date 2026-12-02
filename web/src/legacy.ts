@@ -23,6 +23,7 @@ declare global {
     ZONE_GUIDE: ZoneGuide;
     FOREVER_MAPS: { zones: Record<string, MapZone>; continents: Record<string, { uiMapId: number }> };
     FOREVER_ZONES: Record<string, string>;
+    FOREVER_NPC_ZONES?: Record<string, number>;
     showDirectoryPicker?: (options: { id: string; mode: string }) => Promise<FileSystemDirectoryHandle>;
   }
 

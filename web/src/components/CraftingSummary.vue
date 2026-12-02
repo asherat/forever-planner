@@ -10,7 +10,7 @@ import MoneyAmount from "./MoneyAmount.vue";
 import MoneyOrUnknown from "./MoneyOrUnknown.vue";
 import ShoppingCopyButtons from "./ShoppingCopyButtons.vue";
 
-const props = defineProps<{ totals: PlanTotals }>();
+const props = defineProps<{ totals: PlanTotals; learning: number }>();
 
 const shopping = computed(function shoppingView() {
   return props.totals.shopping.map(function rowOf(line) {
@@ -84,6 +84,7 @@ function characterToggled(name: string, event: Event): void {
     <section class="panel">
       <h2>Total</h2>
       <div id="crafting-total">{{ "Gold you'll spend: " }}<MoneyOrUnknown :copper="totals.total" :missing="totals.missing" /></div>
+      <div v-if="learning > 0" class="muted">{{ "Plus recipes to learn: " }}<MoneyAmount :copper="learning" /></div>
     </section>
     <section class="panel">
       <h2>Shopping list</h2>
