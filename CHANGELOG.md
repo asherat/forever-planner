@@ -2,6 +2,10 @@
 
 All notable changes to Forever Planner. Versions follow `vX.Y.Z` tags on `main`; the live site shows the current version in its header.
 
+## v0.125.1 — 2026-12-02
+
+- Development only: a tool that makes every character's profession plans from your WoW folder and checks the page text they produce, and 39 functions that nothing else used are no longer exported. Nothing you see changes.
+
 ## v0.125.0 — 2026-12-02
 
 - The gear page shows your character's gold: in the header, on a card whose item costs more than you have ("More than the 33g 68s you have"), and above your gear plan, which now adds up what its picks cost to buy.

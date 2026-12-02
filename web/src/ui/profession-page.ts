@@ -90,7 +90,7 @@ export function knownRecipeIds(character: Character | null, profession: string):
   return entry.recipeIds || [];
 }
 
-export function characterProfessions(character: Character | null): string[] {
+function characterProfessions(character: Character | null): string[] {
   const snapshot = snapshotOf(character);
   if (snapshot === null) {
     return [];
@@ -152,7 +152,7 @@ export const WORKING_OVERTIME_CHOICES: WorkingOvertimeChoice[] = WORKING_OVERTIM
   return { rank: rank, label: "Rank " + rank + " (+" + Math.round(workingOvertimeBonus(rank) * 100) + "%)" };
 });
 
-export function targetSkill(saved: SavedGuide | null, from: number): number {
+function targetSkill(saved: SavedGuide | null, from: number): number {
   if (saved !== null && saved.guide.to > from) {
     return saved.guide.to;
   }
