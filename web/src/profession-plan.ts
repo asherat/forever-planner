@@ -160,6 +160,10 @@ export function skippedRecipesOf(saved: SavedGuide | null): number[] {
   return saved.guide.skippedRecipeIds;
 }
 
+function unlearnedRecipesOf(saved: SavedGuide): number[] {
+  return skippedRecipesOf(saved).concat(saved.guide.leftOutRecipeIds || []);
+}
+
 export function toggledPrepTicks(ticks: PrepTick[], tick: PrepTick): PrepTick[] {
   function isOtherTick(other: PrepTick): boolean {
     return other.step !== tick.step || other.itemId !== tick.itemId;
@@ -320,7 +324,7 @@ export function planSteps(saved: SavedGuide, context: CrafterContext, supply: Su
   const stepsLeft = steps.filter(function isLeft(planned) {
     return !planned.done;
   });
-  const craftCheck = stepCraftCheck(profession, context.knownRecipeIds, context.canCraft, Boolean(saved.guide.usesCooldowns), skippedRecipesOf(saved), supply);
+  const craftCheck = stepCraftCheck(profession, context.knownRecipeIds, context.canCraft, Boolean(saved.guide.usesCooldowns), unlearnedRecipesOf(saved), supply);
   const planned = planStepMaterials(stepsLeft.map(function guideStepOf(entry) {
     return entry.step;
   }), craftCheck, { crafterName: context.name, crafters: context.crafterElsewhere, restChoices: saved.materialChoices || {}, ignoredCharacters: context.ignoredCharacters }, madeForSteps(saved, stepsLeft), supply);
@@ -855,7 +859,7 @@ function stepMoneyBacks(steps: GuideStep[], plans: Plan[][], supply: Supply, sel
 
 function stepsToday(saved: SavedGuide, context: CrafterContext, supply: Supply): StepToday[] {
   const guide = saved.guide;
-  const craftCheck = stepCraftCheck(guide.profession, context.knownRecipeIds, context.canCraft, Boolean(guide.usesCooldowns), skippedRecipesOf(saved), supply);
+  const craftCheck = stepCraftCheck(guide.profession, context.knownRecipeIds, context.canCraft, Boolean(guide.usesCooldowns), unlearnedRecipesOf(saved), supply);
   const options = { crafterName: context.name, crafters: context.crafterElsewhere, restChoices: saved.materialChoices || {}, ignoredCharacters: context.ignoredCharacters };
   const plans = planStepMaterials(guide.steps, craftCheck, options, [], withoutStock(supply));
   const backs = stepMoneyBacks(guide.steps, plans, supply, Boolean(guide.countsAuctionSales));
