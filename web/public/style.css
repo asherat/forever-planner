@@ -1384,7 +1384,7 @@ legend {
 
 .character-list .character-row {
   display: grid;
-  grid-template-columns: minmax(0, auto) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) auto auto;
   align-items: center;
   gap: 4px 10px;
   padding: 6px 8px;
@@ -1397,6 +1397,36 @@ legend {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.character-row-text {
+  display: grid;
+  min-width: 0;
+}
+
+.character-saved {
+  font-size: var(--text-xs);
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.character-saved.is-stale {
+  color: var(--tier-orange);
+}
+
+.character-remove {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: var(--text-sm);
+}
+
+.character-removed {
+  margin: 8px 0 0;
+  padding: 6px 8px;
+  border-radius: var(--radius);
+  background: var(--surface-raised);
+  font-size: var(--text-sm);
 }
 
 .folder-status {

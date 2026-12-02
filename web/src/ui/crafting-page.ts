@@ -4,7 +4,7 @@ import { crafting, saveCraftingList } from "./crafting-settings.ts";
 import { isInScope } from "./price-scope.ts";
 import { qualityClass, vendorDiscountRate } from "../prices.ts";
 import type { CraftingEntry, Inventory, Plan, PlanMode, PlanNode, Recipe, ShoppingLine } from "../crafting-plan.ts";
-import { knowsRecipe, professionOf, savedBarteringRank, selectedCharacter, setStatus, state } from "../state.ts";
+import { isRemovedName, knowsRecipe, professionOf, savedBarteringRank, selectedCharacter, setStatus, state } from "../state.ts";
 import { characterPlan, slotPicks } from "./gear-plan.ts";
 import { recipeSource } from "./recipe-sources.ts";
 import type { RecipeSourceView } from "./recipe-sources.ts";
@@ -258,7 +258,7 @@ function knownCrafters(profession: string): Crafter[] {
   if (known !== null) {
     for (const name of Object.keys(known.characters)) {
       const character = known.characters[name];
-      if (!isInScope(character.ruleset, character.faction)) {
+      if (!isInScope(character.ruleset, character.faction) || isRemovedName(name)) {
         continue;
       }
       for (const entry of character.professions) {
@@ -330,7 +330,7 @@ export function inventoryRows(): InventoryRow[] | null {
   let currentAccount: string | undefined = undefined;
   for (const name of Object.keys(known.characters).sort(compareByAccount)) {
     const character = known.characters[name];
-    if (!isInScope(character.ruleset, character.faction)) {
+    if (!isInScope(character.ruleset, character.faction) || isRemovedName(name)) {
       continue;
     }
     let account: string | null = null;

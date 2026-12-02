@@ -1,5 +1,5 @@
 import type { InventoryCharacter, Supply } from "../crafting-plan.ts";
-import { professionOf, savedBarteringRank, selectedCharacter, state } from "../state.ts";
+import { isRemovedName, professionOf, savedBarteringRank, selectedCharacter, state } from "../state.ts";
 import type { PriceScope } from "../types.ts";
 import { crafting } from "./crafting-settings.ts";
 
@@ -65,7 +65,7 @@ export function includedInventoryCharacters(): InventoryCharacter[] {
   }
   for (const name of Object.keys(known.characters)) {
     const character = known.characters[name];
-    if (crafting.list.excludedCharacters.indexOf(name) === -1 && isInScope(character.ruleset, character.faction)) {
+    if (crafting.list.excludedCharacters.indexOf(name) === -1 && !isRemovedName(name) && isInScope(character.ruleset, character.faction)) {
       characters.push(character);
     }
   }

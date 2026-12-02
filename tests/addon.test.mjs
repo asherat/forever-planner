@@ -2,7 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { resetPlanner, run } from "./helpers/realm.mjs";
 import { addonInventory, addonSnapshot, applyAddonCharacters, parseAddonSave, parseItemLink, rememberAddonCharacters, restoreAddonCharacters } from "../web/src/addon.ts";
-import { barteringRankOf, choosePerkRank, listedCharacters, workingOvertimeRankOf } from "../web/src/state.ts";
+import { barteringRankOf, choosePerkRank, isRemovedName, listedCharacters, workingOvertimeRankOf } from "../web/src/state.ts";
+import { includedInventoryCharacters } from "../web/src/ui/price-scope.ts";
 
 const SUFFIX_BOOTS_LINK = "|cnIQ2:|Hitem:100:8204:::::::28:1482::1:1:12720:1:28:5249:::::|h[Buccaneer's Boots]|h|r";
 
@@ -226,6 +227,29 @@ test("without TSM, what the addon saved in bags, bank and mailbox counts as the 
   assert.deepEqual([hero.faction, hero.ruleset, hero.classKey, hero.money], ["Horde", "PvP", "DRUID", 5000]);
   assert.deepEqual([hero.bags, hero.bank, hero.mail, hero.auctions], [{ 2589: 25 }, { 2592: 10 }, {}, {}]);
   assert.deepEqual(hero.professions, [{ name: "Leatherworking", level: 165, maxLevel: 0 }]);
+});
+
+test("a removed character is left out, its TSM copy too, until the addon saves it again", () => {
+  const { state } = resetPlanner(CATALOG);
+  function namesOf(characters) {
+    return characters.map(function nameOf(character) { return character.displayName || character.name; });
+  }
+  const savedSeconds = 1795956253;
+  rememberAddonCharacters(parseAddonSave(savedFile([heroRecord("Test", "true"), heroRecord("Other", "true")])));
+  state.inventory = { characters: { "Other Hero": { name: "Other Hero", faction: "Horde", ruleset: "PvP", bags: { 2589: 5 }, bank: {}, mail: {}, auctions: {}, money: 0, professions: [], classKey: "" } }, modifiedAt: 0, accountCount: 1 };
+  state.settings.selectedCharacterSlug = "other-hero";
+  state.settings.removedCharacters = { "other-hero": savedSeconds * 1000 + 1000 };
+  applyAddonCharacters();
+  assert.deepEqual(namesOf(listedCharacters()), ["Test Hero"]);
+  assert.equal(state.snapshots["other-hero"], undefined);
+  assert.equal(state.settings.selectedCharacterSlug, "test-hero");
+  assert.equal(isRemovedName("Other Hero"), true);
+  assert.deepEqual(namesOf(includedInventoryCharacters()), []);
+  const newer = heroRecord("Other", "true").map(function savedLater(line) { return line.replace(String(savedSeconds), String(savedSeconds + 60)); });
+  rememberAddonCharacters(parseAddonSave(savedFile([heroRecord("Test", "true"), newer])));
+  assert.deepEqual(namesOf(listedCharacters()), ["Test Hero", "Other Hero"]);
+  assert.equal(state.settings.removedCharacters["other-hero"], undefined);
+  assert.deepEqual(namesOf(includedInventoryCharacters()), ["Other Hero"]);
 });
 
 test("reads the legacy perks the addon saved, and a pick of your own counts only when it differs", () => {

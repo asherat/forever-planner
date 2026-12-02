@@ -23,6 +23,8 @@ It runs entirely in your browser. There is no server and no account to set up: a
    It only reads these files. WoW saves addon data and bag contents on /reload and when a character logs out.
 4. After playing: /reload or log out, then press **Refresh**.
 
+A character you deleted or renamed in game stays in the addon's save. Remove it in **Settings → Characters**; it comes back by itself if the addon ever saves it again.
+
 ## Privacy
 
 - Files from your WoW folder are read in the browser and never uploaded.

@@ -172,6 +172,7 @@ export interface Settings {
   selectedCharacterSlug: string | null;
   lookaheadLevels: number;
   professionPlanPath?: PlanPath;
+  removedCharacters?: Record<string, number>;
   [field: string]: unknown;
 }
 

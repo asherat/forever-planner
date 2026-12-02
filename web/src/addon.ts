@@ -480,12 +480,27 @@ function selectListedCharacter(snapshots: Record<string, Snapshot>): void {
   }
 }
 
+function isStillRemoved(character: AddonCharacter): boolean {
+  const removed = state.settings.removedCharacters;
+  if (!removed || removed[character.slug] === undefined) {
+    return false;
+  }
+  if (character.savedAt > removed[character.slug]) {
+    delete removed[character.slug];
+    saveSettings();
+    return false;
+  }
+  return true;
+}
+
 export function applyAddonCharacters(): void {
   const active: Record<string, Snapshot> = {};
   if (state.addonCharacters !== null) {
     addMissingAddonCharacters();
     for (const character of state.addonCharacters) {
-      active[character.slug] = markRaw(addonSnapshot(character));
+      if (!isStillRemoved(character)) {
+        active[character.slug] = markRaw(addonSnapshot(character));
+      }
     }
   }
   state.snapshots = active;
