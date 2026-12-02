@@ -2,6 +2,10 @@
 
 All notable changes to Forever Planner. Versions follow `vX.Y.Z` tags on `main`; the live site shows the current version in its header.
 
+## v0.120.13 — 2026-12-02
+
+- A saved profession plan shows today's prices: its steps, stages, patterns and whole-plan total follow the auction house after a Refresh, instead of staying at the prices of the day you made the plan. The plan line says "Planned <date> · today's prices". The recipes and steps stay as planned until you make a new plan.
+
 ## v0.120.12 — 2026-12-02
 
 - Profession plans make the parts first, then the item made from them, instead of switching back and forth. Leatherworking from 175 now makes 17 Thick Armor Kits and then 30 Mystic Thick Armor Kits, instead of kits, Mystic kits, kit-and-Mystic pairs and more Mystic kits, and it costs less: Tailoring to 225 about 8% less, Leatherworking to 225 about 6% less, and no profession costs more to 300.
