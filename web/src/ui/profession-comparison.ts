@@ -1,11 +1,12 @@
 import { reactive } from "vue";
 import { COMPARED_SKILLS, levelingCosts } from "../profession-guide.ts";
 import type { CraftCheck } from "../profession-guide.ts";
-import { currentPriceScope } from "../crafting-plan.ts";
+import { currentPriceScope } from "./price-scope.ts";
 import type { Recipe } from "../crafting-plan.ts";
 import { state } from "../state.ts";
 import type { Character } from "../types.ts";
 import { PROFESSIONS, isSecondary, professionChoices } from "./profession-page.ts";
+import { currentSupply } from "./price-scope.ts";
 
 export interface ComparisonCell {
   key: number;
@@ -37,7 +38,7 @@ function ownCraftsOnly(profession: string): CraftCheck {
 }
 
 function comparisonRow(profession: string): ComparisonRow {
-  const costs = levelingCosts(profession, ownCraftsOnly(profession), false, 0);
+  const costs = levelingCosts(profession, ownCraftsOnly(profession), false, 0, currentSupply());
   return {
     key: profession,
     name: profession,

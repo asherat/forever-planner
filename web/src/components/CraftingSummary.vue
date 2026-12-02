@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import "../legacy.ts";
-import { crafting } from "../crafting-plan.ts";
+import { crafting } from "../ui/crafting-settings.ts";
 import type { PlanTotals } from "../crafting-plan.ts";
 import { barteringText, crafterRow, includeCharacter, inventoryRows, shoppingText, useInventory } from "../ui/crafting-page.ts";
 import { takingPlaces } from "../ui/inventory-text.ts";

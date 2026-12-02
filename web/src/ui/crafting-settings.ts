@@ -1,6 +1,9 @@
-import { crafting, defaultCraftingList } from "../crafting-plan.ts";
+import { reactive } from "vue";
+import { defaultCraftingList } from "../crafting-plan.ts";
 import type { CraftingList } from "../crafting-plan.ts";
 import { STORAGE_KEYS, readStorage, writeStorage } from "../state.ts";
+
+export const crafting: { list: CraftingList } = reactive({ list: defaultCraftingList() }) as { list: CraftingList };
 
 export function loadCraftingList(): void {
   crafting.list = Object.assign(defaultCraftingList(), readStorage(STORAGE_KEYS.crafting, {}));
