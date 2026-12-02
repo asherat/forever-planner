@@ -2,6 +2,10 @@
 
 All notable changes to Forever Planner. Versions follow `vX.Y.Z` tags on `main`; the live site shows the current version in its header.
 
+## v0.120.10 — 2026-12-02
+
+- Nothing changes on the pages. The Questie and TSM readers are imported where they are used instead of being passed around through the page's global window object.
+
 ## v0.120.9 — 2026-12-02
 
 - Nothing changes on the pages. The crafting and profession planners no longer read the shared state: prices, vendors, your Bartering rank and the bags that count are handed to them, and the crafting page's auction house choice and list live with the page.

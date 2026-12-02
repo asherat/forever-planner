@@ -2,6 +2,7 @@
 import { computed } from "vue";
 import "../legacy.ts";
 import { completedQuests } from "../sources.ts";
+import { QUESTIE } from "../questie.ts";
 import type { ChainStep } from "../questie.ts";
 import type { Snapshot } from "../types.ts";
 import { completedStepCount, isChainStepForCharacter } from "../ui/quest-steps.ts";
@@ -29,7 +30,7 @@ const steps = computed(function chainSteps(): ChainStep[] {
   if (!hasQuestie.value) {
     return [];
   }
-  return window.QUESTIE.questChain(state.questie as Parameters<typeof window.QUESTIE.questChain>[0], props.questId).filter(isForCharacter);
+  return QUESTIE.questChain(state.questie as Parameters<typeof QUESTIE.questChain>[0], props.questId).filter(isForCharacter);
 });
 
 const completed = computed(function completedIds() {
@@ -37,7 +38,7 @@ const completed = computed(function completedIds() {
 });
 
 const available = computed(function availableSteps() {
-  return window.QUESTIE.availableSteps(steps.value, completed.value);
+  return QUESTIE.availableSteps(steps.value, completed.value);
 });
 
 const isChainDone = computed(function chainDone() {

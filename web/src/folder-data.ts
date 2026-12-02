@@ -3,8 +3,10 @@ import { ADDON_SAVED_VARIABLES_FILE, newestAddonCharacters, parseAddonSave, reme
 import type { AddonCharacter } from "./addon.ts";
 import { shortDateTime } from "./dates.ts";
 import type { Inventory, InventoryCharacter } from "./crafting-plan.ts";
+import { QUESTIE } from "./questie.ts";
 import type { QuestieDetails } from "./questie.ts";
 import { state } from "./state.ts";
+import { TSM } from "./tsm.ts";
 import type { AccountFile } from "./wow-folder.ts";
 import { WOW_FOLDER } from "./wow-folder.ts";
 
@@ -33,7 +35,7 @@ export function useFolderScope(scope: FolderScope): void {
 }
 
 async function readQuestieFile(folder: FileSystemDirectoryHandle): Promise<void> {
-  const questieFile = await WOW_FOLDER.readAddonFile(folder, window.QUESTIE.addonName, window.QUESTIE.fileName);
+  const questieFile = await WOW_FOLDER.readAddonFile(folder, QUESTIE.addonName, QUESTIE.fileName);
   if (questieFile === null) {
     state.questie = null;
     return;
@@ -41,24 +43,24 @@ async function readQuestieFile(folder: FileSystemDirectoryHandle): Promise<void>
   if (state.questie !== null && state.questie.modifiedAt === questieFile.modifiedAt) {
     return;
   }
-  const details = window.QUESTIE.buildDetails(questieFile.text, pageScope.questieItemIds(), window.FOREVER_ZONES, pageScope.questieQuestIds()) as QuestieDetails;
+  const details = QUESTIE.buildDetails(questieFile.text, pageScope.questieItemIds(), window.FOREVER_ZONES, pageScope.questieQuestIds()) as QuestieDetails;
   details.modifiedAt = questieFile.modifiedAt;
   details.dungeonEntrances = {};
-  const dungeonFile = await WOW_FOLDER.readAddonFile(folder, window.QUESTIE.addonName, window.QUESTIE.dungeonFile);
+  const dungeonFile = await WOW_FOLDER.readAddonFile(folder, QUESTIE.addonName, QUESTIE.dungeonFile);
   if (dungeonFile !== null) {
-    details.dungeonEntrances = window.QUESTIE.parseDungeonEntrances(dungeonFile.text, window.FOREVER_ZONES);
+    details.dungeonEntrances = QUESTIE.parseDungeonEntrances(dungeonFile.text, window.FOREVER_ZONES);
   }
   state.questie = details;
 }
 
 async function readTsmFromFolder(folder: FileSystemDirectoryHandle): Promise<void> {
-  const tsmFile = await WOW_FOLDER.readAddonFile(folder, window.TSM.addonName, window.TSM.fileName);
+  const tsmFile = await WOW_FOLDER.readAddonFile(folder, TSM.addonName, TSM.fileName);
   if (tsmFile === null) {
     state.tsm = null;
     return;
   }
   const scope = pageScope.currentPriceScope();
-  state.tsm = window.TSM.readPrices(tsmFile.text, scope.ruleset, scope.faction);
+  state.tsm = TSM.readPrices(tsmFile.text, scope.ruleset, scope.faction);
 }
 
 async function readLegacyTsmFile(askPermission: boolean): Promise<void> {
@@ -69,7 +71,7 @@ async function readLegacyTsmFile(askPermission: boolean): Promise<void> {
   }
   const file = await (handle as FileSystemFileHandle).getFile();
   const scope = pageScope.currentPriceScope();
-  state.tsm = window.TSM.readPrices(await file.text(), scope.ruleset, scope.faction);
+  state.tsm = TSM.readPrices(await file.text(), scope.ruleset, scope.faction);
 }
 
 function compareAccountFiles(first: AccountFile, second: AccountFile): number {
@@ -77,7 +79,7 @@ function compareAccountFiles(first: AccountFile, second: AccountFile): number {
 }
 
 async function readInventoryFromFolder(folder: FileSystemDirectoryHandle): Promise<void> {
-  const files = await WOW_FOLDER.readSavedVariablesFiles(folder, window.TSM.savedVariablesFile);
+  const files = await WOW_FOLDER.readSavedVariablesFiles(folder, TSM.savedVariablesFile);
   if (files.length === 0) {
     state.inventory = null;
     return;
@@ -87,7 +89,7 @@ async function readInventoryFromFolder(folder: FileSystemDirectoryHandle): Promi
   files.sort(compareAccountFiles);
   for (let index = 0; index < files.length; index += 1) {
     const file = files[index];
-    const accountCharacters: Record<string, InventoryCharacter> = window.TSM.parseInventory(file.text);
+    const accountCharacters: Record<string, InventoryCharacter> = TSM.parseInventory(file.text);
     for (const name of Object.keys(accountCharacters)) {
       accountCharacters[name].account = "Account " + (index + 1);
     }
