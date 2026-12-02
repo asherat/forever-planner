@@ -43,6 +43,7 @@ export interface CraftCount {
 export interface KeptFor {
   step: GuideStep;
   count: number;
+  spareItemId: number | null;
 }
 
 export interface Cooldowns {
@@ -257,21 +258,32 @@ function addCount(counts: CraftCount[], itemId: number, count: number): void {
   counts.push({ itemId: itemId, count: count });
 }
 
+function spareItemOf(producer: PlannedStep, itemId: number): number | null {
+  if (producer.step.itemId === itemId) {
+    return null;
+  }
+  return itemId;
+}
+
 function noteKeptProducts(stepsLeft: PlannedStep[], consumer: PlannedStep, plans: Plan[]): void {
-  const kept = new Map<PlannedStep, number>();
+  const kept = new Map<PlannedStep, Map<number, number>>();
   for (const plan of plans) {
     for (const node of collectNodes(plan.root, [])) {
       for (const taken of node.taken) {
         if (taken.character === MADE_EARLIER && taken.place !== TICKED_PREP) {
           const producer = stepsLeft[Number(taken.place)];
           addCount(consumer.parts[0].used, node.itemId, taken.count);
-          kept.set(producer, (kept.get(producer) || 0) + taken.count);
+          const counts = kept.get(producer) || new Map<number, number>();
+          counts.set(node.itemId, (counts.get(node.itemId) || 0) + taken.count);
+          kept.set(producer, counts);
         }
       }
     }
   }
-  kept.forEach(function noteOn(count, producer) {
-    producer.parts[0].kept.push({ step: consumer.step, count: count });
+  kept.forEach(function noteOn(counts, producer) {
+    counts.forEach(function noteItem(count, itemId) {
+      producer.parts[0].kept.push({ step: consumer.step, count: count, spareItemId: spareItemOf(producer, itemId) });
+    });
   });
 }
 
