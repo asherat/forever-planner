@@ -4,7 +4,7 @@
 
 ## Planning a profession
 
-- The Professions page plans the cheapest way to level a profession from your current skill (read by the addon) to any target, with your auction house and vendor prices.
+- The Professions page plans the cheapest way to level a profession from your current skill (read by the addon) to any target, with your auction house and vendor prices. It prefers sure skill-ups: a recipe that is about to turn green or grey is only used when it stays cheaper over the next few points, not just the next one.
 - Each step says what to craft and about how many times: orange recipes always give a point, yellow and green ones less often, so the plan counts the extra crafts.
 - Crafting a recipe's own components counts as skill too, and what one step makes is kept for later steps.
 - You choose whether recipes with a cooldown are crafted (with the waiting time shown) or their products bought.

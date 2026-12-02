@@ -108,6 +108,20 @@ test("levels with the cheapest recipe per skill point and counts the expected cr
   assert.equal(guide.materials[0].itemId, LINEN);
 });
 
+test("doesn't start a fading recipe that is cheaper for a point or two over a sure one", () => {
+  setUp({
+    recipes: [
+      { id: 1, profession: "Tailoring", itemId: 100, quantity: 1, reagents: [[LINEN, 1]] },
+      { id: 2, profession: "Tailoring", itemId: 101, quantity: 1, reagents: [[WOOL, 1]] }
+    ],
+    levels: { 1: [1, 50, 60, 70], 2: [1, 5, 10, 20] },
+    prices: { [LINEN]: auction(40), [WOOL]: auction(25) }
+  });
+  const guide = buildGuide("Tailoring", 10, 20, { knownRecipeIds: [1, 2], canCraft: ANYONE, ownedTools: [] }, currentSupply());
+  assert.deepEqual(guide.steps.map(function span(step) { return [step.recipeId, step.from, step.to]; }), [[1, 10, 20]]);
+  assert.equal(guide.steps[0].crafts, 10);
+});
+
 test("does not use a recipe before it can be learned", () => {
   setUp({
     recipes: [

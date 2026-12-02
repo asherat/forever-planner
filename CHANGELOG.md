@@ -2,6 +2,10 @@
 
 All notable changes to Forever Planner. Versions follow `vX.Y.Z` tags on `main`; the live site shows the current version in its header.
 
+## v0.120.11 — 2026-12-02
+
+- Profession plans no longer start a recipe that is cheaper for just a point or two before fading to green, when a sure one costs about the same: a recipe is now chosen on its cost over the next 5 points. For example, Leatherworking from 165 now makes Guardian Gloves instead of 7 green Mystic Heavy Armor Kits for 3 points.
+
 ## v0.120.10 — 2026-12-02
 
 - Nothing changes on the pages. The Questie and TSM readers are imported where they are used instead of being passed around through the page's global window object.
