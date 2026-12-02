@@ -61,10 +61,10 @@ const hasOtherCharacters = computed(function anyOtherCharacters() {
   <aside class="crafting-summary">
     <section class="panel">
       <h2>Total</h2>
-      <div>{{ "Whole plan: " }}<MoneyAmount :copper="total" /></div>
-      <div v-if="moneyBack > 0">{{ "Money back: " }}<MoneyAmount :copper="moneyBack" /></div>
-      <div v-if="moneyBack > 0">{{ "Net: " }}<MoneyAmount :copper="total - moneyBack" /></div>
-      <div>{{ "Still to buy: " }}<MoneyAmount :copper="stillToBuy" /></div>
+      <div class="summary-headline">{{ "Still to buy: " }}<MoneyAmount :copper="stillToBuy" /></div>
+      <div class="muted">{{ "Whole plan: " }}<MoneyAmount :copper="total" /></div>
+      <div v-if="moneyBack > 0" class="muted">{{ "Money back: " }}<MoneyAmount :copper="moneyBack" /></div>
+      <div v-if="moneyBack > 0" class="muted">{{ "Net: " }}<MoneyAmount :copper="total - moneyBack" /></div>
     </section>
     <details v-if="hasShopping" class="panel summary-details">
       <summary>{{ shoppingLabel }}</summary>

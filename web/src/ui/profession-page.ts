@@ -10,7 +10,7 @@ import { recipeById, remainingNetCost, skippedRecipesOf, toggledPrepTicks } from
 import type { CrafterContext } from "../profession-plan.ts";
 import { readWowFolder } from "../folder-data.ts";
 import { barteringRankOf, choosePerkRank, classKeyOf, knowsRecipe, professionOf, saveSettings, selectedCharacter, setStatus, snapshotOf, state, workingOvertimeRankOf } from "../state.ts";
-import type { Character, MaterialSource, PrepTick, SavedGuide } from "../types.ts";
+import type { Character, MaterialSource, PlanPath, PrepTick, SavedGuide } from "../types.ts";
 import { classIconUrl, formatMoney } from "../prices.ts";
 import type { CharacterLook } from "./profession-checklist.ts";
 import { currentSupply } from "./price-scope.ts";
@@ -20,7 +20,59 @@ export const MAX_SKILL = 300;
 const SECONDARY_PROFESSIONS = ["Cooking", "First Aid", "Fishing"];
 const PRIMARY_PROFESSION_LIMIT = 2;
 
-export const guideForm = reactive({ profession: "", from: 1, to: MAX_SKILL, usesCooldowns: false, countsAuctionSales: false, workingOvertimeRank: 0 });
+export const guideForm = reactive({ profession: "", from: 1, to: MAX_SKILL, usesCooldowns: false, workingOvertimeRank: 0 });
+
+export const PLAN_PATHS: PlanPath[] = ["easy", "profit"];
+
+export function openPlanPath(): PlanPath {
+  if (state.settings.professionPlanPath === "profit") {
+    return "profit";
+  }
+  return "easy";
+}
+
+export function choosePlanPath(path: PlanPath): void {
+  state.settings.professionPlanPath = path;
+  saveSettings();
+}
+
+export function otherPlanPath(path: PlanPath): PlanPath {
+  if (path === "profit") {
+    return "easy";
+  }
+  return "profit";
+}
+
+export function countsSalesOn(path: PlanPath): boolean {
+  return path === "profit";
+}
+
+function pathOfGuide(countsAuctionSales: boolean): PlanPath {
+  if (countsAuctionSales) {
+    return "profit";
+  }
+  return "easy";
+}
+
+function savedGuidesOf(character: Character, path: PlanPath): Record<string, SavedGuide> | undefined {
+  if (path === "profit") {
+    return character.profitGuides;
+  }
+  return character.professionGuides;
+}
+
+function writableGuidesOf(character: Character, path: PlanPath): Record<string, SavedGuide> {
+  if (path === "profit") {
+    if (!character.profitGuides) {
+      character.profitGuides = {};
+    }
+    return character.profitGuides;
+  }
+  if (!character.professionGuides) {
+    character.professionGuides = {};
+  }
+  return character.professionGuides;
+}
 
 export function characterSkill(character: Character | null, profession: string): number | null {
   const entry = professionOf(snapshotOf(character), profession);
@@ -50,11 +102,19 @@ export function characterProfessions(character: Character | null): string[] {
   });
 }
 
-export function savedGuide(character: Character | null, profession: string): SavedGuide | null {
-  if (character === null || !character.professionGuides) {
+export function savedGuide(character: Character | null, profession: string, path: PlanPath = openPlanPath()): SavedGuide | null {
+  if (character === null) {
     return null;
   }
-  return character.professionGuides[profession] || null;
+  const guides = savedGuidesOf(character, path);
+  if (guides === undefined) {
+    return null;
+  }
+  return guides[profession] || null;
+}
+
+function allSavedGuides(character: Character): SavedGuide[] {
+  return Object.values(character.professionGuides || {}).concat(Object.values(character.profitGuides || {}));
 }
 
 function savedWorkingOvertimeRank(character: Character | null): number {
@@ -127,10 +187,27 @@ function stageKeysOfBoughtItems(saved: SavedGuide, boughtItemIds: number[]): str
   return keys;
 }
 
-function moveBoughtItemsToStages(): void {
+function moveProfitPlansToTheirTab(): boolean {
   let hasMoved = false;
   for (const character of state.settings.characters) {
-    for (const saved of Object.values(character.professionGuides || {})) {
+    for (const [profession, saved] of Object.entries(character.professionGuides || {})) {
+      if (saved.guide.countsAuctionSales) {
+        const profitGuides = writableGuidesOf(character, "profit");
+        if (!profitGuides[profession]) {
+          profitGuides[profession] = saved;
+        }
+        delete writableGuidesOf(character, "easy")[profession];
+        hasMoved = true;
+      }
+    }
+  }
+  return hasMoved;
+}
+
+function moveBoughtItemsToStages(): void {
+  let hasMoved = moveProfitPlansToTheirTab();
+  for (const character of state.settings.characters) {
+    for (const saved of allSavedGuides(character)) {
       if (saved.boughtItemIds !== undefined) {
         saved.boughtMaterials = stageKeysOfBoughtItems(saved, saved.boughtItemIds);
         delete saved.boughtItemIds;
@@ -211,22 +288,24 @@ function plannedGuide(character: Character, request: GuideRequest, ignored: stri
   return buildGuide(request.profession, request.from, request.to, guideOptions(character, request, ignored), currentSupply());
 }
 
+function previousGuide(character: Character, profession: string, path: PlanPath): SavedGuide | null {
+  return savedGuide(character, profession, path) || savedGuide(character, profession, otherPlanPath(path));
+}
+
 function saveNewGuide(character: Character, request: GuideRequest): void {
-  const previous = savedGuide(character, request.profession);
+  const path = pathOfGuide(request.countsAuctionSales);
+  const previous = previousGuide(character, request.profession, path);
   const ignored = ignoredCharactersOf(previous);
   const guide = buildGuideCheckingPatterns(request.profession, request.from, request.to, guideOptions(character, request, ignored), currentSupply());
-  if (!character.professionGuides) {
-    character.professionGuides = {};
-  }
   let materialChoices = {};
   if (previous !== null && previous.materialChoices) {
     materialChoices = previous.materialChoices;
   }
-  character.professionGuides[request.profession] = { createdAt: Date.now(), guide: guide, doneSteps: [], boughtMaterials: [], materialChoices: materialChoices, ignoredCharacters: ignored };
+  writableGuidesOf(character, path)[request.profession] = { createdAt: Date.now(), guide: guide, doneSteps: [], boughtMaterials: [], materialChoices: materialChoices, ignoredCharacters: ignored };
   saveSettings();
 }
 
-export function makeGuide(): void {
+export function makeGuide(path: PlanPath): void {
   const character = selectedCharacter();
   if (character === null) {
     return;
@@ -234,7 +313,7 @@ export function makeGuide(): void {
   const from = Math.max(1, Math.min(MAX_SKILL - 1, Math.floor(guideForm.from)));
   const to = Math.max(from + 1, Math.min(MAX_SKILL, Math.floor(guideForm.to)));
   choosePerkRank(character, "Working Overtime", guideForm.workingOvertimeRank);
-  saveNewGuide(character, { profession: guideForm.profession, from: from, to: to, usesCooldowns: guideForm.usesCooldowns, countsAuctionSales: guideForm.countsAuctionSales, workingOvertimeRank: guideForm.workingOvertimeRank, skippedRecipeIds: skippedRecipesOf(savedGuide(character, guideForm.profession)) });
+  saveNewGuide(character, { profession: guideForm.profession, from: from, to: to, usesCooldowns: guideForm.usesCooldowns, countsAuctionSales: countsSalesOn(path), workingOvertimeRank: guideForm.workingOvertimeRank, skippedRecipeIds: skippedRecipesOf(savedGuide(character, guideForm.profession, path)) });
 }
 
 function remakeWithSkipped(saved: SavedGuide, skippedRecipeIds: number[]): void {
@@ -333,12 +412,12 @@ export function skippedPatternRows(saved: SavedGuide): SkippedPatternRow[] {
   });
 }
 
-export function discardGuide(profession: string): void {
+export function discardGuide(profession: string, path: PlanPath): void {
   const character = selectedCharacter();
-  if (character === null || !character.professionGuides) {
+  if (character === null) {
     return;
   }
-  delete character.professionGuides[profession];
+  delete writableGuidesOf(character, path)[profession];
   saveSettings();
 }
 
@@ -408,11 +487,11 @@ export function professionChoices(character: Character | null): ProfessionChoice
   }).concat(others.map(plainChoice));
 }
 
-export function skillLine(profession: string, skill: number | null): string {
+export function madeLine(made: string, skill: number | null): string {
   if (skill === null) {
-    return "";
+    return made;
   }
-  return "Your " + profession + " is " + skill + ". Steps up to it are ticked for you.";
+  return made + " · your skill " + skill;
 }
 
 export function chooseMaterialSource(itemId: number, source: MaterialSource): void {

@@ -122,6 +122,7 @@ export interface PlannedStage {
   lessons: GuideLesson[];
   cost: number;
   moneyBack: number;
+  salesBack: number;
   runningTotal: number;
   shopping: ShoppingLine[];
   taking: TakingLine[];
@@ -937,6 +938,17 @@ function addStepMoneyBack(total: number, planned: PlannedStep): number {
   return total + planned.moneyBack.total;
 }
 
+export function salesPartOf(moneyBack: StepMoneyBack): number {
+  return Math.max(0, moneyBack.total - moneyBack.count * moneyBack.back.vendor);
+}
+
+function addStepSalesBack(total: number, planned: PlannedStep): number {
+  if (planned.moneyBack === null) {
+    return total;
+  }
+  return total + salesPartOf(planned.moneyBack);
+}
+
 export function lessonCostToday(lesson: GuideLesson, supply: Supply): number {
   if (lesson.teachingItemId === null) {
     return lesson.cost;
@@ -982,6 +994,7 @@ export function planStages(saved: SavedGuide, context: CrafterContext, supply: S
       lessons: lessons,
       cost: cost,
       moneyBack: moneyBack,
+      salesBack: stageSteps.reduce(addStepSalesBack, 0),
       runningTotal: runningTotal,
       shopping: totals.shopping,
       taking: totals.taking.filter(isFromACharacter),

@@ -3,18 +3,25 @@ import { COMPARED_RANGES } from "../ui/profession-comparison.ts";
 import type { ComparisonRow } from "../ui/profession-comparison.ts";
 import MoneyAmount from "./MoneyAmount.vue";
 
-defineProps<{ rows: ComparisonRow[]; place: string }>();
-const emit = defineEmits<{ choose: [profession: string] }>();
+defineProps<{ rows: ComparisonRow[]; place: string; note: string }>();
+const emit = defineEmits<{ choose: [profession: string]; hide: [] }>();
 
 function chosen(profession: string): void {
   emit("choose", profession);
+}
+
+function hidden(): void {
+  emit("hide");
 }
 </script>
 
 <template>
   <section class="panel guide-comparison">
-    <h2>What each primary profession costs to level</h2>
-    <p class="muted">For a new character: from scratch, crafting only in that profession, no Legacy perks. Today's prices on the {{ place }} auction house, minus the money back for what you make, cheapest to 300 first. Cooking and First Aid aren't listed: they give no legacy points.</p>
+    <div class="guide-comparison-head">
+      <h2>What each primary profession costs to level</h2>
+      <button type="button" class="link" @click="hidden">Hide</button>
+    </div>
+    <p class="muted">For a new character: from scratch, crafting only in that profession, no Legacy perks. Today's prices on the {{ place }} auction house, {{ note }}, cheapest to 300 first. Cooking and First Aid aren't listed: they give no legacy points.</p>
     <div class="guide-comparison-scroll">
       <table>
         <thead>

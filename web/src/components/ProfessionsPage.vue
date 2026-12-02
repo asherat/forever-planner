@@ -3,13 +3,14 @@ import { computed } from "vue";
 import "../legacy.ts";
 import { dataStatusText } from "../ui/folder-controls.ts";
 import { listedCharacters, selectedCharacter, state } from "../state.ts";
-import { BARTERING_CHOICES, MAX_SKILL, WORKING_OVERTIME_CHOICES, characterBarteringRank, characterSkill, chooseBarteringRank, chooseCharacter, chooseProfession, discardGuide, guideForm, makeGuide, newPlanHint, remakeFromSkill, professionChoices, savedGuide, ignoredCharactersOf, skillLine, skipPattern, skippedPatternRows, toggleBought, toggleIgnoredCharacter, togglePrep, toggleSteps, toggleTask, unskipPattern } from "../ui/profession-page.ts";
-import { compareProfessions, comparison, comparisonRows } from "../ui/profession-comparison.ts";
+import { BARTERING_CHOICES, MAX_SKILL, WORKING_OVERTIME_CHOICES, characterBarteringRank, characterSkill, chooseBarteringRank, chooseCharacter, choosePlanPath, chooseProfession, discardGuide, guideForm, madeLine, makeGuide, newPlanHint, openPlanPath, otherPlanPath, remakeFromSkill, professionChoices, savedGuide, ignoredCharactersOf, skipPattern, skippedPatternRows, toggleBought, toggleIgnoredCharacter, togglePrep, toggleSteps, toggleTask, unskipPattern } from "../ui/profession-page.ts";
+import { compareProfessions, comparison, comparisonNote, comparisonRows, hideComparison, refreshComparison } from "../ui/profession-comparison.ts";
 import { planning, planningLabel, whilePlanning } from "../ui/planning.ts";
-import { bankTaking, costStillToBuy, guideSummary, otherCharacterTaking, shoppingRows, stageRows, toggleStageBought } from "../ui/profession-stage-rows.ts";
+import { bankTaking, costStillToBuy, guideSummary, otherCharacterTaking, planTabTitle, planTabs, planTotals, shoppingRows, stageRows, toggleStageBought } from "../ui/profession-stage-rows.ts";
 import type { StageRow } from "../ui/profession-stage-rows.ts";
-import type { PrepTick } from "../types.ts";
+import type { PlanPath, PrepTick } from "../types.ts";
 import ProfessionComparison from "./ProfessionComparison.vue";
+import ProfessionPlanTabs from "./ProfessionPlanTabs.vue";
 import ProfessionGuideSidebar from "./ProfessionGuideSidebar.vue";
 import ProfessionGuideStage from "./ProfessionGuideStage.vue";
 
@@ -43,12 +44,23 @@ const skill = computed(function currentSkill() {
   return characterSkill(selectedCharacter(), guideForm.profession);
 });
 
-const skillText = computed(function skillTextView() {
-  return skillLine(guideForm.profession, skill.value);
+const openPath = computed(function openPathView() {
+  return openPlanPath();
 });
 
 const saved = computed(function savedPlan() {
-  return savedGuide(selectedCharacter(), guideForm.profession);
+  return savedGuide(selectedCharacter(), guideForm.profession, openPath.value);
+});
+
+const otherSaved = computed(function otherSavedPlan() {
+  return savedGuide(selectedCharacter(), guideForm.profession, otherPlanPath(openPath.value));
+});
+
+const otherTotals = computed(function otherPlanTotals() {
+  if (otherSaved.value === null) {
+    return null;
+  }
+  return planTotals(otherSaved.value, skill.value, selectedCharacter());
 });
 
 function characterToggled(name: string): void {
@@ -62,8 +74,8 @@ const hasNoPrices = computed(function pricesMissing() {
 });
 
 const makeLabel = computed(function makeButtonLabel() {
-  if (saved.value !== null) {
-    return planningLabel("form", "Make a new plan");
+  if (saved.value !== null || otherSaved.value !== null) {
+    return planningLabel("form", "Make new plans");
   }
   return planningLabel("form", "Make a plan");
 });
@@ -72,9 +84,36 @@ const freshPlanLabel = computed(function freshPlanButtonLabel() {
   return planningLabel("hint", "Make a new plan");
 });
 
-function formPlanMade(): void {
-  whilePlanning("form", makeGuide);
+async function formPlanMade(): Promise<void> {
+  const first = openPath.value;
+  const second = otherPlanPath(first);
+  await whilePlanning("form", function makeOpenPlan() {
+    makeGuide(first);
+  });
+  await whilePlanning("tab:" + second, function makeOtherPlan() {
+    makeGuide(second);
+  });
 }
+
+function tabChosen(path: PlanPath): void {
+  choosePlanPath(path);
+  refreshComparison();
+}
+
+function missingPlanMade(): void {
+  const path = openPath.value;
+  whilePlanning("tab:" + path, function makeMissingPlan() {
+    makeGuide(path);
+  });
+}
+
+const missingPlanLabel = computed(function missingPlanButtonLabel() {
+  return planningLabel("tab:" + openPath.value, "Make this plan");
+});
+
+const openTitle = computed(function openPathTitle() {
+  return planTabTitle(openPath.value);
+});
 
 const comparedRows = computed(function comparedRowsView() {
   return comparisonRows(selectedCharacter());
@@ -82,6 +121,10 @@ const comparedRows = computed(function comparedRowsView() {
 
 const hasComparison = computed(function anyComparison() {
   return comparedRows.value.length > 0;
+});
+
+const comparedNote = computed(function comparedNoteView() {
+  return comparisonNote(openPath.value);
 });
 
 const stages = computed(function stagesView() {
@@ -110,6 +153,25 @@ const summary = computed(function summaryView() {
     return null;
   }
   return guideSummary(saved.value, stages.value);
+});
+
+const made = computed(function madeView() {
+  if (summary.value === null) {
+    return "";
+  }
+  return madeLine(summary.value.made, skill.value);
+});
+
+const tabs = computed(function tabsView() {
+  return planTabs(openPath.value, summary.value, otherTotals.value, planning.key);
+});
+
+const showsTabs = computed(function tabsShown() {
+  return saved.value !== null || otherSaved.value !== null || hasComparison.value;
+});
+
+const isMissingPlan = computed(function openPlanMissing() {
+  return saved.value === null && otherSaved.value !== null;
 });
 
 const shopping = computed(function shoppingView() {
@@ -204,7 +266,7 @@ const hasSkippedPatterns = computed(function anySkippedPatterns() {
 });
 
 function discard(): void {
-  discardGuide(guideForm.profession);
+  discardGuide(guideForm.profession, openPath.value);
 }
 </script>
 
@@ -214,7 +276,8 @@ function discard(): void {
     <p class="muted">The cheapest way to level a profession at today's prices.</p>
     <details class="page-help">
       <summary>How the plan works</summary>
-      <p class="muted">Orange recipes always give a skill point; yellow and green ones give one less often, so the plan counts the extra crafts. The Working Overtime Legacy perk raises that chance by 4% a rank; pick your rank and the plan counts fewer crafts. Crafting a recipe's own components gives skill too. Each trainer rank has its own recipes to learn and materials to buy.</p>
+      <p class="muted">Every plan comes in two kinds, side by side in the tabs. Easy leveling keeps what you spend low and only counts what a vendor pays for what you make. Profit also counts selling it on the auction house: it can cost less in the end, but only if those sales happen.</p>
+      <p class="muted">Orange recipes always give a skill point; yellow and green ones give one less often, so the plan counts the extra crafts. The Working Overtime Legacy perk raises that chance by 4% a rank; pick your rank and the plan counts fewer crafts. Crafting a recipe's own components gives skill too. Each trainer rank has its own recipes to learn and materials to buy, and steps below your skill tick themselves.</p>
     </details>
     <p class="muted page-data-status">{{ status.text }}</p>
   </header>
@@ -232,12 +295,6 @@ function discard(): void {
     </label>
     <label>From skill <input v-model.number="guideForm.from" type="number" min="1" :max="MAX_SKILL - 1"></label>
     <label>To skill <input v-model.number="guideForm.to" type="number" min="2" :max="MAX_SKILL"></label>
-    <label>Plan for
-      <select v-model="guideForm.countsAuctionSales">
-        <option :value="false">Easy leveling</option>
-        <option :value="true">Profit: sell what you make</option>
-      </select>
-    </label>
     <label class="checkbox-line guide-form-option"><input v-model="guideForm.usesCooldowns" type="checkbox"> Craft recipes with a cooldown myself (transmutes, Mooncloth) instead of buying what they make</label>
     <label>Working Overtime (Legacy perk)
       <select v-model.number="guideForm.workingOvertimeRank">
@@ -251,15 +308,21 @@ function discard(): void {
     </label>
     <button type="button" class="primary" :disabled="hasNoPrices || planning.busy" @click="formPlanMade">{{ makeLabel }}</button>
     <button type="button" :disabled="hasNoPrices" @click="compareProfessions">Compare professions</button>
-    <p class="muted guide-form-note">{{ skillText }}</p>
   </section>
 
-  <ProfessionComparison v-if="hasComparison" :rows="comparedRows" :place="comparison.place" @choose="comparedChosen" />
+  <ProfessionPlanTabs v-if="showsTabs" :tabs="tabs" @choose="tabChosen" />
+
+  <ProfessionComparison v-if="hasComparison" :rows="comparedRows" :place="comparison.place" :note="comparedNote" @choose="comparedChosen" @hide="hideComparison" />
+
+  <section v-if="isMissingPlan" class="panel guide-missing-plan">
+    <p class="muted">{{ "There's no " + openTitle + " plan for these skills yet." }}</p>
+    <button type="button" class="primary" :disabled="hasNoPrices || planning.busy" @click="missingPlanMade">{{ missingPlanLabel }}</button>
+  </section>
 
   <section v-if="summary" class="crafting-layout">
     <div class="crafting-list-column">
       <h2>{{ summary.title }}</h2>
-      <p class="muted">{{ summary.made }} · {{ summary.progress }}</p>
+      <p class="muted">{{ made }}</p>
       <p v-if="newPlan" class="verdict-good guide-new-plan">{{ newPlan.text }} <button type="button" class="link" :disabled="planning.busy" @click="freshPlanMade">{{ freshPlanLabel }}</button></p>
       <p v-if="summary.stuck" class="verdict-bad">{{ summary.stuck }}</p>
       <p v-if="hasSkippedPatterns" class="muted">{{ "Skipped patterns: " }}<template v-for="pattern in skippedPatterns" :key="pattern.recipeId">{{ pattern.separator }}{{ pattern.name }} <button type="button" class="link" :disabled="planning.busy" @click="patternUnskipped(pattern.recipeId)">{{ undoLabel(pattern.recipeId) }}</button></template></p>
