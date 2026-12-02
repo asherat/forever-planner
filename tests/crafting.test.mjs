@@ -4,7 +4,7 @@ import { resetPlanner, run } from "./helpers/realm.mjs";
 import { aggregatePlans, craftingAndPatternItemIds, defaultCraftingList, marketCost, planList } from "../web/src/crafting-plan.ts";
 import { crafting } from "../web/src/ui/crafting-settings.ts";
 import { currentSupply } from "../web/src/ui/price-scope.ts";
-import { knownByText, planRequirements, recipesToLearnCost } from "../web/src/ui/crafting-page.ts";
+import { knownByText, planRequirements, recipesToLearnCost, searchSuggestions } from "../web/src/ui/crafting-page.ts";
 
 const LEATHER = 2318;
 const THREAD = 2320;
@@ -199,6 +199,27 @@ test("market costs follow new auction prices without clearing anything", () => {
   assert.equal(marketCost(LEATHER, currentSupply()), 100);
   state.tsm = { prices: { [LEATHER]: auction(300) } };
   assert.equal(marketCost(LEATHER, currentSupply()), 300);
+});
+
+test("the item search lists nothing under 2 letters, then names that start with the text, then words, then the rest", () => {
+  setUp({ entries: [], recipes: [
+    { id: 1, profession: "Tailoring", itemId: 7001, quantity: 1, reagents: [[LEATHER, 1]] },
+    { id: 2, profession: "Tailoring", itemId: 7002, quantity: 1, reagents: [[LEATHER, 1]] },
+    { id: 3, profession: "Alchemy", itemId: 7003, quantity: 1, reagents: [[LEATHER, 1]] },
+    { id: 4, profession: "Leatherworking", itemId: 7004, quantity: 1, reagents: [[LEATHER, 1]] }
+  ] });
+  Object.assign(globalThis.FOREVER_CRAFTING_ITEMS, {
+    7001: { name: "Black Mageweave Vest", quality: "UNCOMMON", icon: 1 },
+    7002: { name: "Gloves of the Black Swamp", quality: "RARE", icon: 2 },
+    7003: { name: "Elixir of Blackness", quality: "COMMON", icon: 3 },
+    7004: { name: "Blacksmith Apron", quality: "UNCOMMON", icon: 4 }
+  });
+  assert.deepEqual(searchSuggestions("b"), []);
+  const found = searchSuggestions(" bla");
+  assert.deepEqual(found.map(function nameOf(entry) { return entry.name; }), ["Black Mageweave Vest", "Blacksmith Apron", "Elixir of Blackness", "Gloves of the Black Swamp"]);
+  assert.deepEqual([found[3].before, found[3].match, found[3].after], ["Gloves of the ", "Bla", "ck Swamp"]);
+  assert.equal(found[0].professions, "Tailoring");
+  assert.equal(found[3].qualityClass, "quality-rare");
 });
 
 test("the tool pages read Questie for patterns too, even ones Battle.net hides", () => {

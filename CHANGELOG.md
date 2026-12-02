@@ -2,6 +2,10 @@
 
 All notable changes to Forever Planner. Versions follow `vX.Y.Z` tags on `main`; the live site shows the current version in its header.
 
+## v0.129.0 — 2026-12-02
+
+- The crafting tool's search no longer lists every item when you click it. Type two letters and a short list appears, with each item's icon, its name in its quality colour and its profession; names that start with what you typed come first. Use the arrow keys and Enter to add one, or click it to see its icon and set the amount first.
+
 ## v0.128.1 — 2026-12-02
 
 - An empty slot on the paper doll shows its pick, or its best upgrade, faded inside it, instead of an empty box. Each slot has one badge: ✓ for a pick, or else the upgrade's "+N%".
