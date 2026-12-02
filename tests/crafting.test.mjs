@@ -4,6 +4,7 @@ import { resetPlanner, run } from "./helpers/realm.mjs";
 import { aggregatePlans, defaultCraftingList, marketCost, planList } from "../web/src/crafting-plan.ts";
 import { crafting } from "../web/src/ui/crafting-settings.ts";
 import { currentSupply } from "../web/src/ui/price-scope.ts";
+import { learnText, planRequirements, recipesToLearnCost } from "../web/src/ui/crafting-page.ts";
 
 const LEATHER = 2318;
 const THREAD = 2320;
@@ -198,4 +199,24 @@ test("market costs follow new auction prices without clearing anything", () => {
   assert.equal(marketCost(LEATHER, currentSupply()), 100);
   state.tsm = { prices: { [LEATHER]: auction(300) } };
   assert.equal(marketCost(LEATHER, currentSupply()), 300);
+});
+
+test("a recipe nobody knows says where it is learned, who comes closest, and what learning it costs", () => {
+  const state = setUp({ entries: [{ itemId: ARMOR, quantity: 1 }], prices: { [LEATHER]: auction(50) } });
+  globalThis.FOREVER_RECIPE_LEVELS = { 1: [235, 250, 260, 270] };
+  globalThis.FOREVER_TRAINING_COSTS = { recipes: { 1: 5000 }, ranks: {} };
+  const recipe = globalThis.FOREVER_RECIPES[0];
+  assert.equal(learnText(recipe), "Learned at Leatherworking 235");
+  state.snapshots["test-hero"].professions = [{ name: "Leatherworking", skillPoints: 165, recipeIds: [] }];
+  assert.equal(learnText(recipe), "Learned at Leatherworking 235 · Test Hero has 165");
+  state.snapshots["test-hero"].professions = [{ name: "Leatherworking", skillPoints: 240, recipeIds: [] }];
+  assert.equal(learnText(recipe), "Learned at Leatherworking 235 · Test Hero can learn it now");
+  const plans = planList(crafting.list, "Test Hero", currentSupply());
+  const requirement = planRequirements(plans[0]).recipes[0];
+  assert.equal(requirement.learnCost, 5000);
+  assert.equal(recipesToLearnCost(plans.concat(plans)), 5000);
+  state.snapshots["test-hero"].professions = [{ name: "Leatherworking", skillPoints: 240, recipeIds: [1] }];
+  assert.equal(recipesToLearnCost(planList(crafting.list, "Test Hero", currentSupply())), 0);
+  globalThis.FOREVER_RECIPE_LEVELS = {};
+  globalThis.FOREVER_TRAINING_COSTS = undefined;
 });

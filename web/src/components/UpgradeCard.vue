@@ -7,7 +7,7 @@ import { state } from "../state.ts";
 import type { Candidate, Character, SlotDefinition, Snapshot } from "../types.ts";
 import { hideItem, skipDungeon } from "../ui/not-interested.ts";
 import { isPicked, togglePick } from "../ui/gear-plan.ts";
-import { auctionOnlyText, comparisonTooltip, gainText, offPathText, optionSubtitle, priceParts, routeBadge } from "../ui/upgrade-card.ts";
+import { auctionOnlyText, comparisonTooltip, gainText, goldShortOf, offPathText, optionSubtitle, priceParts, routeBadge } from "../ui/upgrade-card.ts";
 import ComparisonTooltip from "./ComparisonTooltip.vue";
 import ItemIcon from "./ItemIcon.vue";
 import MoneyAmount from "./MoneyAmount.vue";
@@ -92,6 +92,10 @@ function pricePart(part: ReturnType<typeof priceParts>[number], index: number) {
 
 const prices = computed(function priceLine() {
   return priceParts(props.candidate.item, craftSource.value, props.snapshot, props.character, props.candidate.gain, specPreset(activeSpec(props.character, props.snapshot)).unit).map(pricePart);
+});
+
+const goldYouHave = computed(function goldShort() {
+  return goldShortOf(props.candidate.item, props.snapshot, props.character);
 });
 
 const dungeons = computed(function cardDungeons() {
@@ -181,6 +185,7 @@ const skippers = computed(function dungeonSkippers() {
         <template v-else>{{ price.part.text }}</template>
       </template>
     </div>
+    <div v-if="goldYouHave !== null" class="option-price-note verdict-bad">{{ "More than the " }}<MoneyAmount :copper="goldYouHave" />{{ " you have" }}</div>
     <div class="option-actions">
       <button v-if="offPath" type="button" class="pick-button" @click="pick">{{ pickLabel }}</button>
       <template v-else>

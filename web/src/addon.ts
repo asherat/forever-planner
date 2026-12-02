@@ -327,6 +327,13 @@ export function portraitUrl(guid: string): string | null {
   return PORTRAIT_HOST + "/character/" + (characterId % PORTRAIT_FOLDERS) + "/" + characterId + "-main-raw.png";
 }
 
+function moneyOf(value: LuaValue | undefined): number | null {
+  if (typeof value === "number") {
+    return value;
+  }
+  return null;
+}
+
 export function addonSnapshot(character: AddonCharacter): Snapshot {
   const record = character.record;
   const identity = tableOf(record.character);
@@ -347,7 +354,8 @@ export function addonSnapshot(character: AddonCharacter): Snapshot {
     talentSpecs: detectTalentSpecs(className, talentSpecializations(className, tableOf(record.talents))),
     reputations: reputationTiers(record.reputations),
     completedQuestIds: numbersOf(record.completedQuestIds),
-    questLog: questLogOf(record.questLog)
+    questLog: questLogOf(record.questLog),
+    money: moneyOf(record.money)
   };
 }
 

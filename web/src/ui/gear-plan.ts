@@ -32,6 +32,41 @@ export interface PlanGroup {
   entries: PlanEntry[];
 }
 
+export interface PlanCost {
+  total: number;
+  money: number | null;
+  isShort: boolean;
+  moneyClass: string;
+}
+
+function addEntryPrice(total: number, entry: PlanEntry): number {
+  if (entry.price === null) {
+    return total;
+  }
+  return total + entry.price;
+}
+
+function addGroupPrices(total: number, group: PlanGroup): number {
+  return group.entries.reduce(addEntryPrice, total);
+}
+
+export function planCost(groups: PlanGroup[], snapshot: Snapshot): PlanCost | null {
+  const total = groups.reduce(addGroupPrices, 0);
+  if (total <= 0) {
+    return null;
+  }
+  let money: number | null = null;
+  if (typeof snapshot.money === "number") {
+    money = snapshot.money;
+  }
+  const isShort = money !== null && total > money;
+  let moneyClass = "muted";
+  if (isShort) {
+    moneyClass = "verdict-bad";
+  }
+  return { total: total, money: money, isShort: isShort, moneyClass: moneyClass };
+}
+
 interface Placement {
   key: string;
   title: string;
