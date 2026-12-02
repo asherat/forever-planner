@@ -1,18 +1,15 @@
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed } from "vue";
 import "../legacy.ts";
 import { aggregatePlans } from "../crafting-plan.ts";
 import { crafting } from "../ui/crafting-settings.ts";
 import type { Plan } from "../crafting-plan.ts";
-import { addByName, plannedList, recipesToLearnCost, searchNames, shareMaterials } from "../ui/crafting-page.ts";
+import { plannedList, recipesToLearnCost, shareMaterials } from "../ui/crafting-page.ts";
+import CraftingItemSearch from "./CraftingItemSearch.vue";
 import { dataStatusText } from "../ui/folder-controls.ts";
 import CraftingEntry from "./CraftingEntry.vue";
 import CraftingSummary from "./CraftingSummary.vue";
 import { state } from "../state.ts";
-
-const search = ref("");
-const searchQuantity = ref("1");
-const names = searchNames();
 
 interface PlanRow {
   key: string;
@@ -91,11 +88,6 @@ const status = computed(function folderStatus() {
   return { text: dataStatusText(), isConnected: Boolean(state.wowFolderConnected) };
 });
 
-function addSearched(): void {
-  if (addByName(search.value, searchQuantity.value)) {
-    search.value = "";
-  }
-}
 </script>
 
 <template>
@@ -106,12 +98,7 @@ function addSearched(): void {
 
   <section class="crafting-add">
     <label for="crafting-search">Add something to craft</label>
-    <div class="inline-fields">
-      <input id="crafting-search" v-model="search" list="crafting-search-options" placeholder="Item name, e.g. Nightscape Cloak" autocomplete="off" @keydown.enter="addSearched">
-      <datalist id="crafting-search-options"><option v-for="name in names" :key="name" :value="name"></option></datalist>
-      <input id="crafting-search-quantity" v-model="searchQuantity" type="number" min="1" aria-label="Quantity">
-      <button id="crafting-add-button" type="button" class="primary" @click="addSearched">Add</button>
-    </div>
+    <CraftingItemSearch />
   </section>
 
   <section class="crafting-layout">

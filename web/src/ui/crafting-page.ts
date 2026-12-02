@@ -2,7 +2,7 @@ import "../legacy.ts";
 import { collectNodes, craftingItem, isBindOnPickup, planList, recipesByItem } from "../crafting-plan.ts";
 import { crafting, saveCraftingList } from "./crafting-settings.ts";
 import { isInScope } from "./price-scope.ts";
-import { vendorDiscountRate } from "../prices.ts";
+import { qualityClass, vendorDiscountRate } from "../prices.ts";
 import type { CraftingEntry, Inventory, Plan, PlanMode, PlanNode, Recipe, ShoppingLine } from "../crafting-plan.ts";
 import { knowsRecipe, professionOf, savedBarteringRank, selectedCharacter, setStatus, state } from "../state.ts";
 import { characterPlan, slotPicks } from "./gear-plan.ts";
@@ -343,12 +343,94 @@ export function inventoryRows(): InventoryRow[] | null {
   return rows;
 }
 
-export function searchNames(): string[] {
-  const seen = new Set<string>();
-  for (const itemId of recipesByItem().keys()) {
-    seen.add(craftingItem(itemId).name);
+const MIN_SEARCH_LETTERS = 2;
+const SUGGESTIONS_LISTED = 30;
+
+export interface SearchSuggestion {
+  itemId: number;
+  name: string;
+  before: string;
+  match: string;
+  after: string;
+  qualityClass: string;
+  professions: string;
+}
+
+interface FoundItem {
+  itemId: number;
+  name: string;
+  rank: number;
+  at: number;
+}
+
+function matchRank(lowerName: string, query: string): number {
+  if (lowerName.startsWith(query)) {
+    return 0;
   }
-  return Array.from(seen);
+  if (lowerName.includes(" " + query)) {
+    return 1;
+  }
+  if (lowerName.includes(query)) {
+    return 2;
+  }
+  return -1;
+}
+
+function matchPosition(lowerName: string, query: string, rank: number): number {
+  if (rank === 1) {
+    return lowerName.indexOf(" " + query) + 1;
+  }
+  return lowerName.indexOf(query);
+}
+
+function professionsOf(recipes: Recipe[]): string {
+  const names: string[] = [];
+  for (const recipe of recipes) {
+    if (names.indexOf(recipe.profession) === -1) {
+      names.push(recipe.profession);
+    }
+  }
+  return names.join(", ");
+}
+
+function compareFound(first: FoundItem, second: FoundItem): number {
+  if (first.rank !== second.rank) {
+    return first.rank - second.rank;
+  }
+  return first.name.localeCompare(second.name);
+}
+
+export function searchSuggestions(text: string): SearchSuggestion[] {
+  const query = text.trim().toLowerCase();
+  if (query.length < MIN_SEARCH_LETTERS) {
+    return [];
+  }
+  const found: FoundItem[] = [];
+  for (const itemId of recipesByItem().keys()) {
+    const name = craftingItem(itemId).name;
+    const lowerName = name.toLowerCase();
+    const rank = matchRank(lowerName, query);
+    if (rank !== -1) {
+      found.push({ itemId: itemId, name: name, rank: rank, at: matchPosition(lowerName, query, rank) });
+    }
+  }
+  return found.sort(compareFound).slice(0, SUGGESTIONS_LISTED).map(function suggestionOf(entry) {
+    return {
+      itemId: entry.itemId,
+      name: entry.name,
+      before: entry.name.slice(0, entry.at),
+      match: entry.name.slice(entry.at, entry.at + query.length),
+      after: entry.name.slice(entry.at + query.length),
+      qualityClass: qualityClass(craftingItem(entry.itemId).quality),
+      professions: professionsOf(recipesByItem().get(entry.itemId) || [])
+    };
+  });
+}
+
+export function addItem(itemId: number, quantityText: string): void {
+  addEntry(itemId, Math.max(1, Number(quantityText) || 1));
+  setStatus("Added " + craftingItem(itemId).name + ".", "success");
+  saveCraftingList();
 }
 
 function craftableItemByName(name: string): number | null {
@@ -377,9 +459,7 @@ export function addByName(name: string, quantityText: string): boolean {
     setStatus("No recipe makes \"" + name + "\". Pick a name from the suggestions.", "error");
     return false;
   }
-  addEntry(itemId, Math.max(1, Number(quantityText) || 1));
-  setStatus("Added " + craftingItem(itemId).name + ".", "success");
-  saveCraftingList();
+  addItem(itemId, quantityText);
   return true;
 }
 
