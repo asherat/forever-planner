@@ -1,7 +1,7 @@
 import "./legacy.ts";
 import { dungeonForArea, guideZone } from "./route.ts";
 import type { Character, CraftSource, FolderData, Item, ItemScan, ItemSource, QuestieItemDetail, QuestieQuest, ReputationRequirement, Snapshot } from "./types.ts";
-import { isVendorSoldInBulk, preferredOffer, priceFor, unitCost, vendorDiscountRate } from "./prices.ts";
+import { isBlackMarketVendor, isVendorSoldInBulk, preferredOffer, priceFor, unitCost, vendorDiscountRate } from "./prices.ts";
 import { barteringRankOf, knowsRecipe, professionOf } from "./state.ts";
 import { entriesFor, forgetEntries, keyedCache } from "./keyed-cache.ts";
 
@@ -365,6 +365,9 @@ function questieWorldSources(item: Item, detail: QuestieItemDetail, snapshot: Sn
     }
     const friendlyTo = source.friendlyTo;
     if (source.type === "vendor" && typeof friendlyTo === "string" && friendlyTo.indexOf(ownLetter) === -1) {
+      continue;
+    }
+    if (source.type === "vendor" && isBlackMarketVendor(source)) {
       continue;
     }
     if (source.type === "vendor" && item.vendorPrice) {

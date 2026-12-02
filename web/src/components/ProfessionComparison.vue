@@ -30,7 +30,8 @@ function chosen(profession: string): void {
               <span v-else>{{ row.name }}</span>
             </th>
             <td v-for="cell in row.cells" :key="cell.key">
-              <MoneyAmount v-if="cell.hasCost" :copper="cell.copper" />
+              <span v-if="cell.earns" class="verdict-good">{{ "+" }}<MoneyAmount :copper="cell.copper" />{{ " back" }}</span>
+              <MoneyAmount v-else-if="cell.hasCost" :copper="cell.copper" />
               <span v-else class="muted">no prices</span>
             </td>
           </tr>

@@ -16,6 +16,7 @@ export interface TsmPrices {
   downloadedAt: number;
   saleRates?: Record<string, number>;
   soldPerDay?: Record<string, number>;
+  salePrices?: Record<string, number>;
 }
 
 export interface DisenchantSource {
@@ -63,6 +64,7 @@ const LOCAL_SETS = ["AUCTIONDB_NON_COMMODITY_DATA", "AUCTIONDB_NON_COMMODITY_SCA
 const REGION_SALE_SET = "AUCTIONDB_REGION_SALE";
 const SALE_RATE_FIELD = "regionSalePercent";
 const SOLD_PER_DAY_FIELD = "regionSoldPerDay";
+const SALE_PRICE_FIELD = "regionSale";
 const SALE_RATE_SCALE = 1000;
 const FOREVER_DISENCHANT_START = "DATA.Forever = {";
 const DISENCHANT_MATERIAL_PATTERN = /\["i:(\d+)"\]\s*=\s*\{/g;
@@ -147,7 +149,7 @@ function scopeForCharacter(sets: TsmPriceSet[], rulesetName: string, factionName
   return null;
 }
 
-function regionSaleField(sets: TsmPriceSet[], field: string, limit: number): Record<string, number> {
+function regionSaleField(sets: TsmPriceSet[], field: string, limit: number, scale: number): Record<string, number> {
   const values: Record<string, number> = {};
   for (const set of sets) {
     if (set.setName !== REGION_SALE_SET) {
@@ -156,7 +158,7 @@ function regionSaleField(sets: TsmPriceSet[], field: string, limit: number): Rec
     for (const itemId of Object.keys(set.rows)) {
       const value = set.rows[itemId][field];
       if (value !== undefined) {
-        values[itemId] = Math.min(limit, value / SALE_RATE_SCALE);
+        values[itemId] = Math.min(limit, value / scale);
       }
     }
   }
@@ -175,7 +177,7 @@ function mergePrices(sets: TsmPriceSet[], localScope: string | null): TsmPrices 
       prices[itemId] = Object.assign(prices[itemId] || {}, set.rows[itemId]);
     }
   }
-  return { prices: prices, scope: localScope, downloadedAt: newestDownload, saleRates: regionSaleField(sets, SALE_RATE_FIELD, 1), soldPerDay: regionSaleField(sets, SOLD_PER_DAY_FIELD, Infinity) };
+  return { prices: prices, scope: localScope, downloadedAt: newestDownload, saleRates: regionSaleField(sets, SALE_RATE_FIELD, 1, SALE_RATE_SCALE), soldPerDay: regionSaleField(sets, SOLD_PER_DAY_FIELD, Infinity, SALE_RATE_SCALE), salePrices: regionSaleField(sets, SALE_PRICE_FIELD, Infinity, 1) };
 }
 
 function foreverDisenchantText(text: string): string {

@@ -2146,6 +2146,29 @@ legend {
   margin-left: auto;
 }
 
+.guide-step-money {
+  margin: 0 0 0 auto;
+  display: grid;
+  grid-template-columns: auto auto;
+  column-gap: 12px;
+  row-gap: 2px;
+  font-size: var(--text-sm);
+}
+
+.guide-step-money dt {
+  color: var(--muted);
+}
+
+.guide-step-money dd {
+  margin: 0;
+  text-align: right;
+}
+
+.guide-step-money .guide-step-money-net {
+  color: inherit;
+  font-weight: 600;
+}
+
 .guide-step-reagents {
   margin: 2px 0 0;
   font-size: var(--text-sm);

@@ -48,7 +48,7 @@ export function disenchantValue(itemId: number, supply: Supply): number | null {
   for (const material of supply.disenchant.materials) {
     for (const source of material.sources) {
       if (source.kind === facts[KIND] && source.quality === facts[QUALITY] && facts[ITEM_LEVEL] >= source.minItemLevel && facts[ITEM_LEVEL] <= source.maxItemLevel) {
-        const price = unitCost(supply.tsm, material.itemId);
+        const price = auctionPriceOf(material.itemId, supply);
         if (price !== null) {
           total += source.amount * price * (1 - AUCTION_HOUSE_CUT) * saleRateOf(material.itemId, supply);
           found = true;
@@ -60,6 +60,18 @@ export function disenchantValue(itemId: number, supply: Supply): number | null {
     return null;
   }
   return total;
+}
+
+function auctionPriceOf(itemId: number, supply: Supply): number | null {
+  const price = unitCost(supply.tsm, itemId);
+  if (price === null || supply.tsm === null || !supply.tsm.salePrices) {
+    return price;
+  }
+  const sold = supply.tsm.salePrices[itemId];
+  if (sold === undefined || sold <= 0) {
+    return price;
+  }
+  return Math.min(price, sold);
 }
 
 function saleRateOf(itemId: number, supply: Supply): number {
@@ -76,7 +88,7 @@ function soldPerDayOf(itemId: number, supply: Supply): number {
   return supply.tsm.soldPerDay[itemId] || 0;
 }
 
-export function moneyBackOf(itemId: number | null, supply: Supply): MoneyBack {
+export function moneyBackOf(itemId: number | null, supply: Supply, sellsOnAuctionHouse: boolean): MoneyBack {
   if (itemId === null) {
     return { each: 0, fallback: 0, sellable: 0, auction: null, saleRate: 0, disenchant: null, vendor: 0 };
   }
@@ -85,13 +97,16 @@ export function moneyBackOf(itemId: number | null, supply: Supply): MoneyBack {
   if (facts !== null) {
     vendor = facts[SELL_PRICE];
   }
+  if (!sellsOnAuctionHouse) {
+    return { each: vendor, fallback: vendor, sellable: 0, auction: null, saleRate: 0, disenchant: null, vendor: vendor };
+  }
   const disenchant = disenchantValue(itemId, supply);
   const fallback = Math.max(vendor, disenchant || 0);
   let auction: number | null = null;
   let saleRate = 0;
   let sellable = 0;
   if (!isBindOnPickup(itemId)) {
-    const price = unitCost(supply.tsm, itemId);
+    const price = auctionPriceOf(itemId, supply);
     if (price !== null) {
       auction = price * (1 - AUCTION_HOUSE_CUT);
       saleRate = saleRateOf(itemId, supply);

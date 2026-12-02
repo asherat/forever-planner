@@ -300,7 +300,7 @@ test("counts the money back for what you make: a dearer craft that sells back fo
     const saved = { createdAt: 0, guide: guide, doneSteps: [], boughtMaterials: [] };
     const stages = stageRows(saved, null, character);
     assert.deepEqual(stages.map(function totals(stage) { return [stage.cost, stage.moneyBack, stage.runningTotal]; }), [[225, 150, 75], [225, 150, 150]]);
-    assert.equal(stages[0].steps[0].moneyBack, "Money back for 5: about 1s 50c (vendor 30c)");
+    assert.deepEqual(stages[0].steps[0].moneyBack, { total: 150, label: "Money back (vendor)", net: 75, detail: "5 × about 30c: vendor 30c" });
     assert.equal(guideSummary(saved, stages).moneyBack, 300);
   } finally {
     globalThis.FOREVER_CRAFT_PRODUCTS = undefined;
@@ -319,7 +319,7 @@ test("makes only about a day's sales of an item to sell, then switches to what p
   run("state").tsm = { prices: { [LINEN]: auction(40), [WOOL]: auction(45), 100: auction(100) }, saleRates: { 100: 1 }, soldPerDay: { 100: 2 } };
   globalThis.FOREVER_CRAFT_PRODUCTS = { 100: [0, 1, 10, ""], 101: [30, 1, 10, ""] };
   try {
-    const guide = buildGuide("Tailoring", 70, 80, { knownRecipeIds: [1, 2], canCraft: ANYONE, ownedTools: [] }, currentSupply());
+    const guide = buildGuide("Tailoring", 70, 80, { knownRecipeIds: [1, 2], canCraft: ANYONE, ownedTools: [], countsAuctionSales: true }, currentSupply());
     assert.deepEqual(guide.steps.map(function span(step) { return [step.recipeId, step.from, step.to, step.crafts]; }), [[1, 70, 72, 2], [2, 72, 75, 3], [2, 75, 80, 5]]);
     assert.equal(guide.moneyBack, 2 * 95 + 8 * 30);
     assert.equal(netCost(guide), 2 * 40 + 8 * 45 - (2 * 95 + 8 * 30));
@@ -714,7 +714,7 @@ test("adds up what a profession costs up to each trainer rank, and none past whe
     levels: { 1: [1, 250, 260, 270] },
     prices: { [LINEN]: auction(10) }
   });
-  assert.deepEqual(levelingCosts("Tailoring", ANYONE, false, 0, currentSupply()), [1490, 2240, null]);
+  assert.deepEqual(levelingCosts("Tailoring", ANYONE, false, 0, false, currentSupply()), [1490, 2240, null]);
 });
 
 function namesOf(character) {
