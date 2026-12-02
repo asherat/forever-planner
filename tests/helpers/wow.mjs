@@ -18,7 +18,12 @@ local frames = {}
 local Frame = {}
 Frame.__index = Frame
 
+unknownEvents = {}
+
 function Frame:RegisterEvent(event)
+  if unknownEvents[event] then
+    error('Attempt to register unknown event ' .. event)
+  end
   self.events[event] = true
 end
 
@@ -154,8 +159,65 @@ end
 player = {
   name = "Testa", surname = "Hero", guid = "Player-6942-005DF8DC", className = "Druid", classFile = "DRUID",
   race = "Tauren", faction = "Horde", level = 44, money = 123456, pvp = true,
-  links = {}, icons = {}, completedQuests = {}, questLog = {}, completeQuests = {}, factions = {}
+  links = {}, icons = {}, completedQuests = {}, questLog = {}, completeQuests = {}, factions = {},
+  containerSlots = {}, containers = {}, inbox = {}, openProfession = nil, recipes = {}
 }
+
+recipeScans = 0
+NUM_BAG_SLOTS = 4
+NUM_BANKBAGSLOTS = 6
+BANK_CONTAINER = -1
+ATTACHMENTS_MAX_RECEIVE = 12
+C_Container = {}
+
+function C_Container.GetContainerNumSlots(bag)
+  return player.containerSlots[bag] or 0
+end
+
+function C_Container.GetContainerItemInfo(bag, slot)
+  local container = player.containers[bag]
+  if container then
+    return container[slot]
+  end
+  return nil
+end
+
+function GetInboxNumItems()
+  return #player.inbox
+end
+
+function GetInboxItem(index, attachment)
+  local letter = player.inbox[index]
+  local item = letter and letter[attachment]
+  if item then
+    return "Item " .. item.itemID, item.itemID, 0, item.count
+  end
+  return nil
+end
+
+C_TradeSkillUI = {}
+
+function C_TradeSkillUI.GetBaseProfessionInfo()
+  return player.openProfession
+end
+
+function C_TradeSkillUI.GetAllRecipeIDs()
+  recipeScans = recipeScans + 1
+  local recipeIds = {}
+  for index, recipe in ipairs(player.recipes) do
+    recipeIds[index] = recipe.recipeID
+  end
+  return recipeIds
+end
+
+function C_TradeSkillUI.GetRecipeInfo(recipeId)
+  for _, recipe in ipairs(player.recipes) do
+    if recipe.recipeID == recipeId then
+      return recipe
+    end
+  end
+  return nil
+end
 
 function UnitName()
   return player.name, player.surname

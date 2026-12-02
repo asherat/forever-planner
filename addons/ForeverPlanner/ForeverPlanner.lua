@@ -1,10 +1,11 @@
-local ADDON_VERSION = "0.2.0"
+local ADDON_VERSION = "0.3.0"
 local DATA_VERSION = 1
 local REFRESH_DELAY_SECONDS = 5
 local CHANGE_DELAY_SECONDS = 2
 local LEGACY_TREE_ID = 1188
 local SECOND_COLUMN_FROM_X = 4000
 local THIRD_COLUMN_FROM_X = 8000
+local FIRST_SAVE_MESSAGE = "|cff33ff99Forever Planner|r saved %s. /reload or log out, then press Refresh on the website."
 local SLOT_NAMES = {
   "HEAD", "NECK", "SHOULDER", "SHIRT", "CHEST", "WAIST", "LEGS", "FEET", "WRIST", "HANDS",
   "FINGER_1", "FINGER_2", "TRINKET_1", "TRINKET_2", "BACK", "MAIN_HAND", "OFF_HAND", "RANGED", "TABARD"
@@ -26,7 +27,15 @@ local LISTENED_EVENTS = {
   "TRADE_SKILL_LIST_UPDATE",
   "QUEST_LOG_UPDATE",
   "UPDATE_FACTION",
-  "QUEST_TURNED_IN"
+  "QUEST_TURNED_IN",
+  "TRADE_SKILL_CLOSE",
+  "BAG_UPDATE_DELAYED",
+  "BANKFRAME_OPENED",
+  "BANKFRAME_CLOSED",
+  "PLAYERBANKSLOTS_CHANGED",
+  "MAIL_SHOW",
+  "MAIL_INBOX_UPDATE",
+  "MAIL_CLOSED"
 }
 
 local frame = CreateFrame("Frame")
@@ -36,6 +45,10 @@ local questLogScheduled = false
 local reputationsScheduled = false
 local equipmentDetailsScheduled = false
 local rejectedEvents = {}
+local isNewCharacter = false
+local recipesReadFor = nil
+local bankOpen = false
+local mailOpen = false
 
 local function characterKey()
   local firstName, surname = UnitName("player")
@@ -52,6 +65,7 @@ local function attachToSavedVariables()
   ForeverPlannerDB.addonVersion = ADDON_VERSION
   ForeverPlannerDB.rejectedEvents = rejectedEvents
   local key = characterKey()
+  isNewCharacter = ForeverPlannerDB.characters[key] == nil
   ForeverPlannerDB.characters[key] = ForeverPlannerDB.characters[key] or {}
   current = ForeverPlannerDB.characters[key]
 end
@@ -330,15 +344,15 @@ end
 
 local function recordOpenProfession()
   if not isOwnTradeSkill() then
-    return
+    return nil
   end
   local open = C_TradeSkillUI.GetBaseProfessionInfo()
   if not open or not open.professionName then
-    return
+    return nil
   end
   local recipeIds = learnedRecipeIds()
   if #recipeIds == 0 then
-    return
+    return nil
   end
   local profession = knownProfession(open.professionName)
   if not profession then
@@ -346,11 +360,121 @@ local function recordOpenProfession()
     profession = { name = open.professionName }
     current.professions[#current.professions + 1] = profession
   end
+  if type(open.professionID) == "number" then
+    profession.skillLineId = open.professionID
+  end
   profession.skillPoints = open.skillLevel
   profession.maxSkillPoints = open.maxSkillLevel
   profession.recipeIds = recipeIds
   profession.recipesSeenAt = time()
   current.savedAt = time()
+  return open.professionName
+end
+
+local function openProfessionName()
+  local open = C_TradeSkillUI.GetBaseProfessionInfo()
+  if open then
+    return open.professionName
+  end
+  return nil
+end
+
+local function readsOnlyOnOpenAndClose()
+  return rejectedEvents.TRADE_SKILL_CLOSE == nil
+end
+
+local function readRecipesOnOpen()
+  local succeeded, openName = pcall(openProfessionName)
+  if readsOnlyOnOpenAndClose() and succeeded and openName ~= nil and openName == recipesReadFor then
+    return
+  end
+  local recorded, readName = pcall(recordOpenProfession)
+  if recorded and readName then
+    recipesReadFor = readName
+  end
+end
+
+local function readRecipesOnClose()
+  pcall(recordOpenProfession)
+  recipesReadFor = nil
+end
+
+local function lastBagIndex()
+  return NUM_TOTAL_EQUIPPED_BAG_SLOTS or NUM_BAG_SLOTS or 4
+end
+
+local function containerSlots(bag)
+  if C_Container and C_Container.GetContainerNumSlots then
+    return C_Container.GetContainerNumSlots(bag) or 0
+  end
+  return GetContainerNumSlots(bag) or 0
+end
+
+local function slotItem(bag, slot)
+  if C_Container and C_Container.GetContainerItemInfo then
+    local info = C_Container.GetContainerItemInfo(bag, slot)
+    if info then
+      return info.itemID, info.stackCount
+    end
+    return nil, nil
+  end
+  local _, count, _, _, _, _, _, _, _, itemId = GetContainerItemInfo(bag, slot)
+  return itemId, count
+end
+
+local function addContainer(counts, bag)
+  local slots = containerSlots(bag)
+  for slot = 1, slots do
+    local itemId, count = slotItem(bag, slot)
+    if itemId then
+      counts[itemId] = (counts[itemId] or 0) + (count or 1)
+    end
+  end
+  return slots
+end
+
+local function bags()
+  local counts = {}
+  local slots = 0
+  for bag = 0, lastBagIndex() do
+    slots = slots + addContainer(counts, bag)
+  end
+  if slots == 0 then
+    return nil
+  end
+  return counts
+end
+
+local function bank()
+  if not bankOpen then
+    return nil
+  end
+  local counts = {}
+  local slots = addContainer(counts, BANK_CONTAINER or -1)
+  local firstBankBag = lastBagIndex() + 1
+  for bag = firstBankBag, firstBankBag + (NUM_BANKBAGSLOTS or 6) - 1 do
+    slots = slots + addContainer(counts, bag)
+  end
+  if slots == 0 then
+    return nil
+  end
+  return counts
+end
+
+local function mail()
+  if not mailOpen then
+    return nil
+  end
+  local counts = {}
+  for index = 1, GetInboxNumItems() do
+    for attachment = 1, ATTACHMENTS_MAX_RECEIVE or 16 do
+      local _, itemId, _, count = GetInboxItem(index, attachment)
+      if itemId then
+        counts[itemId] = (counts[itemId] or 0) + (count or 1)
+      end
+    end
+  end
+  return counts
 end
 
 local function reputations()
@@ -424,6 +548,7 @@ local function refreshAll()
   update("equipment", equipment)
   update("equipmentIcons", equipmentIcons)
   update("equipmentDetails", equipmentDetails)
+  update("bags", bags)
   update("talents", talents)
   update("legacy", legacyPerks)
   update("professions", professions)
@@ -471,9 +596,21 @@ local function scheduleReputationsUpdate()
   C_Timer.After(CHANGE_DELAY_SECONDS, runReputationsUpdate)
 end
 
+local function displayName()
+  local firstName, surname = UnitName("player")
+  if surname and surname ~= "" then
+    return firstName .. " " .. surname
+  end
+  return firstName
+end
+
 local function runScheduledRefresh()
   refreshScheduled = false
   refreshAll()
+  if isNewCharacter then
+    isNewCharacter = false
+    print(string.format(FIRST_SAVE_MESSAGE, displayName()))
+  end
 end
 
 local function scheduleRefresh()
@@ -507,7 +644,25 @@ local function onEvent(_, event, ...)
   elseif event == "SKILL_LINES_CHANGED" then
     update("professions", professions)
   elseif event == "TRADE_SKILL_LIST_UPDATE" then
-    pcall(recordOpenProfession)
+    readRecipesOnOpen()
+  elseif event == "TRADE_SKILL_CLOSE" then
+    readRecipesOnClose()
+  elseif event == "BAG_UPDATE_DELAYED" then
+    update("bags", bags)
+    update("bank", bank)
+  elseif event == "BANKFRAME_OPENED" then
+    bankOpen = true
+    update("bank", bank)
+  elseif event == "PLAYERBANKSLOTS_CHANGED" then
+    update("bank", bank)
+  elseif event == "BANKFRAME_CLOSED" then
+    bankOpen = false
+  elseif event == "MAIL_SHOW" then
+    mailOpen = true
+  elseif event == "MAIL_INBOX_UPDATE" then
+    update("mail", mail)
+  elseif event == "MAIL_CLOSED" then
+    mailOpen = false
   elseif event == "QUEST_LOG_UPDATE" then
     scheduleQuestLogUpdate()
   elseif event == "UPDATE_FACTION" then

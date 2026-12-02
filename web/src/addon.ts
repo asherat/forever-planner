@@ -5,6 +5,7 @@ import type { LuaTable, LuaValue } from "./lua.ts";
 import { detectTalentSpecs, itemWithSuffix } from "./scoring.ts";
 import { itemById } from "./sources.ts";
 import { STORAGE_KEYS, characterSlug, findCharacter, forgetStorage, readStorage, saveSettings, state, writeStorage } from "./state.ts";
+import type { Inventory, InventoryCharacter } from "./crafting-plan.ts";
 import type { Equipment, Item, Snapshot, TalentSpecializations } from "./types.ts";
 
 export const ADDON_SAVED_VARIABLES_FILE = "ForeverPlanner.lua";
@@ -21,6 +22,9 @@ const SCHOOL_DAMAGE_STAT = /^(ARCANE|FIRE|FROST|HOLY|NATURE|SHADOW)_DAMAGE_DONE$
 const EQUIP_LOCATION_PREFIX = "INVTYPE_";
 const EQUIP_LOCATION_SLOTS: Record<string, string> = { INVTYPE_2HWEAPON: "TWOHWEAPON" };
 const PORTRAIT_HOST = "https://render.worldofwarcraft.com/forever-eu";
+const PROFESSIONS_BY_SKILL_LINE: Record<string, string> = { "129": "First Aid", "164": "Blacksmithing", "165": "Leatherworking", "171": "Alchemy", "182": "Herbalism", "185": "Cooking", "186": "Mining", "197": "Tailoring", "202": "Engineering", "333": "Enchanting", "356": "Fishing", "393": "Skinning" };
+const PERKS_BY_NODE: Record<string, string> = { "110286": "Bartering", "110290": "Working Overtime" };
+const CLASS_NAMES: Record<string, string> = { DRUID: "Druid", HUNTER: "Hunter", MAGE: "Mage", PALADIN: "Paladin", PRIEST: "Priest", ROGUE: "Rogue", SHAMAN: "Shaman", WARLOCK: "Warlock", WARRIOR: "Warrior" };
 const PORTRAIT_FOLDERS = 256;
 
 export interface AddonCharacter {
@@ -93,7 +97,7 @@ function legacyPerkRanks(record: LuaTable): Record<string, number> | null {
   const perks = tableOf(record.legacy.perks);
   for (const key of Object.keys(perks)) {
     const perk = tableOf(perks[key]);
-    const name = textOf(perk.name);
+    const name = PERKS_BY_NODE[key] || textOf(perk.name);
     if (name !== "") {
       ranks[name] = numberOf(perk.rank);
     }
@@ -281,11 +285,15 @@ function talentSpecializations(className: string, talents: LuaTable): TalentSpec
   return { specialization_groups: groups };
 }
 
+function professionName(profession: LuaTable): string {
+  return PROFESSIONS_BY_SKILL_LINE[String(numberOf(profession.skillLineId))] || textOf(profession.name);
+}
+
 function professionsOf(value: LuaValue | undefined): Snapshot["professions"] {
   const professions: Snapshot["professions"] = [];
   for (const entry of listOf(value)) {
     const profession = tableOf(entry);
-    professions.push({ name: textOf(profession.name), skillPoints: numberOf(profession.skillPoints), recipeIds: numbersOf(profession.recipeIds) });
+    professions.push({ name: professionName(profession), skillPoints: numberOf(profession.skillPoints), recipeIds: numbersOf(profession.recipeIds) });
   }
   return professions;
 }
@@ -334,10 +342,18 @@ function moneyOf(value: LuaValue | undefined): number | null {
   return null;
 }
 
+function classNameOf(identity: LuaTable): string {
+  return CLASS_NAMES[textOf(identity.classFile)] || textOf(identity.className);
+}
+
+function factionOf(identity: LuaTable): string {
+  return textOf(identity.factionGroup) || textOf(identity.factionName);
+}
+
 export function addonSnapshot(character: AddonCharacter): Snapshot {
   const record = character.record;
   const identity = tableOf(record.character);
-  const className = textOf(identity.className);
+  const className = classNameOf(identity);
   return {
     source: "addon",
     fetchedAt: new Date(character.savedAt).toISOString(),
@@ -345,7 +361,7 @@ export function addonSnapshot(character: AddonCharacter): Snapshot {
     level: numberOf(record.level),
     className: className,
     raceName: textOf(identity.raceName),
-    faction: textOf(identity.factionName),
+    faction: factionOf(identity),
     factionType: textOf(identity.factionGroup).toUpperCase(),
     ruleset: rulesetName(tableOf(record.gameRules)),
     equipment: equipmentOf(tableOf(record.equipment), tableOf(record.equipmentIcons), tableOf(record.equipmentDetails)),
@@ -357,6 +373,60 @@ export function addonSnapshot(character: AddonCharacter): Snapshot {
     questLog: questLogOf(record.questLog),
     money: moneyOf(record.money)
   };
+}
+
+function itemCountsOf(value: LuaValue | undefined): Record<string, number> {
+  const counts: Record<string, number> = {};
+  const held = tableOf(value);
+  for (const itemId of Object.keys(held)) {
+    const count = numberOf(held[itemId]);
+    if (count > 0) {
+      counts[itemId] = count;
+    }
+  }
+  return counts;
+}
+
+function inventoryProfessions(value: LuaValue | undefined): InventoryCharacter["professions"] {
+  return listOf(value).map(function inventoryProfession(entry) {
+    const profession = tableOf(entry);
+    return { name: professionName(profession), level: numberOf(profession.skillPoints), maxLevel: numberOf(profession.maxSkillPoints) };
+  });
+}
+
+function savesHoldings(character: AddonCharacter): boolean {
+  return character.record.bags !== undefined || character.record.bank !== undefined || character.record.mail !== undefined;
+}
+
+function inventoryCharacterOf(character: AddonCharacter): InventoryCharacter {
+  const record = character.record;
+  const identity = tableOf(record.character);
+  return {
+    name: character.displayName,
+    faction: factionOf(identity),
+    ruleset: rulesetName(tableOf(record.gameRules)),
+    bags: itemCountsOf(record.bags),
+    bank: itemCountsOf(record.bank),
+    mail: itemCountsOf(record.mail),
+    auctions: {},
+    money: numberOf(record.money),
+    professions: inventoryProfessions(record.professions),
+    classKey: textOf(identity.classFile)
+  };
+}
+
+export function addonInventory(characters: AddonCharacter[] | null): Inventory | null {
+  const holders = (characters || []).filter(savesHoldings);
+  if (holders.length === 0) {
+    return null;
+  }
+  const byName: Record<string, InventoryCharacter> = {};
+  let newest = 0;
+  for (const character of holders) {
+    byName[character.displayName] = inventoryCharacterOf(character);
+    newest = Math.max(newest, character.savedAt);
+  }
+  return { characters: byName, modifiedAt: newest, accountCount: 1 };
 }
 
 export function newestAddonCharacters(characters: AddonCharacter[]): AddonCharacter[] {

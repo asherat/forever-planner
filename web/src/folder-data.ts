@@ -1,5 +1,5 @@
 import "./legacy.ts";
-import { ADDON_SAVED_VARIABLES_FILE, newestAddonCharacters, parseAddonSave, rememberAddonCharacters } from "./addon.ts";
+import { ADDON_SAVED_VARIABLES_FILE, addonInventory, newestAddonCharacters, parseAddonSave, rememberAddonCharacters } from "./addon.ts";
 import type { AddonCharacter } from "./addon.ts";
 import { shortDateTime } from "./dates.ts";
 import type { Inventory, InventoryCharacter } from "./crafting-plan.ts";
@@ -84,7 +84,7 @@ function compareAccountFiles(first: AccountFile, second: AccountFile): number {
 async function readInventoryFromFolder(folder: FileSystemDirectoryHandle): Promise<void> {
   const files = await WOW_FOLDER.readSavedVariablesFiles(folder, TSM.savedVariablesFile);
   if (files.length === 0) {
-    state.inventory = null;
+    state.inventory = addonInventory(state.addonCharacters);
     return;
   }
   const characters: Record<string, InventoryCharacter> = {};
