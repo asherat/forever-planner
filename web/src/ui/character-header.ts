@@ -1,6 +1,5 @@
 import { shortDateTime } from "../dates.ts";
 import { classIconUrl } from "../prices.ts";
-import { activeSpec, specLabel } from "../scoring.ts";
 import type { Character, Snapshot } from "../types.ts";
 import { portraitView } from "./portrait.ts";
 import type { PortraitView } from "./portrait.ts";
@@ -9,7 +8,6 @@ export interface CharacterHeader {
   name: string;
   meta: string;
   saved: string;
-  spec: string;
   money: number | null;
   faction: string;
   classIcon: string;
@@ -37,7 +35,6 @@ export function characterHeader(character: Character, snapshot: Snapshot): Chara
     name: character.displayName,
     meta: "Level " + snapshot.level + " " + snapshot.raceName + " " + snapshot.className + " · " + snapshot.faction + " · " + snapshot.ruleset,
     saved: savedText(snapshot),
-    spec: specLabel(activeSpec(character, snapshot)),
     money: moneyOf(snapshot),
     faction: String(snapshot.factionType || "").toLowerCase(),
     classIcon: classIconUrl(classKey),

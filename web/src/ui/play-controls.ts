@@ -1,5 +1,6 @@
 import "../legacy.ts";
-import { characterPlaystyle, characterSpecs, hasFeralSpec, isPvpRuleset, specLabel } from "../scoring.ts";
+import { activeSpec, characterPlaystyle, characterSpecs, hasFeralSpec, isPvpRuleset, specLabel } from "../scoring.ts";
+import { specIconUrl } from "../prices.ts";
 import type { Character, Snapshot } from "../types.ts";
 import { saveSettings, selectedCharacter } from "../state.ts";
 import { render } from "../gear.ts";
@@ -7,6 +8,7 @@ import { render } from "../gear.ts";
 export interface Choice {
   value: string;
   label: string;
+  iconUrl?: string;
 }
 
 export interface ChoiceGroupView {
@@ -36,7 +38,7 @@ export function gearForGroup(character: Character, snapshot: Snapshot): ChoiceGr
   if (character.gearFor === "off") {
     selected = "off";
   }
-  return { choices: [{ value: "main", label: "Main: " + specLabel(specs[0]) }, { value: "off", label: "Off: " + specLabel(specs[1]) }], selected: selected };
+  return { choices: [{ value: "main", label: "Main: " + specLabel(specs[0]), iconUrl: specIconUrl(specs[0]) }, { value: "off", label: "Off: " + specLabel(specs[1]), iconUrl: specIconUrl(specs[1]) }], selected: selected };
 }
 
 export function feralFormGroup(character: Character, snapshot: Snapshot): ChoiceGroupView | null {
@@ -47,7 +49,17 @@ export function feralFormGroup(character: Character, snapshot: Snapshot): Choice
   if (character.feralForm === "bear") {
     selected = "bear";
   }
-  return { choices: [{ value: "cat", label: "Cat" }, { value: "bear", label: "Bear" }], selected: selected };
+  return { choices: [{ value: "cat", label: "Cat", iconUrl: specIconUrl(window.GAME_RULES.feralSpecs.cat) }, { value: "bear", label: "Bear", iconUrl: specIconUrl(window.GAME_RULES.feralSpecs.bear) }], selected: selected };
+}
+
+export interface SpecView {
+  label: string;
+  iconUrl: string;
+}
+
+export function activeSpecView(character: Character, snapshot: Snapshot): SpecView {
+  const specKey = activeSpec(character, snapshot);
+  return { label: specLabel(specKey), iconUrl: specIconUrl(specKey) };
 }
 
 export function goldLimitText(character: Character): string {

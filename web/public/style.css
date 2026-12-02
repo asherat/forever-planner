@@ -2857,3 +2857,28 @@ legend {
     flex-direction: column;
   }
 }
+
+.slot-ghost .item-icon {
+  opacity: 0.5;
+  border-style: dashed;
+  filter: grayscale(0.4);
+}
+
+.slot:hover .slot-ghost .item-icon,
+.slot:focus-visible .slot-ghost .item-icon {
+  opacity: 0.85;
+}
+
+.choice span,
+.pane-spec {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.choice-icon {
+  width: 20px;
+  height: 20px;
+  border-radius: 3px;
+  flex-shrink: 0;
+}

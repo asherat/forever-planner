@@ -29,6 +29,14 @@ function blizzardIconUrl(name: string | number): string {
   return ICON_HOST + name + ".jpg";
 }
 
+export function specIconUrl(specKey: string): string {
+  const spec = window.GAME_RULES.specs[specKey];
+  if (!spec || !spec.icon) {
+    return "";
+  }
+  return blizzardIconUrl(spec.icon);
+}
+
 export function classIconUrl(classKey: string): string {
   if (classKey === "") {
     return "";
