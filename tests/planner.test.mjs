@@ -178,6 +178,31 @@ test("a vendor's faction doesn't hide an item that also drops", () => {
   assert.equal(context.itemFaction(item, context.state), "ALLIANCE");
 });
 
+test("a battleground reward needs the standing the game asks for, with the faction of the vendor on your side", async () => {
+  const item = sampleItem({ id: 19590, name: "Forest Stalker's Bracers", slot: "WRIST" });
+  const { context, character, snapshot, state } = loadPlanner([item]);
+  globalThis.FOREVER_VENDOR_REPUTATIONS = { items: { 19590: 7 }, templates: { 1514: [890, "Silverwing Sentinels"], 1515: [889, "Warsong Outriders"] } };
+  state.questie = { items: { 19590: { sources: [{ type: "vendor", npc: "Illiyana Moonblaze", friendlyTo: "A", factionTemplate: 1514 }, { type: "vendor", npc: "Kelm Hargunth", friendlyTo: "H", factionTemplate: 1515 }], quests: [] } } };
+  snapshot.factionType = "HORDE";
+  snapshot.reputations = { 889: 3 };
+  assert.equal(context.isReputationWithinReach(item, snapshot, context.state), false);
+  assert.equal(context.reputationRequirementText(item, snapshot, context.state), "Requires Warsong Outriders - Exalted (you're Neutral)");
+  const wrist = context.slotDefinitionByKey("WRIST");
+  assert.equal(context.offPathCandidates(wrist, snapshot, character, [item], context.state)[0].item.name, "Forest Stalker's Bracers");
+  const { missingReputationText, offPathText } = await import("../web/src/ui/upgrade-card.ts");
+  assert.equal(offPathText(item, snapshot, character), "Requires Warsong Outriders - Exalted (you're Neutral)");
+  assert.equal(missingReputationText(item, snapshot, offPathText(item, snapshot, character)), "");
+  assert.equal(missingReputationText(item, snapshot, ""), "Requires Warsong Outriders - Exalted (you're Neutral)");
+  snapshot.reputations = { 889: 6 };
+  assert.equal(context.isReputationWithinReach(item, snapshot, context.state), true);
+  assert.equal(context.meetsReputation(item, snapshot, context.state), false);
+  snapshot.factionType = "ALLIANCE";
+  snapshot.reputations = { 890: 7 };
+  assert.equal(context.meetsReputation(item, snapshot, context.state), true);
+  assert.equal(context.reputationRequirementText(item, snapshot, context.state), "Requires Silverwing Sentinels - Exalted (you have it)");
+  globalThis.FOREVER_VENDOR_REPUTATIONS = undefined;
+});
+
 test("imported settings get a sane lookahead and gold limit", () => {
   const { context, character } = loadPlanner();
   const settings = context.validatedSettings({

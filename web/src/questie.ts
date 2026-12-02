@@ -54,6 +54,7 @@ interface NpcInfo {
   rank: number;
   zone: string;
   friendlyTo: string;
+  factionTemplate: number;
 }
 
 interface CborCursor {
@@ -66,7 +67,7 @@ const KEY_PREFIX = "## X-";
 const CHUNK_PATTERN = /^~(\d+)~$/;
 const ENTITY_PREFIXES = ["Item-", "Npc-", "Object-", "Quest-"];
 const ITEM_FIELDS = { npcDrops: 2, objectDrops: 3, questRewards: 6, vendors: 14 };
-const NPC_FIELDS = { name: 1, minLevel: 4, maxLevel: 5, rank: 6, spawns: 7, zone: 9, friendlyTo: 13, title: 14 };
+const NPC_FIELDS = { name: 1, minLevel: 4, maxLevel: 5, rank: 6, spawns: 7, zone: 9, factionTemplate: 12, friendlyTo: 13, title: 14 };
 const OBJECT_FIELDS = { name: 1, spawns: 4, zone: 5 };
 const QUEST_FIELDS = { name: 1, startedBy: 2, requiredLevel: 4, questLevel: 5, requiredRaces: 6, requiredClasses: 7, preQuestGroup: 12, preQuestSingle: 13, zone: 17 };
 const MAX_CHAIN_LENGTH = 60;
@@ -336,7 +337,8 @@ function npcInfo(reader: QuestieReader, zones: Zones, npcId: number): NpcInfo {
     maxLevel: asNumber(row[NPC_FIELDS.maxLevel]),
     rank: asNumber(row[NPC_FIELDS.rank]),
     zone: npcZoneName(reader, zones, row, npcId),
-    friendlyTo: asText(row[NPC_FIELDS.friendlyTo], "")
+    friendlyTo: asText(row[NPC_FIELDS.friendlyTo], ""),
+    factionTemplate: asNumber(row[NPC_FIELDS.factionTemplate])
   };
 }
 
@@ -466,7 +468,7 @@ function itemDetails(reader: QuestieReader, zones: Zones, itemId: number): Quest
     const vendor = npcInfo(reader, zones, npcId);
     const place = npcLocation(reader, zones, npcId);
     vendors.push(vendor);
-    sources.push({ type: "vendor", npcId: npcId, npc: vendor.name, title: vendor.title, zone: place.zone || vendor.zone, x: place.x, y: place.y, friendlyTo: vendor.friendlyTo });
+    sources.push({ type: "vendor", npcId: npcId, npc: vendor.name, title: vendor.title, zone: place.zone || vendor.zone, x: place.x, y: place.y, friendlyTo: vendor.friendlyTo, factionTemplate: vendor.factionTemplate });
   }
   const dropNpcIds = asNumbers(entityTable(reader, "Item", itemId, ITEM_FIELDS.npcDrops));
   if (dropNpcIds.length > WORLD_DROP_THRESHOLD) {

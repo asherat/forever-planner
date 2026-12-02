@@ -50,7 +50,7 @@ export function isOffPath(item: Item, snapshot: Snapshot, character: Character, 
 }
 
 function isOutOfReach(item: Item, snapshot: Snapshot, character: Character, folder: FolderData): boolean {
-  return isOffPath(item, snapshot, character, folder) || onlySkippedDungeons(item, snapshot, character, folder).length > 0;
+  return isOffPath(item, snapshot, character, folder) || onlySkippedDungeons(item, snapshot, character, folder).length > 0 || !isReputationWithinReach(item, snapshot, folder);
 }
 
 export function offPathCandidates(slotDefinition: SlotDefinition, snapshot: Snapshot, character: Character, plannedItems: Item[], folder: FolderData): Candidate[] {
@@ -91,7 +91,7 @@ export function rankedCandidatesForSlot(slotDefinition: SlotDefinition, snapshot
     if (itemTypes.indexOf(item.slot) === -1 || equippedIds.has(item.id) || hiddenIds.has(item.id)) {
       continue;
     }
-    if (!canUseItem(item, snapshot, folder) || !suitsSpec(item, specKey, snapshot, folder) || !isReputationWithinReach(item, snapshot)) {
+    if (!canUseItem(item, snapshot, folder) || !suitsSpec(item, specKey, snapshot, folder) || !isReputationWithinReach(item, snapshot, folder)) {
       continue;
     }
     const variant = bestSuffixVariant(item, weights, slotDefinition.key);
