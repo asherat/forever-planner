@@ -46,6 +46,7 @@ export interface GuideOptions {
   countsAuctionSales?: boolean;
   workingOvertimeRank?: number;
   skippedRecipeIds?: number[];
+  leftOutRecipeIds?: number[];
 }
 
 export interface GuideLesson {
@@ -77,6 +78,7 @@ export interface Guide {
   countsAuctionSales?: boolean;
   workingOvertimeRank?: number;
   skippedRecipeIds?: number[];
+  leftOutRecipeIds?: number[];
   skipCosts?: GuideSkipCost[];
 }
 
@@ -84,6 +86,7 @@ export interface GuideSkipCost {
   recipeId: number;
   extra: number;
   stuckAt: number | null;
+  spendsMore?: number;
 }
 
 export interface SkillRank {
@@ -104,6 +107,8 @@ export const SKILL_RANKS: SkillRank[] = [
 const SWITCH_SAVING = 0.1;
 const LOOKAHEAD_POINTS = 5;
 const EASY_SPEND_MARGIN = 0.1;
+const MORE_PATTERN_ROUNDS = 3;
+
 export const MADE_EARLIER = "made earlier";
 export const TICKED_PREP = "ticked";
 
@@ -772,13 +777,31 @@ function lowestSpend(guides: Guide[]): number {
   return lowest;
 }
 
+function reachOf(guide: Guide): number {
+  if (guide.stuckAt === null) {
+    return guide.to;
+  }
+  return guide.stuckAt;
+}
+
+function furthestReaching(guides: Guide[]): Guide[] {
+  let furthest = 0;
+  for (const guide of guides) {
+    furthest = Math.max(furthest, reachOf(guide));
+  }
+  return guides.filter(function reachesFurthest(guide) {
+    return reachOf(guide) === furthest;
+  });
+}
+
 function chosenGuide(guides: Guide[], countsAuctionSales: boolean): Guide {
+  const reaching = furthestReaching(guides);
   let spendLimit = Infinity;
   if (!countsAuctionSales) {
-    spendLimit = lowestSpend(guides) * (1 + EASY_SPEND_MARGIN);
+    spendLimit = lowestSpend(reaching) * (1 + EASY_SPEND_MARGIN);
   }
   let best: Guide | null = null;
-  for (const guide of guides) {
+  for (const guide of reaching) {
     if (guide.total > spendLimit) {
       continue;
     }
@@ -791,24 +814,100 @@ function chosenGuide(guides: Guide[], countsAuctionSales: boolean): Guide {
   return best as Guide;
 }
 
-export function buildGuide(profession: string, from: number, to: number, options: GuideOptions, supply: Supply): Guide {
+function guideVariants(profession: string, from: number, to: number, options: GuideOptions, supply: Supply): Guide[] {
   const guides: Guide[] = [];
   for (const style of PLAN_STYLES) {
     guides.push(...guidesCountingLessons(profession, from, to, options, style, supply));
   }
-  return chosenGuide(guides, Boolean(options.countsAuctionSales));
+  return guides;
 }
 
-function skipCostOf(guide: Guide, lesson: GuideLesson, options: GuideOptions, supply: Supply): GuideSkipCost {
-  const skippedRecipeIds = (options.skippedRecipeIds || []).concat([lesson.recipeId]);
-  const without = buildGuide(guide.profession, guide.from, guide.to, Object.assign({}, options, { skippedRecipeIds: skippedRecipeIds }), supply);
-  return { recipeId: lesson.recipeId, extra: Math.round(netCost(without) - netCost(guide)), stuckAt: without.stuckAt };
+export function buildGuide(profession: string, from: number, to: number, options: GuideOptions, supply: Supply): Guide {
+  return chosenGuide(guideVariants(profession, from, to, options, supply), Boolean(options.countsAuctionSales));
 }
 
-export function patternSkipCosts(guide: Guide, options: GuideOptions, supply: Supply): GuideSkipCost[] {
-  return guide.lessons.filter(isPattern).map(function skipCostFor(lesson) {
-    return skipCostOf(guide, lesson, options, supply);
+interface PatternTrial {
+  profession: string;
+  from: number;
+  to: number;
+  options: GuideOptions;
+  supply: Supply;
+  variantsByLeftOut: Map<string, Guide[]>;
+}
+
+function byNumber(first: number, second: number): number {
+  return first - second;
+}
+
+function variantsLeavingOut(trial: PatternTrial, leftOut: number[]): Guide[] {
+  const key = leftOut.slice().sort(byNumber).join(",");
+  let variants = trial.variantsByLeftOut.get(key);
+  if (variants === undefined) {
+    variants = guideVariants(trial.profession, trial.from, trial.to, Object.assign({}, trial.options, { leftOutRecipeIds: leftOut }), trial.supply);
+    trial.variantsByLeftOut.set(key, variants);
+  }
+  return variants;
+}
+
+function triedGuides(trial: PatternTrial): Guide[] {
+  const guides: Guide[] = [];
+  trial.variantsByLeftOut.forEach(function addVariants(variants) {
+    guides.push(...variants);
   });
+  return guides;
+}
+
+function patternIds(guide: Guide): number[] {
+  return guide.lessons.filter(isPattern).map(lessonRecipeId);
+}
+
+function patternsWorthLeavingOut(trial: PatternTrial, guide: Guide): number[] {
+  const countsAuctionSales = Boolean(trial.options.countsAuctionSales);
+  return patternIds(guide).filter(function paysToLeaveOut(recipeId) {
+    const without = variantsLeavingOut(trial, [recipeId]);
+    return chosenGuide([guide].concat(without), countsAuctionSales) !== guide;
+  });
+}
+
+function tryWithoutEachPattern(trial: PatternTrial, guide: Guide): void {
+  const leftOut = guide.leftOutRecipeIds || [];
+  for (const recipeId of patternIds(guide)) {
+    variantsLeavingOut(trial, leftOut.concat([recipeId]));
+  }
+}
+
+function skipCostsOf(trial: PatternTrial, guide: Guide): GuideSkipCost[] {
+  const leftOut = guide.leftOutRecipeIds || [];
+  const countsAuctionSales = Boolean(trial.options.countsAuctionSales);
+  return patternIds(guide).map(function skipCostOf(recipeId) {
+    const without = chosenGuide(variantsLeavingOut(trial, leftOut.concat([recipeId])), countsAuctionSales);
+    const skipCost: GuideSkipCost = { recipeId: recipeId, extra: Math.round(netCost(without) - netCost(guide)), stuckAt: without.stuckAt };
+    if (skipCost.extra < 0 && without.stuckAt === null && chosenGuide([guide, without], countsAuctionSales) === guide) {
+      skipCost.spendsMore = Math.round(without.total - guide.total);
+    }
+    return skipCost;
+  });
+}
+
+export function buildGuideCheckingPatterns(profession: string, from: number, to: number, options: GuideOptions, supply: Supply): Guide {
+  const trial: PatternTrial = { profession: profession, from: from, to: to, options: options, supply: supply, variantsByLeftOut: new Map() };
+  const countsAuctionSales = Boolean(options.countsAuctionSales);
+  const first = chosenGuide(variantsLeavingOut(trial, []), countsAuctionSales);
+  const worthLeavingOut = patternsWorthLeavingOut(trial, first);
+  if (worthLeavingOut.length > 1) {
+    variantsLeavingOut(trial, worthLeavingOut);
+  }
+  let best = chosenGuide(triedGuides(trial), countsAuctionSales);
+  for (let round = 0; round < MORE_PATTERN_ROUNDS; round += 1) {
+    tryWithoutEachPattern(trial, best);
+    const next = chosenGuide(triedGuides(trial), countsAuctionSales);
+    if (next === best) {
+      break;
+    }
+    best = next;
+  }
+  best.skipCosts = skipCostsOf(trial, best);
+  return best;
 }
 
 function leftoverValue(made: Map<number, number>, values: Map<number, MoneyBack>, supply: Supply, sellsOnAuctionHouse: boolean): number {
@@ -827,13 +926,17 @@ function leftoverValue(made: Map<number, number>, values: Map<number, MoneyBack>
   return total;
 }
 
+function unlearnedRecipeIds(options: GuideOptions): number[] {
+  return (options.skippedRecipeIds || []).concat(options.leftOutRecipeIds || []);
+}
+
 function planGuide(profession: string, from: number, to: number, options: GuideOptions, learnedAnyway: number[], style: PlanStyle, supply: Supply): Guide {
-  const pricing: Pricing = { profession: profession, canCraft: options.canCraft, usesCooldowns: Boolean(options.usesCooldowns), countsAuctionSales: Boolean(options.countsAuctionSales), infos: recipeInfos(profession, options.knownRecipeIds, workingOvertimeBonus(options.workingOvertimeRank), options.skippedRecipeIds || [], learnedAnyway, supply), cache: new Map() };
+  const pricing: Pricing = { profession: profession, canCraft: options.canCraft, usesCooldowns: Boolean(options.usesCooldowns), countsAuctionSales: Boolean(options.countsAuctionSales), infos: recipeInfos(profession, options.knownRecipeIds, workingOvertimeBonus(options.workingOvertimeRank), unlearnedRecipeIds(options), learnedAnyway, supply), cache: new Map() };
   const candidates = candidatesFor(pricing, from, supply);
   const learned = new Set<number>();
   const obtained = options.ownedTools.slice();
   const made = new Map<number, number>();
-  const guide: Guide = { profession: profession, from: from, to: to, steps: [], lessons: [], materials: [], total: 0, stuckAt: null, usesCooldowns: Boolean(options.usesCooldowns), countsAuctionSales: Boolean(options.countsAuctionSales), workingOvertimeRank: Number(options.workingOvertimeRank) || 0, skippedRecipeIds: (options.skippedRecipeIds || []).slice() };
+  const guide: Guide = { profession: profession, from: from, to: to, steps: [], lessons: [], materials: [], total: 0, stuckAt: null, usesCooldowns: Boolean(options.usesCooldowns), countsAuctionSales: Boolean(options.countsAuctionSales), workingOvertimeRank: Number(options.workingOvertimeRank) || 0, skippedRecipeIds: (options.skippedRecipeIds || []).slice(), leftOutRecipeIds: (options.leftOutRecipeIds || []).slice() };
   let step: GuideStep | null = null;
   let current: Candidate | null = null;
   let lastBundle: Bundle | null = null;

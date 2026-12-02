@@ -2,6 +2,11 @@
 
 All notable changes to Forever Planner. Versions follow `vX.Y.Z` tags on `main`; the live site shows the current version in its header.
 
+## v0.123.0 — 2026-12-02
+
+- Profession plans leave out patterns that don't pay for themselves: making a plan now also tries it without each pattern and keeps the cheaper plan. On PvP Horde prices no plan got more expensive, and some got much cheaper: Tailoring 1 to 300 on Easy leveling from 277g to 236g, a druid's Leatherworking 165 to 300 from 134g to 118g. Making a long plan can take a few seconds.
+- On Easy leveling, "Skip this pattern" says "the plan spends … more" when skipping would only save money by spending more up front.
+
 ## v0.122.1 — 2026-12-02
 
 - A step that keeps what it makes for a later step says so once: "Keep 19 for Mystic Thick Armor Kit" instead of "Keep 1 for … Keep 18 for …" for the same step.

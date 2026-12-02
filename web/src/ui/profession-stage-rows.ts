@@ -45,6 +45,9 @@ export function skipNote(guide: Guide, recipeId: number): SkipNote | null {
   if (found.stuckAt !== null) {
     return { text: "the plan stops at " + found.stuckAt + " without it", copper: null, after: "" };
   }
+  if (found.spendsMore !== undefined) {
+    return { text: "the plan spends ", copper: found.spendsMore, after: " more" };
+  }
   if (found.extra > 0) {
     return { text: "the plan costs ", copper: found.extra, after: " more" };
   }
