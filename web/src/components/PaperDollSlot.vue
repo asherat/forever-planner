@@ -44,6 +44,19 @@ const upgrade = computed(function upgradeView(): { label: string; tooltip: Toolt
   return null;
 });
 
+const ghostItem = computed(function ghostOf() {
+  if (equippedItem.value !== null) {
+    return null;
+  }
+  if (pickedOne.value !== null) {
+    return pickedOne.value;
+  }
+  if (props.options !== null) {
+    return props.options.best.item;
+  }
+  return null;
+});
+
 const gainBadge = computed(function badgeText() {
   if (props.options === null) {
     return "";
@@ -78,9 +91,10 @@ const label = computed(function slotLabel() {
 <template>
   <a :class="slotClasses" :href="target" :aria-label="label" tabindex="0">
     <ItemIcon v-if="equippedItem" :item="equippedItem" size="icon-large" />
+    <span v-else-if="ghostItem" class="slot-ghost"><ItemIcon :item="ghostItem" size="icon-large" /></span>
     <span v-else class="item-icon icon-large icon-empty"></span>
     <span v-if="pickedOne" class="slot-badge slot-badge-picked" aria-hidden="true">✓</span>
-    <span v-if="gainBadge" class="slot-badge slot-badge-gain" aria-hidden="true">{{ gainBadge }}</span>
+    <span v-else-if="gainBadge" class="slot-badge slot-badge-gain" aria-hidden="true">{{ gainBadge }}</span>
     <span class="slot-tooltips">
       <ComparisonTooltip :tooltip="equippedTooltip" extra-class="" label="Equipped" />
       <ComparisonTooltip v-if="upgrade" :tooltip="upgrade.tooltip" extra-class="tooltip-comparison" :label="upgrade.label" />
