@@ -5,6 +5,8 @@ import { aggregatePlans, craftingAndPatternItemIds, defaultCraftingList, marketC
 import { crafting } from "../web/src/ui/crafting-settings.ts";
 import { currentSupply } from "../web/src/ui/price-scope.ts";
 import { knownByText, planRequirements, recipesToLearnCost, searchSuggestions } from "../web/src/ui/crafting-page.ts";
+import { craftedItemTooltip } from "../web/src/ui/item-tooltip.ts";
+import { itemData } from "../web/src/ui/item-data.ts";
 
 const LEATHER = 2318;
 const THREAD = 2320;
@@ -220,6 +222,28 @@ test("the item search lists nothing under 2 letters, then names that start with 
   assert.deepEqual([found[3].before, found[3].match, found[3].after], ["Gloves of the ", "Bla", "ck Swamp"]);
   assert.equal(found[0].professions, "Tailoring");
   assert.equal(found[3].qualityClass, "quality-rare");
+});
+
+test("an item on the crafting page shows its stats once the gear data is loaded, and what is known otherwise", () => {
+  setUp({ entries: [] });
+  globalThis.FOREVER_RECIPE_LEVELS = { 1: [235, 250, 260, 270] };
+  const items = globalThis.FOREVER_ITEMS;
+  itemData.state = "loading";
+  assert.deepEqual(craftedItemTooltip(ARMOR).lines.map(function textOf(line) { return line.text; }), ["Loading its stats…", "Leatherworking 235"]);
+  globalThis.FOREVER_ITEMS = [{ id: ARMOR, name: "Leather Armor", quality: "UNCOMMON", slot: "CHEST", itemSubclass: "Leather", binding: "ON_EQUIP", armor: 98, stats: { AGILITY: 14 }, effects: ["Equip: Increases your chance to dodge by 1%."], requiredLevel: 47 }];
+  itemData.state = "ready";
+  const gear = craftedItemTooltip(ARMOR);
+  assert.equal(gear.title, "Leather Armor");
+  assert.equal(gear.subtitle, "Chest · Leather");
+  assert.deepEqual(gear.lines.map(function textOf(line) { return line.text; }), ["Binds when equipped", "98 Armor", "+14 Agility", "Equip: Increases your chance to dodge by 1%.", "Requires level 47", "Leatherworking 235"]);
+  globalThis.FOREVER_CRAFT_PRODUCTS = { [POTION]: [5000, 1, 10, ""] };
+  globalThis.FOREVER_RECIPES = globalThis.FOREVER_RECIPES.concat([{ id: 2, profession: "Alchemy", itemId: POTION, quantity: 1, reagents: [[LEATHER, 1]] }]);
+  globalThis.FOREVER_RECIPE_LEVELS[2] = [1, 10, 20, 30];
+  assert.deepEqual(craftedItemTooltip(POTION).lines.map(function textOf(line) { return line.text; }), ["Sells to a vendor for 50s", "Alchemy 1"]);
+  globalThis.FOREVER_ITEMS = items;
+  globalThis.FOREVER_CRAFT_PRODUCTS = undefined;
+  globalThis.FOREVER_RECIPE_LEVELS = {};
+  itemData.state = "idle";
 });
 
 test("the tool pages read Questie for patterns too, even ones Battle.net hides", () => {

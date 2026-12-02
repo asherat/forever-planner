@@ -2,6 +2,7 @@
 import { computed } from "vue";
 import type { Plan } from "../crafting-plan.ts";
 import { changeQuantity, planRequirements, planVerdict, removeEntry, swapEntries } from "../ui/crafting-page.ts";
+import CraftingItemHover from "./CraftingItemHover.vue";
 import CraftingItemLabel from "./CraftingItemLabel.vue";
 import MoneyAmount from "./MoneyAmount.vue";
 import MoneyOrUnknown from "./MoneyOrUnknown.vue";
@@ -62,7 +63,7 @@ function quantityChanged(event: Event): void {
 <template>
   <li class="crafting-entry panel">
     <div class="crafting-entry-header">
-      <h3 class="crafting-entry-title"><CraftingItemLabel :item-id="plan.entry.itemId" /></h3>
+      <h3 class="crafting-entry-title"><CraftingItemHover :item-id="plan.entry.itemId" /></h3>
       <input :id="quantityId" class="crafting-quantity" type="number" min="1" :value="quantity" aria-label="How many" @change="quantityChanged">
       <span v-if="moves.showsMoves" class="crafting-move"><button type="button" :disabled="moves.upDisabled" aria-label="Move up" @click="movedUp">↑</button><button type="button" :disabled="moves.downDisabled" aria-label="Move down" @click="movedDown">↓</button></span>
       <button class="link" type="button" @click="removeEntry(index)">Remove</button>
