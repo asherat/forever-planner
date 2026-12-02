@@ -20,8 +20,7 @@ import * as gearPlan from "./ui/gear-plan.ts";
 import { TIER_COLORS } from "./ui/tiers.ts";
 import * as upgrades from "./upgrades.ts";
 
-window.TSM = TSM;
-window.QUESTIE = QUESTIE;
+exposeForDebugging({ TSM: TSM, QUESTIE: QUESTIE });
 exposeForDebugging(plannerState);
 exposeForDebugging({ WOW_FOLDER: WOW_FOLDER });
 exposeForDebugging(prices);
