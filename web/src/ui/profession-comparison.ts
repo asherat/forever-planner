@@ -5,7 +5,8 @@ import { currentPriceScope } from "./price-scope.ts";
 import type { Recipe } from "../crafting-plan.ts";
 import { state } from "../state.ts";
 import type { Character } from "../types.ts";
-import { PROFESSIONS, guideForm, isSecondary, professionChoices } from "./profession-page.ts";
+import { PROFESSIONS, countsSalesOn, isSecondary, openPlanPath, professionChoices } from "./profession-page.ts";
+import type { PlanPath } from "../types.ts";
 import { currentSupply } from "./price-scope.ts";
 
 export interface ComparisonCell {
@@ -22,7 +23,7 @@ export interface ComparisonRow {
   choosable: boolean;
 }
 
-export const comparison = reactive({ scope: "", place: "", rows: [] as ComparisonRow[] });
+export const comparison = reactive({ scope: "", place: "", path: "easy" as PlanPath, rows: [] as ComparisonRow[] });
 
 const COMPARED_PROFESSIONS = PROFESSIONS.filter(function isPrimary(name) {
   return !isSecondary(name);
@@ -39,7 +40,7 @@ function ownCraftsOnly(profession: string): CraftCheck {
 }
 
 function comparisonRow(profession: string): ComparisonRow {
-  const costs = levelingCosts(profession, ownCraftsOnly(profession), false, 0, guideForm.countsAuctionSales, currentSupply());
+  const costs = levelingCosts(profession, ownCraftsOnly(profession), false, 0, countsSalesOn(comparison.path), currentSupply());
   return {
     key: profession,
     name: profession,
@@ -67,13 +68,31 @@ export function compareProfessions(): void {
     return;
   }
   const scope = currentPriceScope();
+  comparison.path = openPlanPath();
   comparison.rows = COMPARED_PROFESSIONS.map(comparisonRow).sort(compareRowsByCost);
   comparison.scope = state.tsm.scope;
   comparison.place = scope.ruleset + " · " + scope.faction;
 }
 
+export function hideComparison(): void {
+  comparison.rows = [];
+}
+
+export function refreshComparison(): void {
+  if (comparison.rows.length > 0) {
+    compareProfessions();
+  }
+}
+
+export function comparisonNote(path: PlanPath): string {
+  if (path === "profit") {
+    return "minus what you'd get back selling what you make on the auction house";
+  }
+  return "minus what a vendor pays for what you make";
+}
+
 export function comparisonRows(character: Character | null): ComparisonRow[] {
-  if (state.tsm === null || state.tsm.scope !== comparison.scope) {
+  if (state.tsm === null || state.tsm.scope !== comparison.scope || comparison.path !== openPlanPath()) {
     return [];
   }
   const choices = professionChoices(character);
