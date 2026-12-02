@@ -1,16 +1,17 @@
 import { reactive } from "vue";
 import "../legacy.ts";
 import { WORKING_OVERTIME_RANKS, buildGuide, skillRankAt, stepName, toolCategoryOfItem, workingOvertimeBonus } from "../profession-guide.ts";
-import type { CraftCheck, SkillRank } from "../profession-guide.ts";
+import type { CraftCheck, Guide, SkillRank } from "../profession-guide.ts";
+import { entriesFor, keyedCache } from "../keyed-cache.ts";
 import { INVENTORY_PLACES } from "../crafting-plan.ts";
 import { includedInventoryCharacters } from "./price-scope.ts";
 import type { CrafterLookup, Recipe } from "../crafting-plan.ts";
-import { recipeById, skippedRecipesOf, toggledPrepTicks } from "../profession-plan.ts";
+import { recipeById, remainingNetCost, skippedRecipesOf, toggledPrepTicks } from "../profession-plan.ts";
 import type { CrafterContext } from "../profession-plan.ts";
 import { readWowFolder } from "../folder-data.ts";
 import { barteringRankOf, choosePerkRank, classKeyOf, knowsRecipe, professionOf, saveSettings, selectedCharacter, setStatus, snapshotOf, state, workingOvertimeRankOf } from "../state.ts";
 import type { Character, MaterialSource, PrepTick, SavedGuide } from "../types.ts";
-import { classIconUrl } from "../prices.ts";
+import { classIconUrl, formatMoney } from "../prices.ts";
 import type { CharacterLook } from "./profession-checklist.ts";
 import { currentSupply } from "./price-scope.ts";
 
@@ -201,10 +202,14 @@ interface GuideRequest {
   skippedRecipeIds: number[];
 }
 
+function plannedGuide(character: Character, request: GuideRequest, ignored: string[]): Guide {
+  return buildGuide(request.profession, request.from, request.to, { knownRecipeIds: knownRecipeIds(character, request.profession), canCraft: canCraftFor(character, request.profession, ignored), ownedTools: ownedToolCategories(), usesCooldowns: request.usesCooldowns, workingOvertimeRank: request.workingOvertimeRank, skippedRecipeIds: request.skippedRecipeIds }, currentSupply());
+}
+
 function saveNewGuide(character: Character, request: GuideRequest): void {
   const previous = savedGuide(character, request.profession);
   const ignored = ignoredCharactersOf(previous);
-  const guide = buildGuide(request.profession, request.from, request.to, { knownRecipeIds: knownRecipeIds(character, request.profession), canCraft: canCraftFor(character, request.profession, ignored), ownedTools: ownedToolCategories(), usesCooldowns: request.usesCooldowns, workingOvertimeRank: request.workingOvertimeRank, skippedRecipeIds: request.skippedRecipeIds }, currentSupply());
+  const guide = plannedGuide(character, request, ignored);
   if (!character.professionGuides) {
     character.professionGuides = {};
   }
@@ -234,6 +239,59 @@ function remakeWithSkipped(saved: SavedGuide, skippedRecipeIds: number[]): void 
   }
   const guide = saved.guide;
   saveNewGuide(character, { profession: guide.profession, from: guide.from, to: guide.to, usesCooldowns: Boolean(guide.usesCooldowns), workingOvertimeRank: guide.workingOvertimeRank || 0, skippedRecipeIds: skippedRecipeIds });
+}
+
+const NEW_PLAN_MIN_SAVING = 10000;
+const NEW_PLAN_MIN_SHARE = 0.1;
+const COPPER_PER_SILVER = 100;
+
+export interface NewPlanHint {
+  from: number;
+  text: string;
+}
+
+const newPlanHints = keyedCache<NewPlanHint | null>();
+
+function requestFromSkill(saved: SavedGuide, from: number): GuideRequest {
+  const guide = saved.guide;
+  return { profession: guide.profession, from: from, to: guide.to, usesCooldowns: Boolean(guide.usesCooldowns), workingOvertimeRank: guide.workingOvertimeRank || 0, skippedRecipeIds: skippedRecipesOf(saved) };
+}
+
+function comparedNewPlan(saved: SavedGuide, character: Character, skill: number): NewPlanHint | null {
+  const from = Math.max(saved.guide.from, skill);
+  if (from >= saved.guide.to) {
+    return null;
+  }
+  const ignored = ignoredCharactersOf(saved);
+  const supply = currentSupply();
+  const context = crafterContext(character, saved.guide.profession, skill, ignored);
+  const fresh = plannedGuide(character, requestFromSkill(saved, from), ignored);
+  const current = remainingNetCost(saved, context, supply, from);
+  const renewed = remainingNetCost(Object.assign({}, saved, { guide: fresh }), context, supply, from);
+  const saving = current - renewed;
+  if (saving < NEW_PLAN_MIN_SAVING || saving < current * NEW_PLAN_MIN_SHARE) {
+    return null;
+  }
+  return { from: from, text: "A new plan from " + from + " would cost about " + formatMoney(Math.round(saving / COPPER_PER_SILVER) * COPPER_PER_SILVER) + " less with today's prices, counting the money back." };
+}
+
+export function newPlanHint(saved: SavedGuide | null, character: Character | null, skill: number | null): NewPlanHint | null {
+  if (saved === null || character === null || skill === null || state.tsm === null || state.tsm.scope === null) {
+    return null;
+  }
+  const entries = entriesFor(newPlanHints, [saved, saved.guide, state.tsm, state.disenchant, state.inventory, snapshotOf(character), skill, barteringRankOf(character), ignoredCharactersOf(saved).join("|"), JSON.stringify(saved.materialChoices || {})]);
+  if (!entries.has(0)) {
+    entries.set(0, comparedNewPlan(saved, character, skill));
+  }
+  return entries.get(0) || null;
+}
+
+export function remakeFromSkill(saved: SavedGuide, from: number): void {
+  const character = selectedCharacter();
+  if (character === null) {
+    return;
+  }
+  saveNewGuide(character, requestFromSkill(saved, from));
 }
 
 export function skipPattern(saved: SavedGuide, recipeId: number): void {

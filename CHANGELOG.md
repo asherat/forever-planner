@@ -2,6 +2,10 @@
 
 All notable changes to Forever Planner. Versions follow `vX.Y.Z` tags on `main`; the live site shows the current version in its header.
 
+## v0.121.2 — 2026-12-02
+
+- When prices change, a saved profession plan tells you if a new plan from your current skill would be clearly cheaper (at least 1g and 10%, counting the money back), with a button that makes it. The plan itself still never changes by itself.
+
 ## v0.121.1 — 2026-12-02
 
 - Profession plans only count on selling about a day's worth of an item when picking recipes, instead of only at the end. Plans no longer make piles of an item that then mostly goes to a vendor: Leatherworking 1 to 300 nets about 52g instead of 102g on PvP Horde prices, now cheaper than every guide we compared, and no plan got dearer.
