@@ -1,6 +1,6 @@
 import { reactive } from "vue";
 import "../legacy.ts";
-import { WORKING_OVERTIME_RANKS, buildGuide, patternSkipCosts, skillRankAt, stepName, toolCategoryOfItem, workingOvertimeBonus } from "../profession-guide.ts";
+import { WORKING_OVERTIME_RANKS, buildGuide, buildGuideCheckingPatterns, skillRankAt, stepName, toolCategoryOfItem, workingOvertimeBonus } from "../profession-guide.ts";
 import type { CraftCheck, Guide, GuideOptions, SkillRank } from "../profession-guide.ts";
 import { entriesFor, keyedCache } from "../keyed-cache.ts";
 import { INVENTORY_PLACES } from "../crafting-plan.ts";
@@ -214,10 +214,7 @@ function plannedGuide(character: Character, request: GuideRequest, ignored: stri
 function saveNewGuide(character: Character, request: GuideRequest): void {
   const previous = savedGuide(character, request.profession);
   const ignored = ignoredCharactersOf(previous);
-  const options = guideOptions(character, request, ignored);
-  const supply = currentSupply();
-  const guide = buildGuide(request.profession, request.from, request.to, options, supply);
-  guide.skipCosts = patternSkipCosts(guide, options, supply);
+  const guide = buildGuideCheckingPatterns(request.profession, request.from, request.to, guideOptions(character, request, ignored), currentSupply());
   if (!character.professionGuides) {
     character.professionGuides = {};
   }
