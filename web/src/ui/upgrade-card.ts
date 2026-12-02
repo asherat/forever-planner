@@ -1,6 +1,6 @@
 import "../legacy.ts";
 import { dungeonForArea, guideZone, routeLegs } from "../route.ts";
-import { activeSpec, characterWeights, countedEffects, effectValue, gearShare, isTwoHanded, mainHandSwing, specPreset, weaponDamageWeight } from "../scoring.ts";
+import { activeSpec, characterWeights, countedEffects, effectValue, gearShare, isPercentStat, isTwoHanded, mainHandSwing, specPreset, weaponDamageWeight } from "../scoring.ts";
 import { averageMaterialCost, isBuyableOnAuctionHouse, isLevelEstimated, itemUsableLevel, obtainableSources, onlySkippedDungeons } from "../sources.ts";
 import type { Candidate, Character, CountedEffect, CraftSource, EffectValue, Item, ItemSource, SlotDefinition, Snapshot, Stats, Swing } from "../types.ts";
 import { tierColor } from "./tiers.ts";
@@ -109,6 +109,13 @@ export function levelText(item: Item, snapshot: Snapshot, prefix: string): strin
   return prefix + level;
 }
 
+function statAmount(statKey: string, amount: number): string {
+  if (isPercentStat(statKey)) {
+    return amount + "% " + statLabel(statKey);
+  }
+  return amount + " " + statLabel(statKey);
+}
+
 export function statLabel(statKey: string): string {
   const label = window.GAME_RULES.statLabels[statKey];
   if (label) {
@@ -188,7 +195,7 @@ function effectDetail(effect: CountedEffect, value: EffectValue): string {
   }
   const what: string[] = [];
   for (const buff of effect.buffs || []) {
-    what.push(buff.amount + " " + statLabel(buff.stat) + " for " + buff.seconds + " sec");
+    what.push(statAmount(buff.stat, buff.amount) + " for " + buff.seconds + " sec");
   }
   if (effect.damage !== undefined) {
     what.push(effect.damage + " damage");
@@ -213,7 +220,7 @@ export function effectNote(item: Item, text: string, mainHand: Swing): string {
   const value = effectValue(effect, item, mainHand);
   const parts: string[] = [];
   for (const statKey of Object.keys(value.stats)) {
-    parts.push("+" + value.stats[statKey] + " " + statLabel(statKey));
+    parts.push("+" + statAmount(statKey, value.stats[statKey]));
   }
   if (value.damagePerSecond > 0) {
     parts.push("+" + value.damagePerSecond + " damage per second");

@@ -491,6 +491,35 @@ test("a proc on armor goes off on your main hand's hits, slowed by its internal 
   globalThis.FOREVER_ITEM_EFFECTS = {};
 });
 
+test("attack and casting speed count as haste rating, 10 rating per 1%, for the specs that use that speed", async () => {
+  const { effectNote } = await import("../web/src/ui/upgrade-card.ts");
+  const kissText = "Use: Increases your attack speed by 20% for 15 sec. (2 Min Cooldown)";
+  const gemText = "Use: Quickens the mind, increasing the Mage's casting speed by 33% for 20 sec. (5 Min Cooldown)";
+  const kiss = sampleItem({ id: 183, name: "Kiss of the Spider", slot: "TRINKET", effects: [kissText] });
+  const gem = sampleItem({ id: 184, name: "Mind Quickening Gem", slot: "TRINKET", effects: [gemText] });
+  const { context, character, snapshot } = loadPlanner([kiss, gem]);
+  globalThis.FOREVER_ITEM_EFFECTS = {
+    183: { [kissText]: { everySeconds: 120, buffs: [{ stat: "ATTACK_SPEED_PERCENT", amount: 20, seconds: 15 }] } },
+    184: { [gemText]: { everySeconds: 300, buffs: [{ stat: "CASTING_SPEED_PERCENT", amount: 33, seconds: 20 }] } }
+  };
+  const catHaste = context.GAME_RULES.specPresets["feral-cat"].weights.HASTE_RATING;
+  const cat = context.weightsForSpec(character, snapshot, "druid-feral-cat");
+  assert.equal(cat.ATTACK_SPEED_PERCENT, catHaste * 10);
+  assert.equal(cat.MELEE_SPEED_PERCENT, catHaste * 10);
+  assert.equal(cat.CASTING_SPEED_PERCENT, undefined);
+  assert.ok(Math.abs(context.itemScore(kiss, cat, "TRINKET_1") - 2.5 * catHaste * 10) < 0.06);
+  assert.equal(context.itemScore(gem, cat, "TRINKET_1"), 0);
+  const hunter = context.weightsForSpec(character, snapshot, "hunter-marksmanship");
+  assert.equal(hunter.RANGED_SPEED_PERCENT, context.GAME_RULES.specPresets["hunter-ranged"].weights.HASTE_RATING * 10);
+  assert.equal(hunter.MELEE_SPEED_PERCENT, undefined);
+  const mage = context.weightsForSpec(character, snapshot, "mage-fire");
+  assert.equal(context.itemScore(gem, mage, "TRINKET_1"), 22);
+  assert.equal(context.itemScore(kiss, mage, "TRINKET_1"), 0);
+  assert.equal(effectNote(kiss, kissText, { seconds: 0, averageHit: 0 }), " — counted as +2.5% Attack speed (20% Attack speed for 15 sec, every 2 min)");
+  assert.equal(effectNote(gem, gemText, { seconds: 0, averageHit: 0 }), " — counted as +2.2% Casting speed (33% Casting speed for 20 sec, every 5 min)");
+  globalThis.FOREVER_ITEM_EFFECTS = {};
+});
+
 test("a trinket's Use: buff counts as its share of the cooldown", async () => {
   const { effectNote, statLabel } = await import("../web/src/ui/upgrade-card.ts");
   const trinket = sampleItem({ id: 182, name: "Earthy Stone", slot: "TRINKET", effects: ["Use: Increases attack power by 280 for 20 sec. (2 Min Cooldown)"] });

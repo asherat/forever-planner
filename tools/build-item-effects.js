@@ -30,6 +30,8 @@ const PERIODIC_TRIGGER = "23";
 const MOD_STAT = "29";
 const MOD_ATTACK_POWER = "99";
 const MOD_RANGED_ATTACK_POWER = "124";
+const SPEED_AURAS = { "319": "MELEE_SPEED_PERCENT", "140": "RANGED_SPEED_PERCENT", "65": "CASTING_SPEED_PERCENT" };
+const MOST_SPEED_PERCENT = 1000;
 const TARGET_SELF = "1";
 const STAT_KEYS = ["STRENGTH", "AGILITY", "STAMINA", "INTELLECT", "SPIRIT"];
 const CHANCE_ON_HIT = "Chance on hit";
@@ -154,11 +156,13 @@ function spellReader(effects, miscs, durations) {
       outcome.buffs.push({ stat: "SPELL_DAMAGE_DONE", amount: points, seconds: seconds });
     } else if (effect.EffectAura === MOD_HEALING_DONE) {
       outcome.buffs.push({ stat: "SPELL_HEALING_DONE", amount: points, seconds: seconds });
+    } else if (SPEED_AURAS[effect.EffectAura] && points <= MOST_SPEED_PERCENT) {
+      outcome.buffs.push({ stat: SPEED_AURAS[effect.EffectAura], amount: points, seconds: seconds });
     }
   }
   return function spellOutcome(spellId) {
     const outcome = readSpell(String(spellId), 0, { damage: 0, weaponHits: 0, mana: 0, buffs: [] }, 1);
-    outcome.buffs = mergedSpellPower(outcome.buffs);
+    outcome.buffs = mergedAttackSpeed(mergedSpellPower(outcome.buffs));
     return outcome;
   };
 }
@@ -171,6 +175,23 @@ function isSpellStat(stat) {
 
 function isNotSpellDamageOrHealing(buff) {
   return buff.stat !== "SPELL_DAMAGE_DONE" && buff.stat !== "SPELL_HEALING_DONE";
+}
+
+function isMeleeOrRangedSpeed(buff) {
+  return buff.stat === "MELEE_SPEED_PERCENT" || buff.stat === "RANGED_SPEED_PERCENT";
+}
+
+function isNotMeleeOrRangedSpeed(buff) {
+  return !isMeleeOrRangedSpeed(buff);
+}
+
+function mergedAttackSpeed(buffs) {
+  const melee = buffs.find(isSpellStat("MELEE_SPEED_PERCENT"));
+  const ranged = buffs.find(isSpellStat("RANGED_SPEED_PERCENT"));
+  if (melee === undefined || ranged === undefined || melee.amount !== ranged.amount || melee.seconds !== ranged.seconds) {
+    return buffs;
+  }
+  return buffs.filter(isNotMeleeOrRangedSpeed).concat([{ stat: "ATTACK_SPEED_PERCENT", amount: melee.amount, seconds: melee.seconds }]);
 }
 
 function mergedSpellPower(buffs) {
