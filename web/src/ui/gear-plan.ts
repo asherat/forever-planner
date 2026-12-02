@@ -1,10 +1,10 @@
 import { ref } from "vue";
 import "../legacy.ts";
 import { dungeonForArea, isRouteActive, routeLegs } from "../route.ts";
-import { activeSpec, comparisonBaseline, itemScore, itemWithSuffix, slotDefinitionByKey, slotItemTypes, weightsForSpec } from "../scoring.ts";
+import { activeSpec, comparisonBaseline, itemScore, itemWithSuffix, slotDefinitionByKey, weightsForSpec } from "../scoring.ts";
 import { averageMaterialCost, equippedItemIds, firstCraftSource, isBuyableOnAuctionHouse, isReputationWithinReach, itemById, obtainableSources, onlySkippedDungeons, reputationRequirementText } from "../sources.ts";
 import { unitCost } from "../prices.ts";
-import { STORAGE_KEYS, readStorage, saveSettings, selectedCharacter, state } from "../state.ts";
+import { saveSettings, selectedCharacter, state } from "../state.ts";
 import type { Character, CraftSource, Item, ItemSource, PairedUpgradeOptions, RouteLeg, Snapshot, UpgradeOptions, Weights } from "../types.ts";
 import { isOffPath, routeAvailability } from "../upgrades.ts";
 
@@ -534,69 +534,4 @@ export function pruneGearPlan(character: Character, snapshot: Snapshot): string[
   }
   saveSettings();
   return removedNames;
-}
-
-function slotFor(item: Item, snapshot: Snapshot): string | null {
-  for (const slotDefinition of window.GAME_RULES.equipmentSlots) {
-    if (!slotDefinition.cosmetic && slotItemTypes(slotDefinition, snapshot).indexOf(item.slot) !== -1) {
-      return slotDefinition.key;
-    }
-  }
-  return null;
-}
-
-function addOldEntries(character: Character, snapshot: Snapshot, itemIds: number[]): void {
-  const plan = editablePlan(character);
-  for (const itemId of itemIds) {
-    const item = itemById(itemId);
-    if (item === null) {
-      continue;
-    }
-    const slotKey = slotFor(item, snapshot);
-    if (slotKey !== null && !isPicked(character, slotKey, item)) {
-      setSlotPicks(plan, slotKey, slotPicks(plan, slotKey).concat([{ itemId: itemId }]));
-    }
-  }
-}
-
-function moveSharedPlanToSpec(character: Character): boolean {
-  if (!character.plan || !state.snapshots[character.slug]) {
-    return false;
-  }
-  const shared = character.plan as StoredPlan;
-  const plan = editablePlan(character);
-  for (const slotKey of Object.keys(shared)) {
-    if (!plan[slotKey]) {
-      plan[slotKey] = slotPicks(shared, slotKey);
-    }
-  }
-  delete character.plan;
-  return true;
-}
-
-export function moveOldListsIntoPlans(): void {
-  let changed = false;
-  const cart = readStorage<{ itemId: number }[]>(STORAGE_KEYS.craftingCart, []);
-  for (const character of state.settings.characters) {
-    changed = moveSharedPlanToSpec(character) || changed;
-    const snapshot = state.snapshots[character.slug];
-    const questList = (character.questList || []) as { itemId: number }[];
-    if (character.plans || !snapshot) {
-      continue;
-    }
-    const itemIds = questList.map(function itemOf(entry) {
-      return entry.itemId;
-    });
-    if (character.slug === state.settings.selectedCharacterSlug) {
-      for (const entry of cart) {
-        itemIds.push(Number(entry.itemId));
-      }
-    }
-    addOldEntries(character, snapshot, itemIds);
-    delete character.questList;
-    changed = true;
-  }
-  if (changed) {
-    saveSettings();
-  }
 }

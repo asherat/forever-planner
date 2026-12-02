@@ -8,13 +8,11 @@ import type { Character, PairedUpgradeOptions, Settings, Snapshot, UpgradeOption
 export const STORAGE_KEYS = {
   settings: "foreverPlanner.settings",
   addonCharacters: "foreverPlanner.addonCharacters",
-  crafting: "foreverPlanner.crafting",
-  craftingCart: "foreverPlanner.craftingCart"
+  crafting: "foreverPlanner.crafting"
 };
 
 export const DEFAULT_LOOKAHEAD_LEVELS = 3;
 export const MAX_LOOKAHEAD_LEVELS = 10;
-const RETIRED_STORAGE_KEYS = ["foreverPlanner.credentials", "foreverPlanner.snapshots", "foreverPlanner.tooltipRequirements"];
 
 export interface PlannerState {
   settings: Settings;
@@ -34,8 +32,7 @@ export function defaultSettings(): Settings {
   return {
     characters: [],
     selectedCharacterSlug: null,
-    lookaheadLevels: DEFAULT_LOOKAHEAD_LEVELS,
-    hiddenItemIds: []
+    lookaheadLevels: DEFAULT_LOOKAHEAD_LEVELS
   };
 }
 
@@ -91,35 +88,9 @@ export function saveSettings(): void {
   writeStorage(STORAGE_KEYS.settings, state.settings);
 }
 
-function forgetRetiredData(): void {
-  for (const key of RETIRED_STORAGE_KEYS) {
-    forgetStorage(key);
-  }
-  const settings = state.settings as Settings & { characterSource?: string; region?: string };
-  if (settings.characterSource !== undefined || settings.region !== undefined) {
-    delete settings.characterSource;
-    delete settings.region;
-    saveSettings();
-  }
-}
-
-function moveSharedHiddenItemsToCharacters(): void {
-  const sharedHiddenIds = (state.settings.hiddenItemIds || []) as number[];
-  if (sharedHiddenIds.length === 0) {
-    return;
-  }
-  for (const character of state.settings.characters) {
-    character.hiddenItemIds = (character.hiddenItemIds || []).concat(sharedHiddenIds);
-  }
-  state.settings.hiddenItemIds = [];
-  saveSettings();
-}
-
 export function loadState(): void {
   state.settings = Object.assign(defaultSettings(), readStorage(STORAGE_KEYS.settings, {}));
   state.snapshots = {};
-  forgetRetiredData();
-  moveSharedHiddenItemsToCharacters();
 }
 
 export function characterSlug(name: string, surname: string): string {
@@ -157,16 +128,8 @@ function addonPerkRank(slug: string, perkName: string): number | null {
   return null;
 }
 
-type PerkField = "barteringRank" | "workingOvertimeRank";
-
-const PERK_FIELDS: Record<string, PerkField> = { "Bartering": "barteringRank", "Working Overtime": "workingOvertimeRank" };
-
 function defaultPerkRank(character: Character, perkName: string): number {
-  const fromAddon = addonPerkRank(character.slug, perkName);
-  if (fromAddon !== null) {
-    return fromAddon;
-  }
-  return character[PERK_FIELDS[perkName]] || 0;
+  return addonPerkRank(character.slug, perkName) || 0;
 }
 
 function perkRankOf(character: Character | null, perkName: string): number {

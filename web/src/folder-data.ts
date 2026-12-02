@@ -77,17 +77,6 @@ async function readDisenchantFromFolder(folder: FileSystemDirectoryHandle): Prom
   state.disenchant = TSM.readDisenchanting(disenchantFile.text, excludedText);
 }
 
-async function readLegacyTsmFile(askPermission: boolean): Promise<void> {
-  const handle = await WOW_FOLDER.loadHandle(WOW_FOLDER.legacyTsmFileKey);
-  if (handle === null || !(await WOW_FOLDER.ensureReadPermission(handle, askPermission))) {
-    state.tsm = null;
-    return;
-  }
-  const file = await (handle as FileSystemFileHandle).getFile();
-  const scope = pageScope.currentPriceScope();
-  state.tsm = TSM.readPrices(await file.text(), scope.ruleset, scope.faction);
-}
-
 function compareAccountFiles(first: AccountFile, second: AccountFile): number {
   return first.account.localeCompare(second.account);
 }
@@ -158,7 +147,7 @@ export async function readWowFolder(askPermission: boolean): Promise<void> {
     state.wowFolderConnected = false;
     state.questie = null;
     forgetAddonCharacters();
-    await readLegacyTsmFile(askPermission);
+    state.tsm = null;
     return;
   }
   if (!(await WOW_FOLDER.ensureReadPermission(folder, askPermission))) {

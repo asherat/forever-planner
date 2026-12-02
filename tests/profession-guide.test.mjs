@@ -6,7 +6,7 @@ import { crafting } from "../web/src/ui/crafting-settings.ts";
 import { buildGuide, buildGuideCheckingPatterns, learnCost, levelingCosts, netCost, patternOf, recipeColor, skillRankAt, skillUpChance, workingOvertimeBonus } from "../web/src/profession-guide.ts";
 import { exportText } from "../web/src/ui/shopping-export.ts";
 import { combinedPart, lessonCostToday, madeAboveCount, mailPostage, mergeSameCraftSteps, planSteps, prepMaterials, salesPartOf, stepMaterials } from "../web/src/profession-plan.ts";
-import { choosePlanPath, discardGuide, guideForm, ignoredCharactersOf, madeLine, makeGuide, newPlanHint, openPlanPath, professionChoices, savedGuide, skipPattern, skippedPatternRows, startGuidePage, toggleIgnoredCharacter, togglePrep, toggleSteps, toggleTask, unskipPattern } from "../web/src/ui/profession-page.ts";
+import { choosePlanPath, discardGuide, guideForm, ignoredCharactersOf, madeLine, makeGuide, newPlanHint, openPlanPath, professionChoices, savedGuide, skipPattern, skippedPatternRows, toggleIgnoredCharacter, togglePrep, toggleSteps, toggleTask, unskipPattern } from "../web/src/ui/profession-page.ts";
 import { compareProfessions, comparison, comparisonNote, comparisonRows, hideComparison, refreshComparison } from "../web/src/ui/profession-comparison.ts";
 import { bankTaking, buyGroups, costStillToBuy, guideSummary, otherCharacterTaking, planTabs, planTotals, shoppingRows, skipNote, stageRows } from "../web/src/ui/profession-stage-rows.ts";
 import { currentSupply } from "../web/src/ui/price-scope.ts";
@@ -527,18 +527,6 @@ test("only the money back above what a vendor pays depends on selling", () => {
   assert.equal(salesPartOf({ count: 4, total: 120, back: { vendor: 30 } }), 0);
 });
 
-test("a profit plan saved before the tabs moves to the profit tab, and an easy one stays", () => {
-  const character = setUp(LINEN_FROM_70_TO_80);
-  const easyGuide = buildGuide("Tailoring", 70, 75, { knownRecipeIds: [], canCraft: ANYONE, ownedTools: [] }, currentSupply());
-  const profitGuide = buildGuide("Tailoring", 70, 75, { knownRecipeIds: [], canCraft: ANYONE, ownedTools: [], countsAuctionSales: true }, currentSupply());
-  character.professionGuides = { Tailoring: { createdAt: 0, guide: profitGuide, doneSteps: [0], boughtMaterials: [] }, Leatherworking: { createdAt: 0, guide: easyGuide, doneSteps: [], boughtMaterials: [] } };
-  startGuidePage();
-  assert.equal(character.professionGuides.Tailoring, undefined);
-  assert.equal(character.profitGuides.Tailoring.guide, profitGuide);
-  assert.deepEqual(character.profitGuides.Tailoring.doneSteps, [0]);
-  assert.equal(character.professionGuides.Leatherworking.guide, easyGuide);
-});
-
 test("the comparison follows the open tab and says how it counts the money back", () => {
   setUp(LINEN_FROM_70_TO_80);
   const state = run("state");
@@ -562,15 +550,6 @@ test("the comparison follows the open tab and says how it counts the money back"
 test("the plan's header line says when it was made and the character's skill", () => {
   assert.equal(madeLine("Planned 2 Dec, 15:24 · today's prices", 165), "Planned 2 Dec, 15:24 · today's prices · your skill 165");
   assert.equal(madeLine("Prices from 2 Dec, 15:24", null), "Prices from 2 Dec, 15:24");
-});
-
-test("moves materials ticked before stages existed into the stages that use them", () => {
-  const character = setUp(LINEN_FROM_70_TO_80);
-  const guide = buildGuide("Tailoring", 70, 80, { knownRecipeIds: [], canCraft: ANYONE, ownedTools: [] }, currentSupply());
-  character.professionGuides = { Tailoring: { createdAt: 0, guide: guide, doneSteps: [], boughtItemIds: [LINEN, WOOL] } };
-  startGuidePage();
-  assert.deepEqual(character.professionGuides.Tailoring.boughtMaterials, ["Apprentice:" + LINEN, "Journeyman:" + LINEN]);
-  assert.equal(character.professionGuides.Tailoring.boughtItemIds, undefined);
 });
 
 function alt(bags) {

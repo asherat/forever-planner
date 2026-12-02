@@ -746,15 +746,6 @@ legend {
   .icon-small { width: 24px; height: 24px; }
 }
 
-.crafting-intro {
-  display: grid;
-  gap: 6px;
-}
-
-.crafting-intro p {
-  margin: 0;
-}
-
 .crafting-add {
   display: grid;
   gap: 6px;
@@ -1373,13 +1364,6 @@ legend {
   margin: 0;
 }
 
-.settings-grid {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  gap: 8px 12px;
-  align-items: center;
-}
-
 .settings-row {
   display: flex;
   flex-wrap: wrap;
@@ -1730,11 +1714,6 @@ legend {
 
 .guide-form input[type="number"] {
   width: 6em;
-}
-
-.guide-form-note {
-  flex-basis: 100%;
-  margin: 0;
 }
 
 .guide-comparison {
@@ -2308,10 +2287,6 @@ legend {
   text-decoration: line-through;
 }
 
-.skill-chip {
-  text-transform: capitalize;
-}
-
 .guide-material {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
@@ -2393,10 +2368,6 @@ legend {
 
 .guide-form .guide-form-option input {
   margin-top: 0.2em;
-}
-
-.guide-form-note {
-  order: 2;
 }
 
 .app-icon {

@@ -92,21 +92,21 @@ const savedVariables = [
   '\t["g@ @coreOptions@minimapIcon"] = {',
   '\t\t["hide"] = false,',
   "\t},",
-  '\t["s@Asherat Vaelthorn - Horde - PvP@internalData@bagQuantity"] = {',
+  '\t["s@Mira Stonebrook - Horde - PvP@internalData@bagQuantity"] = {',
   '\t\t["i:4234"] = 28,',
   '\t\t["i:8169::"] = 3,',
   "\t},",
-  '\t["s@Asherat Vaelthorn - Horde - PvP@internalData@bankQuantity"] = {',
+  '\t["s@Mira Stonebrook - Horde - PvP@internalData@bankQuantity"] = {',
   '\t\t["i:4234"] = 73,',
   "\t},",
-  '\t["s@Asherat Vaelthorn - Horde - PvP@internalData@money"] = 203512,',
-  '\t["s@Asherat Vaelthorn - Horde - PvP@internalData@playerProfessions"] = {',
+  '\t["s@Mira Stonebrook - Horde - PvP@internalData@money"] = 203512,',
+  '\t["s@Mira Stonebrook - Horde - PvP@internalData@playerProfessions"] = {',
   '\t\t["Leatherworking"] = {',
   '\t\t\t["level"] = 165,',
   '\t\t\t["maxLevel"] = 225,',
   "\t\t},",
   "\t},",
-  '\t["s@Moozarello Milkforge - Horde - Normal@internalData@bagQuantity"] = {',
+  '\t["s@Doran Kettleby - Horde - Normal@internalData@bagQuantity"] = {',
   '\t\t["i:4234"] = 50,',
   "\t},",
   "}"
@@ -114,64 +114,64 @@ const savedVariables = [
 
 test("parses inventory from a Windows-style SavedVariables file", () => {
   const characters = tsm.parseInventory(savedVariables);
-  assert.deepEqual(Object.keys(characters).sort(), ["Asherat Vaelthorn", "Moozarello Milkforge"]);
-  const asherat = characters["Asherat Vaelthorn"];
-  assert.equal(asherat.bags[4234], 28);
-  assert.equal(asherat.bags[8169], 3);
-  assert.equal(asherat.bank[4234], 73);
-  assert.equal(asherat.money, 203512);
-  assert.equal(asherat.ruleset, "PvP");
-  assert.equal(asherat.faction, "Horde");
-  assert.deepEqual(JSON.parse(JSON.stringify(asherat.professions)), [{ name: "Leatherworking", level: 165, maxLevel: 225 }]);
-  assert.equal(characters["Moozarello Milkforge"].ruleset, "Normal");
+  assert.deepEqual(Object.keys(characters).sort(), ["Doran Kettleby", "Mira Stonebrook"]);
+  const mira = characters["Mira Stonebrook"];
+  assert.equal(mira.bags[4234], 28);
+  assert.equal(mira.bags[8169], 3);
+  assert.equal(mira.bank[4234], 73);
+  assert.equal(mira.money, 203512);
+  assert.equal(mira.ruleset, "PvP");
+  assert.equal(mira.faction, "Horde");
+  assert.deepEqual(JSON.parse(JSON.stringify(mira.professions)), [{ name: "Leatherworking", level: 165, maxLevel: 225 }]);
+  assert.equal(characters["Doran Kettleby"].ruleset, "Normal");
 });
 
 test("counts mail that was sent but not collected yet as already in the mailbox", () => {
   const withPendingMail = [
     "TradeSkillMasterDB = {",
-    '\t["s@Asherat Vaelthorn - Horde - PvP@internalData@mailQuantity"] = {',
+    '\t["s@Mira Stonebrook - Horde - PvP@internalData@mailQuantity"] = {',
     '\t\t["i:4234"] = 2,',
     "\t},",
     '\t["f@internalData@pendingMail"] = 102,',
     '\t["f@Horde - PvP@internalData@pendingMail"] = {',
-    '\t\t["Asherat Vaelthorn"] = {',
+    '\t\t["Mira Stonebrook"] = {',
     '\t\t\t["i:4234"] = 5,',
     "\t\t},",
-    '\t\t["Gominolo Azul"] = {',
+    '\t\t["Pell Brightwater"] = {',
     '\t\t\t["i:2841"] = 33,',
     "\t\t},",
-    '\t\t["Asherat Soulrender"] = {',
+    '\t\t["Mira Ashgrove"] = {',
     "\t\t},",
     "\t},",
     "}"
   ].join("\r\n");
   const characters = tsm.parseInventory(withPendingMail);
-  assert.equal(characters["Asherat Vaelthorn"].mail[4234], 2 + 5);
-  assert.equal(characters["Gominolo Azul"].mail[2841], 33);
-  assert.deepEqual([characters["Gominolo Azul"].faction, characters["Gominolo Azul"].ruleset], ["Horde", "PvP"]);
-  assert.equal(characters["Asherat Soulrender"], undefined);
+  assert.equal(characters["Mira Stonebrook"].mail[4234], 2 + 5);
+  assert.equal(characters["Pell Brightwater"].mail[2841], 33);
+  assert.deepEqual([characters["Pell Brightwater"].faction, characters["Pell Brightwater"].ruleset], ["Horde", "PvP"]);
+  assert.equal(characters["Mira Ashgrove"], undefined);
 });
 
 test("parses inventory with Unix line endings too", () => {
   const characters = tsm.parseInventory(savedVariables.replace(/\r\n/g, "\n"));
-  assert.equal(characters["Asherat Vaelthorn"].bank[4234], 73);
+  assert.equal(characters["Mira Stonebrook"].bank[4234], 73);
 });
 
 test("skips WoW's index comments and keeps going after a broken section", () => {
   const withComments = [
     "TradeSkillMasterDB = {",
-    '["s@Gominolo Azul - Horde - PvP@internalData@bagQuantity"] = {',
+    '["s@Pell Brightwater - Horde - PvP@internalData@bagQuantity"] = {',
     '["i:2589"] = 12, -- [1]',
     "},",
-    '["s@Gominolo Azul - Horde - PvP@internalData@bankQuantity"] = {',
+    '["s@Pell Brightwater - Horde - PvP@internalData@bankQuantity"] = {',
     '["i:2589"] = = broken,',
     "},",
-    '["s@Gominolo Azul - Horde - PvP@internalData@money"] = 500,',
+    '["s@Pell Brightwater - Horde - PvP@internalData@money"] = 500,',
     "}"
   ].join("\r\n");
   const characters = tsm.parseInventory(withComments);
-  assert.equal(characters["Gominolo Azul"].bags[2589], 12);
-  assert.equal(characters["Gominolo Azul"].money, 500);
+  assert.equal(characters["Pell Brightwater"].bags[2589], 12);
+  assert.equal(characters["Pell Brightwater"].money, 500);
 });
 
 test("does not borrow another ruleset's auction house for the same faction", () => {

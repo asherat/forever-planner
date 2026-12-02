@@ -76,14 +76,6 @@ test("a dungeon on or off the path counts from its game level", () => {
   assert.equal(context.legForSource(character, snapshot, { type: "drop", zone: "Feralas" }), null);
 });
 
-test("old dungeon choices are cleared from saved routes", () => {
-  const { context, character } = freshRoute();
-  character.route = { startLevel: 42, legs: [{ zone: "Tanaris", toLevel: 50, dungeons: true }], dungeons: [{ name: "Zul'Farrak", quests: true }] };
-  const route = context.characterRoute(character);
-  assert.equal(route.dungeons, undefined);
-  assert.equal(route.legs[0].dungeons, undefined);
-});
-
 function fullPath(context, character, snapshot) {
   context.chooseZone(character, snapshot, "Riverglades");
   context.chooseZone(character, snapshot, "Tanaris");

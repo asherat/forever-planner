@@ -7,7 +7,6 @@ import { itemsInGame } from "./sources.ts";
 import { restoreAddonCharacters } from "./addon.ts";
 import { loadState, saveSettings, selectedCharacter, setStatus, state } from "./state.ts";
 import type { PairedUpgradeOptions, UpgradeOptions } from "./types.ts";
-import { moveOldListsIntoPlans } from "./ui/gear-plan.ts";
 import { blockQuestPicks, compareUpgradeOptions, emptyBlockList, pairedUpgradeOptions, upgradeOptions } from "./upgrades.ts";
 
 export function render(): void {
@@ -109,7 +108,6 @@ export function startGearPage(): void {
   enableMapPopovers();
   loadState();
   restoreAddonCharacters();
-  moveOldListsIntoPlans();
   if (!window.FOREVER_ITEMS) {
     setStatus("Game data is missing (web/data/items.js). Pull the latest version of the planner.", "error");
     return;

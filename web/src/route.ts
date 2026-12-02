@@ -37,12 +37,6 @@ export function characterRoute(character: Character): SavedRoute {
   if (!character.route) {
     character.route = { startLevel: null, legs: [] };
   }
-  if (character.route.dungeons) {
-    delete character.route.dungeons;
-    for (const leg of character.route.legs) {
-      delete leg.dungeons;
-    }
-  }
   return character.route;
 }
 

@@ -200,21 +200,6 @@ test("characters come only from the addon saves, are added by themselves, and ar
   assert.equal(run("localStorage.getItem('foreverPlanner.addonCharacters')"), null);
 });
 
-test("forgets the old Battle.net client secret, profiles and Wowhead tooltip checks when the planner starts", () => {
-  run("localStorage.setItem('foreverPlanner.credentials', JSON.stringify({ clientId: 'id', clientSecret: 'secret' }))");
-  run("localStorage.setItem('foreverPlanner.snapshots', '{}')");
-  run("localStorage.setItem('foreverPlanner.tooltipRequirements', '{}')");
-  run("localStorage.setItem('foreverPlanner.settings', JSON.stringify({ characters: [], characterSource: 'addon', region: 'us' }))");
-  run("loadState()");
-  assert.equal(run("localStorage.getItem('foreverPlanner.credentials')"), null);
-  assert.equal(run("localStorage.getItem('foreverPlanner.snapshots')"), null);
-  assert.equal(run("localStorage.getItem('foreverPlanner.tooltipRequirements')"), null);
-  assert.equal(run("state.settings.characterSource"), undefined);
-  assert.equal(run("state.settings.region"), undefined);
-  assert.equal(JSON.parse(run("localStorage.getItem('foreverPlanner.settings')")).characterSource, undefined);
-  run("localStorage.clear()");
-});
-
 test("reads the legacy perks the addon saved, and a pick of your own counts only when it differs", () => {
   const { character, state } = resetPlanner();
   const characters = parseAddonSave(savedFile([heroRecord("Test", "true")]));
@@ -223,8 +208,6 @@ test("reads the legacy perks the addon saved, and a pick of your own counts only
   state.addonCharacters = characters;
   assert.equal(barteringRankOf(character), 2);
   assert.equal(workingOvertimeRankOf(character), 0);
-  character.workingOvertimeRank = 3;
-  assert.equal(workingOvertimeRankOf(character), 0);
   choosePerkRank(character, "Bartering", 1);
   assert.deepEqual(character.perkChoices, { Bartering: 1 });
   assert.equal(barteringRankOf(character), 1);
@@ -232,5 +215,5 @@ test("reads the legacy perks the addon saved, and a pick of your own counts only
   assert.deepEqual(character.perkChoices, {});
   assert.equal(barteringRankOf(character), 2);
   state.addonCharacters = null;
-  assert.equal(workingOvertimeRankOf(character), 3);
+  assert.equal(barteringRankOf(character), 0);
 });
