@@ -2,6 +2,10 @@
 
 All notable changes to Forever Planner. Versions follow `vX.Y.Z` tags on `main`; the live site shows the current version in its header.
 
+## v0.120.14 — 2026-12-02
+
+- Profession plans keep the spare parts of a batch for later steps: when a craft makes several (Gold Power Cores come 3 at a time) and a step needs fewer, the rest go to the next step that uses them instead of being thrown away. Buy lists and plan costs drop accordingly (Engineering 150 to 225: about 12 silver), and the step that makes them says "Keep 1 Gold Power Core for …".
+
 ## v0.120.13 — 2026-12-02
 
 - A saved profession plan shows today's prices: its steps, stages, patterns and whole-plan total follow the auction house after a Refresh, instead of staying at the prices of the day you made the plan. The plan line says "Planned <date> · today's prices". The recipes and steps stay as planned until you make a new plan.

@@ -846,6 +846,23 @@ test("buys a component whose recipe is learned later than the recipe that needs 
   assert.deepEqual(stages[0].materials.map(function row(entry) { return [entry.itemId, entry.quantity]; }), [[BOLT, "4×"]]);
 });
 
+test("keeps the spare parts of a batch for the next step that needs them, and says what to keep", () => {
+  const character = setUp({
+    recipes: [
+      { id: 5, profession: "Tailoring", itemId: BOLT, quantity: 3, reagents: [[LINEN, 2]] },
+      { id: 1, profession: "Tailoring", itemId: 100, quantity: 1, reagents: [[BOLT, 1], [WOOL, 1]] }
+    ],
+    levels: { 5: [1, 2, 3, 4], 1: [1, 100, 120, 140] },
+    prices: { [LINEN]: auction(10), [WOOL]: auction(5) }
+  });
+  const guide = buildGuide("Tailoring", 71, 79, { knownRecipeIds: [1, 5], canCraft: ANYONE, ownedTools: [] }, currentSupply());
+  assert.deepEqual(stepsOf(guide), [[1, 71, 75, 4], [1, 75, 79, 4]]);
+  const stages = stageRows({ createdAt: 0, guide: guide, doneSteps: [], boughtMaterials: [] }, null, character);
+  assert.equal(stages[0].steps[0].keep, "Keep 2 Bolt of Linen Cloth for Recipe 1 (75 → 79)");
+  assert.equal(stages[1].steps[0].uses, "Uses 2× Bolt of Linen Cloth you made earlier");
+  assert.deepEqual(stages[1].materials.map(function row(entry) { return [entry.itemId, entry.quantity]; }), [[LINEN, "2×"], [WOOL, "4×"]]);
+});
+
 test("uses what an earlier step made, and says on that step to keep it", () => {
   const character = setUp({
     recipes: [

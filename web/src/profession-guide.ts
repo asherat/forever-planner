@@ -912,6 +912,26 @@ export function tickedPrepCount(node: PlanNode): number {
   return count;
 }
 
+function spareCount(node: PlanNode): number {
+  if (node.recipe === null || node.craftCount === 0) {
+    return 0;
+  }
+  return node.craftCount * node.recipe.quantity - (node.quantity - node.ownUsed);
+}
+
+function keepSpareParts(pool: StockPool, plans: Plan[], position: number): void {
+  for (const plan of plans) {
+    for (const node of collectNodes(plan.root, [])) {
+      const spare = spareCount(node);
+      if (spare > 0) {
+        const holdings = pool.get(node.itemId) || [];
+        holdings.push({ character: MADE_EARLIER, place: String(position), count: spare });
+        pool.set(node.itemId, holdings);
+      }
+    }
+  }
+}
+
 function planSteps(steps: GuideStep[], overrides: Record<string, PlanMode>[], options: PlanOptions, made: MadeForStep[], supply: Supply): Plan[][] {
   const pool = createStockPool(options.crafterName, options.ignoredCharacters, supply);
   return steps.map(function planned(step, position) {
@@ -919,6 +939,7 @@ function planSteps(steps: GuideStep[], overrides: Record<string, PlanMode>[], op
     const plans = planEntries(stepEntries(step), pool, overrides[position], options, supply);
     dropMadeForStep(pool, made, position);
     keepProducts(pool, step, position);
+    keepSpareParts(pool, plans, position);
     return plans;
   });
 }
