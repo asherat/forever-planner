@@ -307,6 +307,27 @@ test("counts the money back for what you make: a dearer craft that sells back fo
   }
 });
 
+test("makes only about a day's sales of an item to sell, then switches to what pays back without the auction house", () => {
+  setUp({
+    recipes: [
+      { id: 1, profession: "Tailoring", itemId: 100, quantity: 1, reagents: [[LINEN, 1]] },
+      { id: 2, profession: "Tailoring", itemId: 101, quantity: 1, reagents: [[WOOL, 1]] }
+    ],
+    levels: { 1: [1, 100, 120, 140], 2: [1, 100, 120, 140] },
+    prices: {}
+  });
+  run("state").tsm = { prices: { [LINEN]: auction(40), [WOOL]: auction(45), 100: auction(100) }, saleRates: { 100: 1 }, soldPerDay: { 100: 2 } };
+  globalThis.FOREVER_CRAFT_PRODUCTS = { 100: [0, 1, 10, ""], 101: [30, 1, 10, ""] };
+  try {
+    const guide = buildGuide("Tailoring", 70, 80, { knownRecipeIds: [1, 2], canCraft: ANYONE, ownedTools: [] }, currentSupply());
+    assert.deepEqual(guide.steps.map(function span(step) { return [step.recipeId, step.from, step.to, step.crafts]; }), [[1, 70, 72, 2], [2, 72, 75, 3], [2, 75, 80, 5]]);
+    assert.equal(guide.moneyBack, 2 * 95 + 8 * 30);
+    assert.equal(netCost(guide), 2 * 40 + 8 * 45 - (2 * 95 + 8 * 30));
+  } finally {
+    globalThis.FOREVER_CRAFT_PRODUCTS = undefined;
+  }
+});
+
 test("without anything to sell back, the plan is the one it was before", () => {
   setUp({
     recipes: [
