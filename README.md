@@ -42,6 +42,7 @@ It runs entirely in your browser. There is no server and no account to set up: a
 - Maps: the game's own world map art (`UiMapArt` tiles) and zone positions (`UiMap`, `UiMapAssignment`) for the WoW: Forever build, from [wago.tools](https://wago.tools).
 - Dungeon entrances: your local QuestieDB install (`dungeons.lua`).
 - Zone level ranges: Icy Veins, "Not Sure Where to Level in WoW Forever? Here's Every Zone from 1 to 60".
+- The skill each trainer recipe is learned at, trainer fees, the recipes no trainer teaches, and which vendors sell only a limited stock: [Wowhead](https://www.wowhead.com/forever).
 - Undocumented Forever API behaviour: [Pinta365/blizzard_api](https://github.com/Pinta365/blizzard_api) and its notes.
 
 ## Development
