@@ -3,6 +3,8 @@ import type { Guide } from "./profession-guide.ts";
 import type { QuestieDetails } from "./questie.ts";
 import type { TsmPrices } from "./tsm.ts";
 
+export type AttackSpeed = "melee" | "ranged" | "spells";
+
 export interface PriceScope {
   ruleset: string;
   faction: string;
@@ -228,7 +230,7 @@ export interface GameRules {
   defaultPlaystyle: string;
   pvpRuleset: string;
   normalRuleset: string;
-  specPresets: Record<string, { unit: string; weights: Weights }>;
+  specPresets: Record<string, { unit: string; speed: AttackSpeed; weights: Weights }>;
   statLabels: Record<string, string>;
   unknownIconId: number;
 }

@@ -1,6 +1,6 @@
 import "./legacy.ts";
 import { armorTrainingLevel, itemById, itemFaction, itemUsableLevel } from "./sources.ts";
-import type { Character, CountedEffect, EffectValue, FolderData, Item, Swing, Proficiencies, RandomSuffix, SlotDefinition, Snapshot, Stats, TalentSpecializations, Weights } from "./types.ts";
+import type { AttackSpeed, Character, CountedEffect, EffectValue, FolderData, Item, Swing, Proficiencies, RandomSuffix, SlotDefinition, Snapshot, Stats, TalentSpecializations, Weights } from "./types.ts";
 
 type TalentGroup = NonNullable<TalentSpecializations["specialization_groups"]>[number];
 
@@ -95,6 +95,26 @@ export function specPreset(specKey: string) {
   return rules().specPresets[rules().specs[specKey].preset];
 }
 
+export const HASTE_RATING_PER_PERCENT = 10;
+
+const SPEED_STATS: Record<AttackSpeed, string[]> = {
+  melee: ["ATTACK_SPEED_PERCENT", "MELEE_SPEED_PERCENT"],
+  ranged: ["ATTACK_SPEED_PERCENT", "RANGED_SPEED_PERCENT"],
+  spells: ["CASTING_SPEED_PERCENT"]
+};
+
+const PERCENT_STATS = ["ATTACK_SPEED_PERCENT", "MELEE_SPEED_PERCENT", "RANGED_SPEED_PERCENT", "CASTING_SPEED_PERCENT"];
+
+export function isPercentStat(statKey: string): boolean {
+  return PERCENT_STATS.indexOf(statKey) !== -1;
+}
+
+function addSpeedWeights(weights: Weights, speed: AttackSpeed): void {
+  for (const statKey of SPEED_STATS[speed] || []) {
+    weights[statKey] = (weights.HASTE_RATING || 0) * HASTE_RATING_PER_PERCENT;
+  }
+}
+
 function mainStatWeight(weights: Weights): number {
   let strongest = 0;
   for (const statKey of MAIN_STATS) {
@@ -114,6 +134,7 @@ export function weightsForSpec(character: Character, snapshot: Snapshot, specKey
   if (playstyle.pvpRulesetStaminaShare && isPvpRuleset(snapshot)) {
     weights.STAMINA = Math.max(weights.STAMINA || 0, playstyle.pvpRulesetStaminaShare * mainStatWeight(weights));
   }
+  addSpeedWeights(weights, specPreset(specKey).speed);
   const swing = mainHandSwing(snapshot);
   weights.SWING_SECONDS = swing.seconds;
   weights.SWING_AVERAGE_HIT = swing.averageHit;
