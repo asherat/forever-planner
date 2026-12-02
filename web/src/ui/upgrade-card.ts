@@ -5,7 +5,7 @@ import { averageMaterialCost, cheapestCost, isBuyableOnAuctionHouse, isLevelEsti
 import type { Candidate, Character, CountedEffect, CraftSource, EffectValue, Item, ItemSource, SlotDefinition, Snapshot, Stats, Swing } from "../types.ts";
 import { tierColor } from "./tiers.ts";
 import { placeForSource } from "../map-popover.ts";
-import { priceFor, qualityClass, unitCost } from "../prices.ts";
+import { formatMoney, priceFor, qualityClass, unitCost } from "../prices.ts";
 import { QUESTIE } from "../questie.ts";
 import { state } from "../state.ts";
 
@@ -304,17 +304,35 @@ export function optionSubtitle(candidate: Candidate, snapshot: Snapshot): string
   return item.itemSubclass + " · " + levelText(item, snapshot, "level ");
 }
 
-export function gainText(candidate: Candidate, character: Character): { className: string; text: string } {
+export type OptionKind = "best" | "quicker" | "onTheWay" | "offPath";
+
+export interface GainView {
+  share: string;
+  amount: string;
+  className: string;
+}
+
+function gainShare(candidate: Candidate, character: Character): number {
   const snapshot = state.snapshots[character.slug];
-  const unit = specPreset(activeSpec(character, snapshot)).unit;
+  return gearShare(candidate.gain, snapshot, characterWeights(character, snapshot)) * 100;
+}
+
+export function gainView(candidate: Candidate, character: Character): GainView {
+  const unit = specPreset(activeSpec(character, state.snapshots[character.slug])).unit;
   if (candidate.gain > 0) {
-    const share = gearShare(candidate.gain, snapshot, characterWeights(character, snapshot)) * 100;
-    return { className: "gain gain-positive", text: "+" + candidate.gain + " " + unit + " (+" + share.toFixed(1) + "%)" };
+    return { share: "+" + gainShare(candidate, character).toFixed(1) + "%", amount: "+" + candidate.gain + " " + unit, className: "upgrade-gain gain-positive" };
   }
   if (candidate.gain < 0) {
-    return { className: "gain gain-negative", text: candidate.gain + " " + unit };
+    return { share: "", amount: candidate.gain + " " + unit, className: "upgrade-gain gain-negative" };
   }
-  return { className: "gain", text: "±0" };
+  return { share: "", amount: "±0", className: "upgrade-gain" };
+}
+
+export function slotGainBadge(candidate: Candidate, character: Character): string {
+  if (candidate.gain <= 0) {
+    return "";
+  }
+  return "+" + Math.max(1, Math.round(gainShare(candidate, character))) + "%";
 }
 
 export function routeBadge(candidate: Candidate): { className: string; text: string } | null {
@@ -395,49 +413,53 @@ export function sourcePlace(source: ItemSource): PlaceOnMap | null {
   return null;
 }
 
-export interface PricePart {
-  kind: "text" | "money";
-  text: string;
-  copper: number;
+export interface RowPrice {
+  key: string;
+  label: string;
+  copper: number | null;
+  note: string;
+  title: string;
 }
 
-function textPart(text: string): PricePart {
-  return { kind: "text", text: text, copper: 0 };
-}
-
-function moneyPart(copper: number): PricePart {
-  return { kind: "money", text: "", copper: copper };
-}
-
-export function priceParts(item: Item, craftSource: CraftSource | null, snapshot: Snapshot, character: Character, gain: number, unit: string): PricePart[] {
-  const parts: PricePart[] = [];
-  if (state.tsm === null) {
-    return parts;
+function auctionPrice(item: Item, gain: number, unit: string): RowPrice | null {
+  const price = unitCost(state.tsm, item.id);
+  if (price === null) {
+    return null;
   }
-  const auctionPrice = unitCost(state.tsm, item.id);
-  if (auctionPrice !== null) {
-    parts.push(textPart("AH "), moneyPart(auctionPrice));
-    if (item.suffix) {
-      parts.push(textPart(" for any suffix"));
-    } else if (gain > 0) {
-      parts.push(textPart(" (≈ "), moneyPart(Math.round(auctionPrice / gain)), textPart(" per " + unit + ")"));
-    }
+  if (item.suffix) {
+    return { key: "auction", label: "AH", copper: price, note: "any suffix", title: "One auction house price for every suffix" };
+  }
+  let title = "";
+  if (gain > 0) {
+    title = "About " + formatMoney(Math.round(price / gain)) + " per " + unit;
+  }
+  return { key: "auction", label: "AH", copper: price, note: "", title: title };
+}
+
+function craftPrice(craftSource: CraftSource, snapshot: Snapshot, character: Character): RowPrice {
+  const cost = averageMaterialCost(craftSource, snapshot, character, state);
+  if (cost.total === 0 && cost.missing > 0) {
+    return { key: "craft", label: "Craft", copper: null, note: "no prices yet", title: "None of its materials has a price yet" };
+  }
+  if (cost.missing > 0) {
+    return { key: "craft", label: "Craft", copper: cost.total, note: "+ unpriced", title: "Some materials have no price yet" };
+  }
+  return { key: "craft", label: "Craft", copper: cost.total, note: "", title: "What its materials cost" };
+}
+
+export function rowPrices(item: Item, craftSource: CraftSource | null, snapshot: Snapshot, character: Character, gain: number, unit: string): RowPrice[] {
+  const prices: RowPrice[] = [];
+  if (state.tsm === null) {
+    return prices;
+  }
+  const auction = auctionPrice(item, gain, unit);
+  if (auction !== null) {
+    prices.push(auction);
   }
   if (craftSource !== null) {
-    const cost = averageMaterialCost(craftSource, snapshot, character, state);
-    if (auctionPrice !== null) {
-      parts.push(textPart(" · "));
-    }
-    if (cost.total === 0 && cost.missing > 0) {
-      parts.push(textPart("Craft: no material prices yet"));
-    } else {
-      parts.push(textPart("Craft "), moneyPart(cost.total));
-      if (cost.missing > 0) {
-        parts.push(textPart(" + unpriced materials"));
-      }
-    }
+    prices.push(craftPrice(craftSource, snapshot, character));
   }
-  return parts;
+  return prices;
 }
 
 export function goldShortOf(item: Item, snapshot: Snapshot, character: Character): number | null {

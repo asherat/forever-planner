@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import "../legacy.ts";
-import { formatMoney } from "../prices.ts";
+import { formatMoney, roundedMoney } from "../prices.ts";
 
-const props = defineProps<{ copper: number }>();
+const props = defineProps<{ copper: number; short?: boolean }>();
 
 interface Coin {
   coin: string;
@@ -11,12 +11,19 @@ interface Coin {
   classes: string;
 }
 
+const shownCopper = computed(function copperShown() {
+  if (props.short) {
+    return roundedMoney(props.copper);
+  }
+  return Math.round(props.copper);
+});
+
 const isNegative = computed(function negativeAmount() {
-  return Math.round(props.copper) < 0;
+  return shownCopper.value < 0;
 });
 
 const rounded = computed(function roundedCopper() {
-  return Math.abs(Math.round(props.copper));
+  return Math.abs(shownCopper.value);
 });
 
 const coins = computed(function shownCoins() {
@@ -35,14 +42,22 @@ const coins = computed(function shownCoins() {
   return shown;
 });
 
-const spoken = computed(function readableMoney() {
-  if (isNegative.value) {
-    return "minus " + formatMoney(rounded.value);
+const exact = computed(function exactMoney() {
+  const amount = Math.abs(Math.round(props.copper));
+  if (Math.round(props.copper) < 0) {
+    return "minus " + formatMoney(amount);
   }
-  return formatMoney(rounded.value);
+  return formatMoney(amount);
+});
+
+const title = computed(function exactTitle() {
+  if (props.short && Math.abs(Math.round(props.copper)) !== rounded.value) {
+    return exact.value;
+  }
+  return undefined;
 });
 </script>
 
 <template>
-  <span class="money"><span v-if="isNegative" class="money-sign" aria-hidden="true">−</span><span v-for="part in coins" :key="part.coin" class="money-part" aria-hidden="true">{{ part.value }}<span :class="part.classes"></span></span><span class="visually-hidden">{{ spoken }}</span></span>
+  <span class="money" :title="title"><span v-if="isNegative" class="money-sign" aria-hidden="true">−</span><span v-for="part in coins" :key="part.coin" class="money-part" aria-hidden="true">{{ part.value }}<span :class="part.classes"></span></span><span class="visually-hidden">{{ exact }}</span></span>
 </template>

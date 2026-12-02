@@ -1,6 +1,4 @@
 import "./legacy.ts";
-import { addonCharacterFor } from "./addon.ts";
-import { shortDateTime } from "./dates.ts";
 import { readWowFolder, useFolderScope } from "./folder-data.ts";
 import type { PriceScope } from "./types.ts";
 import { enableMapPopovers } from "./map-popover.ts";
@@ -11,18 +9,6 @@ import { loadState, saveSettings, selectedCharacter, setStatus, state } from "./
 import type { PairedUpgradeOptions, UpgradeOptions } from "./types.ts";
 import { moveOldListsIntoPlans } from "./ui/gear-plan.ts";
 import { blockQuestPicks, compareUpgradeOptions, emptyBlockList, pairedUpgradeOptions, upgradeOptions } from "./upgrades.ts";
-
-function renderAfterFolder(): void {
-  render();
-  const character = selectedCharacter();
-  if (character === null) {
-    return;
-  }
-  const fromAddon = addonCharacterFor(character.slug);
-  if (fromAddon !== null) {
-    setStatus("From the Forever Planner addon, saved " + shortDateTime(fromAddon.savedAt) + ".", "info");
-  }
-}
 
 export function render(): void {
   const character = selectedCharacter();
@@ -129,5 +115,5 @@ export function startGearPage(): void {
     return;
   }
   render();
-  readWowFolder(false).then(renderAfterFolder).catch(handleTsmStartupError);
+  readWowFolder(false).then(render).catch(handleTsmStartupError);
 }

@@ -2,6 +2,13 @@
 
 All notable changes to Forever Planner. Versions follow `vX.Y.Z` tags on `main`; the live site shows the current version in its header.
 
+## v0.128.0 — 2026-12-02
+
+- The gear page looks like the game's character pane: your name, level and class in the title bar, your options in two boxes under the paper doll, and each slot marked with how much its best upgrade adds ("+10%") or a ✓ for a pick in your plan. Hover a slot to compare what you wear with the upgrade side by side; click it to jump to its upgrades.
+- Upgrades are one row each instead of a card: icons for where to get it, prices rounded (exact on hover, with the gold per point), and the gain as a large share of your gear. Not interested and Skip are icons that show when you point at a row.
+- Before you connect your WoW folder, the top bar's main button is Connect WoW folder.
+- Professions: a step that earns money shows its net in green, "Take 193× Heavy Leather" says "in bank" instead of repeating the number, and the plan header lost its large gaps.
+
 ## v0.127.0 — 2026-12-02
 
 - Battleground rewards now need their reputation: Forest Stalker's Bracers needs Exalted with Warsong Outriders (or Silverwing Sentinels), so it's no longer suggested to a character who is Neutral. The game names no faction for these 109 items, so the planner takes it from the vendor that sells them on your side.

@@ -2,7 +2,7 @@
 import { computed } from "vue";
 import type { Tooltip } from "../ui/upgrade-card.ts";
 
-const props = defineProps<{ tooltip: Tooltip; extraClass: string }>();
+const props = defineProps<{ tooltip: Tooltip; extraClass: string; label?: string }>();
 
 const classes = computed(function tooltipClasses() {
   return ("tooltip " + props.extraClass).trim();
@@ -24,5 +24,5 @@ const lines = computed(function tooltipLines() {
 </script>
 
 <template>
-  <span :class="classes"><span :class="titleClasses">{{ tooltip.title }}</span><span class="tooltip-subtitle">{{ tooltip.subtitle }}</span><span v-for="line in lines" :key="line.key" :class="line.classes"><img v-if="line.iconUrl" class="class-icon" :src="line.iconUrl" alt="" width="16" height="16" loading="lazy"><span v-if="line.name" :class="line.nameClass">{{ line.name }}</span>{{ line.text }}</span></span>
+  <span :class="classes"><span v-if="label" class="tooltip-label">{{ label }}</span><span :class="titleClasses">{{ tooltip.title }}</span><span class="tooltip-subtitle">{{ tooltip.subtitle }}</span><span v-for="line in lines" :key="line.key" :class="line.classes"><img v-if="line.iconUrl" class="class-icon" :src="line.iconUrl" alt="" width="16" height="16" loading="lazy"><span v-if="line.name" :class="line.nameClass">{{ line.name }}</span>{{ line.text }}</span></span>
 </template>

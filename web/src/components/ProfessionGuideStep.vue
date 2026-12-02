@@ -15,6 +15,13 @@ import ProfessionGuideSkillBar from "./ProfessionGuideSkillBar.vue";
 const props = defineProps<{ step: GuideStep; from: number; craftsText: string; craftsHint: string; bar: SkillBar; done: boolean; keep: string; uses: string; moneyBack: StepMoneyBackView | null; cooldown: string; recipe: Tooltip; materialTree: MaterialTreeRow[] }>();
 const emit = defineEmits<{ toggle: [] }>();
 
+const netClasses = computed(function netClass() {
+  if (props.moneyBack !== null && props.moneyBack.net < 0) {
+    return "guide-step-money-net gain-positive";
+  }
+  return "guide-step-money-net";
+});
+
 const hasMaterialTree = computed(function materialTreeShown() {
   return props.materialTree.length > 0;
 });
@@ -70,7 +77,7 @@ function toggled(): void {
           <dt>{{ moneyBack.label }}</dt>
           <dd><MoneyAmount :copper="moneyBack.total" /></dd>
           <dt class="guide-step-money-net">Net</dt>
-          <dd class="guide-step-money-net"><MoneyAmount :copper="moneyBack.net" /></dd>
+          <dd :class="netClasses"><MoneyAmount :copper="moneyBack.net" /></dd>
         </dl>
         <span v-else class="guide-step-cost"><MoneyAmount :copper="step.cost" /></span>
       </div>

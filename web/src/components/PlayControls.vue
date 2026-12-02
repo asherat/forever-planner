@@ -2,7 +2,9 @@
 import { computed } from "vue";
 import "../legacy.ts";
 import { changeGoldLimit, chooseFeralForm, chooseGearFor, choosePlaystyle, feralFormGroup, gearForGroup, goldLimitText, playstyleGroup } from "../ui/play-controls.ts";
+import { characterHeader } from "../ui/character-header.ts";
 import ChoiceGroup from "./ChoiceGroup.vue";
+import MoneyAmount from "./MoneyAmount.vue";
 import { selectedCharacter, state } from "../state.ts";
 
 const view = computed(function controlsView() {
@@ -11,9 +13,12 @@ const view = computed(function controlsView() {
     return null;
   }
   const snapshot = state.snapshots[character.slug];
+  const header = characterHeader(character, snapshot);
   return {
     playstyle: playstyleGroup(character, snapshot),
     goldLimit: goldLimitText(character),
+    money: header.money,
+    spec: header.spec,
     gearFor: gearForGroup(character, snapshot),
     feralForm: feralFormGroup(character, snapshot)
   };
@@ -26,24 +31,21 @@ function goldLimitChanged(event: Event): void {
 
 <template>
   <template v-if="view">
-    <fieldset class="choice-group">
-      <legend>Where do you play most?</legend>
+    <fieldset class="pane-box">
+      <legend>Where you play</legend>
       <div id="playstyle-choices" class="choices"><ChoiceGroup name="playstyle" :group="view.playstyle" @choose="choosePlaystyle" /></div>
-    </fieldset>
-    <fieldset class="choice-group">
-      <legend>Max gold per upgrade</legend>
+      <p v-if="view.money !== null" class="pane-money">You have <MoneyAmount :copper="view.money" /></p>
       <label class="gold-limit">
-        <input id="gold-limit" name="gold-limit" type="number" min="0" step="1" inputmode="numeric" placeholder="No limit" aria-label="Max gold per upgrade" :value="view.goldLimit" @change="goldLimitChanged">
+        <span>Max per upgrade</span>
+        <input id="gold-limit" name="gold-limit" type="number" min="0" step="1" inputmode="numeric" placeholder="no limit" aria-label="Max gold per upgrade" :value="view.goldLimit" @change="goldLimitChanged">
         <span>g</span>
       </label>
     </fieldset>
-    <fieldset v-if="view.gearFor" id="gear-for" class="choice-group">
+    <fieldset id="gear-for" class="pane-box">
       <legend>Gear for</legend>
-      <div id="gear-for-choices" class="choices"><ChoiceGroup name="gear-for" :group="view.gearFor" @choose="chooseGearFor" /></div>
-    </fieldset>
-    <fieldset v-if="view.feralForm" id="feral-form" class="choice-group">
-      <legend>Feral form</legend>
-      <div id="feral-form-choices" class="choices"><ChoiceGroup name="feral-form" :group="view.feralForm" @choose="chooseFeralForm" /></div>
+      <div v-if="view.gearFor" id="gear-for-choices" class="choices"><ChoiceGroup name="gear-for" :group="view.gearFor" @choose="chooseGearFor" /></div>
+      <p v-else class="pane-spec">{{ view.spec }}</p>
+      <div v-if="view.feralForm" id="feral-form-choices" class="choices"><ChoiceGroup name="feral-form" :group="view.feralForm" @choose="chooseFeralForm" /></div>
     </fieldset>
   </template>
 </template>
