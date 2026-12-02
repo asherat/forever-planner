@@ -2,7 +2,7 @@ import { beforeEach, expect, test, vi } from "vitest";
 import { mount } from "@vue/test-utils";
 
 const calls = vi.hoisted(function sharedCalls() {
-  return { added: [], byName: [] };
+  return { added: [], byName: [], loads: 0 };
 });
 
 const SUGGESTIONS = [
@@ -22,6 +22,12 @@ vi.mock("../../web/src/ui/crafting-page.ts", function craftingPageMock() {
     addByName: function addNamed(name, quantity) { calls.byName.push([name, quantity]); return true; }
   };
 });
+vi.mock("../../web/src/ui/item-data.ts", function itemDataMock() {
+  return { loadItemData: function load() { calls.loads += 1; } };
+});
+vi.mock("../../web/src/ui/item-tooltip.ts", function itemTooltipMock() {
+  return { craftedItemTooltip: function tooltip(itemId) { return { title: "Item " + itemId, titleClass: "", subtitle: "", lines: [] }; } };
+});
 vi.mock("../../web/src/crafting-plan.ts", function craftingPlanMock() {
   return { craftingItem: function item(itemId) { return { id: itemId, name: "Item " + itemId, quality: "UNCOMMON", icon: 1 }; } };
 });
@@ -31,6 +37,7 @@ const CraftingItemSearch = (await import("../../web/src/components/CraftingItemS
 beforeEach(function resetCalls() {
   calls.added = [];
   calls.byName = [];
+  calls.loads = 0;
 });
 
 function search() {
@@ -73,6 +80,17 @@ test("clicking a suggestion fills the field and shows its icon, and Add adds it"
   expect(view.find(".item-search-icon").classes()).toContain("is-chosen");
   await view.find("#crafting-add-button").trigger("click");
   expect(calls.added).toEqual([[7001, "1"]]);
+});
+
+test("pointing at a suggestion, or picking it with the arrow keys, shows its stats beside the list", async function stats() {
+  const view = search();
+  await view.find("#crafting-search").setValue("bla");
+  expect(view.find(".item-search-tooltip").exists()).toBe(false);
+  await view.findAll(".item-search-option")[1].trigger("mouseenter");
+  expect(view.find(".item-search-tooltip .tooltip-title").text()).toBe("Item 7002");
+  expect(calls.loads).toBe(1);
+  await view.find("#crafting-search").trigger("keydown", { key: "ArrowDown" });
+  expect(view.find(".item-search-tooltip .tooltip-title").text()).toBe("Item 7001");
 });
 
 test("a full name typed without picking still adds by name, and Escape closes the list", async function typedName() {
