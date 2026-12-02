@@ -4,7 +4,8 @@ import { characterSpecs, specLabel } from "../scoring.ts";
 import { clampedLookahead, validatedSettings } from "../settings.ts";
 import { addonStatusText, forgetAddonCharacters, inventoryStatusText, questieStatusText, readWowFolder, tsmStatusText } from "../folder-data.ts";
 import { applyAddonCharacters } from "../addon.ts";
-import { listedCharacters, saveSettings, setStatus, state } from "../state.ts";
+import { findCharacter, listedCharacters, saveSettings, setStatus, state } from "../state.ts";
+import { shortDateTime } from "../dates.ts";
 import { WOW_FOLDER } from "../wow-folder.ts";
 import { render } from "../gear.ts";
 
@@ -18,6 +19,10 @@ export const settingsForm = reactive({
   tab: "characters",
   lookahead: ""
 });
+
+export const removal = reactive({ slug: "", name: "" });
+
+const STALE_AFTER_MILLISECONDS = 30 * 24 * 60 * 60 * 1000;
 
 function settingsDialog(): HTMLDialogElement {
   return document.getElementById("settings-dialog") as HTMLDialogElement;
@@ -42,15 +47,66 @@ export function closeSettings(): void {
 export interface CharacterRow {
   slug: string;
   name: string;
+  nameClass: string;
   summary: string;
+  saved: string;
+  isStale: boolean;
+}
+
+function savedAtOf(slug: string): number {
+  for (const character of state.addonCharacters || []) {
+    if (character.slug === slug) {
+      return character.savedAt;
+    }
+  }
+  return 0;
 }
 
 export function characterRows(): CharacterRow[] {
+  const now = Date.now();
   return listedCharacters().map(function rowOf(character) {
     const snapshot = state.snapshots[character.slug];
     const specNames = characterSpecs(character, snapshot).map(specLabel);
-    return { slug: character.slug, name: character.displayName, summary: "Level " + snapshot.level + " " + snapshot.className + " · " + specNames.join(" / ") };
+    const savedAt = savedAtOf(character.slug);
+    return {
+      slug: character.slug,
+      name: character.displayName,
+      nameClass: "class-name-" + String(snapshot.className).toLowerCase(),
+      summary: "Level " + snapshot.level + " " + snapshot.className + " · " + specNames.join(" / "),
+      saved: "saved " + shortDateTime(savedAt),
+      isStale: now - savedAt > STALE_AFTER_MILLISECONDS
+    };
   });
+}
+
+function showCharacterChange(): void {
+  saveSettings();
+  applyAddonCharacters();
+  render();
+}
+
+export function removeCharacter(slug: string): void {
+  const character = findCharacter(slug);
+  if (character === null) {
+    return;
+  }
+  if (!state.settings.removedCharacters) {
+    state.settings.removedCharacters = {};
+  }
+  state.settings.removedCharacters[slug] = Date.now();
+  removal.slug = slug;
+  removal.name = character.displayName;
+  showCharacterChange();
+}
+
+export function undoRemoval(): void {
+  if (removal.slug === "" || !state.settings.removedCharacters) {
+    return;
+  }
+  delete state.settings.removedCharacters[removal.slug];
+  removal.slug = "";
+  removal.name = "";
+  showCharacterChange();
 }
 
 export function folderStatusText(): string {
