@@ -3,6 +3,7 @@ import type { Component } from "vue";
 import FolderTopControls from "./components/FolderTopControls.vue";
 import { currentPriceScope } from "./ui/price-scope.ts";
 import { loadCraftingList } from "./ui/crafting-settings.ts";
+import { craftingAndPatternItemIds } from "./crafting-plan.ts";
 import { exposeForDebugging } from "./legacy.ts";
 import { QUESTIE } from "./questie.ts";
 import { TSM } from "./tsm.ts";
@@ -15,7 +16,7 @@ import { WOW_FOLDER } from "./wow-folder.ts";
 import { useAfterFolderRead } from "./ui/folder-controls.ts";
 
 function questieItemIds(): number[] {
-  return Object.keys(window.FOREVER_CRAFTING_ITEMS).map(Number);
+  return craftingAndPatternItemIds();
 }
 
 function questieQuestIds(): number[] {

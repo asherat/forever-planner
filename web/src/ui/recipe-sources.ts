@@ -1,6 +1,7 @@
 import { toRaw } from "vue";
 import "../legacy.ts";
 import { craftingItem } from "../crafting-plan.ts";
+import { isTaughtByTrainer, patternOf } from "../profession-guide.ts";
 import { ownFactionLetter } from "./price-scope.ts";
 import type { Recipe } from "../crafting-plan.ts";
 import { placeForSource } from "../map-popover.ts";
@@ -91,14 +92,18 @@ export interface RecipeSourceView {
 }
 
 export function recipeSource(recipe: Recipe, namesThePattern: boolean): RecipeSourceView {
-  if (!recipe.teachingItemId) {
+  const pattern = patternOf(recipe);
+  if (pattern === null && isTaughtByTrainer(recipe)) {
     return { text: "Learned from a " + recipe.profession + " trainer.", lines: [] };
+  }
+  if (pattern === null) {
+    return { text: "No trainer teaches it, and no pattern for it is known.", lines: [] };
   }
   let label = "";
   if (namesThePattern) {
-    label = craftingItem(recipe.teachingItemId).name;
+    label = craftingItem(pattern).name;
   }
-  const sources = teachingSources(recipe.teachingItemId).filter(hasKnownPlace);
+  const sources = teachingSources(pattern).filter(hasKnownPlace);
   if (sources.length === 0) {
     return { text: labelled(label, "source unknown, check the auction house"), lines: [] };
   }

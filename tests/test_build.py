@@ -235,3 +235,36 @@ class RecipeToolsTest(unittest.TestCase):
         self.assertEqual(tools["categories"][373], {"name": "Runed Copper Rod", "type": 3, "mask": 1, "itemId": 6218})
         self.assertEqual(tools["categories"][377]["mask"], 31)
         self.assertEqual(build.tool_item_ids(tools), {6218, 16207})
+
+WAGO_TEACHING_TABLES = {
+    "SkillLineAbility": [{"ID": "3974", "Spell": "2671"}, {"ID": "6599", "Spell": "12092"}, {"ID": "2963", "Spell": "2963"}],
+    "ItemEffect": [
+        {"ID": "1", "TriggerType": "0", "SpellID": "483"},
+        {"ID": "2", "TriggerType": "6", "SpellID": "2671"},
+        {"ID": "3", "TriggerType": "6", "SpellID": "12092"},
+        {"ID": "4", "TriggerType": "6", "SpellID": "12092"},
+    ],
+    "ItemXItemEffect": [
+        {"ItemEffectID": "1", "ItemID": "5577"},
+        {"ItemEffectID": "2", "ItemID": "5577"},
+        {"ItemEffectID": "3", "ItemID": "10313"},
+        {"ItemEffectID": "4", "ItemID": "254683"},
+    ],
+    "ItemSparse": [{"ID": "254683"}],
+}
+
+
+class TeachingItemsTest(unittest.TestCase):
+    @mock.patch.object(build, "teaching_items", return_value={})
+    @mock.patch.object(build, "wago_table", side_effect=WAGO_TEACHING_TABLES.get)
+    def test_takes_each_recipe_pattern_from_the_game_files(self, wago_table, teaching_items):
+        recipes = [{"id": 3974, "name": "Rough Bronze Bracers"}, {"id": 6599, "name": "Shadowskin Gloves"}, {"id": 2963, "name": "Bolt of Linen Cloth"}]
+        build.add_teaching_items(recipes)
+        self.assertEqual(recipes[0], {"id": 3974, "teachingItemId": 5577})
+        self.assertEqual(recipes[1]["teachingItemId"], 254683)
+        self.assertEqual(recipes[2], {"id": 2963})
+
+    def test_prefers_the_pattern_battle_net_names_the_recipe_after_then_one_in_the_game_files(self):
+        self.assertEqual(build.chosen_teaching_item([7678, 18160], 18160, {7678, 18160}), 18160)
+        self.assertEqual(build.chosen_teaching_item([10313, 254683], 7088, {254683}), 254683)
+        self.assertEqual(build.chosen_teaching_item([238782, 250400], None, set()), 238782)
