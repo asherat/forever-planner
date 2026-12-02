@@ -6,7 +6,7 @@ import { crafting } from "../web/src/ui/crafting-settings.ts";
 import { buildGuide, levelingCosts, netCost, recipeColor, skillRankAt, skillUpChance, workingOvertimeBonus } from "../web/src/profession-guide.ts";
 import { exportText } from "../web/src/ui/shopping-export.ts";
 import { lessonCostToday, madeAboveCount, mailPostage, mergeSameCraftSteps, planSteps, prepMaterials, stepMaterials } from "../web/src/profession-plan.ts";
-import { ignoredCharactersOf, professionChoices, skipPattern, skippedPatternRows, startGuidePage, toggleIgnoredCharacter, togglePrep, toggleSteps, toggleTask, unskipPattern } from "../web/src/ui/profession-page.ts";
+import { ignoredCharactersOf, newPlanHint, professionChoices, skipPattern, skippedPatternRows, startGuidePage, toggleIgnoredCharacter, togglePrep, toggleSteps, toggleTask, unskipPattern } from "../web/src/ui/profession-page.ts";
 import { compareProfessions, comparisonRows } from "../web/src/ui/profession-comparison.ts";
 import { bankTaking, buyGroups, costStillToBuy, guideSummary, otherCharacterTaking, shoppingRows, stageRows } from "../web/src/ui/profession-stage-rows.ts";
 import { currentSupply } from "../web/src/ui/price-scope.ts";
@@ -326,6 +326,27 @@ test("makes only about a day's sales of an item to sell, then switches to what p
   } finally {
     globalThis.FOREVER_CRAFT_PRODUCTS = undefined;
   }
+});
+
+test("after prices change, says how much a new plan from your current skill would save, and stays quiet otherwise", () => {
+  const character = setUp({
+    recipes: [
+      { id: 1, profession: "Tailoring", itemId: 100, quantity: 1, reagents: [[LINEN, 1]] },
+      { id: 2, profession: "Tailoring", itemId: 101, quantity: 1, reagents: [[WOOL, 1]] }
+    ],
+    levels: { 1: [1, 100, 120, 140], 2: [1, 100, 120, 140] },
+    prices: { [LINEN]: auction(300), [WOOL]: auction(3000) }
+  });
+  const state = run("state");
+  state.snapshots[character.slug].professions = [{ name: "Tailoring", skillPoints: 70, recipeIds: [1, 2] }];
+  const guide = buildGuide("Tailoring", 70, 80, { knownRecipeIds: [1, 2], canCraft: ANYONE, ownedTools: [] }, currentSupply());
+  const saved = { createdAt: 0, guide: guide, doneSteps: [], boughtMaterials: [] };
+  assert.equal(newPlanHint(saved, character, 70), null);
+  state.tsm = { prices: { [LINEN]: auction(3000), [WOOL]: auction(300) } };
+  assert.deepEqual(newPlanHint(saved, character, 70), { from: 70, text: "A new plan from 70 would cost about 2g 70s less with today's prices, counting the money back." });
+  assert.equal(newPlanHint(saved, character, 75).text, "A new plan from 75 would cost about 1g 35s less with today's prices, counting the money back.");
+  state.tsm = { prices: { [LINEN]: auction(320), [WOOL]: auction(3000) } };
+  assert.equal(newPlanHint(saved, character, 70), null);
 });
 
 test("without anything to sell back, the plan is the one it was before", () => {

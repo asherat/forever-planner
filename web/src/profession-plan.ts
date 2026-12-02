@@ -845,6 +845,49 @@ function pricedToday(steps: PlannedStep[], todays: StepToday[]): PlannedStep[] {
   });
 }
 
+function remainingShare(step: GuideStep, fromSkill: number): number {
+  if (step.to <= fromSkill) {
+    return 0;
+  }
+  if (step.from >= fromSkill) {
+    return 1;
+  }
+  return (step.to - fromSkill) / (step.to - step.from);
+}
+
+export function remainingNetCost(saved: SavedGuide, context: CrafterContext, supply: Supply, fromSkill: number): number {
+  const guide = saved.guide;
+  const todays = stepsToday(saved, context, supply);
+  let total = 0;
+  guide.steps.forEach(function addRemaining(step, index) {
+    const share = remainingShare(step, fromSkill);
+    if (share === 0) {
+      return;
+    }
+    const today = todays[index];
+    let cost = step.cost;
+    let back = 0;
+    if (today !== undefined && today.cost !== null) {
+      cost = today.cost;
+    }
+    if (today !== undefined && today.moneyBack !== null) {
+      back = today.moneyBack.total;
+    }
+    total += (cost - back) * share;
+  });
+  for (const lesson of guide.lessons) {
+    if (context.knownRecipeIds.indexOf(lesson.recipeId) === -1) {
+      total += lessonCostToday(lesson, supply);
+    }
+  }
+  for (const rank of SKILL_RANKS) {
+    if (rank.to > fromSkill && rank.from < guide.to && needsRankTraining(rank, fromSkill)) {
+      total += rankTrainingCost(guide.profession, rank.name);
+    }
+  }
+  return total;
+}
+
 function addStepMoneyBack(total: number, planned: PlannedStep): number {
   if (planned.moneyBack === null) {
     return total;
