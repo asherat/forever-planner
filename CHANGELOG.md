@@ -2,6 +2,11 @@
 
 All notable changes to Forever Planner. Versions follow `vX.Y.Z` tags on `main`; the live site shows the current version in its header.
 
+## v0.122.1 — 2026-12-02
+
+- A step that keeps what it makes for a later step says so once: "Keep 19 for Mystic Thick Armor Kit" instead of "Keep 1 for … Keep 18 for …" for the same step.
+- "Skip this pattern" now counts the money back on Easy leveling too, like the running total. Before, it could say a skip saves a few silver when it costs gold in the end.
+
 ## v0.122.0 — 2026-12-02
 
 - The Professions page asks what the plan is for: **Easy leveling** (the default) keeps what you spend low and only counts what a vendor pays back, spending at most 10% more than the cheapest way to get more of that back; **Profit: sell what you make** counts selling and disenchanting as before. On PvP Horde prices, Easy levels Leatherworking 165 to 225 for 27.5g instead of 51.7g.

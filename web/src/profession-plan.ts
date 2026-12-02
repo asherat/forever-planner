@@ -334,6 +334,44 @@ export function planSteps(saved: SavedGuide, context: CrafterContext, supply: Su
   return steps;
 }
 
+function keptKey(entry: KeptFor): string {
+  return [entry.step.recipeId, entry.step.from, entry.step.to, entry.spareItemId].join(":");
+}
+
+function addedKept(kept: KeptFor[], entry: KeptFor): KeptFor[] {
+  const same = kept.findIndex(function isSameTarget(other) {
+    return keptKey(other) === keptKey(entry);
+  });
+  if (same === -1) {
+    return kept.concat([Object.assign({}, entry)]);
+  }
+  kept[same] = Object.assign({}, kept[same], { count: kept[same].count + entry.count });
+  return kept;
+}
+
+function addedCount(counts: CraftCount[], entry: CraftCount): CraftCount[] {
+  const same = counts.findIndex(function isSameItem(other) {
+    return other.itemId === entry.itemId;
+  });
+  if (same === -1) {
+    return counts.concat([Object.assign({}, entry)]);
+  }
+  counts[same] = { itemId: entry.itemId, count: counts[same].count + entry.count };
+  return counts;
+}
+
+function addedPart(total: StepPart, part: StepPart): StepPart {
+  return {
+    kept: part.kept.reduce(addedKept, total.kept),
+    used: part.used.reduce(addedCount, total.used),
+    cooldowns: { crafts: total.cooldowns.crafts + part.cooldowns.crafts, waiting: total.cooldowns.waiting + part.cooldowns.waiting, longest: Math.max(total.cooldowns.longest, part.cooldowns.longest) }
+  };
+}
+
+export function combinedPart(parts: StepPart[]): StepPart {
+  return parts.reduce(addedPart, { kept: [], used: [], cooldowns: { crafts: 0, waiting: 0, longest: 0 } });
+}
+
 function continuesSameCraft(planned: PlannedStep, next: PlannedStep): boolean {
   return planned.step.recipeId === next.step.recipeId && planned.done === next.done && next.prep.length === 0 && next.firstCrafts.length === 0;
 }

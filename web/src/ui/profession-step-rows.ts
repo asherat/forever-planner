@@ -4,7 +4,7 @@ import type { GuideLesson, GuideStep, RecipeColor, RecipeLevels, SkillRank } fro
 import { INVENTORY_PLACES, craftingItem } from "../crafting-plan.ts";
 import { includedInventoryCharacters } from "./price-scope.ts";
 import type { PlanNode } from "../crafting-plan.ts";
-import { isCraftedInThisPlan, madeAboveCount, materialOptions, prepMaterials, recipeById, stepMaterials } from "../profession-plan.ts";
+import { combinedPart, isCraftedInThisPlan, madeAboveCount, materialOptions, prepMaterials, recipeById, stepMaterials } from "../profession-plan.ts";
 import type { Cooldowns, CraftCount, CraftRun, CrafterContext, KeptFor, MaterialNode, MaterialOption, PlannedStep, PrepPart, StepMoneyBack, StepPart } from "../profession-plan.ts";
 import { placesText } from "./inventory-text.ts";
 import type { MaterialSource, PrepTick, SavedGuide } from "../types.ts";
@@ -476,16 +476,6 @@ function firstCraftLines(saved: SavedGuide, rankName: string, planned: PlannedSt
   });
 }
 
-function joinedNotes(first: string, second: string): string {
-  if (first === "" || second === "") {
-    return first + second;
-  }
-  return first + ". " + second;
-}
-
-function joinedPartNotes(parts: StepPart[], textOf: (part: StepPart) => string): string {
-  return parts.map(textOf).reduce(joinedNotes);
-}
 
 function isSure(saved: SavedGuide, planned: PlannedStep): boolean {
   const levels = recipeLevels(planned.step.recipeId);
@@ -534,10 +524,10 @@ export function stepRow(saved: SavedGuide, rankName: string, planned: PlannedSte
     bar: skillBar(recipeLevels(step.recipeId), planned.from, step.to, step.color, stepName(step.recipeId, step.itemId), chanceBonus),
     done: planned.done,
     firstCrafts: firstCraftLines(saved, rankName, planned),
-    keep: joinedPartNotes(planned.parts, keptText),
-    uses: joinedPartNotes(planned.parts, usedText),
+    keep: keptText(combinedPart(planned.parts)),
+    uses: usedText(combinedPart(planned.parts)),
     moneyBack: moneyBackView(planned.moneyBack, step.cost),
-    cooldown: joinedPartNotes(planned.parts, partCooldownText),
+    cooldown: partCooldownText(combinedPart(planned.parts)),
     recipe: recipeTooltip(profession, step),
     materialTree: materialTreeRows(stepMaterials(planned), context, profession, "step:")
   };

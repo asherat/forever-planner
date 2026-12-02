@@ -799,17 +799,10 @@ export function buildGuide(profession: string, from: number, to: number, options
   return chosenGuide(guides, Boolean(options.countsAuctionSales));
 }
 
-export function comparedCost(guide: Guide): number {
-  if (guide.countsAuctionSales) {
-    return netCost(guide);
-  }
-  return guide.total;
-}
-
 function skipCostOf(guide: Guide, lesson: GuideLesson, options: GuideOptions, supply: Supply): GuideSkipCost {
   const skippedRecipeIds = (options.skippedRecipeIds || []).concat([lesson.recipeId]);
   const without = buildGuide(guide.profession, guide.from, guide.to, Object.assign({}, options, { skippedRecipeIds: skippedRecipeIds }), supply);
-  return { recipeId: lesson.recipeId, extra: Math.round(comparedCost(without) - comparedCost(guide)), stuckAt: without.stuckAt };
+  return { recipeId: lesson.recipeId, extra: Math.round(netCost(without) - netCost(guide)), stuckAt: without.stuckAt };
 }
 
 export function patternSkipCosts(guide: Guide, options: GuideOptions, supply: Supply): GuideSkipCost[] {
