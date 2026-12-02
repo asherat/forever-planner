@@ -1,7 +1,7 @@
 import { MADE_EARLIER, SKILL_RANKS, TICKED_PREP, isToolItem, needsRankTraining, rankTrainingCost, planStepMaterials, professionRecipes, recipeLevels, skillAfterCrafts, skillRankAt, stepCraftCheck, tickedPrepCount, workingOvertimeBonus } from "./profession-guide.ts";
 import type { CraftCheck, GuideLesson, GuideStep, MadeForStep, SkillRank } from "./profession-guide.ts";
 import { aggregatePlans, buyOffer, cheapestRecipeFor, collectNodes, stackSize } from "./crafting-plan.ts";
-import type { CrafterLookup, Plan, PlanNode, Recipe, ShoppingLine, TakingLine } from "./crafting-plan.ts";
+import type { CrafterLookup, Plan, PlanNode, Recipe, ShoppingLine, Supply, TakingLine } from "./crafting-plan.ts";
 import type { MaterialSource, PrepTick, SavedGuide } from "./types.ts";
 
 export interface CrafterContext {
@@ -289,7 +289,7 @@ function unplannedStep(saved: SavedGuide, step: GuideStep, index: number, skill:
   };
 }
 
-export function planSteps(saved: SavedGuide, context: CrafterContext): PlannedStep[] {
+export function planSteps(saved: SavedGuide, context: CrafterContext, supply: Supply): PlannedStep[] {
   const profession = saved.guide.profession;
   const steps = saved.guide.steps.map(function stepOf(step, index) {
     return unplannedStep(saved, step, index, context.skill);
@@ -297,10 +297,10 @@ export function planSteps(saved: SavedGuide, context: CrafterContext): PlannedSt
   const stepsLeft = steps.filter(function isLeft(planned) {
     return !planned.done;
   });
-  const craftCheck = stepCraftCheck(profession, context.knownRecipeIds, context.canCraft, Boolean(saved.guide.usesCooldowns), skippedRecipesOf(saved));
+  const craftCheck = stepCraftCheck(profession, context.knownRecipeIds, context.canCraft, Boolean(saved.guide.usesCooldowns), skippedRecipesOf(saved), supply);
   const planned = planStepMaterials(stepsLeft.map(function guideStepOf(entry) {
     return entry.step;
-  }), craftCheck, { crafterName: context.name, crafters: context.crafterElsewhere, restChoices: saved.materialChoices || {}, ignoredCharacters: context.ignoredCharacters }, madeForSteps(saved, stepsLeft));
+  }), craftCheck, { crafterName: context.name, crafters: context.crafterElsewhere, restChoices: saved.materialChoices || {}, ignoredCharacters: context.ignoredCharacters }, madeForSteps(saved, stepsLeft), supply);
   const chanceBonus = workingOvertimeBonus(saved.guide.workingOvertimeRank);
   stepsLeft.forEach(function attach(entry, position) {
     splitOffComponents(entry, tickedComponents(saved, entry.index).concat(craftedComponents(planned[position], profession)), chanceBonus, context);
@@ -469,11 +469,11 @@ function chosenSource(node: PlanNode): MaterialSource | null {
   return null;
 }
 
-function recommendedSource(node: PlanNode): MaterialSource {
+function recommendedSource(node: PlanNode, supply: Supply): MaterialSource {
   if (node.recommended === "craft") {
     return "craft";
   }
-  const offer = buyOffer(node.itemId);
+  const offer = buyOffer(node.itemId, supply);
   if (offer !== null && offer.where === "vendor") {
     return "vendor";
   }
@@ -486,14 +486,14 @@ interface SourceCandidate {
   total: number;
 }
 
-function sourceCandidates(node: PlanNode, context: CrafterContext, profession: string): SourceCandidate[] {
+function sourceCandidates(node: PlanNode, context: CrafterContext, profession: string, supply: Supply): SourceCandidate[] {
   const candidates: SourceCandidate[] = [];
   if (node.vendorTotal !== null) {
     candidates.push({ source: "vendor", crafter: null, total: node.vendorTotal });
   } else if (node.auctionTotal !== null) {
     candidates.push({ source: "ah", crafter: null, total: node.auctionTotal });
   }
-  const recipe = node.recipe || cheapestRecipeFor(node.itemId);
+  const recipe = node.recipe || cheapestRecipeFor(node.itemId, supply);
   if (recipe !== null && recipe.profession !== profession && node.craftTotal !== null && context.canCraft(recipe)) {
     candidates.push({ source: "craft", crafter: context.crafterElsewhere(recipe), total: node.craftTotal });
   }
@@ -510,13 +510,13 @@ function cheapestCandidate(candidates: SourceCandidate[]): MaterialSource {
   return cheapest.source;
 }
 
-export function materialOptions(node: PlanNode, context: CrafterContext, profession: string): MaterialOption[] {
+export function materialOptions(node: PlanNode, context: CrafterContext, profession: string, supply: Supply): MaterialOption[] {
   const remaining = node.quantity - node.ownUsed;
-  const candidates = sourceCandidates(node, context, profession);
+  const candidates = sourceCandidates(node, context, profession, supply);
   if (remaining <= 0 || candidates.length === 0 || isCraftedInThisPlan(node, profession)) {
     return [];
   }
-  let recommended = recommendedSource(node);
+  let recommended = recommendedSource(node, supply);
   if (!candidates.some(function offersRecommended(candidate) { return candidate.source === recommended; })) {
     recommended = cheapestCandidate(candidates);
   }
@@ -730,9 +730,9 @@ function addLessonCost(total: number, lesson: GuideLesson): number {
   return total + lesson.cost;
 }
 
-export function planStages(saved: SavedGuide, context: CrafterContext): PlannedStage[] {
+export function planStages(saved: SavedGuide, context: CrafterContext, supply: Supply): PlannedStage[] {
   const guide = saved.guide;
-  const steps = planSteps(saved, context);
+  const steps = planSteps(saved, context, supply);
   const stages: PlannedStage[] = [];
   let runningTotal = 0;
   for (const rank of SKILL_RANKS) {

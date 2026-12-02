@@ -16,6 +16,7 @@ import type { CharacterLook, ChecklistGroup, ChecklistLine, LessonRow, MaterialR
 import { boughtKey, characterLook, crafterContext, ignoredCharactersOf, nameOf } from "./profession-page.ts";
 import type { LearnRow, StepRow } from "./profession-step-rows.ts";
 import { attachLearnRows, learnRows, stepRow } from "./profession-step-rows.ts";
+import { currentSupply } from "./price-scope.ts";
 
 function stageTools(profession: string, steps: PlannedStep[]): { name: string; owned: boolean }[] {
   const needed: number[] = [];
@@ -288,7 +289,7 @@ export function stageRows(saved: SavedGuide, skill: number | null, character: Ch
   const context = crafterContext(character, saved.guide.profession, skill, ignoredCharactersOf(saved));
   const rows: StageRow[] = [];
   let nextNumber = 1;
-  for (const planned of planStages(saved, context)) {
+  for (const planned of planStages(saved, context, currentSupply())) {
     const row = stageRow(saved, planned, context, nextNumber);
     nextNumber = row.craftNumber + 1;
     rows.push(row);

@@ -2,6 +2,10 @@
 
 All notable changes to Forever Planner. Versions follow `vX.Y.Z` tags on `main`; the live site shows the current version in its header.
 
+## v0.120.9 — 2026-12-02
+
+- Nothing changes on the pages. The crafting and profession planners no longer read the shared state: prices, vendors, your Bartering rank and the bags that count are handed to them, and the crafting page's auction house choice and list live with the page.
+
 ## v0.120.8 — 2026-12-02
 
 - Nothing changes on the pages. The code that finds where an item comes from no longer reads the shared state: Questie, the auction house prices and your bags are handed to it, and so to the gear ranking that uses it.

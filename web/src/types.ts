@@ -3,6 +3,11 @@ import type { Guide } from "./profession-guide.ts";
 import type { QuestieDetails } from "./questie.ts";
 import type { TsmPrices } from "./tsm.ts";
 
+export interface PriceScope {
+  ruleset: string;
+  faction: string;
+}
+
 export interface FolderData {
   questie: QuestieDetails | null;
   tsm: TsmPrices | null;

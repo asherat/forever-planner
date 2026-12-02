@@ -2,7 +2,7 @@
 import { computed, ref } from "vue";
 import "../legacy.ts";
 import { aggregatePlans } from "../crafting-plan.ts";
-import { crafting } from "../crafting-plan.ts";
+import { crafting } from "../ui/crafting-settings.ts";
 import type { Plan } from "../crafting-plan.ts";
 import { addByName, plannedList, searchNames, shareMaterials } from "../ui/crafting-page.ts";
 import { dataStatusText } from "../ui/folder-controls.ts";
