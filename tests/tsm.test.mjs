@@ -27,6 +27,51 @@ test("leaves out region averages, which mix every ruleset and faction", () => {
   assert.equal(result.prices[4291], undefined);
 });
 
+test("reads only the sale rate and daily sales from the region's sale data, never its prices", () => {
+  const withSales = appData + "\r\n" + 'select(2, ...).LoadData("AUCTIONDB_REGION_SALE","Forever-EU",[[return {downloadTime=1795652983,fields={"itemString","regionSale","regionSoldPerDay","regionSalePercent"},data={{4304,' + toBase32(5000) + ',' + toBase32(24765) + ',' + toBase32(381) + '}}}]]) --<x>';
+  const result = tsm.readPrices(withSales, "PvP", "Horde");
+  assert.equal(result.saleRates[4304], 0.381);
+  assert.equal(result.soldPerDay[4304], 24.765);
+  assert.equal(result.prices[4304].regionSale, undefined);
+  assert.equal(result.prices[4304].minBuyout, 4000);
+});
+
+const DISENCHANT_FILE = [
+  "local Disenchant = LibTSMData:Init(\"Disenchant\")",
+  "DATA.Vanilla = {",
+  "	[\"i:10940\"] = {",
+  "		sourceInfo = {",
+  "			{class = Disenchant.ITEM_CLASSES.ARMOR, quality = 2, minItemLevel = 5, maxItemLevel = 15, matRate = 0.800, minAmount = 1, maxAmount = 2, amountOfMats = 9.000},",
+  "		},",
+  "	},",
+  "}",
+  "DATA.Forever = {",
+  "	[\"i:10940\"] = { -- Strange Dust",
+  "		minLevel = 1,",
+  "		sourceInfo = {",
+  "			{class = Disenchant.ITEM_CLASSES.ARMOR, quality = 2, minItemLevel = 5, maxItemLevel = 15, matRate = 0.800, minAmount = 1, maxAmount = 2, amountOfMats = 1.200},",
+  "			{class = Disenchant.ITEM_CLASSES.WEAPON, quality = 2, minItemLevel = 5, maxItemLevel = 15, matRate = 0.200, minAmount = 1, maxAmount = 2, amountOfMats = 0.300},",
+  "		},",
+  "	},",
+  "	[\"i:10938\"] = { -- Lesser Magic Essence",
+  "		sourceInfo = {",
+  "			{class = Disenchant.ITEM_CLASSES.ARMOR, quality = 2, minItemLevel = 5, maxItemLevel = 15, matRate = 0.200, minAmount = 1, maxAmount = 2, amountOfMats = 0.300},",
+  "		},",
+  "	},",
+  "}",
+  "DATA.Retail = {}"
+].join("\r\n");
+
+test("reads TSM's WoW Forever disenchant table and the items that can't be disenchanted", () => {
+  const table = tsm.readDisenchanting(DISENCHANT_FILE, "NonDisenchantable.All = {\r\n\t[\"i:38\"] = true,\r\n\t[\"i:2105\"] = true,\r\n}");
+  assert.deepEqual(table.materials.map(function idOf(material) { return material.itemId; }), [10940, 10938]);
+  assert.deepEqual(table.materials[0].sources, [
+    { kind: "armor", quality: 2, minItemLevel: 5, maxItemLevel: 15, amount: 1.2 },
+    { kind: "weapon", quality: 2, minItemLevel: 5, maxItemLevel: 15, amount: 0.3 }
+  ]);
+  assert.deepEqual(table.excluded, [38, 2105]);
+});
+
 test("ignores another faction's auction house", () => {
   const result = tsm.readPrices(appData, "PvP", "Horde");
   assert.notEqual(result.prices[4304].minBuyout, 99999);

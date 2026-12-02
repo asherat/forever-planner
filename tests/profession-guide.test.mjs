@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { resetPlanner, run } from "./helpers/realm.mjs";
 import { buyOffer, buyOneOffer, defaultCraftingList, vendorOffer } from "../web/src/crafting-plan.ts";
 import { crafting } from "../web/src/ui/crafting-settings.ts";
-import { buildGuide, levelingCosts, recipeColor, skillRankAt, skillUpChance, workingOvertimeBonus } from "../web/src/profession-guide.ts";
+import { buildGuide, levelingCosts, netCost, recipeColor, skillRankAt, skillUpChance, workingOvertimeBonus } from "../web/src/profession-guide.ts";
 import { exportText } from "../web/src/ui/shopping-export.ts";
 import { lessonCostToday, madeAboveCount, mailPostage, mergeSameCraftSteps, planSteps, prepMaterials, stepMaterials } from "../web/src/profession-plan.ts";
 import { ignoredCharactersOf, professionChoices, skipPattern, skippedPatternRows, startGuidePage, toggleIgnoredCharacter, togglePrep, toggleSteps, toggleTask, unskipPattern } from "../web/src/ui/profession-page.ts";
@@ -280,6 +280,45 @@ test("a saved plan shows today's prices for its steps, stages and total, and its
   stages = stageRows(saved, null, character);
   assert.deepEqual(stages.map(function totals(stage) { return [stage.cost, stage.runningTotal]; }), [[50, 50], [50, 100]]);
   assert.match(guideSummary(saved, stages).made, /^Prices from /);
+});
+
+test("counts the money back for what you make: a dearer craft that sells back for more wins, and the stages and total show it", () => {
+  const character = setUp({
+    recipes: [
+      { id: 1, profession: "Tailoring", itemId: 100, quantity: 1, reagents: [[LINEN, 1]] },
+      { id: 2, profession: "Tailoring", itemId: 101, quantity: 1, reagents: [[WOOL, 1]] }
+    ],
+    levels: { 1: [1, 100, 120, 140], 2: [1, 100, 120, 140] },
+    prices: { [LINEN]: auction(40), [WOOL]: auction(45) }
+  });
+  globalThis.FOREVER_CRAFT_PRODUCTS = { 100: [0, 1, 10, ""], 101: [30, 1, 10, ""] };
+  try {
+    const guide = buildGuide("Tailoring", 70, 80, { knownRecipeIds: [1, 2], canCraft: ANYONE, ownedTools: [] }, currentSupply());
+    assert.deepEqual(guide.steps.map(function recipeOf(step) { return step.recipeId; }), [2, 2]);
+    assert.equal(guide.moneyBack, 300);
+    assert.equal(netCost(guide), guide.total - 300);
+    const saved = { createdAt: 0, guide: guide, doneSteps: [], boughtMaterials: [] };
+    const stages = stageRows(saved, null, character);
+    assert.deepEqual(stages.map(function totals(stage) { return [stage.cost, stage.moneyBack, stage.runningTotal]; }), [[225, 150, 75], [225, 150, 150]]);
+    assert.equal(stages[0].steps[0].moneyBack, "Money back for 5: about 1s 50c (vendor 30c)");
+    assert.equal(guideSummary(saved, stages).moneyBack, 300);
+  } finally {
+    globalThis.FOREVER_CRAFT_PRODUCTS = undefined;
+  }
+});
+
+test("without anything to sell back, the plan is the one it was before", () => {
+  setUp({
+    recipes: [
+      { id: 1, profession: "Tailoring", itemId: 100, quantity: 1, reagents: [[LINEN, 1]] },
+      { id: 2, profession: "Tailoring", itemId: 101, quantity: 1, reagents: [[WOOL, 1]] }
+    ],
+    levels: { 1: [1, 100, 120, 140], 2: [1, 100, 120, 140] },
+    prices: { [LINEN]: auction(40), [WOOL]: auction(45) }
+  });
+  const guide = buildGuide("Tailoring", 70, 80, { knownRecipeIds: [1, 2], canCraft: ANYONE, ownedTools: [] }, currentSupply());
+  assert.deepEqual(guide.steps.map(function recipeOf(step) { return step.recipeId; }), [1, 1]);
+  assert.equal(guide.moneyBack, 0);
 });
 
 test("a pattern is priced at today's price, and a trainer fee or a pattern no one sells keeps the plan's price", () => {

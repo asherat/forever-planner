@@ -12,7 +12,7 @@ import MoneyAmount from "./MoneyAmount.vue";
 import ProfessionGuideMaterialTree from "./ProfessionGuideMaterialTree.vue";
 import ProfessionGuideSkillBar from "./ProfessionGuideSkillBar.vue";
 
-const props = defineProps<{ step: GuideStep; from: number; craftsText: string; craftsHint: string; bar: SkillBar; done: boolean; keep: string; uses: string; cooldown: string; recipe: Tooltip; materialTree: MaterialTreeRow[] }>();
+const props = defineProps<{ step: GuideStep; from: number; craftsText: string; craftsHint: string; bar: SkillBar; done: boolean; keep: string; uses: string; moneyBack: string; cooldown: string; recipe: Tooltip; materialTree: MaterialTreeRow[] }>();
 const emit = defineEmits<{ toggle: [] }>();
 
 const hasMaterialTree = computed(function materialTreeShown() {
@@ -71,6 +71,7 @@ function toggled(): void {
       <p v-if="cooldown" class="guide-step-reagents verdict-bad">{{ cooldown }}</p>
       <p v-if="uses" class="muted guide-step-reagents">{{ uses }}</p>
       <p v-if="keep" class="guide-step-craft-first">{{ keep }}</p>
+      <p v-if="moneyBack" class="muted guide-step-reagents guide-step-money-back">{{ moneyBack }}</p>
     </div>
   </li>
 </template>

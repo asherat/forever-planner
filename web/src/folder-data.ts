@@ -63,6 +63,20 @@ async function readTsmFromFolder(folder: FileSystemDirectoryHandle): Promise<voi
   state.tsm = TSM.readPrices(tsmFile.text, scope.ruleset, scope.faction);
 }
 
+async function readDisenchantFromFolder(folder: FileSystemDirectoryHandle): Promise<void> {
+  const disenchantFile = await WOW_FOLDER.readAddonFile(folder, TSM.mainAddonName, TSM.disenchantFile);
+  if (disenchantFile === null) {
+    state.disenchant = null;
+    return;
+  }
+  const excludedFile = await WOW_FOLDER.readAddonFile(folder, TSM.mainAddonName, TSM.nonDisenchantableFile);
+  let excludedText = "";
+  if (excludedFile !== null) {
+    excludedText = excludedFile.text;
+  }
+  state.disenchant = TSM.readDisenchanting(disenchantFile.text, excludedText);
+}
+
 async function readLegacyTsmFile(askPermission: boolean): Promise<void> {
   const handle = await WOW_FOLDER.loadHandle(WOW_FOLDER.legacyTsmFileKey);
   if (handle === null || !(await WOW_FOLDER.ensureReadPermission(handle, askPermission))) {
@@ -124,6 +138,8 @@ async function readFolderSource(sourceKey: string, reader: FolderReader, folder:
       state.questie = null;
     } else if (sourceKey === "tsm") {
       state.tsm = null;
+    } else if (sourceKey === "disenchant") {
+      state.disenchant = null;
     } else if (sourceKey === "addon") {
       return;
     } else {
@@ -155,6 +171,7 @@ export async function readWowFolder(askPermission: boolean): Promise<void> {
   await readFolderSource("addon", readAddonFromFolder, directory);
   await readFolderSource("questie", readQuestieFile, directory);
   await readFolderSource("tsm", readTsmFromFolder, directory);
+  await readFolderSource("disenchant", readDisenchantFromFolder, directory);
   await readFolderSource("inventory", readInventoryFromFolder, directory);
 }
 
