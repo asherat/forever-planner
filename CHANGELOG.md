@@ -2,6 +2,10 @@
 
 All notable changes to Forever Planner. Versions follow `vX.Y.Z` tags on `main`; the live site shows the current version in its header.
 
+## v0.130.2 — 2026-12-02
+
+- The leveling path and the README no longer mention a video.
+
 ## v0.130.1 — 2026-12-02
 
 - Tidy-up before 1.0, with nothing changed for players: the one-time conversions of data saved by older versions are removed (the old shared gear plan, quest list and crafting cart, bought ticks from before stages, Profit plans from before the tabs, the single TSM file, old perk fields and retired settings), along with unused styles. Tests and notes use made-up character names, and the README credits TSM's disenchant data.

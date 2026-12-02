@@ -41,7 +41,6 @@ It runs entirely in your browser. There is no server and no account to set up: a
 - Dungeons and their minimum levels: the game's dungeon finder data (`LFGDungeons`, `ContentTuning`) for the WoW: Forever build, from wago.tools; each dungeon's quests from the Battle.net API.
 - Maps: the game's own world map art (`UiMapArt` tiles) and zone positions (`UiMap`, `UiMapAssignment`) for the WoW: Forever build, from [wago.tools](https://wago.tools).
 - Dungeon entrances: your local QuestieDB install (`dungeons.lua`).
-- Zone tiers and notes: the video "Every Zone in WoW Forever RANKED WORST to BEST".
 - Zone level ranges: Icy Veins, "Not Sure Where to Level in WoW Forever? Here's Every Zone from 1 to 60".
 - Undocumented Forever API behaviour: [Pinta365/blizzard_api](https://github.com/Pinta365/blizzard_api) and its notes.
 
