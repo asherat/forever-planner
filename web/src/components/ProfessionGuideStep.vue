@@ -71,14 +71,7 @@ function toggled(): void {
           <strong v-else tabindex="0">{{ name }}</strong>
           <ComparisonTooltip :tooltip="recipe" extra-class="tooltip-recipe" />
         </span>
-        <dl v-if="moneyBack" class="guide-step-money" :title="moneyBack.detail">
-          <dt>Cost</dt>
-          <dd><MoneyAmount :copper="step.cost" /></dd>
-          <dt>{{ moneyBack.label }}</dt>
-          <dd><MoneyAmount :copper="moneyBack.total" /></dd>
-          <dt class="guide-step-money-net">Net</dt>
-          <dd :class="netClasses"><MoneyAmount :copper="moneyBack.net" /></dd>
-        </dl>
+        <span v-if="moneyBack" class="guide-step-cost guide-step-net" :title="moneyBack.hover" tabindex="0"><span class="muted">{{ "net " }}</span><span :class="netClasses"><MoneyAmount :copper="moneyBack.net" /></span></span>
         <span v-else class="guide-step-cost"><MoneyAmount :copper="step.cost" /></span>
       </div>
       <ProfessionGuideMaterialTree v-if="hasMaterialTree" :rows="materialTree" />

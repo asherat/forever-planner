@@ -8,7 +8,7 @@
 - Every plan comes in two kinds, side by side as tabs, so you can compare them at a glance. **Easy leveling** keeps what you spend low: it only counts what a vendor pays back for what you make, and it may spend at most 10% more than the cheapest way to get there to get more of that back. **Profit: sell what you make** also counts selling it on the auction house and disenchanting it, so the plan can cost less in the end, but it spends more up front and you have to sell what you make. Each tab shows what its plan costs, gets back and nets, and the Profit tab says how much of the money back needs auction house sales. "Make a plan" makes both; each tab keeps its own ticks and skipped patterns.
 - Each step says what to craft and about how many times: orange recipes always give a point, yellow and green ones less often, so the plan counts the extra crafts.
 - Crafting a recipe's own components counts as skill too, and what one step makes is kept for later steps.
-- You choose whether recipes with a cooldown are crafted (with the waiting time shown) or their products bought.
+- You choose whether recipes with a cooldown are crafted (with the waiting time shown) or their products bought. That choice and the Working Overtime and Bartering perks sit in the line under the form: click it to change them.
 - Each buy list can be copied for TSM, Auctionator or as plain text.
 
 ## Stages and checklists
@@ -28,7 +28,7 @@
 
 ## Saved plans
 
-- Your plan is saved per character and profession. Tick every line as you go and come back later. What you tick as made counts as made right away, so later steps use it, until a Refresh reads your bags with it in them.
+- Your plan is saved per character and profession. Tick every line as you go and come back later. Under "Get ready", each character to log into, your auction house and vendor shopping, and your bank and mailbox are one line each, with how many ticks are done and what's left to pay; click a line to open its list. What you tick as made counts as made right away, so later steps use it, until a Refresh reads your bags with it in them.
 - A saved plan keeps its recipes and steps, but its costs are always today's auction house prices: Refresh after TSM updates and every step, stage and the whole plan show what they cost now. "Make a new plan" picks the recipes again with today's prices.
 - Plans count the money you get back for what you make and don't use later. On Easy leveling that's only what a vendor pays, which is sure. On Profit it also counts selling it on the auction house (as often as that item sells, at most at the price it really sells for, and only about as many as sell in a day) and disenchanting it (green or better armor and weapons, when one of your characters has Enchanting; read from your TSM install), whichever pays most: plans get cheaper, but you have to sell it. Each step shows its cost, money back and net on the right; hover for the details. Each step says how much and how, each stage shows its cost and money back, and the total shows the net cost. Recipes are picked on that net cost, so a plan can lean toward crafts that sell or disenchant well.
 - Your plan doesn't change by itself when prices change, but if a new plan from your current skill would now be clearly cheaper (at least 1g and 10%), the plan says how much and offers to make it.

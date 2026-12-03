@@ -2,6 +2,11 @@
 
 All notable changes to Forever Planner. Versions follow `vX.Y.Z` tags on `main`; the live site shows the current version in its header.
 
+## v0.135.0 — 2026-12-03
+
+- The Professions page is calmer: the form fits on one line with the perks and cooldown choice behind a summary line, the data status is a "Prices from …" chip (also on the Crafting page), the tabs show the net first, steps show their net with the cost and money back on hover, stage totals only appear when a plan has several stages, and the "Get ready" groups are one line each until you open them.
+- "Still to buy" counts patterns you haven't bought yet, so it matches the shopping group.
+
 ## v0.134.1 — 2026-12-03
 
 - The setup steps and Settings → WoW folder explain what to do when Chrome says the folder "contains system files": the game is in Program Files, which Chrome never lets websites open, so move it once and use Battle.net's Locate the game.
