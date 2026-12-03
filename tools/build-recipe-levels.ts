@@ -1,59 +1,51 @@
 import fs from "node:fs";
 import path from "node:path";
-import { chromium } from "playwright-core";
-import type { Browser } from "playwright-core";
 import type { Recipe } from "../web/src/crafting-plan.ts";
-import { ROOT, latestBuild, wait, wagoTable } from "./wago.ts";
+import { ROOT, latestBuild, wagoTable } from "./wago.ts";
 import type { WagoRow } from "./wago.ts";
 import { publicData, writePublicData } from "./public-data.ts";
 
-interface WowheadRecipe {
-  id: number;
-  name: string;
-  colors: number[];
-  learnedAt: number;
+export interface WowheadRecipe {
+  colors?: number[];
+  learnedAt?: number;
   trainingCost: number;
   source: number[];
 }
 
-interface WowheadRank {
-  rank: string;
-  learnedAt: number;
-  trainingCost: number;
+export interface WowheadRecipes {
+  ranks: Record<string, Record<string, number>>;
+  recipes: Record<string, WowheadRecipe>;
 }
 
-interface SkillPage {
-  recipes: WowheadRecipe[] | null;
-  ranks: WowheadRank[];
+interface GameRecipeFiles {
+  abilities: WagoRow[];
+  items: WagoRow[];
+  spellNames: WagoRow[];
 }
 
-interface WowheadRow {
-  id: number;
-  name: string;
-  colors: number[];
-  learnedat: number;
-  trainingcost?: number;
-  source?: number[];
-  rank?: unknown;
+interface ColorCheck {
+  compared: number;
+  mismatched: number;
+  withoutLearnLevel: number;
 }
 
-interface WowheadWindow {
-  g_listviews?: Record<string, { id: string; data?: WowheadRow[] }>;
+interface RecipeData {
+  levels: Record<string, [number, number, number, number]>;
+  names: Record<string, string>;
+  recipeCosts: Record<string, number>;
+  notFromTrainers: number[];
+  check: ColorCheck;
 }
 
-const CACHE_DIRECTORY = path.join(ROOT, "data", "cache", "wowhead");
+type ColoredRecipe = WowheadRecipe & { colors: number[] };
+
+export const WOWHEAD_RECIPES_FILE = path.join(ROOT, "data", "wowhead-recipes.json");
 const OUTPUT_FILE = "recipe-levels.js";
 const TRAINING_FILE = "training-costs.js";
-const WOWHEAD_SKILL_URL = "https://www.wowhead.com/forever/skill=";
-const PAGE_SETTLE_MILLISECONDS = 6000;
-const PAGE_PAUSE_MILLISECONDS = 4000;
-const BROWSER_USER_AGENT = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0 Safari/537.36";
-const CACHE_DAYS = 30;
-const DAY_IN_MILLISECONDS = 24 * 60 * 60 * 1000;
 const MAXIMUM_MISMATCH_SHARE = 0.05;
 const LEARNED_WITH_PROFESSION = "1";
 const TRAINER_SOURCE = 6;
-const PROFESSIONS: Record<string, number> = {
+export const PROFESSIONS: Record<string, number> = {
   Alchemy: 171,
   Blacksmithing: 164,
   Cooking: 185,
@@ -63,53 +55,6 @@ const PROFESSIONS: Record<string, number> = {
   Leatherworking: 165,
   Tailoring: 197
 };
-
-function cacheFile(skillId: number): string {
-  return path.join(CACHE_DIRECTORY, "skill-" + skillId + "-v3.json");
-}
-
-function isFresh(file: string): boolean {
-  return fs.existsSync(file) && Date.now() - fs.statSync(file).mtimeMs < CACHE_DAYS * DAY_IN_MILLISECONDS;
-}
-
-function readSkillPage(): SkillPage {
-  const views = Object.values((window as unknown as WowheadWindow).g_listviews || {});
-  const page: SkillPage = { recipes: null, ranks: [] };
-  for (const view of views) {
-    if (view.id === "recipes" && view.data) {
-      page.recipes = view.data.map(function rowOf(row) {
-        return { id: row.id, name: row.name, colors: row.colors, learnedAt: row.learnedat, trainingCost: row.trainingcost || 0, source: row.source || [] };
-      });
-    }
-    if (view.id === "spells" && view.data) {
-      page.ranks = view.data.filter(function isRank(row) {
-        return typeof row.rank === "string";
-      }).map(function rankOf(row) {
-        return { rank: String(row.rank), learnedAt: row.learnedat, trainingCost: row.trainingcost || 0 };
-      });
-    }
-  }
-  return page;
-}
-
-async function professionRecipes(browser: Browser, name: string, skillId: number): Promise<SkillPage> {
-  const file = cacheFile(skillId);
-  if (isFresh(file)) {
-    return JSON.parse(fs.readFileSync(file, "utf8"));
-  }
-  const page = await browser.newPage({ userAgent: BROWSER_USER_AGENT });
-  await page.goto(WOWHEAD_SKILL_URL + skillId, { waitUntil: "domcontentloaded", timeout: 60000 });
-  await wait(PAGE_SETTLE_MILLISECONDS);
-  const skillPage = await page.evaluate(readSkillPage);
-  await page.close();
-  if (skillPage.recipes === null || skillPage.recipes.length === 0) {
-    throw new Error("No recipe list on Wowhead's " + name + " page");
-  }
-  fs.mkdirSync(CACHE_DIRECTORY, { recursive: true });
-  fs.writeFileSync(file, JSON.stringify(skillPage));
-  await wait(PAGE_PAUSE_MILLISECONDS);
-  return skillPage;
-}
 
 function professionAbilities(abilities: WagoRow[]): WagoRow[] {
   const skillLines = Object.values(PROFESSIONS).map(String);
@@ -152,6 +97,10 @@ function patternSkillRanks(recipes: Recipe[], items: WagoRow[]): Map<string, num
   return ranks;
 }
 
+function hasColors(row: WowheadRecipe): row is ColoredRecipe {
+  return Array.isArray(row.colors) && row.colors.length === 4;
+}
+
 function learnLevel(row: WowheadRecipe | undefined, yellow: number): number {
   if (row === undefined || !hasColors(row)) {
     return yellow;
@@ -179,14 +128,25 @@ function isLearnedElsewhere(row: WowheadRecipe | undefined): boolean {
   return row === undefined || (row.source.length > 0 && row.source.indexOf(TRAINER_SOURCE) === -1);
 }
 
-function recipesNotFromTrainers(recipes: Recipe[], abilities: WagoRow[], wowheadRows: Map<number, WowheadRecipe>, recipeCosts: Record<string, number>): number[] {
-  const spells = new Map<number, number>();
+function trainerFees(abilities: WagoRow[], wowhead: WowheadRecipes): Record<string, number> {
+  const fees: Record<string, number> = {};
   for (const ability of abilities) {
-    spells.set(Number(ability.ID), Number(ability.Spell));
+    const row = wowhead.recipes[ability.Spell];
+    if (row !== undefined && row.trainingCost > 0) {
+      fees[ability.ID] = row.trainingCost;
+    }
+  }
+  return fees;
+}
+
+function recipesNotFromTrainers(recipes: Recipe[], abilities: WagoRow[], wowhead: WowheadRecipes, recipeCosts: Record<string, number>): number[] {
+  const spells = new Map<number, string>();
+  for (const ability of abilities) {
+    spells.set(Number(ability.ID), ability.Spell);
   }
   return recipes.filter(function isNotTrained(recipe) {
     const spell = spells.get(recipe.id);
-    return spell !== undefined && !recipe.teachingItemId && recipeCosts[recipe.id] === undefined && isLearnedElsewhere(wowheadRows.get(spell));
+    return spell !== undefined && !recipe.teachingItemId && recipeCosts[recipe.id] === undefined && isLearnedElsewhere(wowhead.recipes[spell]);
   }).map(function idOf(recipe) {
     return recipe.id;
   }).sort(function byNumber(first, second) {
@@ -194,68 +154,73 @@ function recipesNotFromTrainers(recipes: Recipe[], abilities: WagoRow[], wowhead
   });
 }
 
-function hasColors(row: WowheadRecipe): boolean {
-  return Array.isArray(row.colors) && row.colors.length === 4;
+function colorCheck(abilities: WagoRow[], wowhead: WowheadRecipes): ColorCheck {
+  const check = { compared: 0, mismatched: 0, withoutLearnLevel: 0 };
+  for (const ability of abilities) {
+    const row = wowhead.recipes[ability.Spell];
+    if (row === undefined || !hasColors(row)) {
+      check.withoutLearnLevel += 1;
+      continue;
+    }
+    check.compared += 1;
+    if (Number(ability.TrivialSkillLineRankLow) !== row.colors[1] || Number(ability.TrivialSkillLineRankHigh) !== row.colors[3]) {
+      check.mismatched += 1;
+    }
+  }
+  return check;
+}
+
+export function hasTooManyMismatches(check: ColorCheck): boolean {
+  return check.compared === 0 || check.mismatched / check.compared > MAXIMUM_MISMATCH_SHARE;
+}
+
+export function recipeData(recipes: Recipe[], craftingItems: Window["FOREVER_CRAFTING_ITEMS"], files: GameRecipeFiles, wowhead: WowheadRecipes): RecipeData {
+  const abilities = professionAbilities(files.abilities);
+  const patternRanks = patternSkillRanks(recipes, files.items);
+  const levels: Record<string, [number, number, number, number]> = {};
+  for (const ability of abilities) {
+    levels[ability.ID] = recipeLevels(ability, wowhead.recipes[ability.Spell], patternRanks.get(ability.ID));
+  }
+  const recipeCosts = trainerFees(abilities, wowhead);
+  return {
+    levels: levels,
+    names: unnamedRecipeNames(recipes, craftingItems, files.spellNames, abilities),
+    recipeCosts: recipeCosts,
+    notFromTrainers: recipesNotFromTrainers(recipes, abilities, wowhead, recipeCosts),
+    check: colorCheck(abilities, wowhead)
+  };
+}
+
+export async function gameRecipeFiles(): Promise<GameRecipeFiles> {
+  const build = await latestBuild();
+  return { abilities: await wagoTable("SkillLineAbility", build), items: await wagoTable("ItemSparse", build), spellNames: await wagoTable("SpellName", build) };
+}
+
+export function reportCheck(check: ColorCheck): void {
+  console.error("Checked against the game files: " + check.mismatched + " of " + check.compared + " recipes differ in yellow or grey");
+  console.error(check.withoutLearnLevel + " recipes have no learn level on Wowhead; they start at yellow");
+}
+
+export function writeRecipeData(data: RecipeData, ranks: WowheadRecipes["ranks"]): void {
+  writePublicData(OUTPUT_FILE, { FOREVER_RECIPE_LEVELS: data.levels, FOREVER_RECIPE_NAMES: data.names });
+  console.error("Wrote " + Object.keys(data.levels).length + " recipes to web/public/data/" + OUTPUT_FILE);
+  writePublicData(TRAINING_FILE, { FOREVER_TRAINING_COSTS: { recipes: data.recipeCosts, ranks: ranks, notFromTrainers: data.notFromTrainers } });
+  console.error("Wrote trainer fees for " + Object.keys(data.recipeCosts).length + " recipes and the ranks of " + Object.keys(ranks).length + " professions, and " + data.notFromTrainers.length + " recipes no trainer teaches, to web/public/data/" + TRAINING_FILE);
 }
 
 async function main(): Promise<void> {
-  const build = await latestBuild();
-  const abilities = professionAbilities(await wagoTable("SkillLineAbility", build));
-  const recipes = publicData("recipes.js", "FOREVER_RECIPES");
-  const patternRanks = patternSkillRanks(recipes, await wagoTable("ItemSparse", build));
-  const recipeNames = unnamedRecipeNames(recipes, publicData("crafting-items.js", "FOREVER_CRAFTING_ITEMS"), await wagoTable("SpellName", build), abilities);
-  const browser = await chromium.launch({ executablePath: process.env.CHROME || undefined });
-  const wowheadRows = new Map<number, WowheadRecipe>();
-  const rankCosts: Record<string, Record<string, number>> = {};
-  try {
-    for (const name of Object.keys(PROFESSIONS)) {
-      const skillPage = await professionRecipes(browser, name, PROFESSIONS[name]);
-      for (const row of skillPage.recipes || []) {
-        wowheadRows.set(row.id, row);
-      }
-      rankCosts[name] = {};
-      for (const rank of skillPage.ranks) {
-        const rankName = rank.rank.trim();
-        rankCosts[name][rankName] = Math.max(rankCosts[name][rankName] || 0, rank.trainingCost);
-      }
-      console.error(name + ": " + (skillPage.recipes || []).length + " recipes and " + skillPage.ranks.length + " ranks on Wowhead");
-    }
-  } finally {
-    await browser.close();
+  const wowhead: WowheadRecipes = JSON.parse(fs.readFileSync(WOWHEAD_RECIPES_FILE, "utf8"));
+  const data = recipeData(publicData("recipes.js", "FOREVER_RECIPES"), publicData("crafting-items.js", "FOREVER_CRAFTING_ITEMS"), await gameRecipeFiles(), wowhead);
+  reportCheck(data.check);
+  if (hasTooManyMismatches(data.check)) {
+    console.log("::warning title=Wowhead recipe data is out of date::" + data.check.mismatched + " of " + data.check.compared + " recipes differ from the game files in yellow or grey. Run node tools/read-wowhead-recipes.ts by hand.");
   }
-  const recipeCosts: Record<string, number> = {};
-  for (const ability of abilities) {
-    const row = wowheadRows.get(Number(ability.Spell));
-    if (row !== undefined && row.trainingCost > 0) {
-      recipeCosts[ability.ID] = row.trainingCost;
-    }
-  }
-  const levels: Record<string, [number, number, number, number]> = {};
-  let compared = 0;
-  let mismatched = 0;
-  let withoutLearnLevel = 0;
-  for (const ability of abilities) {
-    const row = wowheadRows.get(Number(ability.Spell));
-    levels[ability.ID] = recipeLevels(ability, row, patternRanks.get(ability.ID));
-    if (row === undefined || !hasColors(row)) {
-      withoutLearnLevel += 1;
-      continue;
-    }
-    compared += 1;
-    if (Number(ability.TrivialSkillLineRankLow) !== row.colors[1] || Number(ability.TrivialSkillLineRankHigh) !== row.colors[3]) {
-      mismatched += 1;
-    }
-  }
-  console.error("Checked against the game files: " + mismatched + " of " + compared + " recipes differ in yellow or grey");
-  console.error(withoutLearnLevel + " recipes have no learn level on Wowhead; they start at yellow");
-  if (compared === 0 || mismatched / compared > MAXIMUM_MISMATCH_SHARE) {
-    throw new Error("Too many recipes disagree with the game files; not writing " + OUTPUT_FILE);
-  }
-  writePublicData(OUTPUT_FILE, { FOREVER_RECIPE_LEVELS: levels, FOREVER_RECIPE_NAMES: recipeNames });
-  console.error("Wrote " + Object.keys(levels).length + " recipes to web/public/data/" + OUTPUT_FILE);
-  const notFromTrainers = recipesNotFromTrainers(recipes, abilities, wowheadRows, recipeCosts);
-  writePublicData(TRAINING_FILE, { FOREVER_TRAINING_COSTS: { recipes: recipeCosts, ranks: rankCosts, notFromTrainers: notFromTrainers } });
-  console.error("Wrote trainer fees for " + Object.keys(recipeCosts).length + " recipes and the ranks of " + Object.keys(rankCosts).length + " professions, and " + notFromTrainers.length + " recipes no trainer teaches, to web/public/data/" + TRAINING_FILE);
+  writeRecipeData(data, wowhead.ranks);
 }
 
-main();
+if (import.meta.main) {
+  main().catch(function reportFailure(error) {
+    console.error(error);
+    process.exit(1);
+  });
+}

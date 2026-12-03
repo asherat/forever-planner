@@ -41,11 +41,11 @@ All code is in `web/src/`; the page entries are `main.ts` (gear), `crafting.ts` 
   - TradeSkillMaster: prices (`TradeSkillMaster_AppHelper/AppData.lua`, base-32 copper; only the sets of the character's own ruleset and faction) and inventory (`SavedVariables/TradeSkillMaster.lua`: bags, bank, mailbox, auctions, and `pendingMail`, counted as already in that mailbox). Without TSM the inventory is what the addon saved (bags, bank, mailbox); prices need TSM.
 - **The wowsims/forever item database** (`assets/database/db.json`, MIT) fills in items Forever hides from Battle.net and the game files: `build.py` adds every phase 1 item it has that Battle.net doesn't, marked `fromSimulator`. Icons load from Blizzard's icon server by name, or by file ID for `unknown_<id>` names (`iconUrlForItem`); a failed image becomes the question mark (`ItemIcon`, `unknownIconUrl`). No icons come from Wowhead.
 - **Wowhead**, credited in the README and every page's footer, is used for three things only:
-  - each trainer recipe's learn level (the start of orange; a pattern's recipe is learned at the pattern's `ItemSparse.RequiredSkillRank`, even above yellow, as the game enforces), trainer fees, and which recipes no trainer teaches (`tools/build-recipe-levels.ts`). Yellow and grey come from the game files (a Battle.net recipe ID is a `SkillLineAbility` ID), green is halfway between, and `AcquireMethod` 1 recipes come with the profession at 1. Wowhead's orange 0 means no orange range. The builder refuses to write if more than 5% of recipes disagree with the game files on yellow or grey;
+  - each trainer recipe's learn level (the start of orange; a pattern's recipe is learned at the pattern's `ItemSparse.RequiredSkillRank`, even above yellow, as the game enforces), trainer fees, and which recipes no trainer teaches. `tools/read-wowhead-recipes.ts` saves those facts in `data/wowhead-recipes.json`; `tools/build-recipe-levels.ts` combines them with the game files in every data refresh, so patterns a refresh brings count at once. Yellow and grey come from the game files (a Battle.net recipe ID is a `SkillLineAbility` ID), green is halfway between, and `AcquireMethod` 1 recipes come with the profession at 1. Wowhead's orange 0 means no orange range. The reader refuses to save if more than 5% of recipes disagree with the game files on yellow or grey; in a refresh that is only a warning to read Wowhead again;
   - which vendors sell an item only in limited stock (`tools/build-vendor-stock.ts`);
   - links to `https://www.wowhead.com/forever/{item|quest|npc}=ID`.
 
-  Wowhead's terms forbid scripted page reading; the two builders run by hand, only when Forever changes professions or vendors. That was chosen over asking Wowhead or scanning trainers in game (the game files' `MinSkillLineRank` is 1 for nearly every recipe).
+  Wowhead's terms forbid scripted page reading; the two readers (`read-wowhead-recipes.ts`, `build-vendor-stock.ts`) run by hand, only when Forever changes professions or vendors. That was chosen over asking Wowhead or scanning trainers in game (the game files' `MinSkillLineRank` is 1 for nearly every recipe).
 
 ### Files
 
@@ -70,7 +70,7 @@ All code is in `web/src/`; the page entries are `main.ts` (gear), `crafting.ts` 
 | `web/public/zone-guide.js`, `game-rules.js` | Hand-maintained: zone tiers, notes, level ranges and dungeons; slots, proficiencies, spec presets |
 | `web/public/data/*.js`, `maps/*.jpg` | Generated. Don't edit by hand |
 | `data/build.py` | Crawls the Battle.net API, wago.tools and the wowsims database and writes `web/public/data/*.js` |
-| `tools/build-*.ts` | One builder per data file: recipe levels and training costs, NPC zones, vendor reputations, item effects, craft products, stack sizes, vendor stock, maps, the scanner's list. `tools/wago.ts` and `tools/wowsims.ts` download and cache; `tools/public-data.ts` reads and writes `web/public/data` globals |
+| `tools/build-*.ts` | One builder per data file: recipe levels and training costs, NPC zones, vendor reputations, item effects, craft products, stack sizes, vendor stock, maps, the scanner's list. `tools/read-wowhead-recipes.ts` reads Wowhead's recipe facts for the recipe levels. `tools/wago.ts` and `tools/wowsims.ts` download and cache; `tools/public-data.ts` reads and writes `web/public/data` globals |
 | `tools/check-item-scan.ts` | Reads the scanner's save (never printing the account folder) and writes `item-scan.js` |
 | `tools/review-profession-plans.ts` | Real-data review of the profession plan text (see "Tests") |
 | `addons/Upgradinator/` | The companion addon, the only source of character data |
@@ -82,8 +82,8 @@ All code is in `web/src/`; the page entries are `main.ts` (gear), `crafting.ts` 
 1. `python3 -I data/build.py` (needs `~/.config/blizzard-api.env` with `BLIZZARD_CLIENT_ID` and `BLIZZARD_CLIENT_SECRET`).
 2. `node tools/build-maps.ts` (needs `npm install`).
 3. `node tools/build-vendor-stock.ts` (needs a Chromium, like step 5).
-4. After `build.py`: `build-stack-sizes.js`, `build-craft-products.js`, `build-item-effects.js`, `build-npc-zones.js`, `build-vendor-reputations.js`.
-5. `node tools/build-recipe-levels.ts` (`npx playwright install chromium-headless-shell`, or `CHROME`). Wowhead pages are cached 30 days.
+4. After `build.py`: `build-stack-sizes.ts`, `build-craft-products.ts`, `build-item-effects.ts`, `build-npc-zones.ts`, `build-vendor-reputations.ts`, `build-recipe-levels.ts`.
+5. `node tools/read-wowhead-recipes.ts` (`npx playwright install chromium-headless-shell`, or `CHROME`; it opens a browser only for pages not cached in the last 30 days), which also rebuilds the recipe levels.
 
 Downloads are cached in `data/cache/` (not committed): wago tables per game build, the wowsims database per `SIMULATOR_COMMIT`, Battle.net "not found" answers retried after 7 days because Forever reveals items over time. Outputs are written only after everything is built. wago.tools needs a User-Agent and throttling (403, 429). Battle.net namespaces are `static-forever-{region}`, `profile-forever-{region}` and `dynamic-forever-{region}`.
 
@@ -95,7 +95,7 @@ Downloads are cached in `data/cache/` (not committed): wago tables per game buil
 
 Alongside the rebuild, **addon-update** keeps the addon loadable after a Forever patch: `tools/check-addon-interface.ts --update` compares Forever's newest build on wago.tools (1.60.1 is interface 16001) with the addon's `## Interface`, and when they differ sets the new number and raises the addon's patch version in all three places. It then runs every test and, if they pass, releases the site and pushes `addon-vX.Y.Z`, starting the Pages deploy and `addon-upload.yml` with `gh workflow run`. The tests use a fake client, so they don't prove the game's functions didn't change: the job leaves a notice to check once in game. A failed test shows the run red (GitHub emails the owner). The data **release** waits for it (`needs: [rebuild, addon-update]` with `always()`), so the two never release the same version, and runs even when addon-update fails.
 
-By hand: steps 2, 3 and 5 when Forever changes maps, vendors or professions (new recipes get no skill levels, so plans skip them, until step 5 runs), and the item scan (`/fpscan`, `/reload`, `node tools/check-item-scan.ts "<WoW folder>"`).
+By hand: steps 2, 3 and 5 when Forever changes maps, vendors or professions (until step 5 runs, a new recipe starts at yellow or its pattern's skill, and one without a pattern counts as untaught), and the item scan (`/fpscan`, `/reload`, `node tools/check-item-scan.ts "<WoW folder>"`).
 
 ### Companion addon
 
