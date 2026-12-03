@@ -1,9 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createRequire } from "node:module";
 import { QUESTIE as questie } from "../web/src/questie.ts";
 
-const { encodeBase64 } = createRequire(import.meta.url)("./helpers/cbor.js");
+import { encodeBase64 } from "./helpers/cbor.ts";
 const zones = { 17: "The Barrens", 1176: "Zul'Farrak", 440: "Tanaris" };
 const ALLIANCE_RACES = 77;
 const HORDE_RACES = 178;

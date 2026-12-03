@@ -1,12 +1,24 @@
-const fs = require("node:fs");
-const path = require("node:path");
-const vm = require("node:vm");
-const { ROOT, latestBuild, wagoTable } = require("./wago.js");
-const { simulatorDatabase } = require("./wowsims.js");
+import type { CountedEffect, Item } from "../web/src/types.ts";
+import { latestBuild, wagoTable } from "./wago.ts";
+import type { WagoRow } from "./wago.ts";
+import { simulatorDatabase } from "./wowsims.ts";
+import type { SimulatorItem, SimulatorItemEffect, SimulatorProc } from "./wowsims.ts";
+import { publicData, writePublicData } from "./public-data.ts";
 
-const DATA_DIRECTORY = path.join(ROOT, "web", "public", "data");
-const ITEMS_FILE = path.join(DATA_DIRECTORY, "items.js");
-const OUTPUT_FILE = path.join(DATA_DIRECTORY, "item-effects.js");
+type Buff = NonNullable<CountedEffect["buffs"]>[number];
+
+interface SpellOutcome {
+  damage: number;
+  weaponHits: number;
+  mana: number;
+  buffs: Buff[];
+}
+
+type SpellOutcomeOf = (spellId: string | number) => SpellOutcome;
+
+type ProcEffect = SimulatorItemEffect & { proc: SimulatorProc };
+
+const OUTPUT_FILE = "item-effects.js";
 const MILLISECONDS_PER_SECOND = 1000;
 const TRIGGER_DEPTH = 2;
 const SCHOOL_DAMAGE = "2";
@@ -18,7 +30,6 @@ const ON_USE = "0";
 const MOD_DAMAGE_DONE = "13";
 const MOD_HEALING_DONE = "135";
 const MAGIC_SCHOOLS = 126;
-const MANA_REGENERATION_SECONDS = 5;
 const EXTRA_ATTACKS = "19";
 const TRIGGER_SPELL = "64";
 const WEAPON_DAMAGE = ["17", "58", "121"];
@@ -28,7 +39,7 @@ const PERIODIC_TRIGGER = "23";
 const MOD_STAT = "29";
 const MOD_ATTACK_POWER = "99";
 const MOD_RANGED_ATTACK_POWER = "124";
-const SPEED_AURAS = { "319": "MELEE_SPEED_PERCENT", "140": "RANGED_SPEED_PERCENT", "65": "CASTING_SPEED_PERCENT" };
+const SPEED_AURAS: Record<string, string> = { "319": "MELEE_SPEED_PERCENT", "140": "RANGED_SPEED_PERCENT", "65": "CASTING_SPEED_PERCENT" };
 const MOST_SPEED_PERCENT = 1000;
 const TARGET_SELF = "1";
 const STAT_KEYS = ["STRENGTH", "AGILITY", "STAMINA", "INTELLECT", "SPIRIT"];
@@ -45,15 +56,8 @@ const FERAL_ATTACK_POWER = /^Equip: \+(\d+) Attack Power in Cat, Bear, and Dire 
 const WEAPON_HIT_DAMAGE = /^Equip: Adds (\d+) \w+ damage to your (?:weapon|melee) attacks?\./;
 const MELEE_CHANCE_DAMAGE = /^Equip: (\d+)% chance of dealing (\d+) to (\d+) \w+ damage on a successful melee attack\./;
 
-function plannerItems() {
-  const context = { window: {} };
-  vm.createContext(context);
-  vm.runInContext(fs.readFileSync(ITEMS_FILE, "utf8"), context);
-  return context.window.FOREVER_ITEMS;
-}
-
-function groupBy(rows, key) {
-  const groups = new Map();
+function groupBy(rows: WagoRow[], key: string): Map<string, WagoRow[]> {
+  const groups = new Map<string, WagoRow[]>();
   for (const row of rows) {
     const list = groups.get(row[key]) || [];
     list.push(row);
@@ -62,25 +66,25 @@ function groupBy(rows, key) {
   return groups;
 }
 
-function oneDecimal(value) {
+function oneDecimal(value: number): number {
   return Math.round(value * 10) / 10;
 }
 
-function spellReader(effects, miscs, durations) {
+function spellReader(effects: WagoRow[], miscs: WagoRow[], durations: WagoRow[]): SpellOutcomeOf {
   const effectsBySpell = groupBy(effects, "SpellID");
-  const durationIndexBySpell = new Map();
+  const durationIndexBySpell = new Map<string, string>();
   for (const misc of miscs) {
     durationIndexBySpell.set(misc.SpellID, misc.DurationIndex);
   }
-  const durationById = new Map();
+  const durationById = new Map<string, number>();
   for (const duration of durations) {
     durationById.set(duration.ID, Number(duration.Duration));
   }
-  function durationMilliseconds(spellId) {
-    return durationById.get(durationIndexBySpell.get(spellId)) || 0;
+  function durationMilliseconds(spellId: string): number {
+    return durationById.get(durationIndexBySpell.get(spellId) || "") || 0;
   }
-  function readSpell(spellId, depth, outcome, times) {
-    const triggers = [];
+  function readSpell(spellId: string, depth: number, outcome: SpellOutcome, times: number): SpellOutcome {
+    const triggers: string[] = [];
     for (const effect of effectsBySpell.get(String(spellId)) || []) {
       const points = Number(effect.EffectBasePointsF);
       if (effect.Effect === SCHOOL_DAMAGE || effect.Effect === HEALTH_LEECH) {
@@ -107,7 +111,7 @@ function spellReader(effects, miscs, durations) {
     }
     return outcome;
   }
-  function readAura(effect, spellId, points, outcome, depth, times) {
+  function readAura(effect: WagoRow, spellId: string, points: number, outcome: SpellOutcome, depth: number, times: number): void {
     const seconds = durationMilliseconds(String(spellId)) / MILLISECONDS_PER_SECOND;
     const ticks = Math.floor(seconds * MILLISECONDS_PER_SECOND / Number(effect.EffectAuraPeriod));
     if (effect.EffectAura === PERIODIC_DAMAGE && Number(effect.EffectAuraPeriod) > 0) {
@@ -142,25 +146,25 @@ function spellReader(effects, miscs, durations) {
   };
 }
 
-function isSpellStat(stat) {
+function isSpellStat(stat: string): (buff: Buff) => boolean {
   return function hasStat(buff) {
     return buff.stat === stat;
   };
 }
 
-function isNotSpellDamageOrHealing(buff) {
+function isNotSpellDamageOrHealing(buff: Buff): boolean {
   return buff.stat !== "SPELL_DAMAGE_DONE" && buff.stat !== "SPELL_HEALING_DONE";
 }
 
-function isMeleeOrRangedSpeed(buff) {
+function isMeleeOrRangedSpeed(buff: Buff): boolean {
   return buff.stat === "MELEE_SPEED_PERCENT" || buff.stat === "RANGED_SPEED_PERCENT";
 }
 
-function isNotMeleeOrRangedSpeed(buff) {
+function isNotMeleeOrRangedSpeed(buff: Buff): boolean {
   return !isMeleeOrRangedSpeed(buff);
 }
 
-function mergedAttackSpeed(buffs) {
+function mergedAttackSpeed(buffs: Buff[]): Buff[] {
   const melee = buffs.find(isSpellStat("MELEE_SPEED_PERCENT"));
   const ranged = buffs.find(isSpellStat("RANGED_SPEED_PERCENT"));
   if (melee === undefined || ranged === undefined || melee.amount !== ranged.amount || melee.seconds !== ranged.seconds) {
@@ -169,7 +173,7 @@ function mergedAttackSpeed(buffs) {
   return buffs.filter(isNotMeleeOrRangedSpeed).concat([{ stat: "ATTACK_SPEED_PERCENT", amount: melee.amount, seconds: melee.seconds }]);
 }
 
-function mergedSpellPower(buffs) {
+function mergedSpellPower(buffs: Buff[]): Buff[] {
   const damage = buffs.find(isSpellStat("SPELL_DAMAGE_DONE"));
   const healing = buffs.find(isSpellStat("SPELL_HEALING_DONE"));
   if (damage === undefined || healing === undefined || damage.amount !== healing.amount) {
@@ -178,8 +182,8 @@ function mergedSpellPower(buffs) {
   return buffs.filter(isNotSpellDamageOrHealing).concat([{ stat: "SPELL_POWER", amount: damage.amount, seconds: damage.seconds }]);
 }
 
-function procRate(proc) {
-  const rate = {};
+function procRate(proc: SimulatorProc): CountedEffect | null {
+  const rate: CountedEffect = {};
   if (proc.ppm) {
     rate.ppm = proc.ppm;
   } else if (proc.procChance) {
@@ -193,8 +197,8 @@ function procRate(proc) {
   return rate;
 }
 
-function procEntry(outcome, rate) {
-  const entry = Object.assign({}, rate);
+function procEntry(outcome: SpellOutcome, rate: CountedEffect): CountedEffect | null {
+  const entry: CountedEffect = Object.assign({}, rate);
   if (outcome.damage > 0) {
     entry.damage = oneDecimal(outcome.damage);
   }
@@ -210,11 +214,11 @@ function procEntry(outcome, rate) {
   return entry;
 }
 
-function useEntry(outcome, cooldownSeconds) {
+function useEntry(outcome: SpellOutcome, cooldownSeconds: number): CountedEffect | null {
   if (outcome.buffs.length === 0 && outcome.mana === 0) {
     return null;
   }
-  const entry = { everySeconds: cooldownSeconds };
+  const entry: CountedEffect = { everySeconds: cooldownSeconds };
   if (outcome.buffs.length > 0) {
     entry.buffs = outcome.buffs;
   }
@@ -224,7 +228,7 @@ function useEntry(outcome, cooldownSeconds) {
   return entry;
 }
 
-function equipEntry(effect, item) {
+function equipEntry(effect: string, item: Item): CountedEffect | null {
   for (const rule of EQUIP_STATS) {
     const match = effect.match(rule.pattern);
     if (match !== null && (item.stats || {})[rule.stat] === undefined) {
@@ -245,24 +249,24 @@ function equipEntry(effect, item) {
   return null;
 }
 
-function isChanceOnHit(effect) {
+function isChanceOnHit(effect: string): boolean {
   return effect.startsWith(CHANCE_ON_HIT);
 }
 
-function isUse(effect) {
+function isUse(effect: string): boolean {
   return effect.startsWith(USE);
 }
 
-function isOnUse(itemEffect) {
+function isOnUse(itemEffect: WagoRow): boolean {
   return itemEffect.TriggerType === ON_USE && Number(itemEffect.CoolDownMSec) > 0;
 }
 
-function hasProc(itemEffect) {
+function hasProc(itemEffect: SimulatorItemEffect): itemEffect is ProcEffect {
   return Boolean(itemEffect.proc);
 }
 
-function itemEffectEntries(item, simulatorItem, gameEffects, spellOutcome) {
-  const entries = {};
+function itemEffectEntries(item: Item, simulatorItem: SimulatorItem | undefined, gameEffects: WagoRow[], spellOutcome: SpellOutcomeOf): Record<string, CountedEffect> {
+  const entries: Record<string, CountedEffect> = {};
   const useTexts = (item.effects || []).filter(isUse);
   gameEffects.filter(isOnUse).forEach(function addUse(itemEffect, position) {
     const text = useTexts[position];
@@ -296,27 +300,28 @@ function itemEffectEntries(item, simulatorItem, gameEffects, spellOutcome) {
   return entries;
 }
 
-async function main() {
+async function main(): Promise<void> {
   const build = await latestBuild();
   const spellOutcome = spellReader(await wagoTable("SpellEffect", build), await wagoTable("SpellMisc", build), await wagoTable("SpellDuration", build));
-  const effectsById = new Map((await wagoTable("ItemEffect", build)).map(function byId(row) {
+  const effectsById = new Map((await wagoTable("ItemEffect", build)).map(function byId(row): [string, WagoRow] {
     return [row.ID, row];
   }));
-  const gameEffectsByItem = new Map();
+  const gameEffectsByItem = new Map<string, WagoRow[]>();
   for (const link of await wagoTable("ItemXItemEffect", build)) {
     const list = gameEffectsByItem.get(link.ItemID) || [];
-    if (effectsById.has(link.ItemEffectID)) {
-      list.push(effectsById.get(link.ItemEffectID));
+    const itemEffect = effectsById.get(link.ItemEffectID);
+    if (itemEffect !== undefined) {
+      list.push(itemEffect);
     }
     gameEffectsByItem.set(link.ItemID, list);
   }
   const database = await simulatorDatabase();
-  const simulatorItems = new Map(database.items.map(function byId(item) {
+  const simulatorItems = new Map(database.items.map(function byId(item): [number, SimulatorItem] {
     return [item.id, item];
   }));
-  const output = {};
+  const output: Record<string, Record<string, CountedEffect>> = {};
   let counted = 0;
-  for (const item of plannerItems()) {
+  for (const item of publicData("items.js", "FOREVER_ITEMS")) {
     if (!item.effects || item.effects.length === 0) {
       continue;
     }
@@ -326,8 +331,8 @@ async function main() {
       counted += Object.keys(entries).length;
     }
   }
-  fs.writeFileSync(OUTPUT_FILE, "window.FOREVER_ITEM_EFFECTS = " + JSON.stringify(output) + ";\n");
-  console.error("Wrote " + counted + " counted effects of " + Object.keys(output).length + " items to " + path.relative(ROOT, OUTPUT_FILE));
+  writePublicData(OUTPUT_FILE, { FOREVER_ITEM_EFFECTS: output });
+  console.error("Wrote " + counted + " counted effects of " + Object.keys(output).length + " items to web/public/data/" + OUTPUT_FILE);
 }
 
 main();

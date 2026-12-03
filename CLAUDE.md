@@ -41,8 +41,8 @@ All code is in `web/src/`; the page entries are `main.ts` (gear), `crafting.ts` 
   - TradeSkillMaster: prices (`TradeSkillMaster_AppHelper/AppData.lua`, base-32 copper; only the sets of the character's own ruleset and faction) and inventory (`SavedVariables/TradeSkillMaster.lua`: bags, bank, mailbox, auctions, and `pendingMail`, counted as already in that mailbox). Without TSM the inventory is what the addon saved (bags, bank, mailbox); prices need TSM.
 - **The wowsims/forever item database** (`assets/database/db.json`, MIT) fills in items Forever hides from Battle.net and the game files: `build.py` adds every phase 1 item it has that Battle.net doesn't, marked `fromSimulator`. Icons load from Blizzard's icon server by name, or by file ID for `unknown_<id>` names (`iconUrlForItem`); a failed image becomes the question mark (`ItemIcon`, `unknownIconUrl`). No icons come from Wowhead.
 - **Wowhead**, credited in the README and every page's footer, is used for three things only:
-  - each trainer recipe's learn level (the start of orange; a pattern's recipe is learned at the pattern's `ItemSparse.RequiredSkillRank`, even above yellow, as the game enforces), trainer fees, and which recipes no trainer teaches (`tools/build-recipe-levels.js`). Yellow and grey come from the game files (a Battle.net recipe ID is a `SkillLineAbility` ID), green is halfway between, and `AcquireMethod` 1 recipes come with the profession at 1. Wowhead's orange 0 means no orange range. The builder refuses to write if more than 5% of recipes disagree with the game files on yellow or grey;
-  - which vendors sell an item only in limited stock (`tools/build-vendor-stock.js`);
+  - each trainer recipe's learn level (the start of orange; a pattern's recipe is learned at the pattern's `ItemSparse.RequiredSkillRank`, even above yellow, as the game enforces), trainer fees, and which recipes no trainer teaches (`tools/build-recipe-levels.ts`). Yellow and grey come from the game files (a Battle.net recipe ID is a `SkillLineAbility` ID), green is halfway between, and `AcquireMethod` 1 recipes come with the profession at 1. Wowhead's orange 0 means no orange range. The builder refuses to write if more than 5% of recipes disagree with the game files on yellow or grey;
+  - which vendors sell an item only in limited stock (`tools/build-vendor-stock.ts`);
   - links to `https://www.wowhead.com/forever/{item|quest|npc}=ID`.
 
   Wowhead's terms forbid scripted page reading; the two builders run by hand, only when Forever changes professions or vendors. That was chosen over asking Wowhead or scanning trainers in game (the game files' `MinSkillLineRank` is 1 for nearly every recipe).
@@ -70,9 +70,9 @@ All code is in `web/src/`; the page entries are `main.ts` (gear), `crafting.ts` 
 | `web/public/zone-guide.js`, `game-rules.js` | Hand-maintained: zone tiers, notes, level ranges and dungeons; slots, proficiencies, spec presets |
 | `web/public/data/*.js`, `maps/*.jpg` | Generated. Don't edit by hand |
 | `data/build.py` | Crawls the Battle.net API, wago.tools and the wowsims database and writes `web/public/data/*.js` |
-| `tools/build-*.js` | One builder per data file: recipe levels and training costs, NPC zones, vendor reputations, item effects, craft products, stack sizes, vendor stock, maps, the scanner's list. `tools/wago.js` and `tools/wowsims.js` download and cache |
-| `tools/check-item-scan.js` | Reads the scanner's save (never printing the account folder) and writes `item-scan.js` |
-| `tools/review-profession-plans.mjs` | Real-data review of the profession plan text (see "Tests") |
+| `tools/build-*.ts` | One builder per data file: recipe levels and training costs, NPC zones, vendor reputations, item effects, craft products, stack sizes, vendor stock, maps, the scanner's list. `tools/wago.ts` and `tools/wowsims.ts` download and cache; `tools/public-data.ts` reads and writes `web/public/data` globals |
+| `tools/check-item-scan.ts` | Reads the scanner's save (never printing the account folder) and writes `item-scan.js` |
+| `tools/review-profession-plans.ts` | Real-data review of the profession plan text (see "Tests") |
 | `addons/Upgradinator/` | The companion addon, the only source of character data |
 | `addons/ForeverPlannerScanner/` | Dev-only: `/fpscan` asks the game whether hidden items are in the game yet and their reputation requirements. Kept installed; copy it again after `ScanList.lua` changes |
 | `addons/ForeverPlannerProbe/` | Dev-only: checks what the client lets addons read. Installed only while a check runs |
@@ -80,10 +80,10 @@ All code is in `web/src/`; the page entries are `main.ts` (gear), `crafting.ts` 
 ### Data rebuilds
 
 1. `python3 -I data/build.py` (needs `~/.config/blizzard-api.env` with `BLIZZARD_CLIENT_ID` and `BLIZZARD_CLIENT_SECRET`).
-2. `node tools/build-maps.js` (needs `npm install`).
-3. `node tools/build-vendor-stock.js` (needs a Chromium, like step 5).
+2. `node tools/build-maps.ts` (needs `npm install`).
+3. `node tools/build-vendor-stock.ts` (needs a Chromium, like step 5).
 4. After `build.py`: `build-stack-sizes.js`, `build-craft-products.js`, `build-item-effects.js`, `build-npc-zones.js`, `build-vendor-reputations.js`.
-5. `node tools/build-recipe-levels.js` (`npx playwright install chromium-headless-shell`, or `CHROME`). Wowhead pages are cached 30 days.
+5. `node tools/build-recipe-levels.ts` (`npx playwright install chromium-headless-shell`, or `CHROME`). Wowhead pages are cached 30 days.
 
 Downloads are cached in `data/cache/` (not committed): wago tables per game build, the wowsims database per `SIMULATOR_COMMIT`, Battle.net "not found" answers retried after 7 days because Forever reveals items over time. Outputs are written only after everything is built. wago.tools needs a User-Agent and throttling (403, 429). Battle.net namespaces are `static-forever-{region}`, `profile-forever-{region}` and `dynamic-forever-{region}`.
 
@@ -93,9 +93,9 @@ Downloads are cached in `data/cache/` (not committed): wago tables per game buil
 2. **rebuild**: points `SIMULATOR_COMMIT` at wowsims' latest commit and runs the builders. `data/cache` is kept in the Actions cache, saved even when the rebuild fails; changed files go up as the `refreshed-game-data` artifact. A failure posts its last 20 lines as an annotation (`/check-runs/<job id>/annotations`).
 3. **release**, only when something changed: puts the artifact on `develop`, tests, releases the next patch and starts the Pages deploy with `gh workflow run` (a push with the workflow's own token starts no workflow). If it fails, fix the cause and **Re-run failed jobs**.
 
-Alongside the rebuild, **addon-update** keeps the addon loadable after a Forever patch: `tools/check-addon-interface.js --update` compares Forever's newest build on wago.tools (1.60.1 is interface 16001) with the addon's `## Interface`, and when they differ sets the new number and raises the addon's patch version in all three places. It then runs every test and, if they pass, releases the site and pushes `addon-vX.Y.Z`, starting the Pages deploy and `addon-upload.yml` with `gh workflow run`. The tests use a fake client, so they don't prove the game's functions didn't change: the job leaves a notice to check once in game. A failed test shows the run red (GitHub emails the owner). The data **release** waits for it (`needs: [rebuild, addon-update]` with `always()`), so the two never release the same version, and runs even when addon-update fails.
+Alongside the rebuild, **addon-update** keeps the addon loadable after a Forever patch: `tools/check-addon-interface.ts --update` compares Forever's newest build on wago.tools (1.60.1 is interface 16001) with the addon's `## Interface`, and when they differ sets the new number and raises the addon's patch version in all three places. It then runs every test and, if they pass, releases the site and pushes `addon-vX.Y.Z`, starting the Pages deploy and `addon-upload.yml` with `gh workflow run`. The tests use a fake client, so they don't prove the game's functions didn't change: the job leaves a notice to check once in game. A failed test shows the run red (GitHub emails the owner). The data **release** waits for it (`needs: [rebuild, addon-update]` with `always()`), so the two never release the same version, and runs even when addon-update fails.
 
-By hand: steps 2, 3 and 5 when Forever changes maps, vendors or professions (new recipes get no skill levels, so plans skip them, until step 5 runs), and the item scan (`/fpscan`, `/reload`, `node tools/check-item-scan.js "<WoW folder>"`).
+By hand: steps 2, 3 and 5 when Forever changes maps, vendors or professions (new recipes get no skill levels, so plans skip them, until step 5 runs), and the item scan (`/fpscan`, `/reload`, `node tools/check-item-scan.ts "<WoW folder>"`).
 
 ### Companion addon
 
@@ -128,7 +128,7 @@ DataStore (Altoholic) is not a source: its saved file rounds the numbers it pack
 - **No QuestieDB data in the repo**, since its licence is unclear: it's always read from the player's install. Fetching it from GitHub doesn't work (no CORS on release files) and the raw repo lacks Forever's content.
 - **Zone level ranges come from Icy Veins' guide**, not Questie quest levels, which disagree with how people actually level. Mount Hyjal stays 55–60.
 - **The dungeon list comes from the game's dungeon finder table** (`LFGDungeons` type 0, minimum level from `ContentTuning`), with only name fixes by hand. Never a hand-maintained list.
-- **Hover maps are the game's own map art, fully explored** (`tools/build-maps.js` draws every `WorldMapOverlay`), about 55 KB each, loaded on hover. No POIs or drawn maps: they must look like the game.
+- **Hover maps are the game's own map art, fully explored** (`tools/build-maps.ts` draws every `WorldMapOverlay`), about 55 KB each, loaded on hover. No POIs or drawn maps: they must look like the game.
 
 ### Prices and buying
 
@@ -143,7 +143,7 @@ DataStore (Altoholic) is not a source: its saved file rounds the numbers it pack
 - **Stat weights come from wowsims/forever** (commit 510f0a8), scaled so one unit is 1 attack power, spell power, healing or stamina, shown on the gain badge. Weapon DPS is weighed per slot. Never use Classic assumptions (feral attacks use weapon DPS in Forever). Borrowed until the sim has them: Holy paladin, Resto druid and Resto shaman use Holy priest's; Prot paladin uses Prot warrior's; mages and warlocks use Balance's caster weights with their school (warlocks plus Spell Piercing).
 - **Only the selected spec counts.** Main/off switches the whole page.
 - **Random-suffix items are scored as their best suffix for the spec** (stats from the game files; roll chances unknown). The AH is no source for them: TSM has one price for all suffixes.
-- **Item effects count where they can be valued** (`effectValue`, `effectsScore` in `scoring.ts`), and every tooltip effect line says how (`effectNote`). What an effect does comes from the game files, how often from wowsims (`tools/build-item-effects.js`). Procs per second are ppm ÷ 60, or the chance ÷ the swing time (the weapon's own, else the main hand's); an internal cooldown makes it 1 ÷ (cooldown + 1 ÷ rate). Damage counts as DPS (added to a weapon's own, else at main-hand DPS weight); extra hits are the average hit; a proc's stat buff is amount × (1 − e^(−rate × duration)); a Use: buff is amount × duration ÷ cooldown; Use: mana is mana per 5. Attack and casting speed count as haste, 1% = 10 haste rating (the sim's), only for the speed the spec uses (`speed` on each preset). Not counted: debuffs, stuns, slows, heals, shields, summons, procs without a rate, Use: effects without a cooldown; a shared trinket cooldown is ignored.
+- **Item effects count where they can be valued** (`effectValue`, `effectsScore` in `scoring.ts`), and every tooltip effect line says how (`effectNote`). What an effect does comes from the game files, how often from wowsims (`tools/build-item-effects.ts`). Procs per second are ppm ÷ 60, or the chance ÷ the swing time (the weapon's own, else the main hand's); an internal cooldown makes it 1 ÷ (cooldown + 1 ÷ rate). Damage counts as DPS (added to a weapon's own, else at main-hand DPS weight); extra hits are the average hit; a proc's stat buff is amount × (1 − e^(−rate × duration)); a Use: buff is amount × duration ÷ cooldown; Use: mana is mana per 5. Attack and casting speed count as haste, 1% = 10 haste rating (the sim's), only for the speed the spec uses (`speed` on each preset). Not counted: debuffs, stuns, slows, heals, shields, summons, procs without a rate, Use: effects without a cooldown; a shared trinket cooldown is ignored.
 - **Upgrades are listed by each slot's best gain**, shown as a share of your whole gear (`gearScore`); a share of the slot's item was rejected because the weapon dominates. Under 2% isn't suggested (`isWorthwhileGain`); the same bar decides whether a hidden item or skipped dungeon still matters. An upgrade a level or two away isn't discounted.
 - **Every slot pairs its best upgrade with a quicker one you can reach now**; rings and trinkets never take both picks from one quest. A free upgrade on your path (quest reward or named drop in a path zone) needs only 1% (`FREE_ON_PATH_GEAR_SHARE`) and can be a third pick, "On your way".
 - **Quests:** elite quests count from their required level (you group up; `FOREVER_ELITE_QUEST_IDS`), others from their quest level. A normal quest above a path zone's levels stays hidden: nobody comes back for one quest. A reward without a level requirement is usable from the quest's pick-up level. Chains are prerequisite trees (`availableSteps`), never "step N of M".
@@ -208,7 +208,8 @@ A refactor must not change anything a player sees: compare the built site with t
 - Build DOM with `createElement` and `textContent`, never `innerHTML` with data.
 - English identifiers, descriptive names, no abbreviations.
 - Guard only against real data gaps, such as Questie or TSM not being connected.
-- `npm run lint` runs ESLint (named functions, no ternaries in `web/src`) and knip (unused files, exports, types, dependencies). Knip can't see names reached only through `exposeForDebugging` or the test realm.
+- Tools and test helpers are TypeScript too, run by Node directly (`node tools/x.ts`; the package is `"type": "module"`), type-checked with `tsconfig.node.json` in `npm run typecheck` and `npm run build`.
+- `npm run lint` runs ESLint (named functions, no ternaries in `web/src`, `tools` and `tests/**/*.ts`) and knip (unused files, exports, types, dependencies). Knip can't see names reached only through `exposeForDebugging` or the test realm.
 - Type sizes come from the scale in `:root` (`--text-xs` … `--text-h1`), never a raw `font-size`. Dates shown to the player go through `shortDateTime`.
 - **Say a thing once.** A tool page starts with an `h1` and one muted line; longer explanations go behind a `<details>`.
 - **Every page ends with the same footer**: Blizzard's API and the game files through wago.tools as data sources, Wowhead for recipe levels, trainer fees and vendor stock, trademarks and no affiliation, "Report a problem" (the repository's new-issue page), a Privacy `<details>` and a Licences `<details>` with the wowsims MIT notice. Blizzard's API terms require the attribution and a privacy policy in the app itself; MIT requires its notice in every copy of the item database and weights we ship.
@@ -221,12 +222,12 @@ A refactor must not change anything a player sees: compare the built site with t
 ## Tests and verification
 
 - **Check changes with tests that mock what they need, not in a browser.** Put the expectation in a unit or component test, then run typecheck, lint and tests. Don't start the dev server or take screenshots while developing.
-- `npm test` runs `node:test` on `tests/*.test.mjs`, which import the TypeScript modules directly (only erasable syntax, `.ts` imports). `tests/helpers/realm.mjs` loads the data scripts and modules once into the global scope; `resetPlanner` resets state, caches and `FOREVER_ITEMS`; `run("…")` evaluates there. `tests/helpers/cbor.js` builds Questie fixtures.
+- `npm test` runs `node:test` on `tests/*.test.mjs`, which import the TypeScript modules directly (only erasable syntax, `.ts` imports). `tests/helpers/realm.mjs` loads the data scripts and modules once into the global scope; `resetPlanner` resets state, caches and `FOREVER_ITEMS`; `run("…")` evaluates there. `tests/helpers/cbor.ts` builds Questie fixtures.
 - Then the component tests (`tests/components/*.test.mjs`): Vitest, Vue Test Utils and happy-dom. Mount one component with plain props, stub what it doesn't need, set the globals it reads, check markup, classes, attributes and events. A UI change gets its expectation here.
 - The addons' Lua runs in `wasmoon` against a fake WoW client (`tests/helpers/wow.mjs`: events, timers, chat, slash commands, item loading, `savedVariablesText`), and the companion addon's save is read back with `parseAddonSave`. What the real client returns still needs the probe.
 - `python3 -m unittest discover -s tests -p "test_*.py"` tests the data builder.
 - **Release check** (`npm run test:release`, after `npm run build`): serves `dist/`, writes a made-up WoW folder into Chrome's private file system (`tests/release/fixtures.mjs`), and checks that each page works with no errors or missing files. A failure stops the deploy.
-- **Before releasing a change to what profession plans or the Professions page say**, run `node tools/review-profession-plans.mjs "<WoW folder>"`: it writes every character's Easy and Profit plan text to the temp folder (never the repo), flags repeats and "undefined"/"NaN", and reports the slowest plan. Read the file too. A layout change also gets one look in the browser.
+- **Before releasing a change to what profession plans or the Professions page say**, run `node tools/review-profession-plans.ts "<WoW folder>"`: it writes every character's Easy and Profit plan text to the temp folder (never the repo), flags repeats and "undefined"/"NaN", and reports the slowest plan. Read the file too. A layout change also gets one look in the browser.
 - The project runs on Node 26 with npm 11. All of the above run in CI before every deploy.
 
 ## Branches and releases

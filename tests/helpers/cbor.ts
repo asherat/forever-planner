@@ -1,4 +1,6 @@
-function encodeHead(majorType, value, bytes) {
+type CborValue = number | string | CborValue[] | { [key: string]: CborValue };
+
+function encodeHead(majorType: number, value: number, bytes: number[]): void {
   if (value < 24) {
     bytes.push((majorType << 5) | value);
   } else if (value < 256) {
@@ -10,7 +12,7 @@ function encodeHead(majorType, value, bytes) {
   }
 }
 
-function encodeValue(value, bytes) {
+function encodeValue(value: CborValue, bytes: number[]): void {
   if (typeof value === "number") {
     encodeHead(0, value, bytes);
   } else if (typeof value === "string") {
@@ -36,10 +38,8 @@ function encodeValue(value, bytes) {
   }
 }
 
-function encodeBase64(value) {
-  const bytes = [];
+export function encodeBase64(value: CborValue): string {
+  const bytes: number[] = [];
   encodeValue(value, bytes);
   return Buffer.from(bytes).toString("base64");
 }
-
-module.exports = { encodeBase64 };

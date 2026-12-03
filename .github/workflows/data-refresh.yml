@@ -59,7 +59,7 @@ jobs:
           python-version: "3.12"
       - name: Set the addon to the current Forever version
         id: addon
-        run: node tools/check-addon-interface.js --update
+        run: node tools/check-addon-interface.ts --update
       - name: Install
         if: steps.addon.outputs.updated == 'true'
         run: npm ci
@@ -142,12 +142,12 @@ jobs:
         run: |
           set -o pipefail
           python -I data/build.py 2>&1 | tee rebuild.log
-          node tools/build-stack-sizes.js 2>&1 | tee -a rebuild.log
-          node tools/build-craft-products.js 2>&1 | tee -a rebuild.log
-          node tools/build-item-effects.js 2>&1 | tee -a rebuild.log
-          node tools/build-npc-zones.js 2>&1 | tee -a rebuild.log
-          node tools/build-vendor-reputations.js 2>&1 | tee -a rebuild.log
-          node tools/build-scan-list.js 2>&1 | tee -a rebuild.log
+          node tools/build-stack-sizes.ts 2>&1 | tee -a rebuild.log
+          node tools/build-craft-products.ts 2>&1 | tee -a rebuild.log
+          node tools/build-item-effects.ts 2>&1 | tee -a rebuild.log
+          node tools/build-npc-zones.ts 2>&1 | tee -a rebuild.log
+          node tools/build-vendor-reputations.ts 2>&1 | tee -a rebuild.log
+          node tools/build-scan-list.ts 2>&1 | tee -a rebuild.log
       - name: Report a failed rebuild
         if: failure()
         run: |

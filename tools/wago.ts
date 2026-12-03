@@ -1,22 +1,24 @@
-const fs = require("node:fs");
-const path = require("node:path");
+import fs from "node:fs";
+import path from "node:path";
 
-const ROOT = path.join(__dirname, "..");
+export type WagoRow = Record<string, string>;
+
+export const ROOT = path.join(import.meta.dirname, "..");
 const TABLE_DIRECTORY = path.join(ROOT, "data", "cache", "wago");
-const WAGO_HOST = "https://wago.tools";
+export const WAGO_HOST = "https://wago.tools";
 const WAGO_PRODUCT = "wowf";
 const USER_AGENT = "upgradinator-data-builder";
 const REQUEST_PAUSE_MILLISECONDS = 300;
 const RATE_LIMIT_PAUSE_MILLISECONDS = 5000;
 const MAX_ATTEMPTS = 6;
 
-function wait(milliseconds) {
+export function wait(milliseconds: number): Promise<void> {
   return new Promise(function resolveLater(resolve) {
     setTimeout(resolve, milliseconds);
   });
 }
 
-async function download(url) {
+export async function download(url: string): Promise<Buffer> {
   for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt += 1) {
     await wait(REQUEST_PAUSE_MILLISECONDS);
     const response = await fetch(url, { headers: { "User-Agent": USER_AGENT } });
@@ -32,14 +34,14 @@ async function download(url) {
   throw new Error("Still rate limited after " + MAX_ATTEMPTS + " attempts: " + url);
 }
 
-async function latestBuild() {
-  const builds = JSON.parse((await download(WAGO_HOST + "/api/builds")).toString("utf8"));
+export async function latestBuild(): Promise<string> {
+  const builds: Record<string, { version: string }[]> = JSON.parse((await download(WAGO_HOST + "/api/builds")).toString("utf8"));
   return builds[WAGO_PRODUCT][0].version;
 }
 
-function csvRecords(text) {
-  const records = [];
-  let record = [];
+function csvRecords(text: string): string[][] {
+  const records: string[][] = [];
+  let record: string[] = [];
   let value = "";
   let isQuoted = false;
   for (let index = 0; index < text.length; index += 1) {
@@ -74,12 +76,12 @@ function csvRecords(text) {
   return records;
 }
 
-function parseCsv(text) {
+function parseCsv(text: string): WagoRow[] {
   const records = csvRecords(text);
   const header = records[0];
-  const rows = [];
+  const rows: WagoRow[] = [];
   for (const values of records.slice(1)) {
-    const row = {};
+    const row: WagoRow = {};
     for (let index = 0; index < header.length; index += 1) {
       row[header[index]] = values[index];
     }
@@ -88,7 +90,7 @@ function parseCsv(text) {
   return rows;
 }
 
-async function wagoTable(tableName, build) {
+export async function wagoTable(tableName: string, build: string): Promise<WagoRow[]> {
   const cacheFile = path.join(TABLE_DIRECTORY, build, tableName + ".csv");
   if (!fs.existsSync(cacheFile)) {
     fs.mkdirSync(path.dirname(cacheFile), { recursive: true });
@@ -96,6 +98,3 @@ async function wagoTable(tableName, build) {
   }
   return parseCsv(fs.readFileSync(cacheFile, "utf8"));
 }
-
-module.exports = {
-  parseCsv: parseCsv, ROOT: ROOT, WAGO_HOST: WAGO_HOST, wait: wait, download: download, latestBuild: latestBuild, wagoTable: wagoTable };
