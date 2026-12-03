@@ -21,6 +21,8 @@ It runs entirely in your browser. There is no server and no account to set up: a
    - auction prices and your characters' bags, bank and mail from [TradeSkillMaster](https://tradeskillmaster.com/). Without TSM, what the addon saved in your bags, bank and mailbox still counts, but there are no prices.
 
    It only reads these files. WoW saves addon data and bag contents on /reload and when a character logs out.
+
+   If Chrome says the folder "contains system files", the game is installed in `C:\Program Files (x86)`, and Chrome never lets a website open anything in there. Move it once: close WoW and the Battle.net app, move the `World of Warcraft` folder to a folder like `C:\Games`, then in the Battle.net app choose World of Warcraft, click **Locate the game** and pick the new folder.
 4. After playing: /reload or log out, then press **Refresh**.
 
 A character you deleted or renamed in game stays in the addon's save. Remove it in **Settings → Characters**; it comes back by itself if the addon ever saves it again.
