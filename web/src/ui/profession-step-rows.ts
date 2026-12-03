@@ -1,11 +1,14 @@
 import "../legacy.ts";
-import { recipeColor, recipeLevels, skillUpChance, stepName, workingOvertimeBonus } from "../profession-guide.ts";
-import type { GuideLesson, GuideStep, RecipeColor, RecipeLevels, SkillRank } from "../profession-guide.ts";
+import { recipeById, recipeColor, recipeLevels, skillUpChance, stepName, workingOvertimeBonus } from "../profession-recipes.ts";
+import type { RecipeColor, RecipeLevels, SkillRank } from "../profession-recipes.ts";
+import type { GuideLesson, GuideStep } from "../profession-guide.ts";
 import { INVENTORY_PLACES, craftingItem } from "../crafting-plan.ts";
 import { includedInventoryCharacters } from "./price-scope.ts";
 import type { PlanNode } from "../crafting-plan.ts";
-import { combinedPart, craftedHere, isCraftedInThisPlan, madeAboveCount, materialOptions, prepMaterials, recipeById, stepMaterials } from "../profession-plan.ts";
-import type { Cooldowns, CraftCount, CraftRun, CrafterContext, KeptFor, MaterialNode, MaterialOption, PlannedStep, PrepPart, StepMoneyBack, StepPart } from "../profession-plan.ts";
+import { combinedPart } from "../profession-plan.ts";
+import { craftedHere, isCraftedInThisPlan, madeAboveCount, materialOptions, prepMaterials, stepMaterials } from "../profession-material-tree.ts";
+import type { MaterialNode, MaterialOption } from "../profession-material-tree.ts";
+import type { Cooldowns, CraftCount, CraftRun, CrafterContext, KeptFor, PlannedStep, PrepPart, StepMoneyBack, StepPart } from "../profession-plan.ts";
 import { placesText } from "./inventory-text.ts";
 import type { MaterialSource, PrepTick, SavedGuide } from "../types.ts";
 import { trainerSource } from "./recipe-sources.ts";

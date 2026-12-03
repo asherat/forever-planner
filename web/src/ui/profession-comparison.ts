@@ -1,6 +1,6 @@
 import { reactive } from "vue";
 import { COMPARED_SKILLS, levelingCosts } from "../profession-guide.ts";
-import type { CraftCheck } from "../profession-guide.ts";
+import type { CraftCheck } from "../profession-recipes.ts";
 import { currentPriceScope } from "./price-scope.ts";
 import type { Recipe } from "../crafting-plan.ts";
 import { state } from "../state.ts";

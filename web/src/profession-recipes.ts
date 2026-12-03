@@ -1,0 +1,175 @@
+import "./legacy.ts";
+import { buyOneOffer } from "./crafting-plan.ts";
+import type { Recipe, Supply } from "./crafting-plan.ts";
+
+export type RecipeLevels = [number, number, number, number];
+export type RecipeColor = "orange" | "yellow" | "green" | "grey";
+
+export interface SkillRank {
+  name: string;
+  from: number;
+  to: number;
+  trainFrom: number;
+  characterLevel: number;
+}
+
+export const SKILL_RANKS: SkillRank[] = [
+  { name: "Apprentice", from: 1, to: 75, trainFrom: 1, characterLevel: 5 },
+  { name: "Journeyman", from: 75, to: 150, trainFrom: 50, characterLevel: 10 },
+  { name: "Expert", from: 150, to: 225, trainFrom: 125, characterLevel: 20 },
+  { name: "Artisan", from: 225, to: 300, trainFrom: 200, characterLevel: 35 }
+];
+
+export function recipeLevels(recipeId: number): RecipeLevels | null {
+  return window.FOREVER_RECIPE_LEVELS[recipeId] || null;
+}
+
+export function stepName(recipeId: number, itemId: number | null): string {
+  if (itemId !== null && window.FOREVER_CRAFTING_ITEMS[itemId]) {
+    return window.FOREVER_CRAFTING_ITEMS[itemId].name;
+  }
+  return window.FOREVER_RECIPE_NAMES[recipeId] || "Recipe " + recipeId;
+}
+
+export function skillRankAt(skill: number): SkillRank {
+  for (const rank of SKILL_RANKS) {
+    if (skill < rank.to) {
+      return rank;
+    }
+  }
+  return SKILL_RANKS[SKILL_RANKS.length - 1];
+}
+
+export function recipeColor(levels: RecipeLevels, skill: number): RecipeColor {
+  if (skill < levels[1]) {
+    return "orange";
+  }
+  if (skill < levels[2]) {
+    return "yellow";
+  }
+  if (skill < levels[3]) {
+    return "green";
+  }
+  return "grey";
+}
+
+export const WORKING_OVERTIME_RANKS = [0, 1, 2, 3, 4, 5];
+const WORKING_OVERTIME_CHANCE_PER_RANK = 0.04;
+
+export function workingOvertimeBonus(rank: number | undefined): number {
+  return (Number(rank) || 0) * WORKING_OVERTIME_CHANCE_PER_RANK;
+}
+
+export function skillUpChance(levels: RecipeLevels, skill: number, chanceBonus: number): number {
+  if (skill >= levels[3]) {
+    return 0;
+  }
+  if (skill < levels[1]) {
+    return 1;
+  }
+  return Math.min(1, (levels[3] - skill) / (levels[3] - levels[1]) * (1 + chanceBonus));
+}
+
+export function skillAfterCrafts(levels: RecipeLevels, from: number, crafts: number, chanceBonus: number): number {
+  let skill = from;
+  for (let craft = 0; craft < crafts; craft += 1) {
+    skill += skillUpChance(levels, Math.floor(skill), chanceBonus);
+  }
+  return skill;
+}
+
+export function professionRecipes(profession: string): Recipe[] {
+  return window.FOREVER_RECIPES.filter(function isOfProfession(recipe) {
+    return recipe.profession === profession && recipeLevels(recipe.id) !== null;
+  });
+}
+
+export type CraftCheck = (recipe: Recipe) => boolean;
+
+export interface TrainingCosts {
+  recipes: Record<string, number>;
+  ranks: Record<string, Record<string, number>>;
+  notFromTrainers?: number[];
+}
+
+const NO_TRAINING_COSTS: TrainingCosts = { recipes: {}, ranks: {} };
+
+function trainingCosts(): TrainingCosts {
+  return window.FOREVER_TRAINING_COSTS || NO_TRAINING_COSTS;
+}
+
+function trainerFee(recipeId: number): number {
+  return trainingCosts().recipes[recipeId] || 0;
+}
+
+export function rankTrainingCost(profession: string, rankName: string): number {
+  return (trainingCosts().ranks[profession] || {})[rankName] || 0;
+}
+
+export function needsRankTraining(rank: SkillRank, planFrom: number): boolean {
+  return rank !== SKILL_RANKS[0] && planFrom <= rank.from;
+}
+
+export function rankFeesFor(profession: string, from: number, to: number): number {
+  let total = 0;
+  for (const rank of SKILL_RANKS) {
+    if (needsRankTraining(rank, from) && rank.from < to) {
+      total += rankTrainingCost(profession, rank.name);
+    }
+  }
+  return total;
+}
+
+function hasTrainerFee(recipe: Recipe): boolean {
+  return trainingCosts().recipes[recipe.id] !== undefined;
+}
+
+function comesWithProfession(recipe: Recipe): boolean {
+  const levels = recipeLevels(recipe.id);
+  return levels !== null && levels[0] <= 1;
+}
+
+export function patternOf(recipe: Recipe): number | null {
+  if (hasTrainerFee(recipe) || !recipe.teachingItemId) {
+    return null;
+  }
+  return recipe.teachingItemId;
+}
+
+function isNotFromTrainers(recipe: Recipe): boolean {
+  return (trainingCosts().notFromTrainers || []).indexOf(recipe.id) !== -1;
+}
+
+export function isTaughtByTrainer(recipe: Recipe): boolean {
+  if (hasTrainerFee(recipe)) {
+    return true;
+  }
+  if (recipe.teachingItemId) {
+    return false;
+  }
+  return comesWithProfession(recipe) || !isNotFromTrainers(recipe);
+}
+
+export function learnCost(recipe: Recipe, supply: Supply): number | null {
+  const pattern = patternOf(recipe);
+  if (pattern !== null) {
+    const offer = buyOneOffer(pattern, supply);
+    if (offer === null) {
+      return null;
+    }
+    return offer.price;
+  }
+  if (isTaughtByTrainer(recipe)) {
+    return trainerFee(recipe.id);
+  }
+  return null;
+}
+
+export function recipeById(profession: string, recipeId: number): Recipe | null {
+  for (const recipe of professionRecipes(profession)) {
+    if (recipe.id === recipeId) {
+      return recipe;
+    }
+  }
+  return null;
+}
