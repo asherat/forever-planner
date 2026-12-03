@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import "../legacy.ts";
-import { dataStatusText } from "../ui/folder-controls.ts";
+import DataStatusChip from "./DataStatusChip.vue";
 import { listedCharacters, selectedCharacter, state } from "../state.ts";
-import { BARTERING_CHOICES, MAX_SKILL, WORKING_OVERTIME_CHOICES, characterBarteringRank, characterSkill, chooseBarteringRank, chooseCharacter, choosePlanPath, chooseProfession, discardGuide, guideForm, madeLine, makeGuide, newPlanHint, openPlanPath, otherPlanPath, remakeFromSkill, professionChoices, savedGuide, ignoredCharactersOf, skipPattern, skippedPatternRows, toggleBought, toggleIgnoredCharacter, togglePrep, toggleSteps, toggleTask, unskipPattern } from "../ui/profession-page.ts";
+import { BARTERING_CHOICES, MAX_SKILL, WORKING_OVERTIME_CHOICES, optionsSummary, characterBarteringRank, characterSkill, chooseBarteringRank, chooseCharacter, choosePlanPath, chooseProfession, discardGuide, guideForm, madeLine, makeGuide, newPlanHint, openPlanPath, otherPlanPath, remakeFromSkill, professionChoices, savedGuide, ignoredCharactersOf, skipPattern, skippedPatternRows, toggleBought, toggleIgnoredCharacter, togglePrep, toggleSteps, toggleTask, unskipPattern } from "../ui/profession-page.ts";
 import { compareProfessions, comparison, comparisonNote, comparisonRows, hideComparison, refreshComparison } from "../ui/profession-comparison.ts";
 import { planning, planningLabel, whilePlanning } from "../ui/planning.ts";
 import { bankTaking, costStillToBuy, guideSummary, otherCharacterTaking, planTabTitle, planTabs, planTotals, shoppingRows, stageRows, toggleStageBought } from "../ui/profession-stage-rows.ts";
@@ -14,8 +14,12 @@ import ProfessionPlanTabs from "./ProfessionPlanTabs.vue";
 import ProfessionGuideSidebar from "./ProfessionGuideSidebar.vue";
 import ProfessionGuideStage from "./ProfessionGuideStage.vue";
 
-const status = computed(function dataStatus() {
-  return { text: dataStatusText(), isConnected: state.wowFolderConnected };
+const optionsText = computed(function optionsLine() {
+  return optionsSummary(guideForm.workingOvertimeRank, barteringRank.value, guideForm.usesCooldowns);
+});
+
+const showsStageTotals = computed(function severalStages() {
+  return stages.value.length > 1;
 });
 
 const characters = computed(function characterChoices() {
@@ -279,7 +283,7 @@ function discard(): void {
       <p class="muted">Every plan comes in two kinds, side by side in the tabs. Easy leveling keeps what you spend low and only counts what a vendor pays for what you make. Profit also counts selling it on the auction house: it can cost less in the end, but only if those sales happen.</p>
       <p class="muted">Orange recipes always give a skill point; yellow and green ones give one less often, so the plan counts the extra crafts. The Working Overtime Legacy perk raises that chance by 4% a rank; pick your rank and the plan counts fewer crafts. Crafting a recipe's own components gives skill too. Each trainer rank has its own recipes to learn and materials to buy, and steps below your skill tick themselves.</p>
     </details>
-    <p class="muted page-data-status">{{ status.text }}</p>
+    <DataStatusChip />
   </header>
 
   <section class="panel guide-form">
@@ -293,21 +297,27 @@ function discard(): void {
         <option v-for="profession in professions" :key="profession.name" :value="profession.name">{{ profession.label }}</option>
       </select>
     </label>
-    <label>From skill <input v-model.number="guideForm.from" type="number" min="1" :max="MAX_SKILL - 1"></label>
-    <label>To skill <input v-model.number="guideForm.to" type="number" min="2" :max="MAX_SKILL"></label>
-    <label class="checkbox-line guide-form-option"><input v-model="guideForm.usesCooldowns" type="checkbox"> Craft recipes with a cooldown myself (transmutes, Mooncloth) instead of buying what they make</label>
-    <label>Working Overtime (Legacy perk)
-      <select v-model.number="guideForm.workingOvertimeRank">
-        <option v-for="choice in WORKING_OVERTIME_CHOICES" :key="choice.rank" :value="choice.rank">{{ choice.label }}</option>
-      </select>
-    </label>
-    <label>Bartering (Legacy perk)
-      <select :value="barteringRank" @change="barteringChosen">
-        <option v-for="choice in BARTERING_CHOICES" :key="choice.rank" :value="choice.rank">{{ choice.label }}</option>
-      </select>
+    <label>Skill
+      <span class="guide-skill-range"><input v-model.number="guideForm.from" type="number" min="1" :max="MAX_SKILL - 1" aria-label="From skill">→<input v-model.number="guideForm.to" type="number" min="2" :max="MAX_SKILL" aria-label="To skill"></span>
     </label>
     <button type="button" class="primary" :disabled="hasNoPrices || planning.busy" @click="formPlanMade">{{ makeLabel }}</button>
-    <button type="button" :disabled="hasNoPrices" @click="compareProfessions">Compare professions</button>
+    <button type="button" class="link" :disabled="hasNoPrices" @click="compareProfessions">Compare professions</button>
+    <details class="guide-options">
+      <summary>{{ optionsText }}</summary>
+      <div class="guide-options-fields">
+        <label>Working Overtime (Legacy perk)
+          <select v-model.number="guideForm.workingOvertimeRank">
+            <option v-for="choice in WORKING_OVERTIME_CHOICES" :key="choice.rank" :value="choice.rank">{{ choice.label }}</option>
+          </select>
+        </label>
+        <label>Bartering (Legacy perk)
+          <select :value="barteringRank" @change="barteringChosen">
+            <option v-for="choice in BARTERING_CHOICES" :key="choice.rank" :value="choice.rank">{{ choice.label }}</option>
+          </select>
+        </label>
+        <label class="checkbox-line guide-form-option"><input v-model="guideForm.usesCooldowns" type="checkbox"> Craft recipes with a cooldown myself (transmutes, Mooncloth) instead of buying what they make</label>
+      </div>
+    </details>
   </section>
 
   <ProfessionPlanTabs v-if="showsTabs" :tabs="tabs" @choose="tabChosen" />
@@ -326,7 +336,7 @@ function discard(): void {
       <p v-if="newPlan" class="verdict-good guide-new-plan">{{ newPlan.text }} <button type="button" class="link" :disabled="planning.busy" @click="freshPlanMade">{{ freshPlanLabel }}</button></p>
       <p v-if="summary.stuck" class="verdict-bad">{{ summary.stuck }}</p>
       <p v-if="hasSkippedPatterns" class="muted">{{ "Skipped patterns: " }}<template v-for="pattern in skippedPatterns" :key="pattern.recipeId">{{ pattern.separator }}{{ pattern.name }} <button type="button" class="link" :disabled="planning.busy" @click="patternUnskipped(pattern.recipeId)">{{ undoLabel(pattern.recipeId) }}</button></template></p>
-      <ProfessionGuideStage v-for="stage in stages" :key="stage.key" :stage="stage" @toggle-step="stepToggled" @toggle-prep="prepToggled" @toggle-bought="materialToggled" @toggle-task="taskToggled" @toggle-all="stageToggled(stage)" @skip-pattern="patternSkipped" />
+      <ProfessionGuideStage v-for="stage in stages" :key="stage.key" :stage="stage" :shows-totals="showsStageTotals" @toggle-step="stepToggled" @toggle-prep="prepToggled" @toggle-bought="materialToggled" @toggle-task="taskToggled" @toggle-all="stageToggled(stage)" @skip-pattern="patternSkipped" />
       <div><button type="button" class="link" @click="discard">Remove this plan</button></div>
     </div>
     <ProfessionGuideSidebar :title="summary.title" :total="summary.total" :money-back="summary.moneyBack" :still-to-buy="materialsCost" :shopping="shopping" :other-characters="otherCharacters" :bank="bank" @toggle-character="characterToggled" />

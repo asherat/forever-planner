@@ -38,11 +38,15 @@ test("a ticked character lists what to collect from it", () => {
   expect(view.findAll(".guide-collect")).toHaveLength(2);
 });
 
-test("puts what's still to buy first, then the whole plan, and the money back and net only when there is money back", () => {
-  expect(sidebar([]).text()).not.toContain("Money back");
+test("puts what's still to buy first and big, then the net for the whole plan", () => {
+  function amounts(view) {
+    return view.findAll("money-amount-stub").map(function copperOf(stub) { return stub.attributes("copper"); });
+  }
   const view = sidebar([], 2000);
-  expect(view.find(".summary-headline").text()).toContain("Still to buy");
-  expect(view.text()).toContain("Money back");
-  expect(view.text()).toContain("Net");
-  expect(view.findAll("money-amount-stub").map(function copperOf(stub) { return stub.attributes("copper"); })).toEqual(["0", "5000", "2000", "3000"]);
+  expect(view.find(".summary-label").text()).toBe("Still to buy");
+  expect(view.find(".summary-big money-amount-stub").attributes("copper")).toBe("0");
+  expect(view.text()).toContain("net for the plan");
+  expect(view.text()).not.toContain("Whole plan");
+  expect(amounts(view)).toEqual(["0", "3000"]);
+  expect(amounts(sidebar([]))).toEqual(["0", "5000"]);
 });

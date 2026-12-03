@@ -14,6 +14,10 @@ function tabClasses(tab: PlanTab): string {
   return "guide-tab";
 }
 
+function numbersShown(tab: PlanTab): boolean {
+  return tab.hasPlan && !tab.busy;
+}
+
 function chosen(tab: PlanTab): void {
   emit("choose", tab.path);
 }
@@ -22,14 +26,13 @@ function chosen(tab: PlanTab): void {
 <template>
   <div class="guide-tabs" role="tablist" aria-label="Plan">
     <button v-for="tab in tabs" :key="tab.path" type="button" role="tab" :aria-selected="tab.open" :class="tabClasses(tab)" @click="chosen(tab)">
-      <span class="guide-tab-title">{{ tab.title }}</span>
-      <span v-if="tab.busy" class="guide-tab-numbers muted">{{ MAKING_PLAN_LABEL }}</span>
-      <span v-else-if="tab.hasPlan" class="guide-tab-numbers">
-        <span>{{ "costs " }}<MoneyAmount :copper="tab.total" /></span>
-        <span>{{ "back " }}<MoneyAmount :copper="tab.moneyBack" /></span>
-        <span class="guide-tab-net">{{ "net " }}<MoneyAmount :copper="tab.net" /></span>
+      <span class="guide-tab-head">
+        <span class="guide-tab-title">{{ tab.title }}</span>
+        <span v-if="tab.busy" class="muted">{{ MAKING_PLAN_LABEL }}</span>
+        <span v-else-if="tab.hasPlan" class="guide-tab-net">{{ "net " }}<MoneyAmount :copper="tab.net" /></span>
+        <span v-else class="muted">No plan yet</span>
       </span>
-      <span v-else class="guide-tab-numbers muted">No plan yet</span>
+      <span v-if="numbersShown(tab)" class="guide-tab-numbers muted">{{ "spend " }}<MoneyAmount :copper="tab.total" />{{ " · back " }}<MoneyAmount :copper="tab.moneyBack" /></span>
       <span v-if="tab.showsRisk" class="guide-tab-risk"><MoneyAmount :copper="tab.salesBack" />{{ " of the money back needs auction house sales" }}</span>
     </button>
   </div>

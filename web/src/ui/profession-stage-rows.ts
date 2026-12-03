@@ -11,7 +11,7 @@ import { recipeSource, trainerSource } from "./recipe-sources.ts";
 import { shortDateTime } from "../dates.ts";
 import type { RecipeSourceView } from "./recipe-sources.ts";
 import type { ExportLine } from "./shopping-export.ts";
-import { checklistDone, checklistGroups, craftsNote, requirementRows, unpaidPostage } from "./profession-checklist.ts";
+import { checklistDone, checklistGroups, craftsNote, requirementRows, unboughtPatterns, unpaidPostage } from "./profession-checklist.ts";
 import type { CharacterLook, ChecklistGroup, ChecklistLine, LessonRow, MaterialRow, RequirementRow, SkipNote } from "./profession-checklist.ts";
 import { PLAN_PATHS, boughtKey, characterLook, crafterContext, ignoredCharactersOf, nameOf } from "./profession-page.ts";
 import type { LearnRow, StepRow } from "./profession-step-rows.ts";
@@ -304,7 +304,7 @@ function stageRow(saved: SavedGuide, planned: PlannedStage, context: CrafterCont
     altCrafts: planned.altCrafts,
     allBought: allBought,
     tickAllLabel: tickAllLabel(allBought),
-    stillToBuy: materials.reduce(addUnboughtCost, 0) + unpaidPostage(groups),
+    stillToBuy: materials.reduce(addUnboughtCost, 0) + unpaidPostage(groups) + unboughtPatterns(groups),
     exportName: guide.profession + " " + rank.name,
     toBuy: materials.filter(isNotBoughtRow).map(exportLine),
     hasToBuy: !allBought && materials.length > 0
