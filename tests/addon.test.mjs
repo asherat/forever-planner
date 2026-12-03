@@ -5,6 +5,7 @@ import { NEWEST_ADDON_VERSION, addonInventory, addonSnapshot, applyAddonCharacte
 import { barteringRankOf, choosePerkRank, isRemovedName, listedCharacters, workingOvertimeRankOf } from "../web/src/state.ts";
 import { includedInventoryCharacters } from "../web/src/ui/price-scope.ts";
 import { addonNotice } from "../web/src/ui/addon-notice.ts";
+import { missingDataNotices } from "../web/src/ui/missing-data.ts";
 import { readFileSync } from "node:fs";
 
 const SUFFIX_BOOTS_LINK = "|cnIQ2:|Hitem:100:8204:::::::28:1482::1:1:12720:1:28:5249:::::|h[Buccaneer's Boots]|h|r";
@@ -280,6 +281,26 @@ test("the oldest addon among the saves with characters decides whether the addon
   assert.equal(oldestAddonVersion(charactersFromSaves([newSave, oldSave, emptySave])), "0.3.1");
   assert.equal(oldestAddonVersion(charactersFromSaves([oldSave, emptySave])), "0.1.2");
   assert.equal(oldestAddonVersion(charactersFromSaves([emptySave])), null);
+});
+
+test("the gear page says when QuestieDB or auction house prices are missing, but only once a folder is connected", () => {
+  const { state } = resetPlanner();
+  function keys() {
+    return missingDataNotices().map(function keyOf(notice) { return notice.key; });
+  }
+  state.wowFolderConnected = false;
+  state.questie = null;
+  state.tsm = null;
+  assert.deepEqual(keys(), []);
+  state.wowFolderConnected = true;
+  assert.deepEqual(keys(), ["questie", "prices"]);
+  assert.equal(missingDataNotices()[0].linkUrl, "https://www.curseforge.com/wow/addons/questiedb");
+  state.tsm = { scope: null };
+  assert.deepEqual(keys(), ["questie", "price-scope"]);
+  state.questie = { items: {} };
+  state.tsm = { scope: "PvP-Horde" };
+  assert.deepEqual(keys(), []);
+  state.wowFolderConnected = false;
 });
 
 test("an out of date addon gets a notice with both versions, an up to date one or no folder none", () => {

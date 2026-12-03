@@ -10,6 +10,7 @@
 - Choose main or off spec (cat or bear for ferals), questing or dungeons, and the most gold you'll spend on one upgrade. Questing on a PvP realm values Stamina more.
 - Item effects such as procs and trinkets count where they can be valued. Hover an item to see how.
 - **Not interested** hides an item, and **Skip <dungeon>** stops counting a dungeon. Both can be undone.
+- If QuestieDB or TradeSkillMaster is missing, a note above the upgrades says what you're missing and where to get it.
 
 ## Leveling path
 
