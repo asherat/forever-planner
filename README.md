@@ -4,50 +4,44 @@ A gear, leveling and crafting planner for World of Warcraft: Forever characters.
 
 **Use it:** https://asherat.github.io/forever-planner/
 
-It runs entirely in your browser. There is no server and no account to set up: a small addon saves your characters in game, and the planner reads them from your WoW folder only when you allow it.
+It runs in your browser, with no server and no account: a small addon saves your characters in game, and the planner reads them from your WoW folder.
 
 ## What it does
 
-- **[Gear](docs/gear.md):** the best upgrade for every slot that you can actually get, on your leveling path and within your budget, plus a gear plan grouped by where to get each pick, with maps.
-- **[Professions](docs/professions.md):** the cheapest way to level a profession from your current skill, as a checklist per trainer rank, using your characters' materials and your auction house's prices.
-- **[Crafting](docs/crafting.md):** every material of a craft, with what to buy, what to craft and what your characters already have.
+- **[Gear](docs/gear.md):** the best upgrade for every slot that you can actually get on your leveling path and within your budget, and a plan of where to get each pick.
+- **[Professions](docs/professions.md):** the cheapest way to level a profession, as a checklist per trainer rank, using your characters' materials and your auction house's prices.
+- **[Crafting](docs/crafting.md):** everything a craft needs, and what to buy, craft or take from your characters.
 
 ## Setup
 
-1. Install the Forever Planner addon: copy the [`ForeverPlanner`](https://github.com/asherat/forever-planner/tree/main/addons/ForeverPlanner) folder into `_forever_\Interface\AddOns`.
-2. Log in with each character you want to plan. The addon saves it a few seconds after the loading screen, and says so in chat the first time: gear (with the stats of what you wear), talents, Legacy perks, professions, reputations, quests and your bags. Known recipes update when you open that profession's window, your bank when you visit it and your mailbox when you open it.
-3. Open the planner in Chrome or Edge on the PC where WoW is installed and connect your WoW folder (the setup steps on the page, or **Settings → WoW folder**). Pick your `World of Warcraft` or `_forever_` folder. Every character you played with the addon appears by itself. The planner also reads:
-   - item sources (drops, vendors, quests) from the QuestieDB addon, which comes with [Questie](https://www.curseforge.com/wow/addons/questie) (only its files are read, so it doesn't have to be turned on),
-   - auction prices and your characters' bags, bank and mail from [TradeSkillMaster](https://tradeskillmaster.com/). Without TSM, what the addon saved in your bags, bank and mailbox still counts, but there are no prices.
-
-   It only reads these files. WoW saves addon data and bag contents on /reload and when a character logs out.
-
-   If Chrome says the folder "contains system files", the game is installed in `C:\Program Files (x86)`, and Chrome never lets a website open anything in there. Move it once: close WoW and the Battle.net app, move the `World of Warcraft` folder to a folder like `C:\Games`, then in the Battle.net app choose World of Warcraft, click **Locate the game** and pick the new folder.
+1. Copy the [`ForeverPlanner`](https://github.com/asherat/forever-planner/tree/main/addons/ForeverPlanner) addon folder into `_forever_\Interface\AddOns`.
+2. Log in with each character you want to plan. The addon saves it a few seconds after the loading screen and says so in chat the first time. Open each profession window once so it saves your recipes, and visit your bank and mailbox so it sees what's in them.
+3. Open the planner in Chrome or Edge on your gaming PC and connect your `World of Warcraft` or `_forever_` folder. Your characters appear by themselves.
 4. After playing: /reload or log out, then press **Refresh**.
 
-A character you deleted or renamed in game stays in the addon's save. Remove it in **Settings → Characters**; it comes back by itself if the addon ever saves it again.
+The planner also reads two addons if you have them. They don't need to be turned on.
+
+- **QuestieDB**, which comes with [Questie](https://www.curseforge.com/wow/addons/questie): where items drop, who sells them, and quests.
+- **[TradeSkillMaster](https://tradeskillmaster.com/)**: auction house prices, and the bags, bank and mail of all your characters. Without it there are no prices.
+
+**Chrome says the folder "contains system files"?** The game is in `C:\Program Files (x86)`, which Chrome never lets a website open. Close WoW and Battle.net, move the `World of Warcraft` folder to a folder like `C:\Games`, then click **Locate the game** in Battle.net and pick the new folder.
+
+A character you deleted in game can be removed in **Settings → Characters**.
 
 ## Privacy
 
-- Files from your WoW folder are read in the browser and never uploaded.
-- Settings (characters, leveling path, hidden items) live in your browser. **Settings → Backup** saves them to a file.
-- The character portrait is the armory's public picture of your character, loaded from Blizzard's render server.
+- Your WoW files are read in the browser and never uploaded.
+- Your settings stay in your browser. **Settings → Backup** saves them to a file.
+- Portraits and icons load from Blizzard's servers.
 
-## Data sources and credits
+## Credits
 
-- Item, quest, recipe and zone data: the Battle.net API (WoW: Forever namespaces).
-- Items that Forever keeps out of the Battle.net API and the game files, with their stats and quest and reputation sources, plus the stat weights per spec and how often weapon procs trigger: the [wowsims/forever](https://github.com/wowsims/forever) simulator's item database and presets (MIT).
-- What weapon procs and other item effects do: the game's spell tables for the WoW: Forever build, from [wago.tools](https://wago.tools).
-- Which of those items are in the game yet, checked in game with a developer addon; the others aren't suggested.
-- Random suffix stats: the game's `ItemBonus` and `RandPropPoints` tables for the WoW: Forever build, from [wago.tools](https://wago.tools).
-- Item sources, quest levels and faction/class restrictions: your local QuestieDB install.
-- Prices, inventory and what disenchanting gives: your local TradeSkillMaster data.
-- Dungeons and their minimum levels: the game's dungeon finder data (`LFGDungeons`, `ContentTuning`) for the WoW: Forever build, from wago.tools; each dungeon's quests from the Battle.net API.
-- Maps: the game's own world map art (`UiMapArt` tiles) and zone positions (`UiMap`, `UiMapAssignment`) for the WoW: Forever build, from [wago.tools](https://wago.tools).
-- Dungeon entrances: your local QuestieDB install (`dungeons.lua`).
-- Zone level ranges: Icy Veins, "Not Sure Where to Level in WoW Forever? Here's Every Zone from 1 to 60".
-- The skill each trainer recipe is learned at, trainer fees, the recipes no trainer teaches, and which vendors sell only a limited stock: [Wowhead](https://www.wowhead.com/forever).
-- Undocumented Forever API behaviour: [Pinta365/blizzard_api](https://github.com/Pinta365/blizzard_api) and its notes.
+- Game data: Blizzard's Battle.net API, and the game's own files through [wago.tools](https://wago.tools).
+- Items Forever hides from those, stat weights and how often procs trigger: the [wowsims/forever](https://github.com/wowsims/forever) simulator (MIT).
+- Item sources and dungeon entrances: your own QuestieDB. Prices, inventory and disenchanting: your own TradeSkillMaster data.
+- Zone level ranges: Icy Veins' "Every Zone from 1 to 60" guide.
+- Trainer recipe levels and fees, and vendors with limited stock: [Wowhead](https://www.wowhead.com/forever).
+- Undocumented Forever API behaviour: [Pinta365/blizzard_api](https://github.com/Pinta365/blizzard_api).
 
 ## Development
 
