@@ -17,7 +17,7 @@ It runs entirely in your browser. There is no server and no account to set up: a
 1. Install the Forever Planner addon: copy the [`ForeverPlanner`](https://github.com/asherat/forever-planner/tree/main/addons/ForeverPlanner) folder into `_forever_\Interface\AddOns`.
 2. Log in with each character you want to plan. The addon saves it a few seconds after the loading screen, and says so in chat the first time: gear (with the stats of what you wear), talents, Legacy perks, professions, reputations, quests and your bags. Known recipes update when you open that profession's window, your bank when you visit it and your mailbox when you open it.
 3. Open the planner in Chrome or Edge on the PC where WoW is installed and connect your WoW folder (the setup steps on the page, or **Settings → WoW folder**). Pick your `World of Warcraft` or `_forever_` folder. Every character you played with the addon appears by itself. The planner also reads:
-   - item sources (drops, vendors, quests) from the [Questie](https://www.curseforge.com/wow/addons/questie) addon,
+   - item sources (drops, vendors, quests) from the QuestieDB addon, which comes with [Questie](https://www.curseforge.com/wow/addons/questie) (only its files are read, so it doesn't have to be turned on),
    - auction prices and your characters' bags, bank and mail from [TradeSkillMaster](https://tradeskillmaster.com/). Without TSM, what the addon saved in your bags, bank and mailbox still counts, but there are no prices.
 
    It only reads these files. WoW saves addon data and bag contents on /reload and when a character logs out.

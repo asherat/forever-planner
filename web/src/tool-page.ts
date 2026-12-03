@@ -1,5 +1,6 @@
 import { createApp } from "vue";
 import type { Component } from "vue";
+import AddonNotice from "./components/AddonNotice.vue";
 import FolderTopControls from "./components/FolderTopControls.vue";
 import { currentPriceScope } from "./ui/price-scope.ts";
 import { loadCraftingList } from "./ui/crafting-settings.ts";
@@ -47,5 +48,6 @@ export function startToolPage(page: Component, mountSelector: string, startPage:
   startPage();
   createApp(page).mount(mountSelector);
   createApp(FolderTopControls).mount("#crafting-top-controls");
+  createApp(AddonNotice).mount("#addon-notice");
   readWowFolder(false).then(folderRead).catch(handleStartupError);
 }
