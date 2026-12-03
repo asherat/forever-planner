@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { resetPlanner } from "./helpers/realm.mjs";
 import { chooseProfession, guideForm, refreshGuideForm, startGuidePage } from "../web/src/ui/profession-page.ts";
+import { checklistGroups } from "../web/src/ui/profession-checklist.ts";
 
 function engineerWithPlan(skill, planTarget) {
   const { character, snapshot } = resetPlanner([]);
@@ -63,4 +64,25 @@ test("Refresh aims the form at the plan's target or the next rank's end once the
   snapshot.professions[0].skillPoints = 160;
   refreshGuideForm();
   assert.equal(guideForm.to, 225);
+});
+
+function patternRow(recipeId, fromVendor) {
+  return { key: recipeId, name: "Formula " + recipeId, where: "from skill 290", cost: 90000, hasCost: true, source: { text: "", lines: [] }, skipNote: null, fromVendor: fromVendor };
+}
+
+function materialRow(itemId, fromVendor) {
+  return { key: "Artisan:" + itemId, itemId: itemId, inputId: "material-" + itemId, count: 10, quantity: "10×", cost: 1000, hasPrice: true, fromVendor: fromVendor, bought: false, buyer: "" };
+}
+
+function shopHeading(materials, patterns) {
+  const saved = { createdAt: 1, guide: { profession: "Enchanting", from: 225, to: 300, steps: [] }, doneSteps: [], boughtMaterials: [], doneTasks: [] };
+  const groups = checklistGroups(saved, { rankName: "Artisan", ownName: "Test Hero", tallies: [], materials: materials, patterns: patterns, knownRecipeIds: [], lookOf: function look() { return { icon: "", nameClass: "" }; }, firstNumber: 1 });
+  return groups.find(function isShop(group) { return group.key === "shop"; }).place;
+}
+
+test("the crafter's shopping heading names the vendor when a pattern is sold by one, not only by its materials", () => {
+  assert.equal(shopHeading([materialRow(11176, false)], [patternRow(51429, true)]), "· auction house and vendor");
+  assert.equal(shopHeading([], [patternRow(51429, true)]), "· vendor");
+  assert.equal(shopHeading([materialRow(11176, false)], [patternRow(51429, false)]), "· auction house");
+  assert.equal(shopHeading([], [patternRow(51429, false)]), "· auction house");
 });

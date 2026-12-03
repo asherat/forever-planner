@@ -32,6 +32,7 @@ export interface LessonRow {
   hasCost: boolean;
   source: RecipeSourceView;
   skipNote: SkipNote | null;
+  fromVendor: boolean;
 }
 
 export interface ChecklistItem {
@@ -194,11 +195,11 @@ function isBoughtByCharacter(buyer: string): (row: MaterialRow) => boolean {
   };
 }
 
-function isAuctionRow(row: MaterialRow): boolean {
+function isAuctionRow(row: { fromVendor: boolean }): boolean {
   return !row.fromVendor;
 }
 
-function isVendorRow(row: MaterialRow): boolean {
+function isVendorRow(row: { fromVendor: boolean }): boolean {
   return row.fromVendor;
 }
 
@@ -361,16 +362,13 @@ function crafterTitle(ownName: string): string {
   return ownName;
 }
 
-function shopPlace(rows: MaterialRow[], hasPatterns: boolean): string {
+function shopPlace(rows: MaterialRow[], patterns: LessonRow[]): string {
   const places: string[] = [];
-  if (rows.some(isAuctionRow)) {
+  if (rows.some(isAuctionRow) || patterns.some(isAuctionRow)) {
     places.push("auction house");
   }
-  if (rows.some(isVendorRow)) {
+  if (rows.some(isVendorRow) || patterns.some(isVendorRow)) {
     places.push("vendor");
-  }
-  if (places.length === 0 && hasPatterns) {
-    places.push("patterns");
   }
   return "· " + places.join(" and ");
 }
@@ -385,7 +383,7 @@ function shopGroup(saved: SavedGuide, checklist: StageChecklist): ChecklistGroup
   const lines = rows.map(buyLine).concat(checklist.patterns.map(function lineOf(lesson) {
     return patternLine(saved, checklist, lesson);
   }));
-  return Object.assign(crafterGroup(checklist, "shop", shopPlace(rows, checklist.patterns.length > 0)), { lines: lines, isShop: true, folds: true });
+  return Object.assign(crafterGroup(checklist, "shop", shopPlace(rows, checklist.patterns)), { lines: lines, isShop: true, folds: true });
 }
 
 function sentToCrafter(tallies: CharacterTally[], ownName: string): Map<string, Map<string, CountedItem>> {
