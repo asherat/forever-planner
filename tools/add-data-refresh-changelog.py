@@ -8,6 +8,8 @@ FIRST_ENTRY = "\n## v"
 
 def main():
     version = sys.argv[1]
+    if version.startswith("0."):
+        return
     today = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d")
     text = CHANGELOG.read_text(encoding="utf-8")
     position = text.index(FIRST_ENTRY)
