@@ -3,6 +3,7 @@ name: Upload addon to CurseForge
 on:
   push:
     tags: ["addon-v*"]
+  workflow_dispatch:
 
 permissions:
   contents: read
