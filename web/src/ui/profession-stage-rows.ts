@@ -3,7 +3,7 @@ import type { Guide, GuideLesson, SkillRank } from "../profession-guide.ts";
 import { craftingItem } from "../crafting-plan.ts";
 import type { ShoppingLine, TakingLine } from "../crafting-plan.ts";
 import { planStages, recipeById, summedAltCrafts, summedTaking } from "../profession-plan.ts";
-import type { AltCraft, CrafterContext, PlannedStage, PlannedStep } from "../profession-plan.ts";
+import type { AltCraft, CrafterContext, PlannedLesson, PlannedStage, PlannedStep } from "../profession-plan.ts";
 import { placesText } from "./inventory-text.ts";
 import { saveSettings, state } from "../state.ts";
 import type { Character, PlanPath, SavedGuide } from "../types.ts";
@@ -57,13 +57,13 @@ export function skipNote(guide: Guide, recipeId: number): SkipNote | null {
   return { text: "the plan costs the same", copper: null, after: "" };
 }
 
-function lessonRow(guide: Guide, lesson: GuideLesson): LessonRow {
+function lessonRow(guide: Guide, lesson: PlannedLesson): LessonRow {
   const recipe = recipeById(guide.profession, lesson.recipeId);
   let source: RecipeSourceView = { text: "", lines: [] };
   if (recipe !== null) {
     source = recipeSource(recipe, false);
   }
-  return { key: lesson.recipeId, name: stepName(lesson.recipeId, lesson.itemId), where: "from skill " + lesson.learnAt, cost: lesson.cost, hasCost: lesson.cost > 0, source: source, skipNote: skipNote(guide, lesson.recipeId) };
+  return { key: lesson.recipeId, name: stepName(lesson.recipeId, lesson.itemId), where: "from skill " + lesson.learnAt, cost: lesson.cost, hasCost: lesson.cost > 0, source: source, skipNote: skipNote(guide, lesson.recipeId), fromVendor: lesson.fromVendor };
 }
 
 function buyerSuffix(buyer: string): string {
