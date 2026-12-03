@@ -2,7 +2,7 @@
 import { computed } from "vue";
 import "../legacy.ts";
 import { craftingItem } from "../crafting-plan.ts";
-import { stepName } from "../profession-guide.ts";
+import { stepName } from "../profession-recipes.ts";
 import type { GuideStep } from "../profession-guide.ts";
 import type { MaterialTreeRow, SkillBar, StepMoneyBackView } from "../ui/profession-step-rows.ts";
 import type { Tooltip } from "../ui/upgrade-card.ts";

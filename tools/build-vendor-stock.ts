@@ -3,7 +3,7 @@ import path from "node:path";
 import { chromium } from "playwright-core";
 import type { Browser } from "playwright-core";
 import type { Recipe } from "../web/src/crafting-plan.ts";
-import type { Tools } from "../web/src/profession-guide.ts";
+import type { Tools } from "../web/src/profession-tools.ts";
 import { ROOT, latestBuild, wait, wagoTable } from "./wago.ts";
 import { publicData, writePublicData } from "./public-data.ts";
 

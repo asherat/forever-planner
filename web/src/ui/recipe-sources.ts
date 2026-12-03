@@ -1,7 +1,7 @@
 import { toRaw } from "vue";
 import "../legacy.ts";
 import { craftingItem } from "../crafting-plan.ts";
-import { isTaughtByTrainer, patternOf } from "../profession-guide.ts";
+import { isTaughtByTrainer, patternOf } from "../profession-recipes.ts";
 import { ownFactionLetter } from "./price-scope.ts";
 import type { Recipe } from "../crafting-plan.ts";
 import { placeForSource } from "../map-popover.ts";

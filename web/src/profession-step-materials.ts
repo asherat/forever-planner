@@ -1,0 +1,162 @@
+import { MAX_RECIPE_DEPTH, buyOffer, collectNodes, createStockPool, planEntries } from "./crafting-plan.ts";
+import type { CraftingEntry, Holding, Plan, PlanMode, PlanNode, PlanOptions, Recipe, StockPool, Supply } from "./crafting-plan.ts";
+import type { CraftCheck } from "./profession-recipes.ts";
+import { toolCategory } from "./profession-tools.ts";
+import { canCraftAt, recipeInfos } from "./profession-candidates.ts";
+import type { Pricing } from "./profession-candidates.ts";
+import type { GuideStep } from "./profession-guide.ts";
+
+export const MADE_EARLIER = "made earlier";
+export const TICKED_PREP = "ticked";
+
+export interface MadeForStep {
+  position: number;
+  itemId: number;
+  count: number;
+}
+
+export type StepCraftCheck = (recipe: Recipe, step: GuideStep) => boolean;
+
+function stepEntries(step: GuideStep): CraftingEntry[] {
+  const entries: CraftingEntry[] = step.reagents.map(function entryOf(reagent) {
+    return { itemId: reagent[0], quantity: reagent[1] * step.crafts };
+  });
+  for (const categoryId of step.tools || []) {
+    const itemId = toolCategory(categoryId).itemId;
+    if (itemId !== null) {
+      entries.push({ itemId: itemId, quantity: 1 });
+    }
+  }
+  for (const extra of step.extraCrafts || []) {
+    entries.push({ itemId: extra[0], quantity: extra[1], forSkill: true });
+  }
+  return entries;
+}
+
+export function stepCraftCheck(profession: string, knownRecipeIds: number[], canCraft: CraftCheck, usesCooldowns: boolean, skippedRecipeIds: number[], supply: Supply): StepCraftCheck {
+  const pricing: Pricing = { profession: profession, canCraft: canCraft, usesCooldowns: usesCooldowns, countsAuctionSales: false, infos: recipeInfos(profession, knownRecipeIds, 0, skippedRecipeIds, [], supply), cache: new Map() };
+  return function canCraftInStep(recipe: Recipe, step: GuideStep): boolean {
+    return canCraftAt(pricing, recipe, step.from);
+  };
+}
+
+function keepProducts(pool: StockPool, step: GuideStep, position: number): void {
+  if (step.itemId === null || step.makes === undefined) {
+    return;
+  }
+  const holdings = pool.get(step.itemId) || [];
+  holdings.push({ character: MADE_EARLIER, place: String(position), count: step.crafts * step.makes });
+  pool.set(step.itemId, holdings);
+}
+
+function addMadeForStep(pool: StockPool, made: MadeForStep[], position: number): void {
+  for (const entry of made) {
+    if (entry.position === position) {
+      const holdings = pool.get(entry.itemId) || [];
+      holdings.push({ character: MADE_EARLIER, place: TICKED_PREP, count: entry.count, usedFirst: true });
+      pool.set(entry.itemId, holdings);
+    }
+  }
+}
+
+function isMadeForStep(made: MadeForStep[], position: number, itemId: number): boolean {
+  return made.some(function matches(entry) {
+    return entry.position === position && entry.itemId === itemId;
+  });
+}
+
+function isTickedPrep(holding: Holding): boolean {
+  return holding.place === TICKED_PREP && holding.character === MADE_EARLIER;
+}
+
+function isNotTickedPrep(holding: Holding): boolean {
+  return !isTickedPrep(holding);
+}
+
+function dropMadeForStep(pool: StockPool, made: MadeForStep[], position: number): void {
+  for (const entry of made) {
+    if (entry.position === position) {
+      pool.set(entry.itemId, (pool.get(entry.itemId) || []).filter(isNotTickedPrep));
+    }
+  }
+}
+
+export function tickedPrepCount(node: PlanNode): number {
+  let count = 0;
+  for (const holding of node.taken) {
+    if (isTickedPrep(holding)) {
+      count += holding.count;
+    }
+  }
+  return count;
+}
+
+function spareCount(node: PlanNode): number {
+  if (node.recipe === null || node.craftCount === 0) {
+    return 0;
+  }
+  return node.craftCount * node.recipe.quantity - (node.quantity - node.ownUsed);
+}
+
+function keepSpareParts(pool: StockPool, plans: Plan[], position: number): void {
+  for (const plan of plans) {
+    for (const node of collectNodes(plan.root, [])) {
+      const spare = spareCount(node);
+      if (spare > 0) {
+        const holdings = pool.get(node.itemId) || [];
+        holdings.push({ character: MADE_EARLIER, place: String(position), count: spare });
+        pool.set(node.itemId, holdings);
+      }
+    }
+  }
+}
+
+function planSteps(steps: GuideStep[], overrides: Record<string, PlanMode>[], options: PlanOptions, made: MadeForStep[], supply: Supply): Plan[][] {
+  const pool = createStockPool(options.crafterName, options.ignoredCharacters, supply);
+  return steps.map(function planned(step, position) {
+    addMadeForStep(pool, made, position);
+    const plans = planEntries(stepEntries(step), pool, overrides[position], options, supply);
+    dropMadeForStep(pool, made, position);
+    keepProducts(pool, step, position);
+    keepSpareParts(pool, plans, position);
+    return plans;
+  });
+}
+
+function buyInstead(planned: Plan[][], steps: GuideStep[], canCraft: StepCraftCheck, overrides: Record<string, PlanMode>[], supply: Supply): boolean {
+  let hasChanged = false;
+  planned.forEach(function check(plans, position) {
+    for (const plan of plans) {
+      for (const node of collectNodes(plan.root, [])) {
+        if (node.recipe !== null && !canCraft(node.recipe, steps[position]) && !overrides[position][node.itemId] && buyOffer(node.itemId, supply) !== null) {
+          overrides[position][node.itemId] = "buy";
+          hasChanged = true;
+        }
+      }
+    }
+  });
+  return hasChanged;
+}
+
+export function planStepMaterials(steps: GuideStep[], canCraft: StepCraftCheck, options: PlanOptions, made: MadeForStep[], supply: Supply): Plan[][] {
+  const overrides = steps.map(function craftedForPoints(step, position): Record<string, PlanMode> {
+    const modes: Record<string, PlanMode> = {};
+    const forSkill = (step.craftedForPoints || []).concat((step.extraCrafts || []).map(function itemOf(extra) {
+      return extra[0];
+    }));
+    for (const itemId of forSkill) {
+      if (!isMadeForStep(made, position, itemId)) {
+        modes[itemId] = "craft";
+      }
+    }
+    return modes;
+  });
+  let planned = planSteps(steps, overrides, options, made, supply);
+  for (let round = 0; round < MAX_RECIPE_DEPTH; round += 1) {
+    if (!buyInstead(planned, steps, canCraft, overrides, supply)) {
+      break;
+    }
+    planned = planSteps(steps, overrides, options, made, supply);
+  }
+  return planned;
+}

@@ -1,0 +1,217 @@
+import { collectNodes, stackSize } from "./crafting-plan.ts";
+import type { Plan, PlanNode, ShoppingLine, TakingLine } from "./crafting-plan.ts";
+import { MADE_EARLIER } from "./profession-step-materials.ts";
+import { madeBy } from "./profession-material-tree.ts";
+
+export interface CraftedItem {
+  crafts: number;
+  made: number;
+  uses: Map<string, number>;
+}
+
+export interface CountedItem {
+  count: number;
+  parts: Record<string, number>;
+}
+
+export interface CharacterTally {
+  name: string;
+  receives: Map<string, CountedItem>;
+  crafts: Map<string, CraftedItem>;
+  sends: Map<string, Map<string, CountedItem>>;
+  bank: Map<string, CountedItem>;
+  bags: Map<string, CountedItem>;
+}
+
+export interface AltCraft {
+  crafter: string;
+  itemId: number;
+  crafts: number;
+  made: number;
+  buys: Record<string, number>;
+}
+
+function addCounted(items: Map<string, CountedItem>, key: string, count: number, part: string): void {
+  const item = items.get(key) || { count: 0, parts: {} };
+  item.count += count;
+  item.parts[part] = (item.parts[part] || 0) + count;
+  items.set(key, item);
+}
+
+function tallyOf(tallies: Map<string, CharacterTally>, name: string): CharacterTally {
+  const known = tallies.get(name);
+  if (known !== undefined) {
+    return known;
+  }
+  const tally: CharacterTally = { name: name, receives: new Map(), crafts: new Map(), sends: new Map(), bank: new Map(), bags: new Map() };
+  tallies.set(name, tally);
+  return tally;
+}
+
+function addSend(tallies: Map<string, CharacterTally>, sender: string, recipient: string, itemId: number, count: number, part: string): void {
+  const tally = tallyOf(tallies, sender);
+  const items = tally.sends.get(recipient) || new Map<string, CountedItem>();
+  addCounted(items, String(itemId), count, part);
+  tally.sends.set(recipient, items);
+}
+
+function tallyTaken(tallies: Map<string, CharacterTally>, node: PlanNode, ownName: string): void {
+  const consumer = node.stockOwner || ownName;
+  for (const holding of node.taken) {
+    if (holding.character === MADE_EARLIER) {
+      continue;
+    }
+    if (holding.character !== consumer) {
+      addSend(tallies, holding.character, consumer, node.itemId, holding.count, holding.place);
+      if (consumer !== ownName) {
+        addCounted(tallyOf(tallies, consumer).receives, holding.character + "|" + node.itemId, holding.count, holding.character);
+      }
+    } else if (consumer === ownName && holding.place === "bags") {
+      addCounted(tallyOf(tallies, ownName).bags, String(node.itemId), holding.count, holding.place);
+    } else if (consumer === ownName) {
+      addCounted(tallyOf(tallies, ownName).bank, String(node.itemId), holding.count, holding.place);
+    }
+  }
+}
+
+function isCraftedByAlt(node: PlanNode, ownName: string): boolean {
+  return node.crafter !== null && node.crafter !== ownName && node.craftCount > 0;
+}
+
+function tallyCraftedItems(tallies: Map<string, CharacterTally>, node: PlanNode, parent: PlanNode | null, ownName: string): void {
+  for (const child of node.children) {
+    tallyCraftedItems(tallies, child, node, ownName);
+  }
+  if (node.crafter === null || !isCraftedByAlt(node, ownName)) {
+    return;
+  }
+  const crafts = tallyOf(tallies, node.crafter).crafts;
+  const item = crafts.get(String(node.itemId)) || { crafts: 0, made: 0, uses: new Map<string, number>() };
+  const made = madeBy(node);
+  let use = "";
+  if (parent !== null && parent.crafter === node.crafter && parent.craftCount > 0) {
+    use = String(parent.itemId);
+  }
+  item.crafts += node.craftCount;
+  item.made += made;
+  item.uses.set(use, (item.uses.get(use) || 0) + made);
+  crafts.set(String(node.itemId), item);
+}
+
+function tallyCraft(tallies: Map<string, CharacterTally>, node: PlanNode, ownName: string): void {
+  if (node.crafter === null || !isCraftedByAlt(node, ownName)) {
+    return;
+  }
+  const consumer = node.stockOwner || ownName;
+  if (consumer !== node.crafter) {
+    addSend(tallies, node.crafter, consumer, node.itemId, node.quantity - node.ownUsed, "crafted");
+  }
+}
+
+export function characterTallies(plans: Plan[], ownName: string, shopping: ShoppingLine[]): CharacterTally[] {
+  const tallies = new Map<string, CharacterTally>();
+  tallyOf(tallies, ownName);
+  for (const plan of plans) {
+    for (const node of collectNodes(plan.root, [])) {
+      tallyTaken(tallies, node, ownName);
+      tallyCraft(tallies, node, ownName);
+    }
+  }
+  for (const plan of plans) {
+    tallyCraftedItems(tallies, plan.root, null, ownName);
+  }
+  for (const line of shopping) {
+    if (line.buyer !== "") {
+      tallyOf(tallies, line.buyer);
+    }
+  }
+  return Array.from(tallies.values());
+}
+
+function partsFirst(node: PlanNode, collected: PlanNode[]): PlanNode[] {
+  for (const child of node.children) {
+    partsFirst(child, collected);
+  }
+  collected.push(node);
+  return collected;
+}
+
+export function altCraftsOf(plans: Plan[], ownName: string): AltCraft[] {
+  const crafts = new Map<string, AltCraft>();
+  for (const plan of plans) {
+    for (const node of partsFirst(plan.root, [])) {
+      if (node.crafter === null || node.crafter === ownName || node.craftCount === 0) {
+        continue;
+      }
+      const key = node.crafter + "|" + node.itemId;
+      const craft = crafts.get(key) || { crafter: node.crafter, itemId: node.itemId, crafts: 0, made: 0, buys: {} };
+      craft.crafts += node.craftCount;
+      craft.made += madeBy(node);
+      for (const child of node.children) {
+        if (child.buyQuantity > 0) {
+          craft.buys[child.itemId] = (craft.buys[child.itemId] || 0) + child.buyQuantity;
+        }
+      }
+      crafts.set(key, craft);
+    }
+  }
+  return Array.from(crafts.values());
+}
+
+const POSTAGE_PER_STACK = 30;
+const ATTACHMENTS_PER_MAIL = 12;
+
+export interface Postage {
+  stacks: number;
+  mails: number;
+  cost: number;
+}
+
+export function mailPostage(items: Map<string, CountedItem>): Postage {
+  let stacks = 0;
+  for (const [key, item] of items) {
+    stacks += Math.ceil(item.count / stackSize(Number(key)));
+  }
+  return { stacks: stacks, mails: Math.ceil(stacks / ATTACHMENTS_PER_MAIL), cost: stacks * POSTAGE_PER_STACK };
+}
+
+export function summedAltCrafts(lists: AltCraft[][]): AltCraft[] {
+  const summed = new Map<string, AltCraft>();
+  for (const list of lists) {
+    for (const craft of list) {
+      const key = craft.crafter + "|" + craft.itemId;
+      const known = summed.get(key) || { crafter: craft.crafter, itemId: craft.itemId, crafts: 0, made: 0, buys: {} };
+      known.crafts += craft.crafts;
+      known.made += craft.made;
+      for (const itemId of Object.keys(craft.buys)) {
+        known.buys[itemId] = (known.buys[itemId] || 0) + craft.buys[itemId];
+      }
+      summed.set(key, known);
+    }
+  }
+  return Array.from(summed.values());
+}
+
+function addPlaceCounts(total: Record<string, number>, added: Record<string, number>): Record<string, number> {
+  const summed = Object.assign({}, total);
+  for (const place of Object.keys(added)) {
+    summed[place] = (summed[place] || 0) + added[place];
+  }
+  return summed;
+}
+
+export function summedTaking(lists: TakingLine[][]): TakingLine[] {
+  const summed = new Map<string, TakingLine>();
+  for (const list of lists) {
+    for (const line of list) {
+      const key = line.character + "|" + line.itemId + "|" + line.recipient;
+      const known = summed.get(key);
+      if (known === undefined) {
+        summed.set(key, line);
+      } else {
+        summed.set(key, { character: line.character, itemId: line.itemId, places: addPlaceCounts(known.places, line.places), count: known.count + line.count, recipient: line.recipient });
+      }
+    }
+  }
+  return Array.from(summed.values());
+}

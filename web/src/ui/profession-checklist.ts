@@ -1,6 +1,6 @@
 import { craftingItem } from "../crafting-plan.ts";
-import { mailPostage } from "../profession-plan.ts";
-import type { CharacterTally, CountedItem, CraftedItem, Postage } from "../profession-plan.ts";
+import { mailPostage } from "../profession-tallies.ts";
+import type { CharacterTally, CountedItem, CraftedItem, Postage } from "../profession-tallies.ts";
 import type { SavedGuide } from "../types.ts";
 import { wherePlaced } from "./inventory-text.ts";
 import type { RecipeSourceView } from "./recipe-sources.ts";
