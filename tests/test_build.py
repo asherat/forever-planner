@@ -206,6 +206,33 @@ class CacheTest(unittest.TestCase):
             self.assertTrue(build.is_fresh_cache(found))
 
 
+def not_found(request, timeout):
+    raise build.urllib.error.HTTPError(request.full_url, 404, "Not Found", {}, None)
+
+
+def forbidden(request, timeout):
+    raise build.urllib.error.HTTPError(request.full_url, 403, "Forbidden", {}, None)
+
+
+class DownloadErrorTest(unittest.TestCase):
+    @mock.patch.object(build.urllib.request, "urlopen", side_effect=not_found)
+    def test_a_failed_download_names_its_address(self, urlopen):
+        with self.assertRaisesRegex(RuntimeError, "Download failed with 404: https://example.test/db.json"):
+            build.download_text("https://example.test/db.json", 5)
+
+    @mock.patch.object(build, "read_credentials", return_value=("id", "secret"))
+    @mock.patch.object(build.urllib.request, "urlopen", side_effect=not_found)
+    def test_a_failed_battle_net_sign_in_says_so(self, urlopen, read_credentials):
+        with self.assertRaisesRegex(RuntimeError, "Battle.net sign-in failed with 404"):
+            build.fetch_access_token()
+
+    @mock.patch.object(build, "get_access_token", return_value="token")
+    @mock.patch.object(build.urllib.request, "urlopen", side_effect=forbidden)
+    def test_a_refused_battle_net_request_names_its_address(self, urlopen, get_access_token):
+        with self.assertRaisesRegex(RuntimeError, "Battle.net answered 403: https://.*/data/wow/item/1\\?"):
+            build.api_get("/data/wow/item/1")
+
+
 WAGO_TOOL_TABLES = {
     "SkillLineAbility": [{"ID": "4289", "Spell": "7418"}, {"ID": "2963", "Spell": "2963"}],
     "SpellTotems": [{"SpellID": "7418", "RequiredTotemCategoryID_0": "373", "RequiredTotemCategoryID_1": "0"}],
