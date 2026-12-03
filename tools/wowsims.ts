@@ -1,12 +1,38 @@
-const fs = require("node:fs");
-const path = require("node:path");
-const { ROOT } = require("./wago.js");
+import fs from "node:fs";
+import path from "node:path";
+import { ROOT } from "./wago.ts";
+
+export interface SimulatorProc {
+  ppm?: number;
+  procChance?: number;
+  icdMs?: number;
+}
+
+export interface SimulatorItemEffect {
+  buffId: number;
+  proc?: SimulatorProc;
+}
+
+export interface SimulatorItem {
+  id: number;
+  itemEffects?: SimulatorItemEffect[];
+}
+
+interface SimulatorNpc {
+  id: number;
+  zoneId: number;
+}
+
+export interface SimulatorDatabase {
+  items: SimulatorItem[];
+  npcs?: SimulatorNpc[];
+}
 
 const BUILD_SCRIPT = path.join(ROOT, "data", "build.py");
 const SIMULATOR_CACHE = path.join(ROOT, "data", "cache", "wowsims");
 const USER_AGENT = "upgradinator-data-builder";
 
-function simulatorCommit() {
+function simulatorCommit(): string {
   const match = fs.readFileSync(BUILD_SCRIPT, "utf8").match(/^SIMULATOR_COMMIT = "([0-9a-f]+)"/m);
   if (match === null) {
     throw new Error("No SIMULATOR_COMMIT in data/build.py");
@@ -14,7 +40,7 @@ function simulatorCommit() {
   return match[1];
 }
 
-async function simulatorDatabase() {
+export async function simulatorDatabase(): Promise<SimulatorDatabase> {
   const commit = simulatorCommit();
   const file = path.join(SIMULATOR_CACHE, commit, "db.json");
   if (!fs.existsSync(file)) {
@@ -28,5 +54,3 @@ async function simulatorDatabase() {
   }
   return JSON.parse(fs.readFileSync(file, "utf8"));
 }
-
-module.exports = { simulatorCommit, simulatorDatabase };

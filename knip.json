@@ -2,12 +2,11 @@
   "$schema": "https://unpkg.com/knip@6/schema.json",
   "entry": [
     "tests/**/*.test.mjs",
-    "tests/helpers/cbor.js",
-    "tools/*.{js,mjs}"
+    "tools/*.ts"
   ],
   "project": [
     "web/src/**/*.{ts,vue}",
-    "tests/**/*.{js,mjs}",
-    "tools/**/*.{js,mjs}"
+    "tests/**/*.{ts,mjs}",
+    "tools/*.ts"
   ]
 }

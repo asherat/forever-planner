@@ -1,8 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createRequire } from "node:module";
 
-const { vendorReputations } = createRequire(import.meta.url)("../tools/build-vendor-reputations.js");
+import { vendorReputations } from "../tools/build-vendor-reputations.ts";
 
 test("keeps the standing of items whose faction is the vendor's, and the reputation faction of each vendor faction", () => {
   const items = [{ id: 19590, name: "Forest Stalker's Bracers" }, { id: 15411, name: "Mark of Fordring", reputationRequirement: { factionId: 529, tier: 5 } }, { id: 25, name: "Worn Shortsword" }];

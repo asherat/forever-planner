@@ -1,9 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { createRequire } from "node:module";
 
-const { interfaceOfVersion, tocInterface, nextPatchVersion, updatedAddonFiles } = createRequire(import.meta.url)("../tools/check-addon-interface.js");
+import { interfaceOfVersion, tocInterface, nextPatchVersion, updatedAddonFiles } from "../tools/check-addon-interface.ts";
 
 function addonTexts() {
   return {
