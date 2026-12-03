@@ -4,7 +4,7 @@ Versions follow `vX.Y.Z` tags on `main`; the live site shows the current version
 
 ## Before 1.0
 
-Upgradinator hasn't reached 1.0 yet, so its versions aren't listed one by one here; each one is a git tag. Until 3 December 2026 it was called Forever Planner. What it does so far:
+Upgradinator hasn't reached 1.0 yet, so its versions aren't listed one by one here; each one is a git tag. What it does so far:
 
 - **Gear:** upgrades for every slot that you can get on your leveling path and within your budget, with stat weights from the Forever simulator and item effects counted, and a gear plan for each spec grouped by where to get each pick.
 - **Leveling path:** zone suggestions for your level and faction, with gaps between zones filled and finished zones dropped.

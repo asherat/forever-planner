@@ -259,8 +259,8 @@ test("the site's newest addon version is the version in the addon's own files", 
   assert.match(readFileSync("addons/Upgradinator/Upgradinator.lua", "utf8"), new RegExp("local ADDON_VERSION = \"" + NEWEST_ADDON_VERSION.replace(/\./g, "\\.") + "\""));
 });
 
-test("each character comes from its newest save, old Forever Planner saves included, and the oldest addon in use decides the notice", () => {
-  const oldSave = savedFile([heroRecord("Test", "true"), heroRecord("Other", "true")]).replace("UpgradinatorDB", "ForeverPlannerDB").replace("[\"addonVersion\"] = \"0.1.2\"", "[\"addonVersion\"] = \"0.3.1\"");
+test("each character comes from its newest save, and the oldest addon in use decides the notice", () => {
+  const oldSave = savedFile([heroRecord("Test", "true"), heroRecord("Other", "true")]).replace("[\"addonVersion\"] = \"0.1.2\"", "[\"addonVersion\"] = \"0.3.1\"");
   const newSave = savedFile([heroRecord("Test", "true")]).replace("[\"savedAt\"] = 1795956253", "[\"savedAt\"] = 1795959999").replace("[\"addonVersion\"] = \"0.1.2\"", "[\"addonVersion\"] = \"0.4.0\"");
   const characters = charactersFromSaves([newSave, oldSave]);
   assert.deepEqual(characters.map(function versionOf(character) { return character.displayName + " " + character.addonVersion; }).sort(), ["Other Hero 0.3.1", "Test Hero 0.4.0"]);
@@ -286,7 +286,6 @@ test("an out of date addon gets a notice with both versions, an up to date one o
   const { state } = resetPlanner();
   state.addonVersion = "0.2.0";
   assert.equal(addonNotice().versions, "(0.2.0; the newest is " + NEWEST_ADDON_VERSION + ")");
-  assert.equal(addonNotice().isRenamed, true, "an addon from before 0.4.0 is the old Forever Planner one");
   state.addonVersion = "";
   assert.equal(addonNotice().versions, "(the newest is " + NEWEST_ADDON_VERSION + ")");
   state.addonVersion = NEWEST_ADDON_VERSION;

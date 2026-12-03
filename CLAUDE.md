@@ -52,7 +52,7 @@ All code is in `web/src/`; the page entries are `main.ts` (gear), `crafting.ts` 
 | File | Role |
 |---|---|
 | `web/index.html`, `main.ts`, `gear.ts` | Gear page. `render()` ranks every slot into `state.upgradeOptions`, `state.upgradesBySlot` and the picks; the page hands the folder reader its price scope and Questie IDs through `useFolderScope` |
-| `addon.ts` | Reads `UpgradinatorDB`, and the old addon's `ForeverPlannerDB`, keeping each character's newest save (`charactersFromSaves`, `parseAddonSave`, `parseItemLink`) and turns a save into a snapshot (`addonSnapshot`): professions and perks by skill line and node ID (`PROFESSIONS_BY_SKILL_LINE`, `PERKS_BY_NODE`), never by name, so any client language works; talent columns through `talentTreeOrder` and `detectTalentSpecs`; reputation tier = reaction − 1; worn items the catalog lacks from the addon's `equipmentDetails` while its link matches. Also `applyAddonCharacters`, `addonInventory`, `NEWEST_ADDON_VERSION` |
+| `addon.ts` | Reads `UpgradinatorDB`, keeping each character's newest save across accounts (`charactersFromSaves`, `parseAddonSave`, `parseItemLink`) and turns a save into a snapshot (`addonSnapshot`): professions and perks by skill line and node ID (`PROFESSIONS_BY_SKILL_LINE`, `PERKS_BY_NODE`), never by name, so any client language works; talent columns through `talentTreeOrder` and `detectTalentSpecs`; reputation tier = reaction − 1; worn items the catalog lacks from the addon's `equipmentDetails` while its link matches. Also `applyAddonCharacters`, `addonInventory`, `NEWEST_ADDON_VERSION` |
 | `scoring.ts` | Specs, weights, item scores, random-suffix variants, proficiencies, slot baselines |
 | `sources.ts` | Where an item comes from: quest, reputation, trash, container and skipped-dungeon rules, prices, gold limit |
 | `upgrades.ts` | Ranking per slot, route availability, quicker option, ring/trinket and weapon pairing |
@@ -117,7 +117,7 @@ DataStore (Altoholic) is not a source: its saved file rounds the numbers it pack
 
 ## Settled decisions (don't reopen without a reason)
 
-- **The project is called Upgradinator** (2026-12-03). It was Forever Planner until another CurseForge addon for Forever turned out to have that name. The site reads the new `Upgradinator.lua` and the old `ForeverPlanner.lua` saves (`ADDON_SAVED_VARIABLES_FILES`), each character from its newest save, and an addon from before 0.4.0 gets a notice to swap it (`isRenamed`). Internal names keep the old prefix (the `foreverPlanner.*` storage keys, the dev addons `ForeverPlannerScanner` and `ForeverPlannerProbe`, the project folder): renaming them would lose saved settings and change nothing a player sees.
+- **The project is called Upgradinator** (2026-12-03; another Forever addon on CurseForge has the old working name). The addon was never released under the old name, so players never see it and nothing reads old saves: don't mention it in anything players read. Internal names keep the old prefix (the `foreverPlanner.*` storage keys, the dev addons `ForeverPlannerScanner` and `ForeverPlannerProbe`, the project folder), since renaming them would lose saved settings and change nothing a player sees.
 
 ### Data
 
