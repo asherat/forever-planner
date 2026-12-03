@@ -185,7 +185,7 @@ const hasNotes = computed(function anyNotes() {
       </template>
     </ul>
     <div class="upgrade-prices">
-      <span v-for="price in prices" :key="price.key" class="upgrade-price" :title="price.title">{{ price.label }} <MoneyAmount v-if="price.copper !== null" :copper="price.copper" short /><small v-if="price.note"> {{ price.note }}</small></span>
+      <span v-for="price in prices" :key="price.key" class="upgrade-price" :title="price.title"><span class="upgrade-price-amount">{{ price.label }} <MoneyAmount v-if="price.copper !== null" :copper="price.copper" short /></span><small v-if="price.note" class="upgrade-price-note">{{ price.note }}</small></span>
       <span v-if="goldShortText" class="upgrade-too-expensive" :title="goldShortText"><AppIcon name="tooExpensive" /><span class="visually-hidden">{{ goldShortText }}</span></span>
     </div>
     <div :class="gain.className"><strong v-if="gain.share">{{ gain.share }}</strong><small>{{ gain.amount }}</small></div>

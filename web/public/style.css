@@ -2865,9 +2865,19 @@ legend {
   font-variant-numeric: tabular-nums;
 }
 
-.upgrade-price small {
+.upgrade-price {
+  display: grid;
+  justify-items: end;
+}
+
+.upgrade-price-amount {
+  white-space: nowrap;
+}
+
+.upgrade-price-note {
   color: var(--muted);
   font-size: var(--text-xs);
+  line-height: 1.2;
 }
 
 .upgrade-too-expensive {
@@ -2992,6 +3002,10 @@ legend {
     display: flex;
     flex-wrap: wrap;
     gap: 2px 12px;
+    justify-items: start;
+  }
+
+  .upgrade-price {
     justify-items: start;
   }
 
