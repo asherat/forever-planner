@@ -1,12 +1,24 @@
-const fs = require("node:fs");
-const path = require("node:path");
-const vm = require("node:vm");
-const { chromium } = require("playwright-core");
-const { ROOT, latestBuild, wait, wagoTable } = require("./wago.js");
+import fs from "node:fs";
+import path from "node:path";
+import { chromium } from "playwright-core";
+import type { Browser } from "playwright-core";
+import type { Recipe } from "../web/src/crafting-plan.ts";
+import type { Tools } from "../web/src/profession-guide.ts";
+import { ROOT, latestBuild, wait, wagoTable } from "./wago.ts";
+import { publicData, writePublicData } from "./public-data.ts";
+
+interface ListRow {
+  id: number;
+  stock?: number | null;
+  react?: number[];
+}
+
+interface WowheadWindow {
+  g_listviews?: Record<string, { id: string; data: ListRow[] }>;
+}
 
 const CACHE_DIRECTORY = path.join(ROOT, "data", "cache", "wowhead");
-const DATA_DIRECTORY = path.join(ROOT, "web", "public", "data");
-const OUTPUT_FILE = path.join(DATA_DIRECTORY, "vendor-stock.js");
+const OUTPUT_FILE = "vendor-stock.js";
 const WOWHEAD_URL = "https://www.wowhead.com/forever/";
 const SOLD_BY_A_VENDOR = "92;1;0";
 const WOWHEAD_LIST_LIMIT = 1000;
@@ -20,24 +32,15 @@ const CACHE_DAYS = 30;
 const DAY_IN_MILLISECONDS = 24 * 60 * 60 * 1000;
 const UNLIMITED = -1;
 const CAN_BUY = 1;
-const FACTIONS = [["A", 0], ["H", 1]];
+const FACTIONS: [string, number][] = [["A", 0], ["H", 1]];
 
-function isFresh(file) {
+function isFresh(file: string): boolean {
   return fs.existsSync(file) && Date.now() - fs.statSync(file).mtimeMs < CACHE_DAYS * DAY_IN_MILLISECONDS;
 }
 
-function plannerData() {
-  const context = { window: {} };
-  vm.createContext(context);
-  for (const name of ["recipes.js", "tools.js"]) {
-    vm.runInContext(fs.readFileSync(path.join(DATA_DIRECTORY, name), "utf8"), context);
-  }
-  return context.window;
-}
-
-function buyableItemIds(planner) {
-  const itemIds = new Set();
-  for (const recipe of planner.FOREVER_RECIPES) {
+function buyableItemIds(recipes: Recipe[], tools: Tools): Set<number> {
+  const itemIds = new Set<number>();
+  for (const recipe of recipes) {
     for (const reagent of recipe.reagents) {
       itemIds.add(reagent[0]);
     }
@@ -45,14 +48,14 @@ function buyableItemIds(planner) {
       itemIds.add(recipe.teachingItemId);
     }
   }
-  for (const itemId of Object.keys(planner.FOREVER_TOOLS.items)) {
+  for (const itemId of Object.keys(tools.items)) {
     itemIds.add(Number(itemId));
   }
   return itemIds;
 }
 
-function hasListView(viewId) {
-  const views = Object.values(window.g_listviews || {});
+function hasListView(viewId: string): boolean {
+  const views = Object.values((window as unknown as WowheadWindow).g_listviews || {});
   for (const view of views) {
     if (view.id === viewId) {
       return true;
@@ -61,8 +64,8 @@ function hasListView(viewId) {
   return document.readyState === "complete" && views.length > 0;
 }
 
-function listRows(viewId) {
-  const views = Object.values(window.g_listviews || {});
+function listRows(viewId: string): ListRow[] {
+  const views = Object.values((window as unknown as WowheadWindow).g_listviews || {});
   for (const view of views) {
     if (view.id === viewId) {
       return view.data.map(function rowOf(row) {
@@ -73,7 +76,7 @@ function listRows(viewId) {
   return [];
 }
 
-async function cachedList(browser, file, url, viewId) {
+async function cachedList(browser: Browser, file: string, url: string, viewId: string): Promise<ListRow[]> {
   if (isFresh(file)) {
     return JSON.parse(fs.readFileSync(file, "utf8"));
   }
@@ -81,14 +84,14 @@ async function cachedList(browser, file, url, viewId) {
     try {
       return await downloadList(browser, file, url, viewId);
     } catch (error) {
-      console.error("Attempt " + attempt + " failed for " + url + ": " + error.message.split("\n")[0]);
+      console.error("Attempt " + attempt + " failed for " + url + ": " + (error as Error).message.split("\n")[0]);
       await wait(RETRY_PAUSE_MILLISECONDS * attempt);
     }
   }
   return downloadList(browser, file, url, viewId);
 }
 
-async function downloadList(browser, file, url, viewId) {
+async function downloadList(browser: Browser, file: string, url: string, viewId: string): Promise<ListRow[]> {
   const page = await browser.newPage({ userAgent: BROWSER_USER_AGENT });
   try {
     await page.goto(url, { waitUntil: "domcontentloaded", timeout: PAGE_TIMEOUT_MILLISECONDS });
@@ -103,8 +106,8 @@ async function downloadList(browser, file, url, viewId) {
   }
 }
 
-async function itemsByClass(itemIds) {
-  const byClass = new Map();
+async function itemsByClass(itemIds: Set<number>): Promise<Map<number, number[]>> {
+  const byClass = new Map<number, number[]>();
   for (const item of await wagoTable("Item", await latestBuild())) {
     const itemId = Number(item.ID);
     if (itemIds.has(itemId)) {
@@ -115,20 +118,21 @@ async function itemsByClass(itemIds) {
   return byClass;
 }
 
-async function itemsToCheck(browser, byClass) {
-  const itemIds = new Set();
+async function itemsToCheck(browser: Browser, byClass: Map<number, number[]>): Promise<number[]> {
+  const itemIds = new Set<number>();
   for (const itemClass of Array.from(byClass.keys()).sort()) {
+    const classItemIds = byClass.get(itemClass) || [];
     const file = path.join(CACHE_DIRECTORY, "sold-by-vendor-class-" + itemClass + ".json");
     const rows = await cachedList(browser, file, WOWHEAD_URL + "items=" + itemClass + "?filter=" + SOLD_BY_A_VENDOR, "items");
     let soldIds = rows.map(function idOf(row) {
       return row.id;
     });
     if (rows.length >= WOWHEAD_LIST_LIMIT) {
-      console.error("Item class " + itemClass + " has more vendor items than Wowhead lists; checking its " + byClass.get(itemClass).length + " recipe items one by one");
-      soldIds = byClass.get(itemClass);
+      console.error("Item class " + itemClass + " has more vendor items than Wowhead lists; checking its " + classItemIds.length + " recipe items one by one");
+      soldIds = classItemIds;
     }
     for (const itemId of soldIds) {
-      if (byClass.get(itemClass).indexOf(itemId) !== -1) {
+      if (classItemIds.indexOf(itemId) !== -1) {
         itemIds.add(itemId);
       }
     }
@@ -138,8 +142,8 @@ async function itemsToCheck(browser, byClass) {
   });
 }
 
-function limitFor(vendors, reactIndex) {
-  let limit = null;
+function limitFor(vendors: ListRow[], reactIndex: number): number | null {
+  let limit: number | null = null;
   for (const vendor of vendors) {
     if (!Array.isArray(vendor.react) || vendor.react[reactIndex] !== CAN_BUY) {
       continue;
@@ -152,8 +156,8 @@ function limitFor(vendors, reactIndex) {
   return limit;
 }
 
-function stockLimits(vendors) {
-  const limits = {};
+function stockLimits(vendors: ListRow[]): Record<string, number> {
+  const limits: Record<string, number> = {};
   for (const faction of FACTIONS) {
     const limit = limitFor(vendors, faction[1]);
     if (limit !== null) {
@@ -163,11 +167,11 @@ function stockLimits(vendors) {
   return limits;
 }
 
-async function main() {
-  const buyable = buyableItemIds(plannerData());
+async function main(): Promise<void> {
+  const buyable = buyableItemIds(publicData("recipes.js", "FOREVER_RECIPES"), publicData("tools.js", "FOREVER_TOOLS"));
   const byClass = await itemsByClass(buyable);
   const browser = await chromium.launch({ executablePath: process.env.CHROME || undefined });
-  const limited = {};
+  const limited: Record<string, Record<string, number>> = {};
   try {
     const itemIds = await itemsToCheck(browser, byClass);
     console.error(itemIds.length + " recipe items are sold by vendors");
@@ -186,8 +190,8 @@ async function main() {
   } finally {
     await browser.close();
   }
-  fs.writeFileSync(OUTPUT_FILE, "window.FOREVER_VENDOR_LIMITS = " + JSON.stringify(limited) + ";\n");
-  console.error("Wrote " + Object.keys(limited).length + " items with only limited vendor stock to " + path.relative(ROOT, OUTPUT_FILE));
+  writePublicData(OUTPUT_FILE, { FOREVER_VENDOR_LIMITS: limited });
+  console.error("Wrote " + Object.keys(limited).length + " items with only limited vendor stock to web/public/data/" + OUTPUT_FILE);
 }
 
 main();

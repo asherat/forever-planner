@@ -2,25 +2,29 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import vm from "node:vm";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import type { Character, SavedGuide } from "../web/src/types.ts";
+import type { ChecklistGroup, ChecklistItem, ChecklistLine, SkipNote } from "../web/src/ui/profession-checklist.ts";
+import type { MaterialTreeRow, SourceOption, StepRow } from "../web/src/ui/profession-step-rows.ts";
 
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+interface ReviewContext {
+  plan: string;
+  stage: string;
+}
+
+const ROOT = path.join(import.meta.dirname, "..");
 const DATA_SCRIPTS = ["zones.js", "npc-zones.js", "recipes.js", "crafting-items.js", "stack-sizes.js", "training-costs.js", "vendor-stock.js", "recipe-levels.js", "tools.js", "craft-products.js"];
 const CRAFTING = ["Alchemy", "Blacksmithing", "Enchanting", "Engineering", "Leatherworking", "Tailoring", "Cooking", "First Aid"];
 const LAST_SKILL = 300;
+const PLAN_PATHS = ["easy", "profit"] as const;
 
 const wowFolder = process.argv[2];
 const outputFile = process.argv[3] || path.join(os.tmpdir(), "upgradinator-plan-review.txt");
 if (!wowFolder) {
-  console.error("Usage: node tools/review-profession-plans.mjs \"<WoW folder>\" [output file]");
+  console.error("Usage: node tools/review-profession-plans.ts \"<WoW folder>\" [output file]");
   process.exit(1);
 }
 
-function moduleUrl(relative) {
-  return pathToFileURL(path.join(ROOT, relative)).href;
-}
-
-function fileHandle(full, name) {
+function fileHandle(full: string, name: string): unknown {
   return {
     kind: "file",
     name: name,
@@ -31,20 +35,20 @@ function fileHandle(full, name) {
   };
 }
 
-function directoryHandle(full, name) {
+function directoryHandle(full: string, name: string): unknown {
   return {
     kind: "directory",
     name: name,
     async queryPermission() { return "granted"; },
     async requestPermission() { return "granted"; },
-    async getDirectoryHandle(child) {
+    async getDirectoryHandle(child: string) {
       const next = path.join(full, child);
       if (!fs.existsSync(next) || !fs.statSync(next).isDirectory()) {
         throw new Error("NotFoundError");
       }
       return directoryHandle(next, child);
     },
-    async getFileHandle(child) {
+    async getFileHandle(child: string) {
       const next = path.join(full, child);
       if (!fs.existsSync(next) || !fs.statSync(next).isFile()) {
         throw new Error("NotFoundError");
@@ -64,40 +68,39 @@ function directoryHandle(full, name) {
   };
 }
 
-const { run } = await import(moduleUrl("tests/helpers/realm.mjs"));
+await import("../tests/helpers/realm.mjs");
 for (const file of DATA_SCRIPTS) {
   vm.runInThisContext(fs.readFileSync(path.join(ROOT, "web", "public", "data", file), "utf8"), { filename: file });
 }
-const { WOW_FOLDER } = await import(moduleUrl("web/src/wow-folder.ts"));
-const { useFolderScope, readWowFolder } = await import(moduleUrl("web/src/folder-data.ts"));
-const { currentPriceScope } = await import(moduleUrl("web/src/ui/price-scope.ts"));
-const page = await import(moduleUrl("web/src/ui/profession-page.ts"));
-const rows = await import(moduleUrl("web/src/ui/profession-stage-rows.ts"));
-const { skillRankAt, stepName } = await import(moduleUrl("web/src/profession-guide.ts"));
-const { craftingAndPatternItemIds, craftingItem } = await import(moduleUrl("web/src/crafting-plan.ts"));
-const { professionOf } = await import(moduleUrl("web/src/state.ts"));
-const { formatMoney } = await import(moduleUrl("web/src/prices.ts"));
+const { WOW_FOLDER } = await import("../web/src/wow-folder.ts");
+const { useFolderScope, readWowFolder } = await import("../web/src/folder-data.ts");
+const { currentPriceScope } = await import("../web/src/ui/price-scope.ts");
+const page = await import("../web/src/ui/profession-page.ts");
+const rows = await import("../web/src/ui/profession-stage-rows.ts");
+const { skillRankAt, stepName } = await import("../web/src/profession-guide.ts");
+const { craftingAndPatternItemIds, craftingItem } = await import("../web/src/crafting-plan.ts");
+const { loadState, state } = await import("../web/src/state.ts");
+const { formatMoney } = await import("../web/src/prices.ts");
 
 WOW_FOLDER.loadHandle = async function fakeHandle() {
-  return directoryHandle(wowFolder, path.basename(wowFolder));
+  return directoryHandle(wowFolder, path.basename(wowFolder)) as FileSystemDirectoryHandle;
 };
 useFolderScope({
   currentPriceScope: currentPriceScope,
   questieItemIds: craftingAndPatternItemIds,
   questieQuestIds: function noQuests() { return []; }
 });
-run("loadState()");
+loadState();
 await readWowFolder(false);
-const state = run("state");
 
-const lines = [];
-const problems = [];
+const lines: string[] = [];
+const problems: string[] = [];
 
-function say(text) {
+function say(text: string): void {
   lines.push(text);
 }
 
-function money(copper) {
+function money(copper: number): string {
   const rounded = Math.round(copper);
   if (rounded < 0) {
     return "-" + formatMoney(-rounded);
@@ -105,19 +108,19 @@ function money(copper) {
   return formatMoney(rounded);
 }
 
-function itemName(itemId) {
+function itemName(itemId: number): string {
   return craftingItem(itemId).name;
 }
 
-function report(context, text) {
+function report(context: ReviewContext, text: string): void {
   problems.push(context.plan + " | " + context.stage + " | " + text);
 }
 
-function masked(clause) {
+function masked(clause: string): string {
   return clause.trim().replace(/\d+/g, "#");
 }
 
-function checkText(context, text) {
+function checkText(context: ReviewContext, text: string): void {
   if (typeof text !== "string" || text === "") {
     return;
   }
@@ -130,7 +133,7 @@ function checkText(context, text) {
   }
 }
 
-function itemsText(items) {
+function itemsText(items: ChecklistItem[]): string {
   return items.map(function itemText(item) {
     let text = item.quantity + " " + itemName(item.itemId);
     if (item.detail) {
@@ -140,7 +143,7 @@ function itemsText(items) {
   }).join("; ");
 }
 
-function skipNoteText(note) {
+function skipNoteText(note: SkipNote | null): string {
   if (!note) {
     return "";
   }
@@ -151,7 +154,7 @@ function skipNoteText(note) {
   return text + note.after;
 }
 
-function lineText(line) {
+function lineText(line: ChecklistLine): string {
   let text = "[ ] ";
   if (line.done) {
     text = "[x] ";
@@ -178,7 +181,7 @@ function lineText(line) {
   return text;
 }
 
-function optionText(option) {
+function optionText(option: SourceOption): string {
   let text = option.label + " " + money(option.cost);
   if (option.classes.indexOf("chosen") !== -1) {
     text += "*";
@@ -186,7 +189,7 @@ function optionText(option) {
   return text;
 }
 
-function sayTree(rowsOfTree, depth, context) {
+function sayTree(rowsOfTree: MaterialTreeRow[], depth: number, context: ReviewContext): void {
   const keys = rowsOfTree.map(function keyOf(row) { return row.itemId + ":" + row.fixedSource; });
   for (let index = 0; index < keys.length; index += 1) {
     if (keys.indexOf(keys[index]) !== index) {
@@ -204,7 +207,7 @@ function sayTree(rowsOfTree, depth, context) {
   }
 }
 
-function sayGroup(group, context) {
+function sayGroup(group: ChecklistGroup, context: ReviewContext): void {
   let heading = "    " + group.number + ". " + [group.name, group.place].filter(Boolean).join(" ");
   if (group.subtitle) {
     heading += " — " + group.subtitle;
@@ -223,14 +226,14 @@ function sayGroup(group, context) {
   }
 }
 
-function stepLabel(row) {
+function stepLabel(row: StepRow): string {
   if (row.step.itemId === null) {
     return stepName(row.step.recipeId, null);
   }
   return itemName(row.step.itemId);
 }
 
-function sayStep(row, context) {
+function sayStep(row: StepRow, context: ReviewContext): void {
   for (const learn of row.learn) {
     say("    Learn " + [itemsText(learn.items), learn.names].filter(Boolean).join(" ") + " | " + learn.range + " " + learn.learnable + " = " + money(learn.cost));
     checkText(context, learn.learnable);
@@ -258,16 +261,27 @@ function sayStep(row, context) {
   sayTree(row.materialTree, 0, context);
 }
 
-function sayPlan(label, character, saved, skill) {
+function optionalText(prefix: string, text: string): string {
+  if (text) {
+    return prefix + text;
+  }
+  return "";
+}
+
+function sayPlan(label: string, character: Character, saved: SavedGuide, skill: number): void {
   const stages = rows.stageRows(saved, skill, character);
   const summary = rows.guideSummary(saved, stages);
   say("");
-  say("=== " + label + ": " + summary.title + " — " + summary.made + " — total " + money(summary.total) + ", back " + money(summary.moneyBack) + ", needs sales " + money(summary.salesBack) + (summary.stuck ? " — " + summary.stuck : ""));
+  say("=== " + label + ": " + summary.title + " — " + summary.made + " — total " + money(summary.total) + ", back " + money(summary.moneyBack) + ", needs sales " + money(summary.salesBack) + optionalText(" — ", summary.stuck));
   for (const stage of stages) {
     const context = { plan: label + " " + saved.guide.profession, stage: stage.title };
-    say("  --- " + stage.title + " | cost " + money(stage.cost) + " · back " + money(stage.moneyBack) + " · running " + money(stage.runningTotal) + (stage.training ? " | " + stage.training : ""));
+    say("  --- " + stage.title + " | cost " + money(stage.cost) + " · back " + money(stage.moneyBack) + " · running " + money(stage.runningTotal) + optionalText(" | ", stage.training));
     for (const requirement of stage.requirements) {
-      say("    need: " + requirement.text + (requirement.met ? " (met)" : ""));
+      let text = "    need: " + requirement.text;
+      if (requirement.met) {
+        text += " (met)";
+      }
+      say(text);
       checkText(context, requirement.text);
     }
     for (const group of stage.groups) {
@@ -288,17 +302,17 @@ for (const character of state.settings.characters) {
   }
   state.settings.selectedCharacterSlug = character.slug;
   for (const profession of snapshot.professions) {
-    if (CRAFTING.indexOf(profession.name) === -1 || profession.skillPoints >= LAST_SKILL) {
+    const skill = profession.skillPoints || 0;
+    if (CRAFTING.indexOf(profession.name) === -1 || skill >= LAST_SKILL) {
       continue;
     }
-    const skill = professionOf(snapshot, profession.name).skillPoints;
     const nextRank = skillRankAt(Math.max(1, skill)).to;
     const targets = [nextRank];
     if (nextRank !== LAST_SKILL) {
       targets.push(LAST_SKILL);
     }
     for (const target of targets) {
-      for (const planPath of ["easy", "profit"]) {
+      for (const planPath of PLAN_PATHS) {
         page.chooseProfession(profession.name);
         page.guideForm.to = target;
         const started = performance.now();
@@ -308,7 +322,12 @@ for (const character of state.settings.characters) {
         if (seconds > slowest.seconds) {
           slowest = { seconds: seconds, label: label + " " + profession.name };
         }
-        sayPlan(label, character, page.savedGuide(character, profession.name, planPath), skill);
+        const saved = page.savedGuide(character, profession.name, planPath);
+        if (saved === null) {
+          problems.push(label + " " + profession.name + " | no plan was made");
+          continue;
+        }
+        sayPlan(label, character, saved, skill);
         planCount += 1;
       }
     }
