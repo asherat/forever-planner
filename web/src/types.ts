@@ -154,12 +154,14 @@ export interface PrepTick {
   itemId: number;
   recipeId: number;
   count: number;
+  at?: number;
 }
 
 export interface SavedGuide {
   createdAt: number;
   guide: Guide;
   doneSteps: number[];
+  doneStepsAt?: Record<string, number>;
   donePrep?: PrepTick[];
   doneTasks?: string[];
   boughtMaterials: string[];

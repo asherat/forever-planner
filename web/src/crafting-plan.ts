@@ -62,6 +62,7 @@ export interface Holding {
   character: string;
   place: string;
   count: number;
+  usedFirst?: boolean;
 }
 
 export interface CraftingItem {
@@ -391,6 +392,14 @@ function stockAvailable(pool: StockPool, itemId: number): number {
   return total;
 }
 
+function isUsedFirst(holding: Holding): boolean {
+  return holding.usedFirst === true;
+}
+
+function isNotUsedFirst(holding: Holding): boolean {
+  return holding.usedFirst !== true;
+}
+
 function takeFromStock(pool: StockPool, itemId: number, quantity: number, owner: string | null): Holding[] {
   const taken: Holding[] = [];
   let remaining = quantity;
@@ -398,6 +407,7 @@ function takeFromStock(pool: StockPool, itemId: number, quantity: number, owner:
   if (owner !== null) {
     holdings = sendersFirst(holdings, owner);
   }
+  holdings = holdings.filter(isUsedFirst).concat(holdings.filter(isNotUsedFirst));
   for (const holding of holdings) {
     if (remaining === 0) {
       break;
