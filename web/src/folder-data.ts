@@ -1,5 +1,5 @@
 import "./legacy.ts";
-import { ADDON_SAVED_VARIABLES_FILES, addonInventory, charactersFromSaves, oldestAddonVersion, rememberAddonCharacters } from "./addon.ts";
+import { ADDON_SAVED_VARIABLES_FILE, addonInventory, charactersFromSaves, oldestAddonVersion, rememberAddonCharacters } from "./addon.ts";
 import { shortDateTime } from "./dates.ts";
 import type { Inventory, InventoryCharacter } from "./crafting-plan.ts";
 import { QUESTIE } from "./questie.ts";
@@ -105,13 +105,10 @@ async function readInventoryFromFolder(folder: FileSystemDirectoryHandle): Promi
 }
 
 async function readAddonFromFolder(folder: FileSystemDirectoryHandle): Promise<void> {
-  const texts: string[] = [];
-  for (const fileName of ADDON_SAVED_VARIABLES_FILES) {
-    for (const file of await WOW_FOLDER.readSavedVariablesFiles(folder, fileName)) {
-      texts.push(file.text);
-    }
-  }
-  const characters = charactersFromSaves(texts);
+  const files = await WOW_FOLDER.readSavedVariablesFiles(folder, ADDON_SAVED_VARIABLES_FILE);
+  const characters = charactersFromSaves(files.map(function textOf(file) {
+    return file.text;
+  }));
   state.addonVersion = oldestAddonVersion(characters);
   if (characters.length === 0) {
     rememberAddonCharacters(null);

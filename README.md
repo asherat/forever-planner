@@ -4,8 +4,6 @@ A gear, leveling and crafting planner for World of Warcraft: Forever characters.
 
 **Use it:** https://asherat.github.io/upgradinator/
 
-Until December 2026 it was called Forever Planner. If you have the old `ForeverPlanner` addon, delete that folder and install Upgradinator instead.
-
 It runs in your browser, with no server and no account: a small addon saves your characters in game, and the planner reads them from your WoW folder.
 
 ## What it does
