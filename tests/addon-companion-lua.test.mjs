@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { wowClient } from "./helpers/wow.mjs";
 import { parseAddonSave } from "../web/src/addon.ts";
 
-const COMPANION = "addons/ForeverPlanner/ForeverPlanner.lua";
+const COMPANION = "addons/Upgradinator/Upgradinator.lua";
 const HELM_LINK = "|cnIQ2:|Hitem:100::::::::44:1484::1::1:28:5245:::::|h[Hawk Helm]|h|r";
 
 async function playedCharacter(savedLua) {
@@ -24,7 +24,7 @@ async function playedCharacter(savedLua) {
 }
 
 async function savedCharacter(wow) {
-  return wow.get("ForeverPlannerDB").characters["Testa-Hero"];
+  return wow.get("UpgradinatorDB").characters["Testa-Hero"];
 }
 
 test("the companion addon listens for every event it saves on", async () => {
@@ -59,7 +59,7 @@ test("a login saves the character, and five seconds after the loading screen eve
 });
 
 test("a read that fails or comes back empty keeps what was saved before", async () => {
-  const wow = await playedCharacter("ForeverPlannerDB = { dataVersion = 1, characters = { [\"Testa-Hero\"] = { completedQuestIds = { 2, 25 }, talents = { activeGroup = 1 } } } }");
+  const wow = await playedCharacter("UpgradinatorDB = { dataVersion = 1, characters = { [\"Testa-Hero\"] = { completedQuestIds = { 2, 25 }, talents = { activeGroup = 1 } } } }");
   await wow.run("player.completedQuests = {}; fireEvent(\"PLAYER_LOGIN\"); fireEvent(\"PLAYER_ENTERING_WORLD\"); advanceTime(5)");
   const saved = await savedCharacter(wow);
   assert.deepEqual(saved.completedQuestIds, [2, 25]);
@@ -79,17 +79,17 @@ test("turned-in quests, money and level ups are saved as they happen", async () 
 });
 
 function savedField(wow, path) {
-  return wow.run("local saved = ForeverPlannerDB.characters[\"Testa-Hero\"]; return " + path);
+  return wow.run("local saved = UpgradinatorDB.characters[\"Testa-Hero\"]; return " + path);
 }
 
 test("a character's first save says so once in chat, and a character saved before says nothing", async () => {
   const wow = await playedCharacter();
   await wow.run("fireEvent(\"PLAYER_LOGIN\"); fireEvent(\"PLAYER_ENTERING_WORLD\"); advanceTime(5)");
-  assert.deepEqual(wow.printed(), ["|cff33ff99Forever Planner|r saved Testa Hero. /reload or log out, then press Refresh on the website."]);
+  assert.deepEqual(wow.printed(), ["|cff33ff99Upgradinator|r saved Testa Hero. /reload or log out, then press Refresh on the website."]);
   await wow.run("fireEvent(\"PLAYER_ENTERING_WORLD\"); advanceTime(5)");
   assert.equal(wow.printed().length, 1);
   wow.close();
-  const known = await playedCharacter("ForeverPlannerDB = { dataVersion = 1, characters = { [\"Testa-Hero\"] = {} } }");
+  const known = await playedCharacter("UpgradinatorDB = { dataVersion = 1, characters = { [\"Testa-Hero\"] = {} } }");
   await known.run("fireEvent(\"PLAYER_LOGIN\"); fireEvent(\"PLAYER_ENTERING_WORLD\"); advanceTime(5)");
   assert.deepEqual(known.printed(), []);
   known.close();
@@ -153,7 +153,7 @@ test("a profession window the game gives no name is not saved", async () => {
 test("the planner reads what the addon saves", async () => {
   const wow = await playedCharacter();
   await wow.run("fireEvent(\"PLAYER_LOGIN\"); fireEvent(\"PLAYER_ENTERING_WORLD\"); advanceTime(5)");
-  const text = await wow.run("return savedVariablesText(\"ForeverPlannerDB\")");
+  const text = await wow.run("return savedVariablesText(\"UpgradinatorDB\")");
   const characters = parseAddonSave(text);
   assert.equal(characters.length, 1);
   assert.equal(characters[0].displayName, "Testa Hero");

@@ -15,7 +15,7 @@ const appData = [
 
 const plannerSave = [
   "",
-  "ForeverPlannerDB = {",
+  "UpgradinatorDB = {",
   "[\"characters\"] = {",
   "[\"Testa-Hero\"] = {",
   "[\"savedAt\"] = 1795956253,",
@@ -57,5 +57,5 @@ const plannerSave = [
 
 export const WOW_FILES = {
   "Interface/AddOns/TradeSkillMaster_AppHelper/AppData.lua": appData,
-  "WTF/Account/Account1/SavedVariables/ForeverPlanner.lua": plannerSave
+  "WTF/Account/Account1/SavedVariables/Upgradinator.lua": plannerSave
 };

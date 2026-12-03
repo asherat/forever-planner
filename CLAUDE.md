@@ -1,4 +1,4 @@
-# Forever Planner: project guide
+# Upgradinator: project guide
 
 Read this before changing anything: what the planner is for, how it's built, and which decisions are settled. Player docs are in `docs/` (one page per planner page, linked from `README.md`, which keeps only the overview, setup, privacy and credits); building and releasing is `docs/development.md`. Update the matching docs page with a feature change. From 1.0 on, release history is in `CHANGELOG.md`.
 
@@ -34,7 +34,7 @@ All code is in `web/src/`; the page entries are `main.ts` (gear), `crafting.ts` 
 
 ### Where data comes from
 
-- **Characters come only from the Forever Planner addon**, read from the WoW folder. The site never calls the Battle.net API, so players need no developer account; only `data/build.py` does, with the maintainer's key in the repository secrets.
+- **Characters come only from the Upgradinator addon**, read from the WoW folder. The site never calls the Battle.net API, so players need no developer account; only `data/build.py` does, with the maintainer's key in the repository secrets.
 - The portrait is the armory's render, `render.worldofwarcraft.com/forever-eu/character/<id % 256>/<id>-main-raw.png`, where the id is the last part of the addon's GUID in hex (`portraitUrl`; the region part makes no difference). A character the armory hasn't drawn gets its class icon in a ring of its class colour (`ui/portrait.ts`).
 - **Local WoW files** are read through the File System Access API from a picked `World of Warcraft` or `_forever_` folder whose handle is kept in IndexedDB. Files are read, never uploaded. Chrome blocks Program Files and everything in it for every website (`kBlockAllChildren`), and the page only sees a cancelled picker, so setup and Settings → WoW folder show `ProgramFilesHint.vue`: move the game, then Battle.net's Locate the game. `<input webkitdirectory>` isn't blocked, but it would need picking `WTF` and `AddOns` on every visit; an option if more players ask.
   - Questie (`QuestieDB_Forever.toc`, base64 CBOR records, plus `support/Forever/Zones/dungeons.lua`): item sources, quests and dungeon entrances.
@@ -52,7 +52,7 @@ All code is in `web/src/`; the page entries are `main.ts` (gear), `crafting.ts` 
 | File | Role |
 |---|---|
 | `web/index.html`, `main.ts`, `gear.ts` | Gear page. `render()` ranks every slot into `state.upgradeOptions`, `state.upgradesBySlot` and the picks; the page hands the folder reader its price scope and Questie IDs through `useFolderScope` |
-| `addon.ts` | Reads `ForeverPlannerDB` (`parseAddonSave`, `parseItemLink`) and turns a save into a snapshot (`addonSnapshot`): professions and perks by skill line and node ID (`PROFESSIONS_BY_SKILL_LINE`, `PERKS_BY_NODE`), never by name, so any client language works; talent columns through `talentTreeOrder` and `detectTalentSpecs`; reputation tier = reaction − 1; worn items the catalog lacks from the addon's `equipmentDetails` while its link matches. Also `applyAddonCharacters`, `addonInventory`, `NEWEST_ADDON_VERSION` |
+| `addon.ts` | Reads `UpgradinatorDB`, and the old addon's `ForeverPlannerDB`, keeping each character's newest save (`charactersFromSaves`, `parseAddonSave`, `parseItemLink`) and turns a save into a snapshot (`addonSnapshot`): professions and perks by skill line and node ID (`PROFESSIONS_BY_SKILL_LINE`, `PERKS_BY_NODE`), never by name, so any client language works; talent columns through `talentTreeOrder` and `detectTalentSpecs`; reputation tier = reaction − 1; worn items the catalog lacks from the addon's `equipmentDetails` while its link matches. Also `applyAddonCharacters`, `addonInventory`, `NEWEST_ADDON_VERSION` |
 | `scoring.ts` | Specs, weights, item scores, random-suffix variants, proficiencies, slot baselines |
 | `sources.ts` | Where an item comes from: quest, reputation, trash, container and skipped-dungeon rules, prices, gold limit |
 | `upgrades.ts` | Ranking per slot, route availability, quicker option, ring/trinket and weapon pairing |
@@ -73,7 +73,7 @@ All code is in `web/src/`; the page entries are `main.ts` (gear), `crafting.ts` 
 | `tools/build-*.js` | One builder per data file: recipe levels and training costs, NPC zones, vendor reputations, item effects, craft products, stack sizes, vendor stock, maps, the scanner's list. `tools/wago.js` and `tools/wowsims.js` download and cache |
 | `tools/check-item-scan.js` | Reads the scanner's save (never printing the account folder) and writes `item-scan.js` |
 | `tools/review-profession-plans.mjs` | Real-data review of the profession plan text (see "Tests") |
-| `addons/ForeverPlanner/` | The companion addon, the only source of character data |
+| `addons/Upgradinator/` | The companion addon, the only source of character data |
 | `addons/ForeverPlannerScanner/` | Dev-only: `/fpscan` asks the game whether hidden items are in the game yet and their reputation requirements. Kept installed; copy it again after `ScanList.lua` changes |
 | `addons/ForeverPlannerProbe/` | Dev-only: checks what the client lets addons read. Installed only while a check runs |
 
@@ -107,7 +107,7 @@ What the Forever client lets addons read (checked in game with the probe, 2026-1
 - `C_TradeSkillUI.GetRecipeInfo` gives a recipe's colour (`relativeDifficulty` 0 orange to 3 grey), its `skillLineAbilityID` (our recipe ID) and `maxTrivialLevel`; they matched `recipe-levels.js`. Skill levels come from `GetProfessions()` a few seconds after login.
 - Worn items: `C_Item.GetItemStats` and `GetItemInfo` are empty until the game loads the item (all loaded 5 seconds after the loading screen), so empty means "not loaded", not "no stats". Keys are `ITEM_MOD_<STAT>_SHORT`, armor is `RESISTANCE0_NAME`, DPS is exact; enchants and block value are missing.
 
-The addon saves `ForeverPlannerDB.characters["Name-Surname"]`: identity, level, game rules, money, gear links by Battle.net slot with icons and worn-item details, talent points per column per group, legacy perks by node ID, professions with known recipe IDs, bags, bank and mailbox (while open), reputations by faction ID, completed quests and the quest log. It reads 5 seconds after each loading screen and on the matching events, never at logout; a failed or empty read keeps the saved value. The first save says so in chat, once.
+The addon saves `UpgradinatorDB.characters["Name-Surname"]`: identity, level, game rules, money, gear links by Battle.net slot with icons and worn-item details, talent points per column per group, legacy perks by node ID, professions with known recipe IDs, bags, bank and mailbox (while open), reputations by faction ID, completed quests and the quest log. It reads 5 seconds after each loading screen and on the matching events, never at logout; a failed or empty read keeps the saved value. The first save says so in chat, once.
 
 - Recipes are read on every `TRADE_SKILL_LIST_UPDATE` and the last read wins: the first update after switching windows has the new profession's name with the old recipes, and at `TRADE_SKILL_CLOSE` the name is empty. Reading on open and close (0.3.0) filed lists under the wrong professions. A window without a name is never saved. **Check event timing in game with the probe before changing it.**
 
@@ -116,6 +116,8 @@ In the planner, every character in the saves is listed by itself, and Refresh re
 DataStore (Altoholic) is not a source: its saved file rounds the numbers it packs completed quests into, and it saves no talents on Forever. Its `isForever` branches are a good guide to which functions work.
 
 ## Settled decisions (don't reopen without a reason)
+
+- **The project is called Upgradinator** (2026-12-03). It was Forever Planner until another CurseForge addon for Forever turned out to have that name. The site reads the new `Upgradinator.lua` and the old `ForeverPlanner.lua` saves (`ADDON_SAVED_VARIABLES_FILES`), each character from its newest save, and an addon from before 0.4.0 gets a notice to swap it (`isRenamed`). Internal names keep the old prefix (the `foreverPlanner.*` storage keys, the dev addons `ForeverPlannerScanner` and `ForeverPlannerProbe`, the project folder): renaming them would lose saved settings and change nothing a player sees.
 
 ### Data
 

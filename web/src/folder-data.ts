@@ -1,6 +1,5 @@
 import "./legacy.ts";
-import { ADDON_SAVED_VARIABLES_FILE, addonInventory, newestAddonCharacters, oldestAddonVersion, parseAddonSave, rememberAddonCharacters } from "./addon.ts";
-import type { AddonCharacter } from "./addon.ts";
+import { ADDON_SAVED_VARIABLES_FILES, addonInventory, charactersFromSaves, oldestAddonVersion, rememberAddonCharacters } from "./addon.ts";
 import { shortDateTime } from "./dates.ts";
 import type { Inventory, InventoryCharacter } from "./crafting-plan.ts";
 import { QUESTIE } from "./questie.ts";
@@ -106,18 +105,18 @@ async function readInventoryFromFolder(folder: FileSystemDirectoryHandle): Promi
 }
 
 async function readAddonFromFolder(folder: FileSystemDirectoryHandle): Promise<void> {
-  const files = await WOW_FOLDER.readSavedVariablesFiles(folder, ADDON_SAVED_VARIABLES_FILE);
-  let characters: AddonCharacter[] = [];
-  for (const file of files) {
-    characters = characters.concat(parseAddonSave(file.text));
+  const texts: string[] = [];
+  for (const fileName of ADDON_SAVED_VARIABLES_FILES) {
+    for (const file of await WOW_FOLDER.readSavedVariablesFiles(folder, fileName)) {
+      texts.push(file.text);
+    }
   }
-  state.addonVersion = oldestAddonVersion(files.map(function textOf(file) {
-    return file.text;
-  }));
+  const characters = charactersFromSaves(texts);
+  state.addonVersion = oldestAddonVersion(characters);
   if (characters.length === 0) {
     rememberAddonCharacters(null);
   } else {
-    rememberAddonCharacters(newestAddonCharacters(characters));
+    rememberAddonCharacters(characters);
   }
 }
 
@@ -191,7 +190,7 @@ export function inventoryStatusText(): string {
 
 export function addonStatusText(): string {
   if (state.addonCharacters === null) {
-    return "Forever Planner addon: no saves yet. Install it and play a character." + folderErrorText("addon");
+    return "Upgradinator addon: no saves yet. Install it and play a character." + folderErrorText("addon");
   }
   let newest = 0;
   for (const character of state.addonCharacters) {
@@ -201,7 +200,7 @@ export function addonStatusText(): string {
   if (state.addonCharacters.length === 1) {
     count = "1 character";
   }
-  return "Forever Planner addon: " + count + ", saved " + shortDateTime(newest) + ".";
+  return "Upgradinator addon: " + count + ", saved " + shortDateTime(newest) + ".";
 }
 
 export function tsmStatusText(): string {
