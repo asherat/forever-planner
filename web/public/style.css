@@ -420,6 +420,20 @@ button:disabled {
   padding-left: 22px;
 }
 
+.program-files-hint {
+  margin-top: 6px;
+  font-size: var(--text-sm);
+  color: var(--muted);
+}
+
+.program-files-hint summary {
+  cursor: pointer;
+}
+
+.program-files-hint p {
+  margin: 6px 0 0;
+}
+
 .paperdoll .icon-empty {
   background: rgba(0, 0, 0, 0.35);
   border-color: rgba(255, 255, 255, 0.18);
