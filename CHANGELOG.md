@@ -2,6 +2,11 @@
 
 All notable changes to Forever Planner. Versions follow `vX.Y.Z` tags on `main`; the live site shows the current version in its header.
 
+## v0.135.2 — 2026-12-03
+
+- The Crafting page starts empty when you open it yourself; only "Craft all" in your gear plan fills it, so switching characters on the Gear page no longer changes it.
+- The Crafting page has a Bartering selector under Options instead of a note pointing to the Professions page.
+
 ## v0.135.1 — 2026-12-03
 
 - Professions: the "Get ready" lists are open again. The shopping list and each alt's list fold to one line once everything in them is ticked, with a chevron to open them; the bank and mailbox list always stays open.
