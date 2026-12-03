@@ -2,7 +2,7 @@
 
 [Back to the README](../README.md)
 
-Design decisions and code conventions are in [CLAUDE.md](../CLAUDE.md); release notes are in [CHANGELOG.md](../CHANGELOG.md).
+Design decisions and code conventions are in [CLAUDE.md](../CLAUDE.md); release notes will be in [CHANGELOG.md](../CHANGELOG.md) from 1.0 on.
 
 ## Running it locally
 
