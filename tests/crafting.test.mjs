@@ -4,7 +4,7 @@ import { resetPlanner, run } from "./helpers/realm.mjs";
 import { aggregatePlans, craftingAndPatternItemIds, defaultCraftingList, marketCost, planList } from "../web/src/crafting-plan.ts";
 import { crafting } from "../web/src/ui/crafting-settings.ts";
 import { currentSupply } from "../web/src/ui/price-scope.ts";
-import { addFromLocationHash, knownByText, planRequirements, recipesToLearnCost, searchSuggestions } from "../web/src/ui/crafting-page.ts";
+import { addFromLocationHash, knownByText, loadedItemsText, planRequirements, recipesToLearnCost, searchSuggestions } from "../web/src/ui/crafting-page.ts";
 import { characterPlan, togglePick } from "../web/src/ui/gear-plan.ts";
 import { chooseBarteringRank, selectedBarteringRank } from "../web/src/ui/bartering.ts";
 import { craftedItemTooltip } from "../web/src/ui/item-tooltip.ts";
@@ -183,6 +183,11 @@ test("the crafting list starts empty unless Craft all sends items, whatever the 
   addFromLocationHash();
   assert.deepEqual(crafting.list.entries, []);
   delete globalThis.location;
+});
+
+test("Craft all says how many items it loaded, one item in the singular", () => {
+  assert.equal(loadedItemsText(1), "Loaded 1 item from your gear plan.");
+  assert.equal(loadedItemsText(3), "Loaded 3 items from your gear plan.");
 });
 
 test("the Bartering selector sets the selected character's rank, which the crafting prices use", () => {
