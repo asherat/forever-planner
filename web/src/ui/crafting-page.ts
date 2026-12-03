@@ -505,6 +505,13 @@ export function includeCharacter(name: string, isIncluded: boolean): void {
   saveCraftingList();
 }
 
+export function loadedItemsText(count: number): string {
+  if (count === 1) {
+    return "Loaded 1 item from your gear plan.";
+  }
+  return "Loaded " + count + " items from your gear plan.";
+}
+
 export function addFromLocationHash(): void {
   const match = /^#items=([\d:,]+)$/.exec(window.location.hash);
   if (match === null) {
@@ -520,7 +527,7 @@ export function addFromLocationHash(): void {
   }
   crafting.list.entries = entries;
   history.replaceState(null, "", window.location.pathname);
-  setStatus("Loaded " + entries.length + " items from your gear plan.", "success");
+  setStatus(loadedItemsText(entries.length), "success");
 }
 
 
