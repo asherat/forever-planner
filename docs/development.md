@@ -35,7 +35,7 @@ Game data in `web/public/data/` is generated. Don't edit it by hand.
 - The hover maps in `web/public/maps/` come from the game's map tiles: `node tools/build-maps.js`, after `data/build.py`. Each map is a 560 px JPEG of about 50 KB.
 - Recipe levels, trainer fees and vendor stock limits (`tools/build-recipe-levels.js`, `tools/build-vendor-stock.js`) are rebuilt by hand when Forever changes its professions or vendors.
 - Items Forever hides are checked in game with the developer addon in `addons/ForeverPlannerScanner/` (`/fpscan`), then `node tools/check-item-scan.js "<WoW folder>"`.
-- A new version of the Forever Planner addon changes three places together: `## Version` in its `.toc`, `ADDON_VERSION` in its Lua and `NEWEST_ADDON_VERSION` in `web/src/addon.ts` (a test fails if they differ). The site then tells players with an older addon to update it.
+- A new version of the Upgradinator addon changes three places together: `## Version` in its `.toc`, `ADDON_VERSION` in its Lua and `NEWEST_ADDON_VERSION` in `web/src/addon.ts` (a test fails if they differ). The site then tells players with an older addon to update it.
 
 CLAUDE.md's "Data rebuilds" section has every step and its order.
 

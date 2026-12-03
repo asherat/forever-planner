@@ -2,7 +2,7 @@ import { reactive } from "vue";
 import { classIconUrl } from "../prices.ts";
 import type { Snapshot } from "../types.ts";
 
-export const ADDON_DOWNLOAD_URL = "https://github.com/asherat/forever-planner/tree/main/addons/ForeverPlanner";
+export const ADDON_DOWNLOAD_URL = "https://github.com/asherat/upgradinator/tree/main/addons/Upgradinator";
 
 const failedPortraits: Record<string, boolean> = reactive({});
 

@@ -1,11 +1,11 @@
-local ADDON_VERSION = "0.3.1"
+local ADDON_VERSION = "0.4.0"
 local DATA_VERSION = 1
 local REFRESH_DELAY_SECONDS = 5
 local CHANGE_DELAY_SECONDS = 2
 local LEGACY_TREE_ID = 1188
 local SECOND_COLUMN_FROM_X = 4000
 local THIRD_COLUMN_FROM_X = 8000
-local FIRST_SAVE_MESSAGE = "|cff33ff99Forever Planner|r saved %s. /reload or log out, then press Refresh on the website."
+local FIRST_SAVE_MESSAGE = "|cff33ff99Upgradinator|r saved %s. /reload or log out, then press Refresh on the website."
 local SLOT_NAMES = {
   "HEAD", "NECK", "SHOULDER", "SHIRT", "CHEST", "WAIST", "LEGS", "FEET", "WRIST", "HANDS",
   "FINGER_1", "FINGER_2", "TRINKET_1", "TRINKET_2", "BACK", "MAIN_HAND", "OFF_HAND", "RANGED", "TABARD"
@@ -57,15 +57,15 @@ local function characterKey()
 end
 
 local function attachToSavedVariables()
-  if type(ForeverPlannerDB) ~= "table" or ForeverPlannerDB.dataVersion ~= DATA_VERSION then
-    ForeverPlannerDB = { dataVersion = DATA_VERSION, characters = {} }
+  if type(UpgradinatorDB) ~= "table" or UpgradinatorDB.dataVersion ~= DATA_VERSION then
+    UpgradinatorDB = { dataVersion = DATA_VERSION, characters = {} }
   end
-  ForeverPlannerDB.addonVersion = ADDON_VERSION
-  ForeverPlannerDB.rejectedEvents = rejectedEvents
+  UpgradinatorDB.addonVersion = ADDON_VERSION
+  UpgradinatorDB.rejectedEvents = rejectedEvents
   local key = characterKey()
-  isNewCharacter = ForeverPlannerDB.characters[key] == nil
-  ForeverPlannerDB.characters[key] = ForeverPlannerDB.characters[key] or {}
-  current = ForeverPlannerDB.characters[key]
+  isNewCharacter = UpgradinatorDB.characters[key] == nil
+  UpgradinatorDB.characters[key] = UpgradinatorDB.characters[key] or {}
+  current = UpgradinatorDB.characters[key]
 end
 
 local function update(field, reader)

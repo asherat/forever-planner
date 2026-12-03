@@ -51,7 +51,7 @@ function noCharacterText(): string {
   if (!state.wowFolderConnected) {
     return "Connect your WoW folder first: Settings, WoW folder.";
   }
-  return "No characters from the Forever Planner addon yet. Play a character with it, /reload or log out, then press Refresh.";
+  return "No characters from the Upgradinator addon yet. Play a character with it, /reload or log out, then press Refresh.";
 }
 
 export async function refreshSelectedCharacter(): Promise<void> {
@@ -65,7 +65,7 @@ export async function refreshSelectedCharacter(): Promise<void> {
       render();
       return;
     }
-    setStatus("Updated from the Forever Planner addon (saved " + shortDateTime(fromAddon.savedAt) + ").", "success");
+    setStatus("Updated from the Upgradinator addon (saved " + shortDateTime(fromAddon.savedAt) + ").", "success");
     const snapshot = state.snapshots[character.slug];
     const finishedZones = dropFinishedZones(character, snapshot);
     const removedNames = pruneGearPlan(character, snapshot);

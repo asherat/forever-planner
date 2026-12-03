@@ -8,7 +8,7 @@ import { STORAGE_KEYS, characterSlug, findCharacter, forgetStorage, readStorage,
 import type { Inventory, InventoryCharacter } from "./crafting-plan.ts";
 import type { Equipment, Item, Snapshot, TalentSpecializations } from "./types.ts";
 
-export const ADDON_SAVED_VARIABLES_FILE = "ForeverPlanner.lua";
+export const ADDON_SAVED_VARIABLES_FILES = ["Upgradinator.lua", "ForeverPlanner.lua"];
 
 const ITEM_LINK = /\|Hitem:([^|]*)\|h\[([^\]]*)\]/;
 const LINK_QUALITY = /\|cnIQ(\d)/;
@@ -23,7 +23,7 @@ const EQUIP_LOCATION_PREFIX = "INVTYPE_";
 const EQUIP_LOCATION_SLOTS: Record<string, string> = { INVTYPE_2HWEAPON: "TWOHWEAPON" };
 const PORTRAIT_HOST = "https://render.worldofwarcraft.com/forever-eu";
 const ADDON_VERSION_PATTERN = /\["addonVersion"\]\s*=\s*"([^"]*)"/;
-export const NEWEST_ADDON_VERSION = "0.3.1";
+export const NEWEST_ADDON_VERSION = "0.4.0";
 const PROFESSIONS_BY_SKILL_LINE: Record<string, string> = { "129": "First Aid", "164": "Blacksmithing", "165": "Leatherworking", "171": "Alchemy", "182": "Herbalism", "185": "Cooking", "186": "Mining", "197": "Tailoring", "202": "Engineering", "333": "Enchanting", "356": "Fishing", "393": "Skinning" };
 const PERKS_BY_NODE: Record<string, string> = { "110286": "Bartering", "110290": "Working Overtime" };
 const CLASS_NAMES: Record<string, string> = { DRUID: "Druid", HUNTER: "Hunter", MAGE: "Mage", PALADIN: "Paladin", PRIEST: "Priest", ROGUE: "Rogue", SHAMAN: "Shaman", WARLOCK: "Warlock", WARRIOR: "Warrior" };
@@ -35,6 +35,7 @@ export interface AddonCharacter {
   savedAt: number;
   record: LuaTable;
   perks: Record<string, number> | null;
+  addonVersion: string;
 }
 
 export interface ItemLink {
@@ -133,18 +134,22 @@ function savedAddonVersion(text: string): string {
   return match[1];
 }
 
-export function oldestAddonVersion(texts: string[]): string | null {
+export function oldestAddonVersion(characters: AddonCharacter[]): string | null {
   let oldest: string | null = null;
-  for (const text of texts) {
-    if (parseAddonSave(text).length === 0) {
-      continue;
-    }
-    const version = savedAddonVersion(text);
-    if (oldest === null || isOlderVersion(version, oldest)) {
-      oldest = version;
+  for (const character of characters) {
+    if (oldest === null || isOlderVersion(character.addonVersion, oldest)) {
+      oldest = character.addonVersion;
     }
   }
   return oldest;
+}
+
+export function charactersFromSaves(texts: string[]): AddonCharacter[] {
+  let characters: AddonCharacter[] = [];
+  for (const text of texts) {
+    characters = characters.concat(parseAddonSave(text));
+  }
+  return newestAddonCharacters(characters);
 }
 
 export function parseAddonSave(text: string): AddonCharacter[] {
@@ -153,6 +158,7 @@ export function parseAddonSave(text: string): AddonCharacter[] {
     return [];
   }
   const database = tableOf(parseLuaValue(text.slice(start)));
+  const addonVersion = savedAddonVersion(text);
   const characters: AddonCharacter[] = [];
   const records = tableOf(database.characters);
   for (const key of Object.keys(records)) {
@@ -168,7 +174,8 @@ export function parseAddonSave(text: string): AddonCharacter[] {
       displayName: displayNameOf(name, surname),
       savedAt: numberOf(record.savedAt) * 1000,
       record: record,
-      perks: legacyPerkRanks(record)
+      perks: legacyPerkRanks(record),
+      addonVersion: addonVersion
     });
   }
   return characters;

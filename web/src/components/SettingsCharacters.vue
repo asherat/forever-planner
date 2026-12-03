@@ -18,7 +18,7 @@ const rows = computed(function rowsView() {
     </div>
   </div>
   <p v-if="removal.name" class="character-removed">{{ removal.name + " removed: it's left out of every page until you log in with it again." }} <button type="button" class="link" @click="undoRemoval">Undo</button></p>
-  <p class="muted">Characters appear here once you've played them with the Forever Planner addon. A removed character comes back the next time the addon saves it.</p>
+  <p class="muted">Characters appear here once you've played them with the Upgradinator addon. A removed character comes back the next time the addon saves it.</p>
   <div class="settings-row">
     <label for="lookahead-input">Show upgrades up to</label>
     <input id="lookahead-input" v-model="settingsForm.lookahead" type="number" min="0" max="10">
