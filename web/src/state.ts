@@ -18,6 +18,7 @@ export interface PlannerState {
   settings: Settings;
   snapshots: Record<string, Snapshot>;
   addonCharacters: AddonCharacter[] | null;
+  addonVersion: string | null;
   tsm: TsmPrices | null;
   questie: QuestieDetails | null;
   inventory: Inventory | null;
@@ -40,6 +41,7 @@ export const state: PlannerState = reactive({
   settings: defaultSettings(),
   snapshots: {},
   addonCharacters: shallowRef(null),
+  addonVersion: null,
   tsm: shallowRef(null),
   questie: shallowRef(null),
   inventory: shallowRef(null),

@@ -2,6 +2,12 @@
 
 All notable changes to Forever Planner. Versions follow `vX.Y.Z` tags on `main`; the live site shows the current version in its header.
 
+## v0.134.0 — 2026-12-03
+
+- Every page says when your Forever Planner addon is out of date, with both versions, where to download it and how to update.
+- The footer has a "Report a problem" link to GitHub.
+- The README says item sources come from QuestieDB, which comes with Questie and doesn't have to be turned on.
+
 ## v0.133.1 — 2026-12-03
 
 - Professions: a part made in the step above counts the items its crafts make, not the number of crafts. Two Gold Power Core crafts make 6 cores, so the Gyrochronatom step shows 5 / 5 instead of 2 / 5.

@@ -1,5 +1,5 @@
 import "./legacy.ts";
-import { ADDON_SAVED_VARIABLES_FILE, addonInventory, newestAddonCharacters, parseAddonSave, rememberAddonCharacters } from "./addon.ts";
+import { ADDON_SAVED_VARIABLES_FILE, addonInventory, newestAddonCharacters, oldestAddonVersion, parseAddonSave, rememberAddonCharacters } from "./addon.ts";
 import type { AddonCharacter } from "./addon.ts";
 import { shortDateTime } from "./dates.ts";
 import type { Inventory, InventoryCharacter } from "./crafting-plan.ts";
@@ -111,6 +111,9 @@ async function readAddonFromFolder(folder: FileSystemDirectoryHandle): Promise<v
   for (const file of files) {
     characters = characters.concat(parseAddonSave(file.text));
   }
+  state.addonVersion = oldestAddonVersion(files.map(function textOf(file) {
+    return file.text;
+  }));
   if (characters.length === 0) {
     rememberAddonCharacters(null);
   } else {
@@ -139,6 +142,7 @@ async function readFolderSource(sourceKey: string, reader: FolderReader, folder:
 
 export function forgetAddonCharacters(): void {
   rememberAddonCharacters(null);
+  state.addonVersion = null;
 }
 
 export async function readWowFolder(askPermission: boolean): Promise<void> {
