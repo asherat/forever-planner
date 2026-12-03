@@ -1355,6 +1355,22 @@ test("uses what an earlier step made, and says on that step to keep it", functio
   assert.deepEqual(stages[0].materials.map(function row(entry) { return [entry.itemId, entry.quantity]; }), [[LINEN, "8×"], [WOOL, "2×"]]);
 });
 
+test("what to keep for one recipe split over steps in a row is said once, for the whole range", function keepsForOneRange() {
+  const character = setUp({
+    recipes: [
+      { id: 5, profession: "Tailoring", itemId: BOLT, quantity: 1, reagents: [[LINEN, 2]] },
+      { id: 1, profession: "Tailoring", itemId: 100, quantity: 1, reagents: [[BOLT, 2], [WOOL, 1]] }
+    ],
+    levels: { 5: [1, 100, 120, 140], 1: [5, 100, 120, 140] },
+    prices: { [LINEN]: auction(10), [WOOL]: auction(5) }
+  });
+  const guide = buildGuide("Tailoring", 1, 7, { knownRecipeIds: [], canCraft: ANYONE, ownedTools: [] }, currentSupply());
+  const whole = guide.steps[1];
+  guide.steps = [guide.steps[0], Object.assign({}, whole, { to: 6, crafts: 1, cost: whole.cost / 2 }), Object.assign({}, whole, { from: 6, crafts: 1, cost: whole.cost / 2 })];
+  const stages = stageRows(savedPlan(guide), null, character);
+  assert.equal(stages[0].steps[0].keep, "Keep 4 for Recipe 1 (5 → 7)");
+});
+
 test("leaves out recipes with a cooldown", function leavesOutCooldowns() {
   setUp({
     recipes: [
