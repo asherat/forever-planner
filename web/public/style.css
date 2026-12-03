@@ -1876,6 +1876,12 @@ legend {
   font-size: var(--text-h2);
 }
 
+.bartering-choice {
+  display: grid;
+  gap: 4px;
+  margin-bottom: 8px;
+}
+
 .guide-comparison {
   min-width: 0;
 }

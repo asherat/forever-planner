@@ -3,7 +3,8 @@ import { computed } from "vue";
 import "../legacy.ts";
 import { crafting } from "../ui/crafting-settings.ts";
 import type { PlanTotals } from "../crafting-plan.ts";
-import { barteringText, crafterRow, includeCharacter, inventoryRows, shoppingText, useInventory } from "../ui/crafting-page.ts";
+import { crafterRow, includeCharacter, inventoryRows, shoppingText, useInventory } from "../ui/crafting-page.ts";
+import { BARTERING_CHOICES, chooseBarteringRank, selectedBarteringRank } from "../ui/bartering.ts";
 import { takingPlaces } from "../ui/inventory-text.ts";
 import CraftingItemLabel from "./CraftingItemLabel.vue";
 import MoneyAmount from "./MoneyAmount.vue";
@@ -55,8 +56,12 @@ const hasCrafters = computed(function somethingToCraft() {
 });
 
 const settings = computed(function listSettings() {
-  return { bartering: barteringText(), useInventory: crafting.list.useInventory, isLocked: !crafting.list.useInventory };
+  return { bartering: selectedBarteringRank(), useInventory: crafting.list.useInventory, isLocked: !crafting.list.useInventory };
 });
+
+function barteringChosen(event: Event): void {
+  chooseBarteringRank(Number((event.target as HTMLSelectElement).value) || 0);
+}
 
 const inventory = computed(function inventoryView() {
   return inventoryRows();
@@ -108,7 +113,11 @@ function characterToggled(name: string, event: Event): void {
     </section>
     <section class="panel">
       <h2>Options</h2>
-      <p class="muted">{{ settings.bartering }}</p>
+      <label class="bartering-choice">Bartering (Legacy perk)
+        <select :value="settings.bartering" @change="barteringChosen">
+          <option v-for="choice in BARTERING_CHOICES" :key="choice.rank" :value="choice.rank">{{ choice.label }}</option>
+        </select>
+      </label>
       <label class="checkbox-line"><input id="use-inventory" type="checkbox" :checked="settings.useInventory" @change="inventoryToggled"> Use materials my characters have</label>
       <div id="inventory-characters">
         <p v-if="hasNoInventory" class="muted">Connect your WoW folder to use what your characters have. TSM saves bags and banks when a character logs out.</p>
