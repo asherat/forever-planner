@@ -2,7 +2,7 @@ import { beforeEach, expect, test, vi } from "vitest";
 import { mount } from "@vue/test-utils";
 
 const calls = vi.hoisted(function sharedCalls() {
-  return { picked: false, toggled: 0, hidden: 0, skipped: [], goldShort: null, offPath: "Requires Warsong Outriders - Exalted (you're Neutral)" };
+  return { picked: false, toggled: 0, hidden: 0, skipped: [], goldShort: null, prices: null, offPath: "Requires Warsong Outriders - Exalted (you're Neutral)" };
 });
 
 vi.mock("../../web/src/ui/upgrade-card.ts", function upgradeCardMock() {
@@ -14,7 +14,7 @@ vi.mock("../../web/src/ui/upgrade-card.ts", function upgradeCardMock() {
     offPathText: function offPath() { return calls.offPath; },
     optionSubtitle: function subtitle() { return "Mace · level 47"; },
     routeBadge: function badge() { return null; },
-    rowPrices: function prices() { return [{ key: "auction", label: "AH", copper: 939900, note: "", title: "About 1g 2s per attack power" }]; },
+    rowPrices: function prices() { return calls.prices || [{ key: "auction", label: "AH", copper: 939900, note: "", title: "About 1g 2s per attack power" }]; },
     auctionOnlyText: function auctionOnly() { return ""; }
   };
 });
@@ -55,6 +55,7 @@ beforeEach(function resetCalls() {
   calls.hidden = 0;
   calls.skipped = [];
   calls.goldShort = null;
+  calls.prices = null;
 });
 
 function row(kind) {
@@ -80,6 +81,17 @@ test("a best upgrade shows its gain as a share of your gear, its price short, an
   expect(price.find("money-amount-stub").attributes("short")).toBe("true");
   expect(view.find(".upgrade-pill").exists()).toBe(false);
   expect(view.find(".upgrade-meta").text()).toBe("Mace · level 47");
+});
+
+test("each price keeps label and amount on one line, with a note like any suffix on its own line under it", function priceLines() {
+  calls.prices = [{ key: "auction", label: "AH", copper: 8545, note: "any suffix", title: "" }, { key: "craft", label: "Craft", copper: 8240, note: "", title: "" }];
+  const prices = row("quicker").findAll(".upgrade-price");
+  expect(prices.length).toBe(2);
+  expect(prices[0].find(".upgrade-price-amount").text()).toBe("AH");
+  expect(prices[0].find(".upgrade-price-amount money-amount-stub").attributes("copper")).toBe("8545");
+  expect(prices[0].find(".upgrade-price-note").text()).toBe("any suffix");
+  expect(prices[0].find(".upgrade-price-amount .upgrade-price-note").exists()).toBe(false);
+  expect(prices[1].find(".upgrade-price-note").exists()).toBe(false);
 });
 
 test("a quicker option says so", function quickerRow() {
