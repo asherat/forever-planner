@@ -23,7 +23,7 @@ const EQUIP_LOCATION_PREFIX = "INVTYPE_";
 const EQUIP_LOCATION_SLOTS: Record<string, string> = { INVTYPE_2HWEAPON: "TWOHWEAPON" };
 const PORTRAIT_HOST = "https://render.worldofwarcraft.com/forever-eu";
 const ADDON_VERSION_PATTERN = /\["addonVersion"\]\s*=\s*"([^"]*)"/;
-export const NEWEST_ADDON_VERSION = "0.4.0";
+export const NEWEST_ADDON_VERSION = "0.4.1";
 const PROFESSIONS_BY_SKILL_LINE: Record<string, string> = { "129": "First Aid", "164": "Blacksmithing", "165": "Leatherworking", "171": "Alchemy", "182": "Herbalism", "185": "Cooking", "186": "Mining", "197": "Tailoring", "202": "Engineering", "333": "Enchanting", "356": "Fishing", "393": "Skinning" };
 const PERKS_BY_NODE: Record<string, string> = { "110286": "Bartering", "110290": "Working Overtime" };
 const CLASS_NAMES: Record<string, string> = { DRUID: "Druid", HUNTER: "Hunter", MAGE: "Mage", PALADIN: "Paladin", PRIEST: "Priest", ROGUE: "Rogue", SHAMAN: "Shaman", WARLOCK: "Warlock", WARRIOR: "Warrior" };
