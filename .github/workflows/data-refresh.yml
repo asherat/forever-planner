@@ -42,18 +42,64 @@ jobs:
           npm run build
           npm run test:release
 
-  addon-interface:
+  addon-update:
+    needs: check
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
         with:
           ref: develop
+          fetch-depth: 0
       - uses: actions/setup-node@v7
         with:
           node-version: 26
-      - name: Check the addon is built for the current Forever version
-        run: node tools/check-addon-interface.js
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Set the addon to the current Forever version
+        id: addon
+        run: node tools/check-addon-interface.js --update
+      - name: Install
+        if: steps.addon.outputs.updated == 'true'
+        run: npm ci
+      - name: Test
+        if: steps.addon.outputs.updated == 'true'
+        run: |
+          npm run lint
+          npm test
+          python -m unittest discover -s tests -p "test_*.py"
+          npm run build
+          npm run test:release
+      - name: Release
+        if: steps.addon.outputs.updated == 'true'
+        env:
+          ADDON: ${{ steps.addon.outputs.version }}
+          GAME: ${{ steps.addon.outputs.game }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          LAST=$(git describe --tags --match "v*" --abbrev=0 origin/main)
+          NEXT=$(echo "${LAST#v}" | awk -F. '{ print $1 "." $2 "." $3 + 1 }')
+          git checkout -b feature/addon-game-version
+          git add addons/Upgradinator web/src/addon.ts
+          git commit -m "updates the addon for forever ${GAME}"
+          git checkout develop
+          git merge --no-ff feature/addon-game-version -m "merges feature/addon-game-version into develop"
+          git checkout -b "release/$NEXT"
+          git checkout -B main origin/main
+          git merge --no-ff "release/$NEXT" -m "merges release/$NEXT into main"
+          git tag "v$NEXT"
+          git tag "addon-v$ADDON"
+          git push --atomic origin develop main "v$NEXT" "addon-v$ADDON"
+      - name: Publish
+        if: steps.addon.outputs.updated == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ADDON: ${{ steps.addon.outputs.version }}
+        run: |
+          gh workflow run pages.yml --ref main
+          gh workflow run addon-upload.yml --ref "addon-v$ADDON"
 
   rebuild:
     needs: check
@@ -135,8 +181,8 @@ jobs:
           if-no-files-found: error
 
   release:
-    needs: rebuild
-    if: needs.rebuild.outputs.changed == 'true'
+    needs: [rebuild, addon-update]
+    if: always() && needs.rebuild.outputs.changed == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:

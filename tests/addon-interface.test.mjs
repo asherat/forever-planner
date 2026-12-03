@@ -3,7 +3,15 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 
-const { interfaceOfVersion, tocInterface } = createRequire(import.meta.url)("../tools/check-addon-interface.js");
+const { interfaceOfVersion, tocInterface, nextPatchVersion, updatedAddonFiles } = createRequire(import.meta.url)("../tools/check-addon-interface.js");
+
+function addonTexts() {
+  return {
+    toc: readFileSync("addons/Upgradinator/Upgradinator.toc", "utf8"),
+    lua: readFileSync("addons/Upgradinator/Upgradinator.lua", "utf8"),
+    site: readFileSync("web/src/addon.ts", "utf8")
+  };
+}
 
 test("a Forever build version gives the interface number the addon's .toc must carry", () => {
   assert.equal(interfaceOfVersion("1.60.1.71139"), 16001);
@@ -13,6 +21,26 @@ test("a Forever build version gives the interface number the addon's .toc must c
 
 test("reads the addon's interface number, also from a CRLF .toc", () => {
   assert.equal(tocInterface("## Interface: 16001\r\n## Title: Upgradinator\r\n"), 16001);
-  assert.equal(tocInterface(readFileSync("addons/Upgradinator/Upgradinator.toc", "utf8")), 16001);
+  assert.equal(tocInterface(addonTexts().toc), 16001);
   assert.throws(function withoutInterface() { tocInterface("## Title: Upgradinator\n"); });
+});
+
+test("a new Forever version sets the interface and raises the addon's version in all three places", () => {
+  const texts = addonTexts();
+  const current = /^## Version: ([^\r\n]+)/m.exec(texts.toc)[1];
+  const updated = updatedAddonFiles(texts, 16100);
+  assert.equal(updated.version, nextPatchVersion(current));
+  assert.equal(tocInterface(updated.toc), 16100);
+  assert.match(updated.toc, new RegExp("^## Version: " + updated.version.replace(/\./g, "\\.") + "\\r?$", "m"));
+  assert.match(updated.lua, new RegExp("^local ADDON_VERSION = \"" + updated.version.replace(/\./g, "\\.") + "\"", "m"));
+  assert.match(updated.site, new RegExp("^export const NEWEST_ADDON_VERSION = \"" + updated.version.replace(/\./g, "\\.") + "\";", "m"));
+  assert.equal(updated.toc.split("\n").length, texts.toc.split("\n").length);
+  assert.equal(nextPatchVersion("0.4.9"), "0.4.10");
+});
+
+test("a CRLF .toc keeps its line endings when updated", () => {
+  const updated = updatedAddonFiles({ toc: "## Interface: 16001\r\n## Version: 0.4.0\r\n## Title: Upgradinator\r\n", lua: "local ADDON_VERSION = \"0.4.0\"\r\n", site: "export const NEWEST_ADDON_VERSION = \"0.4.0\";\r\n" }, 16100);
+  assert.equal(updated.toc, "## Interface: 16100\r\n## Version: 0.4.1\r\n## Title: Upgradinator\r\n");
+  assert.equal(updated.lua, "local ADDON_VERSION = \"0.4.1\"\r\n");
+  assert.equal(updated.site, "export const NEWEST_ADDON_VERSION = \"0.4.1\";\r\n");
 });
