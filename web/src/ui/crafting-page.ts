@@ -8,7 +8,7 @@ import { isRemovedName, knowsRecipe, professionOf, selectedCharacter, setStatus,
 import { recipeSource } from "./recipe-sources.ts";
 import type { RecipeSourceView } from "./recipe-sources.ts";
 import { currentSupply } from "./price-scope.ts";
-import { learnCost } from "../profession-guide.ts";
+import { learnCost } from "../profession-recipes.ts";
 import { ICON_PATHS } from "./icons.ts";
 type ChoosableMode = Exclude<PlanMode, "buy">;
 

@@ -1,7 +1,7 @@
 import "../legacy.ts";
 import { craftingItem, isBindOnPickup, recipesByItem } from "../crafting-plan.ts";
 import { formatMoney, qualityClass } from "../prices.ts";
-import { recipeLevels } from "../profession-guide.ts";
+import { recipeLevels } from "../profession-recipes.ts";
 import type { Item } from "../types.ts";
 import { hasItemData, itemData } from "./item-data.ts";
 import { statLabel } from "./upgrade-card.ts";

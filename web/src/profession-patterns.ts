@@ -1,0 +1,89 @@
+import type { Supply } from "./crafting-plan.ts";
+import { chosenGuide, guideVariants, isPattern, lessonRecipeId, netCost } from "./profession-guide.ts";
+import type { Guide, GuideOptions, GuideSkipCost } from "./profession-guide.ts";
+
+const MORE_PATTERN_ROUNDS = 3;
+
+interface PatternTrial {
+  profession: string;
+  from: number;
+  to: number;
+  options: GuideOptions;
+  supply: Supply;
+  variantsByLeftOut: Map<string, Guide[]>;
+}
+
+function byNumber(first: number, second: number): number {
+  return first - second;
+}
+
+function variantsLeavingOut(trial: PatternTrial, leftOut: number[]): Guide[] {
+  const key = leftOut.slice().sort(byNumber).join(",");
+  let variants = trial.variantsByLeftOut.get(key);
+  if (variants === undefined) {
+    variants = guideVariants(trial.profession, trial.from, trial.to, Object.assign({}, trial.options, { leftOutRecipeIds: leftOut }), trial.supply);
+    trial.variantsByLeftOut.set(key, variants);
+  }
+  return variants;
+}
+
+function triedGuides(trial: PatternTrial): Guide[] {
+  const guides: Guide[] = [];
+  trial.variantsByLeftOut.forEach(function addVariants(variants) {
+    guides.push(...variants);
+  });
+  return guides;
+}
+
+function patternIds(guide: Guide): number[] {
+  return guide.lessons.filter(isPattern).map(lessonRecipeId);
+}
+
+function patternsWorthLeavingOut(trial: PatternTrial, guide: Guide): number[] {
+  const countsAuctionSales = Boolean(trial.options.countsAuctionSales);
+  return patternIds(guide).filter(function paysToLeaveOut(recipeId) {
+    const without = variantsLeavingOut(trial, [recipeId]);
+    return chosenGuide([guide].concat(without), countsAuctionSales) !== guide;
+  });
+}
+
+function tryWithoutEachPattern(trial: PatternTrial, guide: Guide): void {
+  const leftOut = guide.leftOutRecipeIds || [];
+  for (const recipeId of patternIds(guide)) {
+    variantsLeavingOut(trial, leftOut.concat([recipeId]));
+  }
+}
+
+function skipCostsOf(trial: PatternTrial, guide: Guide): GuideSkipCost[] {
+  const leftOut = guide.leftOutRecipeIds || [];
+  const countsAuctionSales = Boolean(trial.options.countsAuctionSales);
+  return patternIds(guide).map(function skipCostOf(recipeId) {
+    const without = chosenGuide(variantsLeavingOut(trial, leftOut.concat([recipeId])), countsAuctionSales);
+    const skipCost: GuideSkipCost = { recipeId: recipeId, extra: Math.round(netCost(without) - netCost(guide)), stuckAt: without.stuckAt };
+    if (skipCost.extra < 0 && without.stuckAt === null && chosenGuide([guide, without], countsAuctionSales) === guide) {
+      skipCost.spendsMore = Math.round(without.total - guide.total);
+    }
+    return skipCost;
+  });
+}
+
+export function buildGuideCheckingPatterns(profession: string, from: number, to: number, options: GuideOptions, supply: Supply): Guide {
+  const trial: PatternTrial = { profession: profession, from: from, to: to, options: options, supply: supply, variantsByLeftOut: new Map() };
+  const countsAuctionSales = Boolean(options.countsAuctionSales);
+  const first = chosenGuide(variantsLeavingOut(trial, []), countsAuctionSales);
+  const worthLeavingOut = patternsWorthLeavingOut(trial, first);
+  if (worthLeavingOut.length > 1) {
+    variantsLeavingOut(trial, worthLeavingOut);
+  }
+  let best = chosenGuide(triedGuides(trial), countsAuctionSales);
+  for (let round = 0; round < MORE_PATTERN_ROUNDS; round += 1) {
+    tryWithoutEachPattern(trial, best);
+    const next = chosenGuide(triedGuides(trial), countsAuctionSales);
+    if (next === best) {
+      break;
+    }
+    best = next;
+  }
+  best.skipCosts = skipCostsOf(trial, best);
+  return best;
+}
