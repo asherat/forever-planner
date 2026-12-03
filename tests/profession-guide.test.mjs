@@ -1156,6 +1156,15 @@ test("a component made in the step above and the same item for the rest of a mer
   assert.deepEqual(boltRows(row), [["8 / 10 ×", "5 made in the step above"]]);
 });
 
+test("a part made in the step above counts the items its crafts make, not the number of crafts", () => {
+  const recipes = [SHIRTS_FROM_OWN_BOLTS.recipes[0], Object.assign({}, SHIRTS_FROM_OWN_BOLTS.recipes[1], { quantity: 3 })];
+  const character = setUp(Object.assign({}, SHIRTS_FROM_OWN_BOLTS, { recipes: recipes }));
+  const guide = buildGuide("Tailoring", 1, 11, { knownRecipeIds: [], canCraft: ANYONE, ownedTools: [] }, currentSupply());
+  const row = stageRows({ createdAt: 0, guide: guide, doneSteps: [], boughtMaterials: [] }, null, character)[0].steps[0];
+  assert.deepEqual(row.prep.map(function prepOf(prep) { return prep.itemId; }), [BOLT]);
+  assert.deepEqual(boltRows(row), [["8 / 8 ×", "Made in the step above"]]);
+});
+
 test("a step's skill bar shows how much of it is each colour, with a sharp change between them", () => {
   const character = setUp({
     recipes: [{ id: 1, profession: "Tailoring", itemId: 100, quantity: 1, reagents: [[LINEN, 1]] }],
