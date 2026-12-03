@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import "../legacy.ts";
-import { isEmptyLeg, MAX_CHARACTER_LEVEL, nextZoneSuggestions, routeEditor, routeEndLevel, routeLegs } from "../route.ts";
+import { isEmptyLeg, MAX_CHARACTER_LEVEL, nextZoneSuggestions, routeEditor, routeEndLevel, routeLegs, shownZoneSuggestions } from "../route.ts";
 import type { Character, GuideZone, RouteLeg, Snapshot } from "../types.ts";
 import { toggleAllZones } from "../ui/route-actions.ts";
 import EmptyLevels from "./EmptyLevels.vue";
@@ -9,9 +9,6 @@ import GapResolver from "./GapResolver.vue";
 import RouteLegView from "./RouteLeg.vue";
 import ZoneChoice from "./ZoneChoice.vue";
 import { selectedCharacter, state } from "../state.ts";
-
-const SUGGESTED_READY_ZONES = 4;
-const SUGGESTED_LATER_ZONES = 2;
 
 interface PanelState {
   character: Character;
@@ -104,18 +101,8 @@ const showAll = computed(function allZonesShown() {
   return routeEditor.showAllZones;
 });
 
-const readyZones = computed(function shownReady() {
-  if (showAll.value) {
-    return suggestions.value.ready;
-  }
-  return suggestions.value.ready.slice(0, SUGGESTED_READY_ZONES);
-});
-
-const laterZones = computed(function shownLater() {
-  if (showAll.value) {
-    return suggestions.value.later;
-  }
-  return suggestions.value.later.slice(0, SUGGESTED_LATER_ZONES);
+const shown = computed(function shownSuggestions() {
+  return shownZoneSuggestions(suggestions.value, showAll.value);
 });
 
 function readyLabel(zone: GuideZone): string {
@@ -127,30 +114,26 @@ function laterLabel(zone: GuideZone): string {
 }
 
 const readyChoices = computed(function readyWithLabels() {
-  return readyZones.value.map(function withReadyLabel(zone) {
+  return shown.value.ready.map(function withReadyLabel(zone) {
     return { zone: zone, label: readyLabel(zone) };
   });
 });
 
 const laterChoices = computed(function laterWithLabels() {
-  return laterZones.value.map(function withLaterLabel(zone) {
+  return shown.value.later.map(function withLaterLabel(zone) {
     return { zone: zone, label: laterLabel(zone) };
   });
-});
-
-const hiddenCount = computed(function hiddenZones() {
-  return suggestions.value.ready.length + suggestions.value.later.length - readyZones.value.length - laterZones.value.length;
 });
 
 const toggleText = computed(function toggleLabel() {
   if (showAll.value) {
     return "Show fewer zones";
   }
-  return "Show all zones (" + hiddenCount.value + " more)";
+  return "Show all zones (" + shown.value.hiddenCount + " more)";
 });
 
 const showToggle = computed(function toggleShown() {
-  return hiddenCount.value > 0 || showAll.value;
+  return shown.value.hiddenCount > 0 || showAll.value;
 });
 </script>
 

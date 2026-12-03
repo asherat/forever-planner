@@ -2,6 +2,10 @@
 
 All notable changes to Forever Planner. Versions follow `vX.Y.Z` tags on `main`; the live site shows the current version in its header.
 
+## v0.136.0 — 2026-12-03
+
+- Gear page: the sidebar scrolls with the page instead of in a box of its own. Zone suggestions in the leveling path are one line each, three at first, with each zone's notes and dungeons shown when you hover it, so your gear plan sits right under the path.
+
 ## v0.135.2 — 2026-12-03
 
 - The Crafting page starts empty when you open it yourself; only "Craft all" in your gear plan fills it, so switching characters on the Gear page no longer changes it.

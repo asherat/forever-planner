@@ -1150,8 +1150,10 @@ legend {
 }
 
 .zone-choice {
-  display: grid;
-  gap: 2px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
   text-align: left;
   border-left: 4px solid var(--tier);
   background: var(--surface);
@@ -1162,7 +1164,7 @@ legend {
   background: var(--surface-raised);
 }
 
-.zone-choice-title {
+.zone-choice-name {
   font-weight: 600;
   color: var(--tier);
 }
@@ -1171,11 +1173,6 @@ legend {
   font-weight: 400;
   color: var(--muted);
   font-size: var(--text-sm);
-}
-
-.zone-note {
-  font-size: var(--text-sm);
-  color: var(--muted);
 }
 
 .route-gap {
@@ -1262,10 +1259,6 @@ legend {
 .planner-sidebar {
   display: grid;
   gap: 16px;
-  position: sticky;
-  top: 72px;
-  max-height: calc(100vh - 88px);
-  overflow-y: auto;
 }
 
 .planner-sidebar h2 {
@@ -1275,12 +1268,6 @@ legend {
 @media (max-width: 1080px) {
   .planner-layout {
     grid-template-columns: 1fr;
-  }
-
-  .planner-sidebar {
-    position: static;
-    max-height: none;
-    overflow: visible;
   }
 }
 
@@ -1301,11 +1288,6 @@ legend {
 
 .priority-part:target .option {
   border-color: var(--accent);
-}
-
-.zone-dungeons {
-  font-size: var(--text-sm);
-  color: var(--fg);
 }
 
 .zone-separator {
