@@ -22,6 +22,8 @@ const SCHOOL_DAMAGE_STAT = /^(ARCANE|FIRE|FROST|HOLY|NATURE|SHADOW)_DAMAGE_DONE$
 const EQUIP_LOCATION_PREFIX = "INVTYPE_";
 const EQUIP_LOCATION_SLOTS: Record<string, string> = { INVTYPE_2HWEAPON: "TWOHWEAPON" };
 const PORTRAIT_HOST = "https://render.worldofwarcraft.com/forever-eu";
+const ADDON_VERSION_PATTERN = /\["addonVersion"\]\s*=\s*"([^"]*)"/;
+export const NEWEST_ADDON_VERSION = "0.3.1";
 const PROFESSIONS_BY_SKILL_LINE: Record<string, string> = { "129": "First Aid", "164": "Blacksmithing", "165": "Leatherworking", "171": "Alchemy", "182": "Herbalism", "185": "Cooking", "186": "Mining", "197": "Tailoring", "202": "Engineering", "333": "Enchanting", "356": "Fishing", "393": "Skinning" };
 const PERKS_BY_NODE: Record<string, string> = { "110286": "Bartering", "110290": "Working Overtime" };
 const CLASS_NAMES: Record<string, string> = { DRUID: "Druid", HUNTER: "Hunter", MAGE: "Mage", PALADIN: "Paladin", PRIEST: "Priest", ROGUE: "Rogue", SHAMAN: "Shaman", WARLOCK: "Warlock", WARRIOR: "Warrior" };
@@ -103,6 +105,46 @@ function legacyPerkRanks(record: LuaTable): Record<string, number> | null {
     }
   }
   return ranks;
+}
+
+function versionParts(version: string): number[] {
+  return version.split(".").map(function partOf(part) {
+    return Number(part) || 0;
+  });
+}
+
+export function isOlderVersion(version: string, than: string): boolean {
+  const mine = versionParts(version);
+  const other = versionParts(than);
+  for (let index = 0; index < Math.max(mine.length, other.length); index += 1) {
+    const difference = (mine[index] || 0) - (other[index] || 0);
+    if (difference !== 0) {
+      return difference < 0;
+    }
+  }
+  return false;
+}
+
+function savedAddonVersion(text: string): string {
+  const match = ADDON_VERSION_PATTERN.exec(text);
+  if (match === null) {
+    return "";
+  }
+  return match[1];
+}
+
+export function oldestAddonVersion(texts: string[]): string | null {
+  let oldest: string | null = null;
+  for (const text of texts) {
+    if (parseAddonSave(text).length === 0) {
+      continue;
+    }
+    const version = savedAddonVersion(text);
+    if (oldest === null || isOlderVersion(version, oldest)) {
+      oldest = version;
+    }
+  }
+  return oldest;
 }
 
 export function parseAddonSave(text: string): AddonCharacter[] {

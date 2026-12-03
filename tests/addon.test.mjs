@@ -1,9 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { resetPlanner, run } from "./helpers/realm.mjs";
-import { addonInventory, addonSnapshot, applyAddonCharacters, parseAddonSave, parseItemLink, rememberAddonCharacters, restoreAddonCharacters } from "../web/src/addon.ts";
+import { NEWEST_ADDON_VERSION, addonInventory, addonSnapshot, applyAddonCharacters, isOlderVersion, oldestAddonVersion, parseAddonSave, parseItemLink, rememberAddonCharacters, restoreAddonCharacters } from "../web/src/addon.ts";
 import { barteringRankOf, choosePerkRank, isRemovedName, listedCharacters, workingOvertimeRankOf } from "../web/src/state.ts";
 import { includedInventoryCharacters } from "../web/src/ui/price-scope.ts";
+import { addonNotice } from "../web/src/ui/addon-notice.ts";
+import { readFileSync } from "node:fs";
 
 const SUFFIX_BOOTS_LINK = "|cnIQ2:|Hitem:100:8204:::::::28:1482::1:1:12720:1:28:5249:::::|h[Buccaneer's Boots]|h|r";
 
@@ -250,6 +252,36 @@ test("a removed character is left out, its TSM copy too, until the addon saves i
   assert.deepEqual(namesOf(listedCharacters()), ["Test Hero", "Other Hero"]);
   assert.equal(state.settings.removedCharacters["other-hero"], undefined);
   assert.deepEqual(namesOf(includedInventoryCharacters()), ["Other Hero"]);
+});
+
+test("the site's newest addon version is the version in the addon's own files", () => {
+  assert.match(readFileSync("addons/ForeverPlanner/ForeverPlanner.toc", "utf8"), new RegExp("## Version: " + NEWEST_ADDON_VERSION.replace(/\./g, "\\.") + "\\r?\\n"));
+  assert.match(readFileSync("addons/ForeverPlanner/ForeverPlanner.lua", "utf8"), new RegExp("local ADDON_VERSION = \"" + NEWEST_ADDON_VERSION.replace(/\./g, "\\.") + "\""));
+});
+
+test("the oldest addon among the saves with characters decides whether the addon is out of date", () => {
+  assert.equal(isOlderVersion("0.2.0", "0.3.1"), true);
+  assert.equal(isOlderVersion("0.10.0", "0.3.1"), false);
+  assert.equal(isOlderVersion("0.3.1", "0.3.1"), false);
+  assert.equal(isOlderVersion("", "0.3.1"), true);
+  const oldSave = savedFile([heroRecord("Test", "true")]);
+  const newSave = oldSave.replace("[\"addonVersion\"] = \"0.1.2\"", "[\"addonVersion\"] = \"0.3.1\"");
+  const emptySave = savedFile([]).replace("[\"addonVersion\"] = \"0.1.2\"", "[\"addonVersion\"] = \"0.0.1\"");
+  assert.equal(oldestAddonVersion([newSave, oldSave, emptySave]), "0.1.2");
+  assert.equal(oldestAddonVersion([newSave, emptySave]), "0.3.1");
+  assert.equal(oldestAddonVersion([emptySave]), null);
+});
+
+test("an out of date addon gets a notice with both versions, an up to date one or no folder none", () => {
+  const { state } = resetPlanner();
+  state.addonVersion = "0.2.0";
+  assert.equal(addonNotice().versions, "(0.2.0; the newest is " + NEWEST_ADDON_VERSION + ")");
+  state.addonVersion = "";
+  assert.equal(addonNotice().versions, "(the newest is " + NEWEST_ADDON_VERSION + ")");
+  state.addonVersion = NEWEST_ADDON_VERSION;
+  assert.equal(addonNotice(), null);
+  state.addonVersion = null;
+  assert.equal(addonNotice(), null);
 });
 
 test("reads the legacy perks the addon saved, and a pick of your own counts only when it differs", () => {

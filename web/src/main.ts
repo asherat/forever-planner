@@ -1,4 +1,5 @@
 import { createApp } from "vue";
+import AddonNotice from "./components/AddonNotice.vue";
 import GearPage from "./components/GearPage.vue";
 import SettingsDialog from "./components/SettingsDialog.vue";
 import TopBarControls from "./components/TopBarControls.vue";
@@ -39,3 +40,4 @@ gear.startGearPage();
 createApp(GearPage).mount("#gear-page");
 createApp(SettingsDialog).mount("#settings-root");
 createApp(TopBarControls).mount("#topbar-controls");
+createApp(AddonNotice).mount("#addon-notice");
