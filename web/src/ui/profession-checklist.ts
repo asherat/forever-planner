@@ -77,6 +77,7 @@ export interface ChecklistGroup {
   lines: ChecklistLine[];
   bags: ChecklistItem[];
   isShop: boolean;
+  folds: boolean;
 }
 
 export interface RequirementRow {
@@ -336,7 +337,8 @@ function altGroup(saved: SavedGuide, checklist: StageChecklist, tally: Character
     subtitle: altSubtitle(collect.length > 0, buys.length > 0, crafts.length > 0, mail.length > 0),
     lines: collect.concat(buys, crafts, mail),
     bags: [],
-    isShop: false
+    isShop: false,
+    folds: true
   };
 }
 
@@ -375,7 +377,7 @@ function shopPlace(rows: MaterialRow[], hasPatterns: boolean): string {
 
 function crafterGroup(checklist: StageChecklist, key: string, place: string): ChecklistGroup {
   const name = crafterTitle(checklist.ownName);
-  return { key: key, number: 0, look: checklist.lookOf(checklist.ownName), name: name, place: place, title: name + " " + place, subtitle: "", lines: [], bags: [], isShop: false };
+  return { key: key, number: 0, look: checklist.lookOf(checklist.ownName), name: name, place: place, title: name + " " + place, subtitle: "", lines: [], bags: [], isShop: false, folds: false };
 }
 
 function shopGroup(saved: SavedGuide, checklist: StageChecklist): ChecklistGroup {
@@ -383,7 +385,7 @@ function shopGroup(saved: SavedGuide, checklist: StageChecklist): ChecklistGroup
   const lines = rows.map(buyLine).concat(checklist.patterns.map(function lineOf(lesson) {
     return patternLine(saved, checklist, lesson);
   }));
-  return Object.assign(crafterGroup(checklist, "shop", shopPlace(rows, checklist.patterns.length > 0)), { lines: lines, isShop: true });
+  return Object.assign(crafterGroup(checklist, "shop", shopPlace(rows, checklist.patterns.length > 0)), { lines: lines, isShop: true, folds: true });
 }
 
 function sentToCrafter(tallies: CharacterTally[], ownName: string): Map<string, Map<string, CountedItem>> {

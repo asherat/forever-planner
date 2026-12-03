@@ -1834,8 +1834,38 @@ legend {
   font-size: var(--text-sm);
 }
 
-.guide-group-done .guide-group-head {
+.guide-group-done .guide-group-number,
+.guide-group-done .guide-group-title,
+.guide-group-done .guide-group-summary {
   opacity: 0.6;
+}
+
+.guide-group-fold {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border: 2px solid var(--accent);
+  border-radius: 50%;
+  background: var(--surface);
+}
+
+.guide-group-chevron {
+  font-size: var(--text-md);
+}
+
+.guide-group[open] .guide-group-chevron {
+  transform: rotate(90deg);
+}
+
+.guide-group summary:hover .guide-group-fold {
+  background: var(--accent);
+}
+
+.guide-group summary:hover .guide-group-chevron {
+  color: var(--accent-fg);
 }
 
 .guide-step-net {

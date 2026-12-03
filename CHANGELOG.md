@@ -2,6 +2,10 @@
 
 All notable changes to Forever Planner. Versions follow `vX.Y.Z` tags on `main`; the live site shows the current version in its header.
 
+## v0.135.1 — 2026-12-03
+
+- Professions: the "Get ready" lists are open again. The shopping list and each alt's list fold to one line once everything in them is ticked, with a chevron to open them; the bank and mailbox list always stays open.
+
 ## v0.135.0 — 2026-12-03
 
 - The Professions page is calmer: the form fits on one line with the perks and cooldown choice behind a summary line, the data status is a "Prices from …" chip (also on the Crafting page), the tabs show the net first, steps show their net with the cost and money back on hover, stage totals only appear when a plan has several stages, and the "Get ready" groups are one line each until you open them.
