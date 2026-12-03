@@ -14,5 +14,5 @@
     "lib": ["ES2022", "DOM", "DOM.Iterable", "DOM.AsyncIterable"],
     "types": ["vite/client"]
   },
-  "include": ["web/src/**/*.ts", "web/src/**/*.vue"]
+  "include": ["web/src/**/*.ts", "web/src/**/*.vue", "tests/components/*.ts"]
 }

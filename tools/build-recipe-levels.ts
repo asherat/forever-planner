@@ -17,7 +17,7 @@ export interface WowheadRecipes {
   recipes: Record<string, WowheadRecipe>;
 }
 
-interface GameRecipeFiles {
+export interface GameRecipeFiles {
   abilities: WagoRow[];
   items: WagoRow[];
   spellNames: WagoRow[];

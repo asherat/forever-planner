@@ -481,7 +481,7 @@ export function addonInventory(characters: AddonCharacter[] | null): Inventory |
   return { characters: byName, modifiedAt: newest, accountCount: 1 };
 }
 
-export function newestAddonCharacters(characters: AddonCharacter[]): AddonCharacter[] {
+function newestAddonCharacters(characters: AddonCharacter[]): AddonCharacter[] {
   const newestBySlug: Record<string, AddonCharacter> = {};
   for (const character of characters) {
     const known = newestBySlug[character.slug];

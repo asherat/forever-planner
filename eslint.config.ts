@@ -7,7 +7,7 @@ const HOUSE_RULES = [
 ];
 
 export default tseslint.config(
-  { ignores: ["dist/**", "node_modules/**", "web/public/**", "data/**", "tests/**/*.mjs", "*.config.*"] },
+  { ignores: ["dist/**", "node_modules/**", "web/public/**", "data/**", "*.config.*"] },
   ...tseslint.configs.recommended,
   ...vue.configs["flat/recommended"],
   {

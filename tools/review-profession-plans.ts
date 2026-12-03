@@ -68,7 +68,7 @@ function directoryHandle(full: string, name: string): unknown {
   };
 }
 
-await import("../tests/helpers/realm.mjs");
+await import("../tests/helpers/globals.ts");
 for (const file of DATA_SCRIPTS) {
   vm.runInThisContext(fs.readFileSync(path.join(ROOT, "web", "public", "data", file), "utf8"), { filename: file });
 }

@@ -5,6 +5,6 @@ export default defineConfig({
   plugins: [vue()],
   test: {
     environment: "happy-dom",
-    include: ["tests/components/*.test.mjs"]
+    include: ["tests/components/*.test.ts"]
   }
 });
