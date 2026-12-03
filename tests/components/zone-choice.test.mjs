@@ -1,0 +1,48 @@
+import { beforeEach, expect, test, vi } from "vitest";
+import { mount } from "@vue/test-utils";
+
+const picked = [];
+
+vi.mock("../../web/src/ui/route-actions.ts", function routeActionsMock() {
+  return {
+    pickZone: function pickZone(name) {
+      picked.push(name);
+    }
+  };
+});
+
+const ZoneChoice = (await import("../../web/src/components/ZoneChoice.vue")).default;
+
+const PLAGUELANDS = { name: "Western Plaguelands", tier: "A", minLevel: 51, maxLevel: 58, note: "Many quests and the Scholomance key chain.", dungeons: [{ name: "Scholomance" }] };
+const HYJAL = { name: "Mount Hyjal", tier: "S", minLevel: 55, maxLevel: 60, note: "Best max-level zone.", dungeons: [] };
+
+beforeEach(() => {
+  picked.length = 0;
+  window.FOREVER_MAPS = { zones: { "Western Plaguelands": { uiMapId: 1422, continent: "Eastern Kingdoms", rectangle: [0, 0, 1, 1] } } };
+  window.FOREVER_DUNGEONS = [{ name: "Scholomance", minLevel: 57 }];
+});
+
+function choice(zone, label) {
+  return mount(ZoneChoice, { props: { zone: zone, label: label }, global: { stubs: { TierBadge: true } } });
+}
+
+test("a zone suggestion is one line with its tier, name and levels, and its note and dungeons show with its map", () => {
+  const row = choice(PLAGUELANDS, "51–58");
+  expect(row.find(".zone-choice-name").text()).toBe("Western Plaguelands");
+  expect(row.find(".zone-range").text()).toBe("51–58");
+  expect(row.text()).not.toContain("Many quests");
+  expect(row.attributes("data-map-zone")).toBe("Western Plaguelands");
+  expect(row.attributes("data-map-caption")).toBe("Western Plaguelands · Many quests and the Scholomance key chain. · Dungeons: Scholomance (57+)");
+  expect(row.attributes("title")).toBeUndefined();
+});
+
+test("a zone without a map shows its note as a tooltip", () => {
+  const row = choice(HYJAL, "starts at 55");
+  expect(row.attributes("data-map-zone")).toBeUndefined();
+  expect(row.attributes("title")).toBe("Mount Hyjal · Best max-level zone.");
+});
+
+test("clicking a zone adds it to the path", async () => {
+  await choice(HYJAL, "starts at 55").trigger("click");
+  expect(picked).toEqual(["Mount Hyjal"]);
+});

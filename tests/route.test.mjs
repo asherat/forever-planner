@@ -28,6 +28,22 @@ test("suggests zones for the level and faction, best tier first", () => {
   assert.ok(zoneNames(suggestions.later).includes("Searing Gorge"));
 });
 
+test("three zone suggestions show at first, ready zones before later ones, the rest behind Show all", () => {
+  const { context } = freshRoute();
+  const zones = ["A", "B", "C", "D", "E"].map(function zoneNamed(name) { return { name: name }; });
+  const fewReady = context.shownZoneSuggestions({ ready: zones.slice(0, 2), later: zones.slice(2) }, false);
+  assert.deepEqual(zoneNames(fewReady.ready), ["A", "B"]);
+  assert.deepEqual(zoneNames(fewReady.later), ["C"]);
+  assert.equal(fewReady.hiddenCount, 2);
+  const manyReady = context.shownZoneSuggestions({ ready: zones.slice(0, 4), later: zones.slice(4) }, false);
+  assert.deepEqual(zoneNames(manyReady.ready), ["A", "B", "C"]);
+  assert.deepEqual(manyReady.later, []);
+  assert.equal(manyReady.hiddenCount, 2);
+  const all = context.shownZoneSuggestions({ ready: zones.slice(0, 2), later: zones.slice(2) }, true);
+  assert.deepEqual(zoneNames(all.later), ["C", "D", "E"]);
+  assert.equal(all.hiddenCount, 0);
+});
+
 test("a chosen zone runs from the current level to the end of its range", () => {
   const { context, character, snapshot } = freshRoute();
   context.chooseZone(character, snapshot, "Riverglades");

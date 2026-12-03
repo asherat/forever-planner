@@ -1,6 +1,7 @@
 import "../legacy.ts";
 import type { GuideZone } from "../types.ts";
 import { dungeonEntrance, mapZone } from "../map-popover.ts";
+import { dungeonByName } from "../route.ts";
 
 export type MapAttributes = Record<string, string>;
 
@@ -39,4 +40,33 @@ export function zoneMapAttributes(zone: GuideZone): MapAttributes {
 
 export function hasMap(attributes: MapAttributes): boolean {
   return attributes["data-map-zone"] !== undefined;
+}
+
+function dungeonLabel(dungeon: { name: string }): string {
+  const known = dungeonByName(dungeon.name);
+  if (known === null) {
+    return dungeon.name;
+  }
+  return known.name + " (" + known.minLevel + "+)";
+}
+
+function zoneAbout(zone: GuideZone): string {
+  const parts = [zone.name];
+  if (zone.note) {
+    parts.push(zone.note);
+  }
+  const dungeons = (zone.dungeons || []).map(dungeonLabel);
+  if (dungeons.length > 0) {
+    parts.push("Dungeons: " + dungeons.join(", "));
+  }
+  return parts.join(" · ");
+}
+
+export function zoneChoiceAttributes(zone: GuideZone): MapAttributes {
+  const attributes = zoneMapAttributes(zone);
+  if (!hasMap(attributes)) {
+    return { title: zoneAbout(zone) };
+  }
+  attributes["data-map-caption"] = zoneAbout(zone);
+  return attributes;
 }

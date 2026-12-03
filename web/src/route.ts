@@ -95,6 +95,24 @@ function compareZoneSuggestions(first: GuideZone, second: GuideZone): number {
   return first.minLevel - second.minLevel;
 }
 
+export interface ShownZoneSuggestions {
+  ready: GuideZone[];
+  later: GuideZone[];
+  hiddenCount: number;
+}
+
+const SUGGESTED_ZONES = 3;
+
+export function shownZoneSuggestions(suggestions: { ready: GuideZone[]; later: GuideZone[] }, showsAll: boolean): ShownZoneSuggestions {
+  if (showsAll) {
+    return { ready: suggestions.ready, later: suggestions.later, hiddenCount: 0 };
+  }
+  const ready = suggestions.ready.slice(0, SUGGESTED_ZONES);
+  const later = suggestions.later.slice(0, SUGGESTED_ZONES - ready.length);
+  const hiddenCount = suggestions.ready.length + suggestions.later.length - ready.length - later.length;
+  return { ready: ready, later: later, hiddenCount: hiddenCount };
+}
+
 export function nextZoneSuggestions(level: number, factionType: string, previousZone: string | null): { ready: GuideZone[]; later: GuideZone[] } {
   const ready: GuideZone[] = [];
   const later: GuideZone[] = [];
