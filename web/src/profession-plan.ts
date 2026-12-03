@@ -1,7 +1,7 @@
 import { MADE_EARLIER, SKILL_RANKS, TICKED_PREP, isToolItem, needsRankTraining, rankTrainingCost, planStepMaterials, professionRecipes, recipeLevels, skillAfterCrafts, skillRankAt, stepCraftCheck, tickedPrepCount, workingOvertimeBonus } from "./profession-guide.ts";
 import type { CraftCheck, GuideLesson, GuideStep, MadeForStep, SkillRank } from "./profession-guide.ts";
 import { aggregatePlans, buyOffer, buyOneOffer, cheapestRecipeFor, collectNodes, stackSize } from "./crafting-plan.ts";
-import type { CrafterLookup, Plan, PlanNode, Recipe, ShoppingLine, Supply, TakingLine } from "./crafting-plan.ts";
+import type { CrafterLookup, Offer, Plan, PlanNode, Recipe, ShoppingLine, Supply, TakingLine } from "./crafting-plan.ts";
 import type { MaterialSource, PrepTick, SavedGuide } from "./types.ts";
 import { moneyBackOf } from "./money-back.ts";
 import type { MoneyBack } from "./money-back.ts";
@@ -117,10 +117,14 @@ export interface AltCraft {
   buys: Record<string, number>;
 }
 
+export interface PlannedLesson extends GuideLesson {
+  fromVendor: boolean;
+}
+
 export interface PlannedStage {
   rank: SkillRank;
   steps: PlannedStep[];
-  lessons: GuideLesson[];
+  lessons: PlannedLesson[];
   cost: number;
   moneyBack: number;
   salesBack: number;
@@ -976,15 +980,27 @@ function addStepSalesBack(total: number, planned: PlannedStep): number {
   return total + salesPartOf(planned.moneyBack);
 }
 
-export function lessonCostToday(lesson: GuideLesson, supply: Supply): number {
+function lessonOfferToday(lesson: GuideLesson, supply: Supply): Offer | null {
   if (lesson.teachingItemId === null) {
-    return lesson.cost;
+    return null;
   }
-  const offer = buyOneOffer(lesson.teachingItemId, supply);
+  return buyOneOffer(lesson.teachingItemId, supply);
+}
+
+export function lessonCostToday(lesson: GuideLesson, supply: Supply): number {
+  const offer = lessonOfferToday(lesson, supply);
   if (offer === null) {
     return lesson.cost;
   }
   return offer.price;
+}
+
+function pricedLesson(lesson: GuideLesson, supply: Supply): PlannedLesson {
+  const offer = lessonOfferToday(lesson, supply);
+  if (offer === null) {
+    return Object.assign({}, lesson, { fromVendor: false });
+  }
+  return Object.assign({}, lesson, { cost: offer.price, fromVendor: offer.where === "vendor" });
 }
 
 export function planStages(saved: SavedGuide, context: CrafterContext, supply: Supply): PlannedStage[] {
@@ -998,8 +1014,8 @@ export function planStages(saved: SavedGuide, context: CrafterContext, supply: S
     });
     const lessons = guide.lessons.filter(function isInRank(lesson) {
       return skillRankAt(lesson.learnAt) === rank;
-    }).map(function pricedLesson(lesson) {
-      return Object.assign({}, lesson, { cost: lessonCostToday(lesson, supply) });
+    }).map(function pricedToday(lesson) {
+      return pricedLesson(lesson, supply);
     });
     if (stageSteps.length === 0 && lessons.length === 0) {
       continue;
