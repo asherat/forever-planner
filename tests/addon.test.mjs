@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { resetPlanner, run } from "./helpers/realm.mjs";
-import { NEWEST_ADDON_VERSION, addonInventory, addonSnapshot, applyAddonCharacters, isOlderVersion, oldestAddonVersion, parseAddonSave, parseItemLink, rememberAddonCharacters, restoreAddonCharacters } from "../web/src/addon.ts";
+import { NEWEST_ADDON_VERSION, addonInventory, addonSnapshot, applyAddonCharacters, charactersFromSaves, isOlderVersion, oldestAddonVersion, parseAddonSave, parseItemLink, rememberAddonCharacters, restoreAddonCharacters } from "../web/src/addon.ts";
 import { barteringRankOf, choosePerkRank, isRemovedName, listedCharacters, workingOvertimeRankOf } from "../web/src/state.ts";
 import { includedInventoryCharacters } from "../web/src/ui/price-scope.ts";
 import { addonNotice } from "../web/src/ui/addon-notice.ts";
@@ -10,7 +10,7 @@ import { readFileSync } from "node:fs";
 const SUFFIX_BOOTS_LINK = "|cnIQ2:|Hitem:100:8204:::::::28:1482::1:1:12720:1:28:5249:::::|h[Buccaneer's Boots]|h|r";
 
 function savedFile(characters) {
-  const lines = ["", "ForeverPlannerDB = {", "[\"characters\"] = {"];
+  const lines = ["", "UpgradinatorDB = {", "[\"characters\"] = {"];
   for (const character of characters) {
     lines.push(...character);
   }
@@ -255,8 +255,18 @@ test("a removed character is left out, its TSM copy too, until the addon saves i
 });
 
 test("the site's newest addon version is the version in the addon's own files", () => {
-  assert.match(readFileSync("addons/ForeverPlanner/ForeverPlanner.toc", "utf8"), new RegExp("## Version: " + NEWEST_ADDON_VERSION.replace(/\./g, "\\.") + "\\r?\\n"));
-  assert.match(readFileSync("addons/ForeverPlanner/ForeverPlanner.lua", "utf8"), new RegExp("local ADDON_VERSION = \"" + NEWEST_ADDON_VERSION.replace(/\./g, "\\.") + "\""));
+  assert.match(readFileSync("addons/Upgradinator/Upgradinator.toc", "utf8"), new RegExp("## Version: " + NEWEST_ADDON_VERSION.replace(/\./g, "\\.") + "\\r?\\n"));
+  assert.match(readFileSync("addons/Upgradinator/Upgradinator.lua", "utf8"), new RegExp("local ADDON_VERSION = \"" + NEWEST_ADDON_VERSION.replace(/\./g, "\\.") + "\""));
+});
+
+test("each character comes from its newest save, old Forever Planner saves included, and the oldest addon in use decides the notice", () => {
+  const oldSave = savedFile([heroRecord("Test", "true"), heroRecord("Other", "true")]).replace("UpgradinatorDB", "ForeverPlannerDB").replace("[\"addonVersion\"] = \"0.1.2\"", "[\"addonVersion\"] = \"0.3.1\"");
+  const newSave = savedFile([heroRecord("Test", "true")]).replace("[\"savedAt\"] = 1795956253", "[\"savedAt\"] = 1795959999").replace("[\"addonVersion\"] = \"0.1.2\"", "[\"addonVersion\"] = \"0.4.0\"");
+  const characters = charactersFromSaves([newSave, oldSave]);
+  assert.deepEqual(characters.map(function versionOf(character) { return character.displayName + " " + character.addonVersion; }).sort(), ["Other Hero 0.3.1", "Test Hero 0.4.0"]);
+  assert.equal(oldestAddonVersion(characters), "0.3.1");
+  assert.equal(oldestAddonVersion(charactersFromSaves([oldSave.replace("[\"savedAt\"] = 1795956253", "[\"savedAt\"] = 1"), newSave]).filter(function isTest(character) { return character.displayName === "Test Hero"; })), "0.4.0");
+  assert.equal(oldestAddonVersion(charactersFromSaves([savedFile([])])), null);
 });
 
 test("the oldest addon among the saves with characters decides whether the addon is out of date", () => {
@@ -267,15 +277,16 @@ test("the oldest addon among the saves with characters decides whether the addon
   const oldSave = savedFile([heroRecord("Test", "true")]);
   const newSave = oldSave.replace("[\"addonVersion\"] = \"0.1.2\"", "[\"addonVersion\"] = \"0.3.1\"");
   const emptySave = savedFile([]).replace("[\"addonVersion\"] = \"0.1.2\"", "[\"addonVersion\"] = \"0.0.1\"");
-  assert.equal(oldestAddonVersion([newSave, oldSave, emptySave]), "0.1.2");
-  assert.equal(oldestAddonVersion([newSave, emptySave]), "0.3.1");
-  assert.equal(oldestAddonVersion([emptySave]), null);
+  assert.equal(oldestAddonVersion(charactersFromSaves([newSave, oldSave, emptySave])), "0.3.1");
+  assert.equal(oldestAddonVersion(charactersFromSaves([oldSave, emptySave])), "0.1.2");
+  assert.equal(oldestAddonVersion(charactersFromSaves([emptySave])), null);
 });
 
 test("an out of date addon gets a notice with both versions, an up to date one or no folder none", () => {
   const { state } = resetPlanner();
   state.addonVersion = "0.2.0";
   assert.equal(addonNotice().versions, "(0.2.0; the newest is " + NEWEST_ADDON_VERSION + ")");
+  assert.equal(addonNotice().isRenamed, true, "an addon from before 0.4.0 is the old Forever Planner one");
   state.addonVersion = "";
   assert.equal(addonNotice().versions, "(the newest is " + NEWEST_ADDON_VERSION + ")");
   state.addonVersion = NEWEST_ADDON_VERSION;

@@ -1,8 +1,10 @@
-# Forever Planner
+# Upgradinator
 
 A gear, leveling and crafting planner for World of Warcraft: Forever characters.
 
-**Use it:** https://asherat.github.io/forever-planner/
+**Use it:** https://asherat.github.io/upgradinator/
+
+Until December 2026 it was called Forever Planner. If you have the old `ForeverPlanner` addon, delete that folder and install Upgradinator instead.
 
 It runs in your browser, with no server and no account: a small addon saves your characters in game, and the planner reads them from your WoW folder.
 
@@ -14,7 +16,7 @@ It runs in your browser, with no server and no account: a small addon saves your
 
 ## Setup
 
-1. Copy the [`ForeverPlanner`](https://github.com/asherat/forever-planner/tree/main/addons/ForeverPlanner) addon folder into `_forever_\Interface\AddOns`.
+1. Copy the [`Upgradinator`](https://github.com/asherat/upgradinator/tree/main/addons/Upgradinator) addon folder into `_forever_\Interface\AddOns`.
 2. Log in with each character you want to plan. The addon saves it a few seconds after the loading screen and says so in chat the first time. Open each profession window once so it saves your recipes, and visit your bank and mailbox so it sees what's in them.
 3. Open the planner in Chrome or Edge on your gaming PC and connect your `World of Warcraft` or `_forever_` folder. Your characters appear by themselves.
 4. After playing: /reload or log out, then press **Refresh**.

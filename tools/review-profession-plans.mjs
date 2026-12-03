@@ -10,7 +10,7 @@ const CRAFTING = ["Alchemy", "Blacksmithing", "Enchanting", "Engineering", "Leat
 const LAST_SKILL = 300;
 
 const wowFolder = process.argv[2];
-const outputFile = process.argv[3] || path.join(os.tmpdir(), "forever-planner-plan-review.txt");
+const outputFile = process.argv[3] || path.join(os.tmpdir(), "upgradinator-plan-review.txt");
 if (!wowFolder) {
   console.error("Usage: node tools/review-profession-plans.mjs \"<WoW folder>\" [output file]");
   process.exit(1);

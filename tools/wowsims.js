@@ -4,7 +4,7 @@ const { ROOT } = require("./wago.js");
 
 const BUILD_SCRIPT = path.join(ROOT, "data", "build.py");
 const SIMULATOR_CACHE = path.join(ROOT, "data", "cache", "wowsims");
-const USER_AGENT = "forever-planner-data-builder";
+const USER_AGENT = "upgradinator-data-builder";
 
 function simulatorCommit() {
   const match = fs.readFileSync(BUILD_SCRIPT, "utf8").match(/^SIMULATOR_COMMIT = "([0-9a-f]+)"/m);
