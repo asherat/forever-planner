@@ -4,5 +4,5 @@
     "types": ["node"],
     "allowJs": true
   },
-  "include": ["tools/*.ts", "tests/**/*.ts", "web/src/legacy.ts"]
+  "include": ["tools/*.ts", "tests/*.ts", "tests/helpers/*.ts", "tests/release/*.ts", "web/src/legacy.ts"]
 }

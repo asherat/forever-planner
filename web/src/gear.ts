@@ -58,7 +58,7 @@ export function render(): void {
   state.upgradeOptions = allOptions;
 }
 
-export function currentPriceScope(): PriceScope {
+function currentPriceScope(): PriceScope {
   const character = selectedCharacter();
   if (character !== null && state.snapshots[character.slug]) {
     const snapshot = state.snapshots[character.slug];
@@ -67,7 +67,7 @@ export function currentPriceScope(): PriceScope {
   return { ruleset: "", faction: "" };
 }
 
-export function questieQuestIds(): number[] {
+function questieQuestIds(): number[] {
   const questIds = new Set<number>();
   for (const item of window.FOREVER_ITEMS) {
     for (const source of item.sources || []) {
@@ -79,7 +79,7 @@ export function questieQuestIds(): number[] {
   return Array.from(questIds);
 }
 
-export function questieItemIds(): number[] {
+function questieItemIds(): number[] {
   const itemIds = new Set<number>();
   for (const item of window.FOREVER_ITEMS) {
     itemIds.add(item.id);

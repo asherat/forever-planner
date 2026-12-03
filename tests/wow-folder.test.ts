@@ -1,0 +1,103 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { addonsDirectory, readAddonFile, readSavedVariablesFiles } from "../web/src/wow-folder.ts";
+
+interface FakeFile {
+  kind: "file";
+  text: string;
+}
+
+interface FakeFolder {
+  kind: "directory";
+  name: string;
+  getDirectoryHandle(childName: string): Promise<FakeFolder>;
+  getFileHandle(childName: string): Promise<{ getFile(): Promise<{ lastModified: number; text(): Promise<string> }> }>;
+  values(): AsyncGenerator<FakeFolder | { kind: "file"; name: string }>;
+}
+
+function notFound(): Error {
+  const error = new Error("not found");
+  error.name = "NotFoundError";
+  return error;
+}
+
+function file(text: string): FakeFile {
+  return { kind: "file", text: text };
+}
+
+function asHandle(fake: FakeFolder): FileSystemDirectoryHandle {
+  return fake as unknown as FileSystemDirectoryHandle;
+}
+
+function folder(name: string, children: Record<string, FakeFile | FakeFolder>): FakeFolder {
+  return {
+    kind: "directory",
+    name: name,
+    getDirectoryHandle: async function getDirectoryHandle(childName: string): Promise<FakeFolder> {
+      const child = children[childName];
+      if (!child || child.kind !== "directory") {
+        throw notFound();
+      }
+      return child;
+    },
+    getFileHandle: async function getFileHandle(childName: string): Promise<{ getFile(): Promise<{ lastModified: number; text(): Promise<string> }> }> {
+      const child = children[childName];
+      if (!child || child.kind !== "file") {
+        throw notFound();
+      }
+      return { getFile: async function getFile() { return { lastModified: 1700000000000, text: async function text() { return child.text; } }; } };
+    },
+    values: async function* values(): AsyncGenerator<FakeFolder | { kind: "file"; name: string }> {
+      for (const childName of Object.keys(children)) {
+        const child = children[childName];
+        if (child.kind === "directory") {
+          yield child;
+        } else {
+          yield { kind: "file", name: childName };
+        }
+      }
+    }
+  };
+}
+
+function gameFolder(name: string): FakeFolder {
+  return folder(name, {
+    Interface: folder("Interface", {
+      AddOns: folder("AddOns", {
+        QuestieDB: folder("QuestieDB", {
+          "QuestieDB_Forever.toc": file("toc text"),
+          support: folder("support", { Forever: folder("Forever", { Zones: folder("Zones", { "dungeons.lua": file("dungeons text") }) }) })
+        })
+      })
+    }),
+    WTF: folder("WTF", {
+      Account: folder("Account", {
+        "123456#1": folder("123456#1", { SavedVariables: folder("SavedVariables", { "TradeSkillMaster.lua": file("first account") }) }),
+        "789#1": folder("789#1", { SavedVariables: folder("SavedVariables", {}) }),
+        "SavedVariables.txt": file("not an account")
+      })
+    })
+  });
+}
+
+test("finds AddOns in the World of Warcraft folder, the _forever_ folder or AddOns itself", async function findsAddonsInTheWorld() {
+  const forever = gameFolder("_forever_");
+  assert.equal((await addonsDirectory(asHandle(folder("World of Warcraft", { _forever_: forever }))))?.name, "AddOns");
+  assert.equal((await addonsDirectory(asHandle(forever)))?.name, "AddOns");
+  assert.equal((await addonsDirectory(asHandle(folder("AddOns", {}))))?.name, "AddOns");
+  assert.equal(await addonsDirectory(asHandle(folder("Desktop", {}))), null);
+});
+
+test("reads an addon file, also from a subfolder", async function readsAnAddonFileAlso() {
+  const root = asHandle(folder("World of Warcraft", { _forever_: gameFolder("_forever_") }));
+  assert.deepEqual(await readAddonFile(root, "QuestieDB", "QuestieDB_Forever.toc"), { text: "toc text", modifiedAt: 1700000000000 });
+  assert.equal((await readAddonFile(root, "QuestieDB", "support/Forever/Zones/dungeons.lua"))?.text, "dungeons text");
+  assert.equal(await readAddonFile(root, "QuestieDB", "support/Nowhere/dungeons.lua"), null);
+  assert.equal(await readAddonFile(root, "TradeSkillMaster", "AppData.lua"), null);
+});
+
+test("reads a saved-variables file from every account that has one", async function readsASavedVariablesFile() {
+  const files = await readSavedVariablesFiles(asHandle(gameFolder("_forever_")), "TradeSkillMaster.lua");
+  assert.deepEqual(files, [{ account: "123456#1", text: "first account", modifiedAt: 1700000000000 }]);
+  assert.deepEqual(await readSavedVariablesFiles(asHandle(folder("Desktop", {})), "TradeSkillMaster.lua"), []);
+});

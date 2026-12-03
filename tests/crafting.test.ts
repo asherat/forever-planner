@@ -1,0 +1,320 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { resetPlanner } from "./helpers/realm.ts";
+import { questieDetails, questieItem, tsmPrices } from "./helpers/fixtures.ts";
+import { aggregatePlans, craftingAndPatternItemIds, defaultCraftingList, marketCost, planList } from "../web/src/crafting-plan.ts";
+import type { CraftingEntry, Inventory, InventoryCharacter, PlanMode, Recipe } from "../web/src/crafting-plan.ts";
+import type { PlannerState } from "../web/src/state.ts";
+import { crafting } from "../web/src/ui/crafting-settings.ts";
+import { currentSupply } from "../web/src/ui/price-scope.ts";
+import { addFromLocationHash, knownByText, loadedItemsText, planRequirements, recipesToLearnCost, searchSuggestions } from "../web/src/ui/crafting-page.ts";
+import { characterPlan, togglePick } from "../web/src/ui/gear-plan.ts";
+import { chooseBarteringRank, selectedBarteringRank } from "../web/src/ui/bartering.ts";
+import { craftedItemTooltip } from "../web/src/ui/item-tooltip.ts";
+import { itemData } from "../web/src/ui/item-data.ts";
+
+const LEATHER = 2318;
+const THREAD = 2320;
+const ARMOR = 5000;
+const POTION = 6000;
+
+interface SetUpOptions {
+  entries: CraftingEntry[];
+  bindOnPickup?: boolean;
+  recipes?: Recipe[];
+  prices?: Record<string, Record<string, number>>;
+  inventory?: Inventory | null;
+  overrides?: Record<string, PlanMode>;
+}
+
+function setUp(options: SetUpOptions): PlannerState {
+  const { snapshot, state } = resetPlanner();
+  snapshot.faction = "Horde";
+  window.FOREVER_CRAFTING_ITEMS = {
+    [LEATHER]: { name: "Light Leather", quality: "COMMON", icon: 1, vendorPrice: 0 },
+    [THREAD]: { name: "Coarse Thread", quality: "COMMON", icon: 2, vendorPrice: 10 },
+    [ARMOR]: { name: "Leather Armor", quality: "UNCOMMON", icon: 3, vendorPrice: 0, bindOnPickup: options.bindOnPickup },
+    [POTION]: { name: "Potion", quality: "COMMON", icon: 4, vendorPrice: 0 }
+  };
+  window.FOREVER_RECIPES = options.recipes || [
+    { id: 1, profession: "Leatherworking", itemId: ARMOR, quantity: 1, reagents: [[LEATHER, 4], [THREAD, 2]] }
+  ];
+  state.questie = questieDetails({ items: { [THREAD]: questieItem([{ type: "vendor", npc: "Supplier" }]) } });
+  state.tsm = tsmPrices({ prices: options.prices || {} });
+  state.inventory = options.inventory || null;
+  crafting.list = Object.assign(defaultCraftingList(), { entries: options.entries, overrides: options.overrides || {} });
+  return state;
+}
+
+function auction(copper: number): Record<string, number> {
+  return { marketValue: copper };
+}
+
+function holding(bags: Record<string, number>): InventoryCharacter {
+  return { name: "Alt", faction: "Horde", ruleset: "Normal", bags: bags, bank: {}, mail: {}, auctions: {}, money: 0, professions: [], classKey: "" };
+}
+
+test("crafts when the materials cost less than the finished item", function craftsWhenCheaper() {
+  setUp({ entries: [{ itemId: ARMOR, quantity: 1 }], prices: { [LEATHER]: auction(50), [ARMOR]: auction(1000) } });
+  const plan = planList(crafting.list, "Test Hero", currentSupply())[0];
+  assert.equal(plan.root.mode, "craft");
+  assert.equal(plan.root.cost, 4 * 50 + 2 * 10);
+  assert.equal(plan.readyMadeCost, 1000);
+  assert.deepEqual(plan.root.children.map(function childMode(child) { return child.mode; }), ["buy", "buy"]);
+  assert.equal(plan.root.children[1]?.buyOffer?.where, "vendor");
+});
+
+test("buys the finished item when that is cheaper than crafting it", function buysWhenCheaper() {
+  setUp({ entries: [{ itemId: ARMOR, quantity: 1 }], prices: { [LEATHER]: auction(500), [ARMOR]: auction(1000) } });
+  const plan = planList(crafting.list, "Test Hero", currentSupply())[0];
+  assert.equal(plan.root.mode, "buy");
+  assert.equal(plan.root.cost, 1000);
+});
+
+test("never buys a bind-on-pickup item from the auction house", function neverBuysBindOnPickup() {
+  setUp({ bindOnPickup: true, entries: [{ itemId: ARMOR, quantity: 1 }], prices: { [LEATHER]: auction(500), [ARMOR]: auction(1000) } });
+  const plan = planList(crafting.list, "Test Hero", currentSupply())[0];
+  assert.equal(plan.root.mode, "craft");
+  assert.equal(plan.readyMadeCost, null);
+});
+
+test("uses materials you own first and buys only the rest", function usesOwnedFirst() {
+  setUp({
+    entries: [{ itemId: ARMOR, quantity: 1 }],
+    prices: { [LEATHER]: auction(50) },
+    inventory: { characters: { Alt: holding({ [LEATHER]: 3 }) }, modifiedAt: 0, accountCount: 1 }
+  });
+  const leather = planList(crafting.list, "Test Hero", currentSupply())[0].root.children[0];
+  assert.equal(leather.mode, "own");
+  assert.equal(leather.ownUsed, 3);
+  assert.equal(leather.buyQuantity, 1);
+  assert.equal(leather.cost, 50);
+  assert.deepEqual(leather.taken, [{ character: "Alt", place: "bags", count: 3 }]);
+});
+
+test("buys a material a vendor sells without limit from the vendor, even when the auction house is cheaper", function vendorWithoutLimit() {
+  setUp({ entries: [{ itemId: ARMOR, quantity: 1 }], prices: { [LEATHER]: auction(50), [ARMOR]: auction(1000), [THREAD]: auction(1) } });
+  const thread = planList(crafting.list, "Test Hero", currentSupply())[0].root.children[1];
+  assert.equal(thread.buyOffer?.where, "vendor");
+  assert.equal(thread.cost, 2 * 10);
+});
+
+test("takes materials from the crafter's own bags before another character's", function crafterBagsFirst() {
+  const crafter = Object.assign(holding({ [LEATHER]: 3 }), { name: "Test Hero" });
+  setUp({ entries: [{ itemId: ARMOR, quantity: 1 }], prices: { [LEATHER]: auction(50) }, inventory: { characters: { Alt: holding({ [LEATHER]: 10 }), "Test Hero": crafter }, modifiedAt: 0, accountCount: 1 } });
+  const leather = planList(crafting.list, "Test Hero", currentSupply())[0].root.children[0];
+  assert.deepEqual(leather.taken.map(function taker(entry) { return [entry.character, entry.count]; }), [["Test Hero", 3], ["Alt", 1]]);
+});
+
+test("takes a material from the one character that has enough, so only one of them mails it", function oneCharacterMails() {
+  const big = Object.assign(holding({ [LEATHER]: 6 }), { name: "Big" });
+  setUp({ entries: [{ itemId: ARMOR, quantity: 1 }], prices: { [LEATHER]: auction(50) }, inventory: { characters: { Alt: holding({ [LEATHER]: 3 }), Big: big }, modifiedAt: 0, accountCount: 1 } });
+  const leather = planList(crafting.list, "Test Hero", currentSupply())[0].root.children[0];
+  assert.deepEqual(leather.taken.map(function taker(entry) { return [entry.character, entry.count]; }), [["Big", 4]]);
+});
+
+test("ignores inventory from another ruleset or faction", function ignoresOtherSide() {
+  const other = holding({ [LEATHER]: 10 });
+  other.faction = "Alliance";
+  setUp({ entries: [{ itemId: ARMOR, quantity: 1 }], prices: { [LEATHER]: auction(50) }, inventory: { characters: { Alt: other }, modifiedAt: 0, accountCount: 1 } });
+  crafting.list.scope = "Normal|Horde";
+  assert.equal(planList(crafting.list, "Test Hero", currentSupply())[0].root.children[0].ownUsed, 0);
+});
+
+test("a chosen mode wins, and craft falls back when there is no recipe", function chosenModeWins() {
+  setUp({ entries: [{ itemId: ARMOR, quantity: 1 }], prices: { [LEATHER]: auction(50), [ARMOR]: auction(5000), [THREAD]: auction(5) }, overrides: { [ARMOR]: "ah", [THREAD]: "craft" } });
+  let plan = planList(crafting.list, "Test Hero", currentSupply())[0];
+  assert.equal(plan.root.mode, "ah");
+  assert.equal(plan.root.cost, 5000);
+  crafting.list.overrides = { [THREAD]: "craft" };
+  plan = planList(crafting.list, "Test Hero", currentSupply())[0];
+  assert.equal(plan.root.children[1].mode, "buy");
+});
+
+test("a recipe cycle doesn't loop forever", function recipeCycle() {
+  setUp({
+    entries: [{ itemId: POTION, quantity: 1 }],
+    recipes: [
+      { id: 2, profession: "Alchemy", itemId: POTION, quantity: 1, reagents: [[LEATHER, 1]] },
+      { id: 3, profession: "Alchemy", itemId: LEATHER, quantity: 1, reagents: [[POTION, 1]] }
+    ]
+  });
+  const plan = planList(crafting.list, "Test Hero", currentSupply())[0];
+  assert.equal(plan.root.mode, "craft");
+  assert.equal(plan.root.missingPrice, true);
+});
+
+test("a price worked out at the top of a recipe cycle doesn't make a deeper step craft what it can't", function cycleTopPrice() {
+  setUp({
+    entries: [{ itemId: LEATHER, quantity: 1 }],
+    prices: { [LEATHER]: auction(1000), [POTION]: auction(100) },
+    recipes: [
+      { id: 2, profession: "Alchemy", itemId: POTION, quantity: 2, reagents: [[LEATHER, 1]] },
+      { id: 3, profession: "Alchemy", itemId: LEATHER, quantity: 1, reagents: [[POTION, 1]] }
+    ]
+  });
+  const leather = planList(crafting.list, "Test Hero", currentSupply())[0].root;
+  assert.equal(leather.mode, "craft");
+  assert.equal(leather.cost, 100);
+  assert.equal(leather.children[0].buyQuantity, 1);
+});
+
+test("totals add up shopping, what to take from alts and the professions", function totalsAddUp() {
+  const state = setUp({
+    entries: [{ itemId: ARMOR, quantity: 2 }],
+    prices: { [LEATHER]: auction(50) },
+    inventory: { characters: { Alt: holding({ [LEATHER]: 5 }) }, modifiedAt: 0, accountCount: 1 }
+  });
+  const totals = aggregatePlans(planList(crafting.list, "Test Hero", currentSupply()));
+  assert.deepEqual(totals.professions, ["Leatherworking"]);
+  assert.deepEqual(totals.taking, [{ character: "Alt", itemId: LEATHER, places: { bags: 5 }, count: 5, recipient: "" }]);
+  const shopping = totals.shopping.map(function lineOf(line) { return [line.itemId, line.quantity, line.cost]; });
+  assert.deepEqual(shopping, [[LEATHER, 3, 150], [THREAD, 4, 40]]);
+  assert.equal(totals.total, 190);
+  assert.equal(totals.missing, false);
+  assert.equal(state.inventory?.characters.Alt?.bags[LEATHER], 5);
+});
+
+test("changing the Bartering rank updates the plan without a manual redraw", async function barteringUpdatesPlan() {
+  const { computed } = await import("vue");
+  const state = setUp({ entries: [{ itemId: ARMOR, quantity: 1 }], prices: { [LEATHER]: auction(50), [ARMOR]: auction(5000) } });
+  const total = computed(function planTotal() {
+    return aggregatePlans(planList(crafting.list, "Test Hero", currentSupply())).total;
+  });
+  assert.equal(total.value, 4 * 50 + 2 * 10);
+  const character = state.settings.characters[0];
+  assert.ok(character);
+  character.perkChoices = { Bartering: 2 };
+  assert.equal(total.value, 4 * 50 + 2 * 9);
+});
+
+test("the crafting list starts empty unless Craft all sends items, whatever the selected character has picked", function listStartsEmpty() {
+  const state = setUp({ entries: [] });
+  const character = state.settings.characters[0];
+  assert.ok(character);
+  togglePick("HEAD", { id: ARMOR, name: "Leather Armor", quality: "UNCOMMON", slot: "HEAD", itemSubclass: "Leather", stats: {}, effects: [] });
+  assert.equal(Object.keys(characterPlan(character)).length, 1);
+  Object.defineProperty(window, "location", { value: { hash: "", pathname: "/crafting.html" }, configurable: true });
+  addFromLocationHash();
+  assert.deepEqual(crafting.list.entries, []);
+  Reflect.deleteProperty(window, "location");
+});
+
+test("Craft all says how many items it loaded, one item in the singular", function craftAllSingular() {
+  assert.equal(loadedItemsText(1), "Loaded 1 item from your gear plan.");
+  assert.equal(loadedItemsText(3), "Loaded 3 items from your gear plan.");
+});
+
+test("the Bartering selector sets the selected character's rank, which the crafting prices use", function barteringSelector() {
+  setUp({ entries: [{ itemId: ARMOR, quantity: 1 }], prices: { [LEATHER]: auction(50), [ARMOR]: auction(5000) } });
+  assert.equal(selectedBarteringRank(), 0);
+  chooseBarteringRank(2);
+  assert.equal(selectedBarteringRank(), 2);
+  assert.equal(aggregatePlans(planList(crafting.list, "Test Hero", currentSupply())).total, 4 * 50 + 2 * 9);
+});
+
+test("in list order the first craft takes your materials; switched off, each craft can use all of them", function listOrderShares() {
+  const inventory = { characters: { Alt: holding({ [LEATHER]: 4 }) }, modifiedAt: 0, accountCount: 1 };
+  setUp({ entries: [{ itemId: ARMOR, quantity: 1 }, { itemId: ARMOR, quantity: 1 }], prices: { [LEATHER]: auction(50), [ARMOR]: auction(5000) }, inventory: inventory });
+  crafting.list.entries = [{ itemId: ARMOR, quantity: 1 }, { itemId: 5001, quantity: 1 }];
+  window.FOREVER_RECIPES = window.FOREVER_RECIPES.concat([{ id: 9, profession: "Leatherworking", itemId: 5001, quantity: 1, reagents: [[LEATHER, 4]] }]);
+  let plans = planList(crafting.list, "Test Hero", currentSupply());
+  assert.equal(plans[0].root.children[0].ownUsed, 4);
+  assert.equal(plans[1].root.children[0].ownUsed, 0);
+  crafting.list.sharesMaterials = false;
+  plans = planList(crafting.list, "Test Hero", currentSupply());
+  assert.equal(plans[0].root.children[0].ownUsed, 4);
+  assert.equal(plans[1].root.children[0].ownUsed, 4);
+});
+
+test("buys a few of something whose recipe makes more than is needed, when the whole batch costs more", function buysAFew() {
+  const options: Pick<SetUpOptions, "recipes" | "prices"> = { recipes: [{ id: 2, profession: "Alchemy", itemId: POTION, quantity: 5, reagents: [[LEATHER, 1]] }], prices: { [LEATHER]: auction(300), [POTION]: auction(100) } };
+  setUp(Object.assign({ entries: [{ itemId: POTION, quantity: 1 }] }, options));
+  assert.equal(planList(crafting.list, "Test Hero", currentSupply())[0].root.mode, "buy");
+  assert.equal(planList(crafting.list, "Test Hero", currentSupply())[0].root.cost, 100);
+  setUp(Object.assign({ entries: [{ itemId: POTION, quantity: 4 }] }, options));
+  assert.equal(planList(crafting.list, "Test Hero", currentSupply())[0].root.mode, "craft");
+  assert.equal(planList(crafting.list, "Test Hero", currentSupply())[0].root.cost, 300);
+});
+
+test("market costs follow new auction prices without clearing anything", function marketCostsFollow() {
+  const state = setUp({ entries: [], prices: { [LEATHER]: auction(100) } });
+  assert.equal(marketCost(LEATHER, currentSupply()), 100);
+  state.tsm = tsmPrices({ prices: { [LEATHER]: auction(300) } });
+  assert.equal(marketCost(LEATHER, currentSupply()), 300);
+});
+
+test("the item search lists nothing under 2 letters, then names that start with the text, then words, then the rest", function itemSearch() {
+  setUp({ entries: [], recipes: [
+    { id: 1, profession: "Tailoring", itemId: 7001, quantity: 1, reagents: [[LEATHER, 1]] },
+    { id: 2, profession: "Tailoring", itemId: 7002, quantity: 1, reagents: [[LEATHER, 1]] },
+    { id: 3, profession: "Alchemy", itemId: 7003, quantity: 1, reagents: [[LEATHER, 1]] },
+    { id: 4, profession: "Leatherworking", itemId: 7004, quantity: 1, reagents: [[LEATHER, 1]] }
+  ] });
+  Object.assign(window.FOREVER_CRAFTING_ITEMS, {
+    7001: { name: "Black Mageweave Vest", quality: "UNCOMMON", icon: 1 },
+    7002: { name: "Gloves of the Black Swamp", quality: "RARE", icon: 2 },
+    7003: { name: "Elixir of Blackness", quality: "COMMON", icon: 3 },
+    7004: { name: "Blacksmith Apron", quality: "UNCOMMON", icon: 4 }
+  });
+  assert.deepEqual(searchSuggestions("b"), []);
+  const found = searchSuggestions(" bla");
+  assert.deepEqual(found.map(function nameOf(entry) { return entry.name; }), ["Black Mageweave Vest", "Blacksmith Apron", "Elixir of Blackness", "Gloves of the Black Swamp"]);
+  assert.deepEqual([found[3].before, found[3].match, found[3].after], ["Gloves of the ", "Bla", "ck Swamp"]);
+  assert.equal(found[0].professions, "Tailoring");
+  assert.equal(found[3].qualityClass, "quality-rare");
+});
+
+test("an item on the crafting page shows its stats once the gear data is loaded, and what is known otherwise", function craftingTooltip() {
+  setUp({ entries: [] });
+  window.FOREVER_RECIPE_LEVELS = { 1: [235, 250, 260, 270] };
+  const items = window.FOREVER_ITEMS;
+  itemData.state = "loading";
+  assert.deepEqual(craftedItemTooltip(ARMOR).lines.map(function textOf(line) { return line.text; }), ["Loading its stats…", "Leatherworking 235"]);
+  window.FOREVER_ITEMS = [{ id: ARMOR, name: "Leather Armor", quality: "UNCOMMON", slot: "CHEST", itemSubclass: "Leather", binding: "ON_EQUIP", armor: 98, stats: { AGILITY: 14 }, effects: ["Equip: Increases your chance to dodge by 1%."], requiredLevel: 47 }];
+  itemData.state = "ready";
+  const gear = craftedItemTooltip(ARMOR);
+  assert.equal(gear.title, "Leather Armor");
+  assert.equal(gear.subtitle, "Chest · Leather");
+  assert.deepEqual(gear.lines.map(function textOf(line) { return line.text; }), ["Binds when equipped", "98 Armor", "+14 Agility", "Equip: Increases your chance to dodge by 1%.", "Requires level 47", "Leatherworking 235"]);
+  window.FOREVER_CRAFT_PRODUCTS = { [POTION]: [5000, 1, 10, ""] };
+  window.FOREVER_RECIPES = window.FOREVER_RECIPES.concat([{ id: 2, profession: "Alchemy", itemId: POTION, quantity: 1, reagents: [[LEATHER, 1]] }]);
+  window.FOREVER_RECIPE_LEVELS[2] = [1, 10, 20, 30];
+  assert.deepEqual(craftedItemTooltip(POTION).lines.map(function textOf(line) { return line.text; }), ["Sells to a vendor for 50s", "Alchemy 1"]);
+  window.FOREVER_ITEMS = items;
+  window.FOREVER_CRAFT_PRODUCTS = undefined;
+  window.FOREVER_RECIPE_LEVELS = {};
+  itemData.state = "idle";
+});
+
+test("the tool pages read Questie for patterns too, even ones Battle.net hides", function patternItemIds() {
+  setUp({ entries: [], recipes: [{ id: 1, profession: "Leatherworking", itemId: ARMOR, quantity: 1, reagents: [[LEATHER, 4]], teachingItemId: 5577 }] });
+  assert.deepEqual(craftingAndPatternItemIds().sort(), [LEATHER, THREAD, ARMOR, POTION, 5577].sort());
+});
+
+test("a recipe says which of your characters knows it, or what learning it costs and where", function recipeKnownBy() {
+  const state = setUp({ entries: [{ itemId: ARMOR, quantity: 1 }], prices: { [LEATHER]: auction(50) } });
+  window.FOREVER_RECIPE_LEVELS = { 1: [235, 250, 260, 270] };
+  window.FOREVER_TRAINING_COSTS = { recipes: { 1: 5000 }, ranks: {} };
+  let plans = planList(crafting.list, "Test Hero", currentSupply());
+  let requirement = planRequirements(plans[0]).recipes[0];
+  assert.equal(requirement.knownBy, "");
+  assert.equal(requirement.learnCost, 5000);
+  assert.equal(requirement.source?.text, "Learned from a Leatherworking trainer.");
+  assert.equal(recipesToLearnCost(plans.concat(plans)), 5000);
+  window.FOREVER_TRAINING_COSTS = { recipes: {}, ranks: {}, notFromTrainers: [1] };
+  requirement = planRequirements(plans[0]).recipes[0];
+  assert.equal(requirement.learnCost, null);
+  assert.equal(requirement.source?.text, "No trainer teaches it, and no pattern for it is known.");
+  state.snapshots["test-hero"].professions = [{ name: "Leatherworking", skillPoints: 240, recipeIds: [1] }];
+  plans = planList(crafting.list, "Test Hero", currentSupply());
+  requirement = planRequirements(plans[0]).recipes[0];
+  assert.equal(requirement.knownBy, "Test Hero knows this recipe");
+  assert.equal(requirement.learnCost, null);
+  assert.equal(requirement.source, null);
+  assert.equal(recipesToLearnCost(plans), 0);
+  assert.equal(knownByText(["Mira Stonebrook", "Pell"]), "Mira Stonebrook and Pell know this recipe");
+  assert.equal(knownByText(["One", "Two", "Three"]), "One, Two and Three know this recipe");
+  window.FOREVER_RECIPE_LEVELS = {};
+  window.FOREVER_TRAINING_COSTS = undefined;
+});

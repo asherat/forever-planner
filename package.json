@@ -9,9 +9,9 @@
     "build": "vue-tsc --noEmit && tsc -p tsconfig.node.json && vite build",
     "preview": "vite preview",
     "typecheck": "vue-tsc --noEmit && tsc -p tsconfig.node.json",
-    "test": "node --test \"tests/*.test.mjs\" && vitest run",
+    "test": "node --test \"tests/*.test.ts\" && vitest run",
     "lint": "eslint web/src tools tests && knip",
-    "test:release": "node tests/release/check-release.mjs"
+    "test:release": "node tests/release/check-release.ts"
   },
   "devDependencies": {
     "@types/node": "26.6.11",

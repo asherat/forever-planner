@@ -1,0 +1,34 @@
+import fs from "node:fs";
+import vm from "node:vm";
+
+const PUBLIC_DIRECTORY = new URL("../../web/public/", import.meta.url);
+const CLASSIC_DATA = ["game-rules.js", "data/dungeons.js", "zone-guide.js"];
+
+function memoryStorage(): Storage {
+  const values = new Map<string, string>();
+  return {
+    get length(): number {
+      return values.size;
+    },
+    key: function key(index: number): string | null {
+      return Array.from(values.keys())[index] ?? null;
+    },
+    getItem: function getItem(key: string): string | null {
+      return values.get(key) ?? null;
+    },
+    setItem: function setItem(key: string, value: string): void {
+      values.set(key, String(value));
+    },
+    removeItem: function removeItem(key: string): void {
+      values.delete(key);
+    },
+    clear: function clear(): void {
+      values.clear();
+    }
+  };
+}
+
+Object.assign(globalThis, { window: globalThis, localStorage: memoryStorage() });
+for (const fileName of CLASSIC_DATA) {
+  vm.runInThisContext(fs.readFileSync(new URL(fileName, PUBLIC_DIRECTORY), "utf8"), { filename: fileName });
+}
