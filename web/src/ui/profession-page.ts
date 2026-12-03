@@ -9,6 +9,7 @@ import type { CrafterLookup, Recipe } from "../crafting-plan.ts";
 import { recipeById, remainingNetCost, skippedRecipesOf, toggledPrepTicks } from "../profession-plan.ts";
 import type { CrafterContext } from "../profession-plan.ts";
 import { readWowFolder } from "../folder-data.ts";
+import { BARTERING_CHOICES } from "./bartering.ts";
 import { barteringRankOf, choosePerkRank, classKeyOf, knowsRecipe, professionOf, saveSettings, selectedCharacter, setStatus, snapshotOf, state, workingOvertimeRankOf } from "../state.ts";
 import type { Character, MaterialSource, PlanPath, PrepTick, SavedGuide } from "../types.ts";
 import { classIconUrl, formatMoney } from "../prices.ts";
@@ -115,25 +116,6 @@ export function savedGuide(character: Character | null, profession: string, path
 
 function savedWorkingOvertimeRank(character: Character | null): number {
   return workingOvertimeRankOf(character);
-}
-
-export const BARTERING_CHOICES: WorkingOvertimeChoice[] = [
-  { rank: 0, label: "None" },
-  { rank: 1, label: "Rank 1 (5% off)" },
-  { rank: 2, label: "Rank 2 (10% off)" }
-];
-
-export function characterBarteringRank(character: Character | null): number {
-  return barteringRankOf(character);
-}
-
-export function chooseBarteringRank(rank: number): void {
-  const character = selectedCharacter();
-  if (character === null) {
-    return;
-  }
-  choosePerkRank(character, "Bartering", rank);
-  saveSettings();
 }
 
 export interface WorkingOvertimeChoice {

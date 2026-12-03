@@ -4,7 +4,9 @@ import { resetPlanner, run } from "./helpers/realm.mjs";
 import { aggregatePlans, craftingAndPatternItemIds, defaultCraftingList, marketCost, planList } from "../web/src/crafting-plan.ts";
 import { crafting } from "../web/src/ui/crafting-settings.ts";
 import { currentSupply } from "../web/src/ui/price-scope.ts";
-import { knownByText, planRequirements, recipesToLearnCost, searchSuggestions } from "../web/src/ui/crafting-page.ts";
+import { addFromLocationHash, knownByText, planRequirements, recipesToLearnCost, searchSuggestions } from "../web/src/ui/crafting-page.ts";
+import { characterPlan, togglePick } from "../web/src/ui/gear-plan.ts";
+import { chooseBarteringRank, selectedBarteringRank } from "../web/src/ui/bartering.ts";
 import { craftedItemTooltip } from "../web/src/ui/item-tooltip.ts";
 import { itemData } from "../web/src/ui/item-data.ts";
 
@@ -170,6 +172,25 @@ test("changing the Bartering rank updates the plan without a manual redraw", asy
   assert.equal(total.value, 4 * 50 + 2 * 10);
   run("state.settings.characters[0].perkChoices = { Bartering: 2 }");
   assert.equal(total.value, 4 * 50 + 2 * 9);
+});
+
+test("the crafting list starts empty unless Craft all sends items, whatever the selected character has picked", () => {
+  const state = setUp({ entries: [] });
+  const character = state.settings.characters[0];
+  togglePick("HEAD", { id: ARMOR, name: "Leather Armor", quality: "UNCOMMON", slot: "HEAD", stats: {} });
+  assert.equal(Object.keys(characterPlan(character)).length, 1);
+  globalThis.location = { hash: "", pathname: "/crafting.html" };
+  addFromLocationHash();
+  assert.deepEqual(crafting.list.entries, []);
+  delete globalThis.location;
+});
+
+test("the Bartering selector sets the selected character's rank, which the crafting prices use", () => {
+  setUp({ entries: [{ itemId: ARMOR, quantity: 1 }], prices: { [LEATHER]: auction(50), [ARMOR]: auction(5000) } });
+  assert.equal(selectedBarteringRank(), 0);
+  chooseBarteringRank(2);
+  assert.equal(selectedBarteringRank(), 2);
+  assert.equal(aggregatePlans(planList(crafting.list, "Test Hero", currentSupply())).total, 4 * 50 + 2 * 9);
 });
 
 test("in list order the first craft takes your materials; switched off, each craft can use all of them", () => {

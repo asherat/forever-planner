@@ -2,10 +2,9 @@ import "../legacy.ts";
 import { collectNodes, craftingItem, isBindOnPickup, planList, recipesByItem } from "../crafting-plan.ts";
 import { crafting, saveCraftingList } from "./crafting-settings.ts";
 import { isInScope } from "./price-scope.ts";
-import { qualityClass, vendorDiscountRate } from "../prices.ts";
+import { qualityClass } from "../prices.ts";
 import type { CraftingEntry, Inventory, Plan, PlanMode, PlanNode, Recipe, ShoppingLine } from "../crafting-plan.ts";
-import { isRemovedName, knowsRecipe, professionOf, savedBarteringRank, selectedCharacter, setStatus, state } from "../state.ts";
-import { characterPlan, slotPicks } from "./gear-plan.ts";
+import { isRemovedName, knowsRecipe, professionOf, selectedCharacter, setStatus, state } from "../state.ts";
 import { recipeSource } from "./recipe-sources.ts";
 import type { RecipeSourceView } from "./recipe-sources.ts";
 import { currentSupply } from "./price-scope.ts";
@@ -490,14 +489,6 @@ export function shareMaterials(isShared: boolean): void {
   saveCraftingList();
 }
 
-export function barteringText(): string {
-  const rank = savedBarteringRank();
-  if (rank === 0) {
-    return "Bartering (Legacy perk): none. Set it on the Professions page.";
-  }
-  return "Bartering (Legacy perk): rank " + rank + ", " + Math.round(vendorDiscountRate(rank) * 100) + "% off vendor prices. Set it on the Professions page.";
-}
-
 export function useInventory(isUsed: boolean): void {
   crafting.list.useInventory = isUsed;
   saveCraftingList();
@@ -514,26 +505,9 @@ export function includeCharacter(name: string, isIncluded: boolean): void {
   saveCraftingList();
 }
 
-function entriesFromPlan(): CraftingEntry[] {
-  const character = selectedCharacter();
-  if (character === null) {
-    return [];
-  }
-  const plan = characterPlan(character);
-  const picks = Object.keys(plan).flatMap(function picksOf(slotKey) {
-    return slotPicks(plan, slotKey);
-  });
-  return picks.filter(function hasRecipe(pick) {
-    return recipesByItem().has(pick.itemId);
-  }).map(function entryOf(pick) {
-    return { itemId: pick.itemId, quantity: 1 };
-  });
-}
-
 export function addFromLocationHash(): void {
   const match = /^#items=([\d:,]+)$/.exec(window.location.hash);
   if (match === null) {
-    crafting.list.entries = entriesFromPlan();
     return;
   }
   const entries: CraftingEntry[] = [];
