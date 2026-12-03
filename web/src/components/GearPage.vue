@@ -2,6 +2,7 @@
 import { computed } from "vue";
 import "../legacy.ts";
 import GearPlan from "./GearPlan.vue";
+import MissingDataNotices from "./MissingDataNotices.vue";
 import NotInterested from "./NotInterested.vue";
 import PlayControls from "./PlayControls.vue";
 import PriorityList from "./PriorityList.vue";
@@ -83,6 +84,7 @@ const addonUrl = ADDON_DOWNLOAD_URL;
       <section id="priorities" :hidden="isWaiting">
         <h2>What to get next</h2>
         <p class="muted">Biggest gain first, within <span id="lookahead-label">{{ lookahead }}</span> levels of you. Click one to add it to your plan.</p>
+        <MissingDataNotices />
         <div id="undo-notice"><UndoNotice /></div>
         <ol id="priority-list" class="priority-list"><PriorityList /></ol>
         <div id="not-interested"><NotInterested /></div>
