@@ -4,6 +4,7 @@
 ## Version: 0.4.0
 ## IconTexture: Interface\Icons\INV_Misc_Note_01
 ## X-Website: https://asherat.github.io/upgradinator/
+## X-Curse-Project-ID: 1848872
 ## SavedVariables: UpgradinatorDB
 
 Upgradinator.lua

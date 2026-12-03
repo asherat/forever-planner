@@ -231,5 +231,6 @@ A refactor must not change anything a player sees: compare the built site with t
 
 - git-flow: `feature/*` merges into `develop` (`--no-ff`, "merges feature/x into develop").
 - A release merges `release/X.Y.Z` into `main` ("merges release/X.Y.Z into main") and is tagged `vX.Y.Z`. Push with `git push --atomic origin develop main vX.Y.Z`, and not while the data refresh is releasing: the two once raced for the same version. Pushing `main` publishes the site.
+- **A new addon version** changes `## Version` in the `.toc`, `ADDON_VERSION` in the Lua and `NEWEST_ADDON_VERSION` together. After its site release, push a tag `addon-vX.Y.Z` on the same commit: `.github/workflows/addon-upload.yml` zips `addons/Upgradinator` and uploads it to CurseForge (`tools/upload_addon.py`, project ID from the `.toc`'s `X-Curse-Project-ID`, game version from `## Interface`, secret `CF_API_KEY`). `addon-v*` tags never match the `v*` version lookups.
 - Commit subjects are lowercase, third-person verb ("adds …", "fixes …"), with no body.
 - Before 1.0, `CHANGELOG.md` holds only a short "Before 1.0" section and releases get no entry (the site isn't out yet; every version is still a git tag). From 1.0 on, add an entry for every release.
