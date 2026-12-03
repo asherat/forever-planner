@@ -18,25 +18,26 @@ function step(moneyBack) {
   });
 }
 
-test("a step with money back shows cost, money back and net on the right, with the details on hover", () => {
-  const view = step({ total: 89516, label: "Money back (auction house)", net: 1859, detail: "17 × about 52s 66c: auction house 56s 1c after the cut, sells 87%, vendor 30s" });
-  const money = view.find("dl.guide-step-money");
-  expect(money.findAll("dt").map(function textOf(term) { return term.text(); })).toEqual(["Cost", "Money back (auction house)", "Net"]);
-  expect(money.findAll("money-amount-stub").map(function copperOf(stub) { return stub.attributes("copper"); })).toEqual(["91375", "89516", "1859"]);
-  expect(money.attributes("title")).toContain("sells 87%");
-  expect(view.find(".guide-step-cost").exists()).toBe(false);
+test("a step with money back shows its net on the right, with cost, money back and the details on hover", () => {
+  const view = step({ total: 89516, label: "Money back (auction house)", net: 1859, detail: "17 × about 52s 66c: auction house 56s 1c after the cut, sells 87%, vendor 30s", hover: "Cost 9g 13s 75c · Money back (auction house) 8g 95s 16c · Net 18s 59c\n17 × about 52s 66c: auction house 56s 1c after the cut, sells 87%, vendor 30s" });
+  const net = view.find(".guide-step-net");
+  expect(net.text()).toBe("net");
+  expect(net.find("money-amount-stub").attributes("copper")).toBe("1859");
+  expect(net.attributes("title")).toContain("Money back (auction house) 8g 95s 16c");
+  expect(net.attributes("title")).toContain("sells 87%");
+  expect(view.find("dl.guide-step-money").exists()).toBe(false);
 });
 
 test("a step that earns money shows its net in green", () => {
-  const earning = step({ total: 112000, label: "Money back (vendor)", net: -21306, detail: "" });
-  expect(earning.find("dd.guide-step-money-net").classes()).toContain("gain-positive");
-  const costing = step({ total: 89516, label: "Money back (vendor)", net: 1859, detail: "" });
-  expect(costing.find("dd.guide-step-money-net").classes()).not.toContain("gain-positive");
+  const earning = step({ total: 112000, label: "Money back (vendor)", net: -21306, detail: "", hover: "" });
+  expect(earning.find(".guide-step-net .gain-positive").exists()).toBe(true);
+  const costing = step({ total: 89516, label: "Money back (vendor)", net: 1859, detail: "", hover: "" });
+  expect(costing.find(".guide-step-net .gain-positive").exists()).toBe(false);
 });
 
 test("a step without money back shows only its cost", () => {
   const view = step(null);
-  expect(view.find("dl.guide-step-money").exists()).toBe(false);
+  expect(view.find(".guide-step-net").exists()).toBe(false);
   expect(view.find(".guide-step-cost money-amount-stub").attributes("copper")).toBe("91375");
 });
 

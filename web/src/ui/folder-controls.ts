@@ -5,6 +5,7 @@ import { availableScopes, currentPriceScope, scopeKey } from "./price-scope.ts";
 import { saveCraftingList } from "./crafting-settings.ts";
 import { inventoryStatusText, questieStatusText, readWowFolder, tsmStatusText } from "../folder-data.ts";
 import { setStatus, state } from "../state.ts";
+import { shortDateTime } from "../dates.ts";
 import { WOW_FOLDER } from "../wow-folder.ts";
 
 export const isReading = ref(false);
@@ -21,11 +22,25 @@ function folderWasRead(): void {
   }
 }
 
-export function dataStatusText(): string {
+function dataStatusText(): string {
   if (!state.wowFolderConnected) {
     return "Connect your WoW folder for prices, vendor info and your characters' materials.";
   }
   return [tsmStatusText(), inventoryStatusText(), questieStatusText()].join(" ");
+}
+
+export interface DataStatusView {
+  text: string;
+  title: string;
+  isProblem: boolean;
+}
+
+export function dataStatusView(): DataStatusView {
+  const full = dataStatusText();
+  if (!state.wowFolderConnected || state.tsm === null || state.tsm.scope === null) {
+    return { text: full, title: "", isProblem: true };
+  }
+  return { text: "Prices from " + shortDateTime(state.tsm.downloadedAt), title: full, isProblem: false };
 }
 
 export interface ScopeOption {

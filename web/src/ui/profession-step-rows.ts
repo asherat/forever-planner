@@ -469,6 +469,7 @@ export interface StepMoneyBackView {
   label: string;
   net: number;
   detail: string;
+  hover: string;
 }
 
 function moneyBackView(moneyBack: StepMoneyBack | null, cost: number): StepMoneyBackView | null {
@@ -485,7 +486,10 @@ function moneyBackView(moneyBack: StepMoneyBack | null, cost: number): StepMoney
     vendor = "vendor " + coins(back.vendor);
   }
   const ways = [auctionText(moneyBack), disenchant, vendor].filter(isNotEmpty);
-  return { total: moneyBack.total, label: "Money back (" + wayOf(moneyBack) + ")", net: cost - moneyBack.total, detail: moneyBack.count + " × about " + coins(moneyBack.total / moneyBack.count) + ": " + ways.join(", ") };
+  const label = "Money back (" + wayOf(moneyBack) + ")";
+  const detail = moneyBack.count + " × about " + coins(moneyBack.total / moneyBack.count) + ": " + ways.join(", ");
+  const hover = "Cost " + coins(cost) + " · " + label + " " + coins(moneyBack.total) + " · Net " + coins(cost - moneyBack.total) + "\n" + detail;
+  return { total: moneyBack.total, label: label, net: cost - moneyBack.total, detail: detail, hover: hover };
 }
 
 function keptText(part: StepPart): string {

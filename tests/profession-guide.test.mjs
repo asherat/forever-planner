@@ -8,6 +8,7 @@ import { exportText } from "../web/src/ui/shopping-export.ts";
 import { combinedPart, lessonCostToday, madeAboveCount, mailPostage, mergeSameCraftSteps, planSteps, prepMaterials, salesPartOf, stepMaterials } from "../web/src/profession-plan.ts";
 import { choosePlanPath, discardGuide, guideForm, ignoredCharactersOf, madeLine, makeGuide, newPlanHint, openPlanPath, professionChoices, savedGuide, skipPattern, skippedPatternRows, toggleIgnoredCharacter, togglePrep, toggleSteps, toggleTask, unskipPattern } from "../web/src/ui/profession-page.ts";
 import { compareProfessions, comparison, comparisonNote, comparisonRows, hideComparison, refreshComparison } from "../web/src/ui/profession-comparison.ts";
+import { groupSummary } from "../web/src/ui/profession-checklist.ts";
 import { bankTaking, buyGroups, costStillToBuy, guideSummary, otherCharacterTaking, planTabs, planTotals, shoppingRows, skipNote, stageRows } from "../web/src/ui/profession-stage-rows.ts";
 import { currentSupply } from "../web/src/ui/price-scope.ts";
 
@@ -180,6 +181,21 @@ test("buys a pattern only when it pays off, and lists it once", () => {
   assert.equal(guide.total, 39 * 10 + 500);
 });
 
+test("a pattern you haven't bought yet counts in what's still to buy, and the buy group says the same", () => {
+  const character = setUp({
+    recipes: [{ id: 2, profession: "Tailoring", itemId: 101, quantity: 1, reagents: [[WOOL, 1]], teachingItemId: PATTERN }],
+    levels: { 2: [1, 40, 45, 50] },
+    prices: { [WOOL]: auction(10), [PATTERN]: auction(500) }
+  });
+  const guide = buildGuide("Tailoring", 1, 11, { knownRecipeIds: [], canCraft: ANYONE, ownedTools: [] }, currentSupply());
+  const saved = { createdAt: 0, guide: guide, doneSteps: [], boughtMaterials: [] };
+  const stage = stageRows(saved, null, character)[0];
+  assert.equal(stage.stillToBuy, 10 * 10 + 500);
+  const shop = stage.groups.find(function isShop(group) { return group.isShop; });
+  assert.equal(groupSummary(shop).cost, stage.stillToBuy);
+  assert.equal(groupSummary(shop).progress, "0 of 2 done");
+});
+
 test("a known recipe needs no pattern and no learning level", () => {
   setUp({
     recipes: [{ id: 2, profession: "Tailoring", itemId: 101, quantity: 1, reagents: [[WOOL, 1]], teachingItemId: PATTERN }],
@@ -327,7 +343,7 @@ test("counts the money back for what you make: a craft that costs a little more 
     const saved = { createdAt: 0, guide: guide, doneSteps: [], boughtMaterials: [] };
     const stages = stageRows(saved, null, character);
     assert.deepEqual(stages.map(function totals(stage) { return [stage.cost, stage.moneyBack, stage.runningTotal]; }), [[210, 150, 60], [210, 150, 120]]);
-    assert.deepEqual(stages[0].steps[0].moneyBack, { total: 150, label: "Money back (vendor)", net: 60, detail: "5 × about 30c: vendor 30c" });
+    assert.deepEqual(stages[0].steps[0].moneyBack, { total: 150, label: "Money back (vendor)", net: 60, detail: "5 × about 30c: vendor 30c", hover: "Cost 2s 10c · Money back (vendor) 1s 50c · Net 60c\n5 × about 30c: vendor 30c" });
     assert.equal(guideSummary(saved, stages).moneyBack, 300);
   } finally {
     globalThis.FOREVER_CRAFT_PRODUCTS = undefined;
@@ -1386,6 +1402,7 @@ test("postage is 30 copper a stack, a mail holds 12 stacks, and unpaid postage c
   const mail = stage.groups[0].lines[2];
   assert.deepEqual([mail.label, mail.cost, mail.postage], ["Mail to Test Hero (your crafter)", 30, 30]);
   assert.equal(stage.stillToBuy, 8 * 10 + 30);
+  assert.equal(groupSummary(stage.groups[0]).cost, 8 * 10 + 30);
   toggleTask(saved, mail.key);
   assert.equal(stageRows(saved, null, character)[0].stillToBuy, 8 * 10);
   assert.deepEqual(mailPostage(new Map([[String(LINEN), { count: 250, parts: {} }]])), { stacks: 13, mails: 2, cost: 390 });

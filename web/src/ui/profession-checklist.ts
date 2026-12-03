@@ -232,6 +232,21 @@ export function unpaidPostage(groups: ChecklistGroup[]): number {
   return total;
 }
 
+function addUnboughtPattern(total: number, line: ChecklistLine): number {
+  if (line.pattern === null || line.done || !line.hasCost) {
+    return total;
+  }
+  return total + line.cost;
+}
+
+export function unboughtPatterns(groups: ChecklistGroup[]): number {
+  let total = 0;
+  for (const group of groups) {
+    total = group.lines.reduce(addUnboughtPattern, total);
+  }
+  return total;
+}
+
 function mailLines(saved: SavedGuide, checklist: StageChecklist, tally: CharacterTally): ChecklistLine[] {
   const lines: ChecklistLine[] = [];
   for (const [recipient, items] of tally.sends) {
@@ -454,4 +469,25 @@ function addDone(total: number, line: ChecklistLine): number {
 
 export function checklistDone(lines: ChecklistLine[]): number {
   return lines.reduce(addDone, 0);
+}
+
+export interface GroupSummary {
+  progress: string;
+  cost: number;
+  done: boolean;
+}
+
+function addUnpaid(total: number, line: ChecklistLine): number {
+  if (line.done || !line.hasCost) {
+    return total;
+  }
+  return total + line.cost;
+}
+
+export function groupSummary(group: ChecklistGroup): GroupSummary {
+  if (group.lines.length === 0) {
+    return { progress: "", cost: 0, done: false };
+  }
+  const done = checklistDone(group.lines);
+  return { progress: done + " of " + group.lines.length + " done", cost: group.lines.reduce(addUnpaid, 0), done: done === group.lines.length };
 }

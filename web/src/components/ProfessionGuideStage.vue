@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { computed } from "vue";
 import type { StageRow } from "../ui/profession-stage-rows.ts";
 import type { PrepTick } from "../types.ts";
 import ClassIcon from "./ClassIcon.vue";
@@ -10,8 +11,12 @@ import ProfessionGuidePrepStep from "./ProfessionGuidePrepStep.vue";
 import ProfessionGuideStep from "./ProfessionGuideStep.vue";
 import RecipeSourceLines from "./RecipeSourceLines.vue";
 
-defineProps<{ stage: StageRow }>();
+const props = defineProps<{ stage: StageRow; showsTotals: boolean }>();
 const emit = defineEmits<{ toggleStep: [indexes: number[]]; togglePrep: [tick: PrepTick]; toggleBought: [key: string]; toggleTask: [key: string]; toggleAll: []; skipPattern: [recipeId: number] }>();
+
+const hasGroups = computed(function anyGroups() {
+  return props.stage.groups.length > 0;
+});
 
 function stepToggled(indexes: number[]): void {
   emit("toggleStep", indexes);
@@ -43,7 +48,7 @@ function patternSkipped(recipeId: number): void {
     <header class="guide-stage-header">
       <h2>{{ stage.title }}</h2>
       <span class="muted guide-stage-progress">{{ stage.progress }}</span>
-      <span class="guide-stage-cost">{{ "Cost " }}<MoneyAmount :copper="stage.cost" /><span v-if="stage.moneyBack > 0" class="muted">{{ " · back " }}<MoneyAmount :copper="stage.moneyBack" /></span><span class="muted">{{ " · running total " }}<MoneyAmount :copper="stage.runningTotal" /></span></span>
+      <span v-if="showsTotals" class="guide-stage-cost">{{ "Cost " }}<MoneyAmount :copper="stage.cost" /><span v-if="stage.moneyBack > 0" class="muted">{{ " · back " }}<MoneyAmount :copper="stage.moneyBack" /></span><span class="muted">{{ " · running total " }}<MoneyAmount :copper="stage.runningTotal" /></span></span>
     </header>
     <div v-if="stage.hasRequirements" class="guide-requirements">
       <p class="guide-requirements-label">Needs</p>
@@ -51,6 +56,7 @@ function patternSkipped(recipeId: number): void {
         <li v-for="requirement in stage.requirements" :key="requirement.key" :class="requirement.classes"><span class="guide-requirement-mark" aria-hidden="true">{{ requirement.mark }}</span><span class="guide-requirement-text">{{ requirement.text }}<RecipeSourceLines v-if="requirement.source" :source="requirement.source" /></span><span v-if="requirement.cost > 0" class="guide-requirement-cost"><MoneyAmount :copper="requirement.cost" /></span></li>
       </ul>
     </div>
+    <h3 v-if="hasGroups" class="guide-ready-title">Get ready</h3>
     <ProfessionGuideChecklistGroup v-for="group in stage.groups" :key="group.key" :group="group" :tick-all-label="stage.tickAllLabel" :has-materials="stage.hasMaterials" :export-name="stage.exportName" :to-buy="stage.toBuy" :has-to-buy="stage.hasToBuy" @toggle-bought="materialToggled" @toggle-task="taskToggled" @toggle-all="allToggled" @skip-pattern="patternSkipped" />
     <div class="guide-group-head guide-craft-head">
       <span class="guide-group-number">{{ stage.craftNumber }}</span>

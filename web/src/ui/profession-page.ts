@@ -148,6 +148,23 @@ export const WORKING_OVERTIME_CHOICES: WorkingOvertimeChoice[] = WORKING_OVERTIM
   return { rank: rank, label: "Rank " + rank + " (+" + Math.round(workingOvertimeBonus(rank) * 100) + "%)" };
 });
 
+function choiceLabel(choices: WorkingOvertimeChoice[], rank: number): string {
+  for (const choice of choices) {
+    if (choice.rank === rank) {
+      return choice.label;
+    }
+  }
+  return "None";
+}
+
+export function optionsSummary(workingOvertimeRank: number, barteringRank: number, usesCooldowns: boolean): string {
+  let cooldowns = "off";
+  if (usesCooldowns) {
+    cooldowns = "on";
+  }
+  return "Working Overtime: " + choiceLabel(WORKING_OVERTIME_CHOICES, workingOvertimeRank) + " · Bartering: " + choiceLabel(BARTERING_CHOICES, barteringRank) + " · Cooldown crafts: " + cooldowns;
+}
+
 function targetSkill(saved: SavedGuide | null, from: number): number {
   if (saved !== null && saved.guide.to > from) {
     return saved.guide.to;

@@ -1712,6 +1712,14 @@ legend {
   color: var(--accent);
 }
 
+.guide-tab-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px 12px;
+}
+
 .guide-tab-numbers {
   display: flex;
   flex-wrap: wrap;
@@ -1769,7 +1777,73 @@ legend {
 }
 
 .guide-form input[type="number"] {
-  width: 6em;
+  width: 5em;
+}
+
+.guide-skill-range {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.guide-options {
+  flex-basis: 100%;
+  font-size: var(--text-sm);
+}
+
+.guide-options summary {
+  cursor: pointer;
+  color: var(--muted);
+}
+
+.guide-options-fields {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px 16px;
+  margin-top: 8px;
+}
+
+.data-chip {
+  display: inline-block;
+  padding: 1px 8px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  color: var(--muted);
+  cursor: help;
+}
+
+.guide-ready-title {
+  margin: 4px 0 0;
+}
+
+.guide-group summary {
+  cursor: pointer;
+  list-style: none;
+}
+
+.guide-group summary::-webkit-details-marker {
+  display: none;
+}
+
+.guide-group-summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  margin-left: auto;
+  font-size: var(--text-sm);
+}
+
+.guide-group-done .guide-group-head {
+  opacity: 0.6;
+}
+
+.guide-step-net {
+  cursor: help;
+}
+
+.summary-big {
+  font-size: var(--text-h2);
 }
 
 .guide-comparison {

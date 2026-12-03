@@ -6,10 +6,9 @@ import { crafting } from "../ui/crafting-settings.ts";
 import type { Plan } from "../crafting-plan.ts";
 import { plannedList, recipesToLearnCost, shareMaterials } from "../ui/crafting-page.ts";
 import CraftingItemSearch from "./CraftingItemSearch.vue";
-import { dataStatusText } from "../ui/folder-controls.ts";
+import DataStatusChip from "./DataStatusChip.vue";
 import CraftingEntry from "./CraftingEntry.vue";
 import CraftingSummary from "./CraftingSummary.vue";
-import { state } from "../state.ts";
 
 interface PlanRow {
   key: string;
@@ -84,16 +83,12 @@ const hasPlans = computed(function anyPlans() {
   return plans.value.length > 0;
 });
 
-const status = computed(function folderStatus() {
-  return { text: dataStatusText(), isConnected: Boolean(state.wowFolderConnected) };
-});
-
 </script>
 
 <template>
   <header class="page-heading">
     <h1>Crafting</h1>
-    <p id="crafting-data-status" class="muted page-data-status">{{ status.text }}</p>
+    <DataStatusChip id="crafting-data-status" />
   </header>
 
   <section class="crafting-add">
