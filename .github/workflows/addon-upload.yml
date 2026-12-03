@@ -1,0 +1,23 @@
+name: Upload addon to CurseForge
+
+on:
+  push:
+    tags: ["addon-v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  upload:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Package
+        run: |
+          VERSION=$(sed -n 's/^## Version: *//p' addons/Upgradinator/Upgradinator.toc | tr -d '\r')
+          cd addons
+          zip -r "../Upgradinator-$VERSION.zip" Upgradinator
+      - name: Upload
+        env:
+          CF_API_KEY: ${{ secrets.CF_API_KEY }}
+        run: python3 -I tools/upload_addon.py
