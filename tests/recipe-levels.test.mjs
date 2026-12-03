@@ -1,0 +1,75 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { hasTooManyMismatches, recipeData } from "../tools/build-recipe-levels.ts";
+
+const ENGINEERING = "202";
+
+function ability(id, spell, yellow, grey, acquireMethod) {
+  return { ID: String(id), Spell: String(spell), SkillLine: ENGINEERING, TrivialSkillLineRankLow: String(yellow), TrivialSkillLineRankHigh: String(grey), AcquireMethod: acquireMethod || "0" };
+}
+
+function recipe(id, itemId, teachingItemId) {
+  return { id: id, profession: "Engineering", itemId: itemId, quantity: 1, reagents: [], teachingItemId: teachingItemId };
+}
+
+const FILES = {
+  abilities: [
+    ability(100, 1000, 40, 60),
+    ability(101, 1001, 245, 265),
+    ability(102, 1002, 30, 50, "1"),
+    ability(103, 1003, 150, 170),
+    ability(104, 1004, 200, 220),
+    { ID: "105", Spell: "1005", SkillLine: "333", TrivialSkillLineRankLow: "0", TrivialSkillLineRankHigh: "0", AcquireMethod: "0" }
+  ],
+  items: [{ ID: "7192", RequiredSkillRank: "130" }],
+  spellNames: [{ ID: "1004", Name_lang: "Goblin Mining Charge" }]
+};
+
+const RECIPES = [recipe(100, 5000), recipe(101, 7189, 7192), recipe(102, 5002), recipe(103, 5003), recipe(104, 5004)];
+
+const CRAFTING_ITEMS = { 5000: { name: "Bolt", quality: "COMMON", icon: null }, 7189: { name: "Goblin Rocket Boots", quality: "RARE", icon: null }, 5002: { name: "Copper Tube", quality: "COMMON", icon: null }, 5003: { name: "Flare", quality: "COMMON", icon: null } };
+
+const WOWHEAD = {
+  ranks: { Engineering: { Apprentice: 10 } },
+  recipes: {
+    1000: { colors: [20, 40, 50, 60], learnedAt: 20, trainingCost: 100, source: [6] },
+    1001: { colors: [225, 245, 255, 265], learnedAt: 225, trainingCost: 0, source: [2] },
+    1003: { colors: [0, 150, 160, 170], learnedAt: 150, trainingCost: 0, source: [2] }
+  }
+};
+
+test("a trainer recipe starts at Wowhead's orange and costs Wowhead's fee; yellow and grey come from the game files", () => {
+  const data = recipeData(RECIPES, CRAFTING_ITEMS, FILES, WOWHEAD);
+  assert.deepEqual(data.levels["100"], [20, 40, 50, 60]);
+  assert.equal(data.recipeCosts["100"], 100);
+});
+
+test("a recipe with a pattern is learned at the pattern's required skill and is never left out as untaught", () => {
+  const data = recipeData(RECIPES, CRAFTING_ITEMS, FILES, WOWHEAD);
+  assert.deepEqual(data.levels["101"], [130, 245, 255, 265]);
+  assert.equal(data.notFromTrainers.includes(101), false);
+});
+
+test("a recipe that comes with the profession starts at 1, and one Wowhead doesn't list starts at yellow", () => {
+  const data = recipeData(RECIPES, CRAFTING_ITEMS, FILES, WOWHEAD);
+  assert.deepEqual(data.levels["102"], [1, 30, 40, 50]);
+  assert.deepEqual(data.levels["104"], [200, 200, 210, 220]);
+  assert.equal(data.levels["105"], undefined);
+});
+
+test("a recipe without a pattern or fee that Wowhead says comes from elsewhere is one no trainer teaches", () => {
+  const data = recipeData(RECIPES, CRAFTING_ITEMS, FILES, WOWHEAD);
+  assert.deepEqual(data.notFromTrainers, [102, 103, 104]);
+});
+
+test("a recipe whose product isn't a known item is named after its spell", () => {
+  assert.deepEqual(recipeData(RECIPES, CRAFTING_ITEMS, FILES, WOWHEAD).names, { 104: "Goblin Mining Charge" });
+});
+
+test("too many recipes that disagree with the game files on yellow or grey mean Wowhead's data is out of date", () => {
+  const data = recipeData(RECIPES, CRAFTING_ITEMS, FILES, WOWHEAD);
+  assert.deepEqual(data.check, { compared: 3, mismatched: 0, withoutLearnLevel: 2 });
+  assert.equal(hasTooManyMismatches(data.check), false);
+  assert.equal(hasTooManyMismatches({ compared: 100, mismatched: 6, withoutLearnLevel: 0 }), true);
+  assert.equal(hasTooManyMismatches({ compared: 0, mismatched: 0, withoutLearnLevel: 9 }), true);
+});
