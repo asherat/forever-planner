@@ -93,6 +93,8 @@ Downloads are cached in `data/cache/` (not committed): wago tables per game buil
 2. **rebuild**: points `SIMULATOR_COMMIT` at wowsims' latest commit and runs the builders. `data/cache` is kept in the Actions cache, saved even when the rebuild fails; changed files go up as the `refreshed-game-data` artifact. A failure posts its last 20 lines as an annotation (`/check-runs/<job id>/annotations`).
 3. **release**, only when something changed: puts the artifact on `develop`, tests, releases the next patch and starts the Pages deploy with `gh workflow run` (a push with the workflow's own token starts no workflow). If it fails, fix the cause and **Re-run failed jobs**.
 
+Alongside them, **addon-interface** (`tools/check-addon-interface.js`) compares Forever's newest build on wago.tools (1.60.1 is interface 16001) with the addon's `## Interface` and fails with what to change when Forever has patched, so the run shows red and the owner gets GitHub's failure email; the data jobs carry on regardless. Then set the new number and publish an addon version (see "Branches and releases").
+
 By hand: steps 2, 3 and 5 when Forever changes maps, vendors or professions (new recipes get no skill levels, so plans skip them, until step 5 runs), and the item scan (`/fpscan`, `/reload`, `node tools/check-item-scan.js "<WoW folder>"`).
 
 ### Companion addon
