@@ -8,7 +8,7 @@ import { STORAGE_KEYS, characterSlug, findCharacter, forgetStorage, readStorage,
 import type { Inventory, InventoryCharacter } from "./crafting-plan.ts";
 import type { Equipment, Item, Snapshot, TalentSpecializations } from "./types.ts";
 
-export const ADDON_SAVED_VARIABLES_FILES = ["Upgradinator.lua", "ForeverPlanner.lua"];
+export const ADDON_SAVED_VARIABLES_FILE = "Upgradinator.lua";
 
 const ITEM_LINK = /\|Hitem:([^|]*)\|h\[([^\]]*)\]/;
 const LINK_QUALITY = /\|cnIQ(\d)/;
