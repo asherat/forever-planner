@@ -15,7 +15,7 @@
 
 ## Leveling path
 
-- Pick the zones you want to level in. The planner knows each zone's level range and asks how to fill gaps between zones.
+- Pick the zones you want to level in. The planner suggests three zones for your next levels, best first; "Show all zones" lists the rest. Hover a zone to see its notes and dungeons on its map. The planner knows each zone's level range and asks how to fill gaps between zones.
 - Gear suggestions follow your path: quest rewards and drops only count for zones on it.
 - Zones you've finished (you reached the level you planned to leave them at) drop off the path by themselves, so it always starts where you are.
 
