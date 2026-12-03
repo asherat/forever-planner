@@ -2,6 +2,10 @@
 
 All notable changes to Forever Planner. Versions follow `vX.Y.Z` tags on `main`; the live site shows the current version in its header.
 
+## v0.133.1 — 2026-12-03
+
+- Professions: a part made in the step above counts the items its crafts make, not the number of crafts. Two Gold Power Core crafts make 6 cores, so the Gyrochronatom step shows 5 / 5 instead of 2 / 5.
+
 ## v0.133.0 — 2026-12-03
 
 - Professions: a part crafted for skill and the same item bought or taken from your bags for the rest of a step show as one row ("20 / 31 × Thick Armor Kit · 5 made in the step above") instead of two.

@@ -4,7 +4,7 @@ import type { GuideLesson, GuideStep, RecipeColor, RecipeLevels, SkillRank } fro
 import { INVENTORY_PLACES, craftingItem } from "../crafting-plan.ts";
 import { includedInventoryCharacters } from "./price-scope.ts";
 import type { PlanNode } from "../crafting-plan.ts";
-import { combinedPart, isCraftedInThisPlan, madeAboveCount, materialOptions, prepMaterials, recipeById, stepMaterials } from "../profession-plan.ts";
+import { combinedPart, craftedHere, isCraftedInThisPlan, madeAboveCount, materialOptions, prepMaterials, recipeById, stepMaterials } from "../profession-plan.ts";
 import type { Cooldowns, CraftCount, CraftRun, CrafterContext, KeptFor, MaterialNode, MaterialOption, PlannedStep, PrepPart, StepMoneyBack, StepPart } from "../profession-plan.ts";
 import { placesText } from "./inventory-text.ts";
 import type { MaterialSource, PrepTick, SavedGuide } from "../types.ts";
@@ -272,7 +272,7 @@ function fixedSourceText(node: PlanNode, options: SourceOption[], profession: st
 
 function madeAboveRow(node: PlanNode, key: string, context: CrafterContext): MaterialTreeRow {
   const made = madeAboveCount(node);
-  const have = node.ownUsed + node.craftCount;
+  const have = node.ownUsed + craftedHere(node);
   let fixedSource = "Made in the step above";
   if (have > made) {
     fixedSource = made + " made in the step above";
@@ -331,7 +331,7 @@ function madeAbovePartOf(material: MaterialNode, materials: MaterialNode[]): Mat
 }
 
 function withMadeAbovePart(row: MaterialTreeRow, made: MaterialNode, rest: MaterialNode): MaterialTreeRow {
-  const have = made.node.ownUsed + made.node.craftCount + rest.node.ownUsed;
+  const have = made.node.ownUsed + craftedHere(made.node) + rest.node.ownUsed;
   const quantity = made.node.quantity + rest.node.quantity;
   const notes = [madeAboveCount(made.node) + " made in the step above"];
   if (row.fixedSource !== "") {

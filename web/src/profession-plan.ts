@@ -547,8 +547,12 @@ export function prepMaterials(planned: PlannedStep, itemId: number): MaterialNod
   return materialNodes(children, []);
 }
 
+export function craftedHere(node: PlanNode): number {
+  return Math.min(madeBy(node), Math.max(0, node.quantity - node.ownUsed));
+}
+
 export function madeAboveCount(node: PlanNode): number {
-  return node.craftCount + tickedPrepCount(node);
+  return craftedHere(node) + tickedPrepCount(node);
 }
 
 export function isCraftedInThisPlan(node: PlanNode, profession: string): boolean {
