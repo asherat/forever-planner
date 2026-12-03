@@ -312,10 +312,49 @@ function materialTreeRow(material: MaterialNode, context: CrafterContext, profes
   };
 }
 
-function materialTreeRows(materials: MaterialNode[], context: CrafterContext, profession: string, keyPrefix: string): MaterialTreeRow[] {
-  return materials.map(function rowOf(material) {
-    return materialTreeRow(material, context, profession, keyPrefix + material.group);
+function hasRestOfSameItem(material: MaterialNode, materials: MaterialNode[]): boolean {
+  return material.madeAbove && materials.some(function isRestOfSameItem(other) {
+    return !other.madeAbove && other.node.itemId === material.node.itemId;
   });
+}
+
+function madeAbovePartOf(material: MaterialNode, materials: MaterialNode[]): MaterialNode | null {
+  if (material.madeAbove) {
+    return null;
+  }
+  for (const other of materials) {
+    if (other.madeAbove && other.node.itemId === material.node.itemId) {
+      return other;
+    }
+  }
+  return null;
+}
+
+function withMadeAbovePart(row: MaterialTreeRow, made: MaterialNode, rest: MaterialNode): MaterialTreeRow {
+  const have = made.node.ownUsed + made.node.craftCount + rest.node.ownUsed;
+  const quantity = made.node.quantity + rest.node.quantity;
+  const notes = [madeAboveCount(made.node) + " made in the step above"];
+  if (row.fixedSource !== "") {
+    notes.push(row.fixedSource);
+  }
+  return Object.assign({}, row, { count: have + " / " + quantity + " ×", status: materialStatus(have, quantity), fixedSource: notes.join(" · ") });
+}
+
+function materialTreeRows(materials: MaterialNode[], context: CrafterContext, profession: string, keyPrefix: string): MaterialTreeRow[] {
+  const rows: MaterialTreeRow[] = [];
+  for (const material of materials) {
+    if (hasRestOfSameItem(material, materials)) {
+      continue;
+    }
+    const row = materialTreeRow(material, context, profession, keyPrefix + material.group);
+    const made = madeAbovePartOf(material, materials);
+    if (made === null) {
+      rows.push(row);
+    } else {
+      rows.push(withMadeAbovePart(row, made, material));
+    }
+  }
+  return rows;
 }
 
 const COOLDOWN_UNITS: [number, string][] = [[86400, "day"], [3600, "hour"], [60, "minute"]];

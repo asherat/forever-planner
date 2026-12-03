@@ -2,6 +2,11 @@
 
 All notable changes to Forever Planner. Versions follow `vX.Y.Z` tags on `main`; the live site shows the current version in its header.
 
+## v0.133.0 — 2026-12-03
+
+- Professions: a part crafted for skill and the same item bought or taken from your bags for the rest of a step show as one row ("20 / 31 × Thick Armor Kit · 5 made in the step above") instead of two.
+- Ticking a part row no longer loses what you made: the ticked items are used first in their step, so ticking 5 Thick Armor Kits keeps 20 of 31 covered instead of buying 5 more. A tick counts as made only until the next Refresh reads bags saved after it, so nothing is counted twice. A ticked step that makes parts for later steps keeps handing them on the same way.
+
 ## v0.132.1 — 2026-12-03
 
 - The Forever Planner addon 0.3.1 reads a profession's recipes on every update of its window again. 0.3.0 read them once on opening and once on closing, but the game still shows the previous window's recipes on the first update and has no profession name at closing, so recipes were saved under the wrong profession. Open each profession window once after updating to put them right.

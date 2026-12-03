@@ -387,11 +387,19 @@ export function toggleSteps(saved: SavedGuide, indexes: number[]): void {
     return indexes.indexOf(index) === -1;
   }
   const others = saved.doneSteps.filter(isNotOneOfThem);
+  const tickedAt = Object.assign({}, saved.doneStepsAt || {});
   if (indexes.every(isTicked)) {
     saved.doneSteps = others;
+    for (const index of indexes) {
+      delete tickedAt[String(index)];
+    }
   } else {
     saved.doneSteps = others.concat(indexes);
+    for (const index of indexes) {
+      tickedAt[String(index)] = Date.now();
+    }
   }
+  saved.doneStepsAt = tickedAt;
   saveSettings();
 }
 
@@ -456,7 +464,7 @@ export function chooseMaterialSource(itemId: number, source: MaterialSource): vo
 }
 
 export function togglePrep(saved: SavedGuide, tick: PrepTick): void {
-  saved.donePrep = toggledPrepTicks(saved.donePrep || [], tick);
+  saved.donePrep = toggledPrepTicks(saved.donePrep || [], Object.assign({}, tick, { at: Date.now() }));
   saveSettings();
 }
 
@@ -513,8 +521,15 @@ function canCraftFor(character: Character | null, profession: string, ignored: s
   };
 }
 
+function inventorySavedAt(): number {
+  if (state.inventory === null) {
+    return 0;
+  }
+  return state.inventory.modifiedAt;
+}
+
 export function crafterContext(character: Character | null, profession: string, skill: number | null, ignored: string[]): CrafterContext {
-  return { name: nameOf(character), skill: skill, knownRecipeIds: knownRecipeIds(character, profession), canCraft: canCraftFor(character, profession, ignored), crafterElsewhere: craftersFor(character, profession, ignored), ignoredCharacters: ignored };
+  return { name: nameOf(character), skill: skill, knownRecipeIds: knownRecipeIds(character, profession), canCraft: canCraftFor(character, profession, ignored), crafterElsewhere: craftersFor(character, profession, ignored), ignoredCharacters: ignored, inventoryAt: inventorySavedAt() };
 }
 
 export function nameClassOf(classKey: string): string {
