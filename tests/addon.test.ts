@@ -1,0 +1,343 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { resetPlanner } from "./helpers/realm.ts";
+import { questieDetails, tsmPrices } from "./helpers/fixtures.ts";
+import type { Item, Snapshot } from "../web/src/types.ts";
+import { NEWEST_ADDON_VERSION, addonInventory, addonSnapshot, applyAddonCharacters, charactersFromSaves, isOlderVersion, oldestAddonVersion, parseAddonSave, parseItemLink, rememberAddonCharacters, restoreAddonCharacters } from "../web/src/addon.ts";
+import { barteringRankOf, choosePerkRank, isRemovedName, listedCharacters, workingOvertimeRankOf } from "../web/src/state.ts";
+import { includedInventoryCharacters } from "../web/src/ui/price-scope.ts";
+import { addonNotice } from "../web/src/ui/addon-notice.ts";
+import { missingDataNotices } from "../web/src/ui/missing-data.ts";
+import { readFileSync } from "node:fs";
+
+const SUFFIX_BOOTS_LINK = "|cnIQ2:|Hitem:100:8204:::::::28:1482::1:1:12720:1:28:5249:::::|h[Buccaneer's Boots]|h|r";
+
+function savedFile(characters: string[][]): string {
+  const lines = ["", "UpgradinatorDB = {", "[\"characters\"] = {"];
+  for (const character of characters) {
+    lines.push(...character);
+  }
+  lines.push("},", "[\"dataVersion\"] = 1,", "[\"addonVersion\"] = \"0.1.2\",", "}", "");
+  return lines.join("\r\n");
+}
+
+function heroRecord(name: string, pvp: string): string[] {
+  return [
+    "[\"" + name + "-Hero\"] = {",
+    "[\"savedAt\"] = 1795956253,",
+    "[\"level\"] = 44,",
+    "[\"character\"] = {",
+    "[\"name\"] = \"" + name + "\",",
+    "[\"surname\"] = \"Hero\",",
+    "[\"guid\"] = \"Player-6942-005DF8DC\",",
+    "[\"className\"] = \"Druid\",",
+    "[\"classFile\"] = \"DRUID\",",
+    "[\"raceName\"] = \"Tauren\",",
+    "[\"factionGroup\"] = \"Horde\",",
+    "[\"factionName\"] = \"Horde\",",
+    "},",
+    "[\"gameRules\"] = {",
+    "[\"pvp\"] = " + pvp + ",",
+    "},",
+    "[\"equipment\"] = {",
+    "[\"FEET\"] = \"" + SUFFIX_BOOTS_LINK + "\",",
+    "[\"BACK\"] = \"|cnIQ2:|Hitem:200::::::::44:1484::1::1:28:5245:::::|h[Hawk Cloak]|h|r\",",
+    "[\"SHIRT\"] = \"|cnIQ1:|Hitem:300::::::::44:1484::75:::::::|h[]|h|r\",",
+    "},",
+    "[\"equipmentIcons\"] = {",
+    "[\"FEET\"] = 132539,",
+    "},",
+    "[\"talents\"] = {",
+    "[\"activeGroup\"] = 1,",
+    "[\"groups\"] = {",
+    "{", "[\"points\"] = {", "4,", "31,", "0,", "},", "},",
+    "{", "[\"points\"] = {", "0,", "0,", "33,", "},", "},",
+    "},",
+    "},",
+    "[\"professions\"] = {",
+    "{", "[\"name\"] = \"Leatherworking\",", "[\"skillPoints\"] = 165,", "[\"recipeIds\"] = {", "2149,", "2152,", "},", "},",
+    "},",
+    "[\"reputations\"] = {",
+    "[76] = {", "[\"reaction\"] = 6,", "[\"standing\"] = 11645,", "},",
+    "},",
+    "[\"legacy\"] = {", "[\"perks\"] = {", "[110450] = {", "[\"name\"] = \"Bartering\",", "[\"rank\"] = 2,", "[\"maxRank\"] = 2,", "},", "},", "[\"pointsSpent\"] = 2,", "[\"pointsEarned\"] = 9,", "},",
+    "[\"completedQuestIds\"] = {", "2,", "25,", "},",
+    "[\"questLog\"] = {",
+    "{", "[\"questId\"] = 624,", "[\"complete\"] = true,", "},",
+    "{", "[\"questId\"] = 609,", "[\"complete\"] = false,", "},",
+    "},",
+    "},"
+  ];
+}
+
+const CATALOG: Item[] = [
+  { id: 100, name: "Buccaneer's Boots", quality: "UNCOMMON", slot: "FEET", itemSubclass: "Cloth", armor: 50, stats: {}, effects: [], randomSuffixes: [{ bonusId: 12720, name: "of the Owl", stats: { INTELLECT: 4, SPIRIT: 4 } }] }
+];
+
+function worn(snapshot: Snapshot, slot: string): Item {
+  const item = snapshot.equipment[slot];
+  assert.ok(item);
+  return item;
+}
+
+test("reads item links with their random suffix bonus IDs and quality", function readsItemLinksWithTheir() {
+  assert.deepEqual(parseItemLink(SUFFIX_BOOTS_LINK), { itemId: 100, bonusIds: [12720], name: "Buccaneer's Boots", quality: "UNCOMMON" });
+  assert.deepEqual(parseItemLink("|cnIQ1:|Hitem:300::::::::44:1484::75:::::::|h[]|h|r"), { itemId: 300, bonusIds: [], name: "", quality: "COMMON" });
+  assert.equal(parseItemLink("not a link"), null);
+});
+
+test("reads the characters of a CRLF saved variables file", function readsTheCharactersOfA() {
+  const characters = parseAddonSave(savedFile([heroRecord("Test", "true")]));
+  assert.equal(characters.length, 1);
+  assert.equal(characters[0].slug, "test-hero");
+  assert.equal(characters[0].displayName, "Test Hero");
+  assert.equal(characters[0].savedAt, 1795956253000);
+});
+
+test("turns an addon save into a planner snapshot", function turnsAnAddonSaveInto() {
+  resetPlanner(CATALOG);
+  const character = parseAddonSave(savedFile([heroRecord("Test", "true")]))[0];
+  const snapshot = addonSnapshot(character);
+  assert.equal(snapshot.source, "addon");
+  assert.equal(snapshot.level, 44);
+  assert.equal(snapshot.className, "Druid");
+  assert.equal(snapshot.faction, "Horde");
+  assert.equal(snapshot.factionType, "HORDE");
+  assert.equal(snapshot.ruleset, "PvP");
+  assert.equal(snapshot.lastLogout, 1795956253000);
+  assert.equal(snapshot.render, "https://render.worldofwarcraft.com/forever-eu/character/220/6158556-main-raw.png");
+  assert.deepEqual(worn(snapshot, "FEET").stats, { INTELLECT: 4, SPIRIT: 4 });
+  assert.equal(worn(snapshot, "FEET").name, "Buccaneer's Boots of the Owl");
+  assert.equal(worn(snapshot, "FEET").icon, 132539);
+  assert.deepEqual(worn(snapshot, "BACK").stats, {});
+  assert.equal(worn(snapshot, "BACK").name, "Hawk Cloak");
+  assert.equal(worn(snapshot, "SHIRT").id, 300);
+  assert.deepEqual(worn(snapshot, "SHIRT").stats, {});
+  assert.deepEqual(snapshot.talentSpecs, ["druid-feral-cat", "druid-restoration"]);
+  assert.deepEqual(snapshot.professions, [{ name: "Leatherworking", skillPoints: 165, recipeIds: [2149, 2152] }]);
+  assert.deepEqual(snapshot.reputations, { 76: 5 });
+  assert.deepEqual(snapshot.completedQuestIds, [2, 25]);
+  assert.deepEqual(snapshot.questLog, [{ questId: 624, complete: true }, { questId: 609, complete: false }]);
+  assert.equal(CATALOG[0].name, "Buccaneer's Boots");
+});
+
+const STAFF_LINK = "|cnIQ2:|Hitem:400::::::::44:1484::11:::::::|h[Old Staff]|h|r";
+const CLOAK_LINK = "|cnIQ2:|Hitem:200::::::::44:1484::1::1:28:5245:::::|h[Hawk Cloak]|h|r";
+
+function detailLines(slotKey: string, link: string, fields: Record<string, string | number>, stats: Record<string, number>): string[] {
+  const lines = ["[\"" + slotKey + "\"] = {", "[\"link\"] = \"" + link + "\","];
+  for (const name of Object.keys(fields)) {
+    lines.push("[\"" + name + "\"] = " + JSON.stringify(fields[name]) + ",");
+  }
+  lines.push("[\"stats\"] = {");
+  for (const name of Object.keys(stats)) {
+    lines.push("[\"" + name + "\"] = " + stats[name] + ",");
+  }
+  lines.push("},", "},");
+  return lines;
+}
+
+function heroWithDetails(): string[] {
+  const record = heroRecord("Test", "true").map(function withStaff(line) {
+    if (line.startsWith("[\"SHIRT\"]")) {
+      return line + "\n[\"MAIN_HAND\"] = \"" + STAFF_LINK + "\",";
+    }
+    return line;
+  });
+  const details = ["[\"equipmentDetails\"] = {"].concat(
+    detailLines("BACK", CLOAK_LINK, { name: "Hawk Cloak", quality: 2, itemLevel: 35, requiredLevel: 30, itemType: "Armor", itemSubType: "Cloth", equipLocation: "INVTYPE_CLOAK" }, { ITEM_MOD_STRENGTH_SHORT: 3, RESISTANCE0_NAME: 23, ITEM_MOD_AGILITY_SHORT: 7 }),
+    detailLines("MAIN_HAND", STAFF_LINK, { name: "Old Staff", quality: 2, itemLevel: 30, requiredLevel: 25, itemType: "Weapon", itemSubType: "Staves", equipLocation: "INVTYPE_2HWEAPON" }, { ITEM_MOD_DAMAGE_PER_SECOND_SHORT: 15.17241382598877, ITEM_MOD_SHADOW_DAMAGE_DONE_SHORT: 6, ITEM_MOD_SPELL_POWER_SHORT: 26, RESISTANCE5_NAME: 5 }),
+    detailLines("SHIRT", "|cnIQ1:|Hitem:301::::::::44:1484::75:::::::|h[Other Shirt]|h|r", { name: "Other Shirt", quality: 1, equipLocation: "INVTYPE_BODY" }, { ITEM_MOD_STAMINA_SHORT: 9 }),
+    ["},"]
+  );
+  return record.slice(0, -1).concat(details, record.slice(-1));
+}
+
+test("gear the planner's item data lacks gets the stats the addon read in game", function gearThePlannerSItem() {
+  resetPlanner(CATALOG);
+  const character = parseAddonSave(savedFile([heroWithDetails()]))[0];
+  const snapshot = addonSnapshot(character);
+  const cloak = worn(snapshot, "BACK");
+  assert.deepEqual(cloak.stats, { STRENGTH: 3, AGILITY: 7 });
+  assert.equal(cloak.armor, 23);
+  assert.equal(cloak.slot, "CLOAK");
+  assert.equal(cloak.itemSubclass, "Cloth");
+  assert.equal(cloak.quality, "UNCOMMON");
+  assert.equal(cloak.requiredLevel, 30);
+  const staff = worn(snapshot, "MAIN_HAND");
+  assert.equal(staff.slot, "TWOHWEAPON");
+  assert.deepEqual(staff.weapon, { damagePerSecond: 15.17 });
+  assert.deepEqual(staff.stats, { BONUS_STAT_SHADOW_DAMAGE_DONE: 6, SPELL_POWER: 26 });
+  assert.deepEqual(worn(snapshot, "SHIRT").stats, {});
+  assert.deepEqual(worn(snapshot, "FEET").stats, { INTELLECT: 4, SPIRIT: 4 });
+});
+
+test("a character without the PvP rule gets the normal ruleset", function aCharacterWithoutThePvp() {
+  resetPlanner(CATALOG);
+  const character = parseAddonSave(savedFile([heroRecord("Test", "false")]))[0];
+  assert.equal(addonSnapshot(character).ruleset, "Normal");
+});
+
+test("the character's gold comes from the addon, and is unknown when the save has none", function theCharacterSGoldComes() {
+  resetPlanner(CATALOG);
+  const character = parseAddonSave(savedFile([heroRecord("Test", "false")]))[0];
+  assert.equal(addonSnapshot(character).money, null);
+  character.record.money = 337012;
+  assert.equal(addonSnapshot(character).money, 337012);
+});
+
+test("characters come only from the addon saves, are added by themselves, and are remembered for the next visit", function charactersComeOnlyFromThe() {
+  const { state } = resetPlanner(CATALOG);
+  function namesOf(characters: { displayName: string }[]): string[] {
+    return characters.map(function nameOf(character) { return character.displayName; });
+  }
+  state.settings.characters.push({ slug: "old-hero", displayName: "Old Hero", hiddenItemIds: [] });
+  state.settings.selectedCharacterSlug = "old-hero";
+  rememberAddonCharacters(parseAddonSave(savedFile([heroRecord("Test", "true"), heroRecord("Other", "false")])));
+  assert.equal(state.snapshots["test-hero"].source, "addon");
+  assert.equal(state.snapshots["other-hero"].ruleset, "Normal");
+  assert.equal(state.snapshots["old-hero"], undefined);
+  assert.deepEqual(namesOf(state.settings.characters), ["Test Hero", "Old Hero", "Other Hero"]);
+  assert.deepEqual(namesOf(listedCharacters()), ["Test Hero", "Other Hero"]);
+  assert.equal(state.settings.selectedCharacterSlug, "test-hero");
+  state.addonCharacters = null;
+  applyAddonCharacters();
+  assert.deepEqual(namesOf(listedCharacters()), []);
+  restoreAddonCharacters();
+  assert.deepEqual(namesOf(listedCharacters()), ["Test Hero", "Other Hero"]);
+  rememberAddonCharacters(null);
+  state.addonCharacters = null;
+  restoreAddonCharacters();
+  assert.deepEqual(namesOf(listedCharacters()), []);
+  assert.equal(localStorage.getItem("foreverPlanner.addonCharacters"), null);
+});
+
+test("professions and perks are known by their IDs, so a game in another language still matches", function professionsAndPerksAreKnown() {
+  resetPlanner();
+  const german = heroRecord("Test", "true").map(function translated(line) {
+    return line.replace("[\"name\"] = \"Leatherworking\",", "[\"name\"] = \"Lederverarbeitung\", [\"skillLineId\"] = 165,").replace("[\"className\"] = \"Druid\",", "[\"className\"] = \"Druide\",").replace("[\"factionName\"] = \"Horde\",", "[\"factionName\"] = \"Horda\",");
+  });
+  const perkStart = german.indexOf("[110450] = {");
+  german.splice(perkStart, 4, "[110286] = {", "[\"name\"] = \"Feilschen\",", "[\"rank\"] = 2,", "[\"maxRank\"] = 2,", "},", "[110290] = {", "[\"name\"] = \"Überstunden\",", "[\"rank\"] = 3,", "[\"maxRank\"] = 5,");
+  const characters = parseAddonSave(savedFile([german]));
+  assert.deepEqual(characters[0].perks, { Bartering: 2, "Working Overtime": 3 });
+  const snapshot = addonSnapshot(characters[0]);
+  assert.deepEqual(snapshot.professions.map(function nameOf(profession) { return profession.name; }), ["Leatherworking"]);
+  assert.equal(snapshot.className, "Druid");
+  assert.equal(snapshot.faction, "Horde");
+});
+
+test("without TSM, what the addon saved in bags, bank and mailbox counts as the characters' inventory", function withoutTsmWhatTheAddon() {
+  resetPlanner();
+  assert.equal(addonInventory(parseAddonSave(savedFile([heroRecord("Test", "true")]))), null);
+  const holding = heroRecord("Test", "true");
+  holding.splice(holding.length - 1, 0, "[\"money\"] = 5000,", "[\"bags\"] = {", "[2589] = 25,", "},", "[\"bank\"] = {", "[2592] = 10,", "},", "[\"mail\"] = {", "},");
+  const inventory = addonInventory(parseAddonSave(savedFile([holding, heroRecord("Other", "false")])));
+  assert.ok(inventory);
+  assert.deepEqual(Object.keys(inventory.characters), ["Test Hero"]);
+  const hero = inventory.characters["Test Hero"];
+  assert.deepEqual([hero.faction, hero.ruleset, hero.classKey, hero.money], ["Horde", "PvP", "DRUID", 5000]);
+  assert.deepEqual([hero.bags, hero.bank, hero.mail, hero.auctions], [{ 2589: 25 }, { 2592: 10 }, {}, {}]);
+  assert.deepEqual(hero.professions, [{ name: "Leatherworking", level: 165, maxLevel: 0 }]);
+});
+
+test("a removed character is left out, its TSM copy too, until the addon saves it again", function aRemovedCharacterIsLeft() {
+  const { state } = resetPlanner(CATALOG);
+  function namesOf(characters: { displayName?: string; name?: string }[]): (string | undefined)[] {
+    return characters.map(function nameOf(character) { return character.displayName || character.name; });
+  }
+  const savedSeconds = 1795956253;
+  rememberAddonCharacters(parseAddonSave(savedFile([heroRecord("Test", "true"), heroRecord("Other", "true")])));
+  state.inventory = { characters: { "Other Hero": { name: "Other Hero", faction: "Horde", ruleset: "PvP", bags: { 2589: 5 }, bank: {}, mail: {}, auctions: {}, money: 0, professions: [], classKey: "" } }, modifiedAt: 0, accountCount: 1 };
+  state.settings.selectedCharacterSlug = "other-hero";
+  state.settings.removedCharacters = { "other-hero": savedSeconds * 1000 + 1000 };
+  applyAddonCharacters();
+  assert.deepEqual(namesOf(listedCharacters()), ["Test Hero"]);
+  assert.equal(state.snapshots["other-hero"], undefined);
+  assert.equal(state.settings.selectedCharacterSlug, "test-hero");
+  assert.equal(isRemovedName("Other Hero"), true);
+  assert.deepEqual(namesOf(includedInventoryCharacters()), []);
+  const newer = heroRecord("Other", "true").map(function savedLater(line) { return line.replace(String(savedSeconds), String(savedSeconds + 60)); });
+  rememberAddonCharacters(parseAddonSave(savedFile([heroRecord("Test", "true"), newer])));
+  assert.deepEqual(namesOf(listedCharacters()), ["Test Hero", "Other Hero"]);
+  assert.equal(state.settings.removedCharacters["other-hero"], undefined);
+  assert.deepEqual(namesOf(includedInventoryCharacters()), ["Other Hero"]);
+});
+
+test("the site's newest addon version is the version in the addon's own files", function theSiteSNewestAddon() {
+  assert.match(readFileSync("addons/Upgradinator/Upgradinator.toc", "utf8"), new RegExp("## Version: " + NEWEST_ADDON_VERSION.replace(/\./g, "\\.") + "\\r?\\n"));
+  assert.match(readFileSync("addons/Upgradinator/Upgradinator.lua", "utf8"), new RegExp("local ADDON_VERSION = \"" + NEWEST_ADDON_VERSION.replace(/\./g, "\\.") + "\""));
+});
+
+test("each character comes from its newest save, and the oldest addon in use decides the notice", function eachCharacterComesFromIts() {
+  const oldSave = savedFile([heroRecord("Test", "true"), heroRecord("Other", "true")]).replace("[\"addonVersion\"] = \"0.1.2\"", "[\"addonVersion\"] = \"0.3.1\"");
+  const newSave = savedFile([heroRecord("Test", "true")]).replace("[\"savedAt\"] = 1795956253", "[\"savedAt\"] = 1795959999").replace("[\"addonVersion\"] = \"0.1.2\"", "[\"addonVersion\"] = \"0.4.0\"");
+  const characters = charactersFromSaves([newSave, oldSave]);
+  assert.deepEqual(characters.map(function versionOf(character) { return character.displayName + " " + character.addonVersion; }).sort(), ["Other Hero 0.3.1", "Test Hero 0.4.0"]);
+  assert.equal(oldestAddonVersion(characters), "0.3.1");
+  assert.equal(oldestAddonVersion(charactersFromSaves([oldSave.replace("[\"savedAt\"] = 1795956253", "[\"savedAt\"] = 1"), newSave]).filter(function isTest(character) { return character.displayName === "Test Hero"; })), "0.4.0");
+  assert.equal(oldestAddonVersion(charactersFromSaves([savedFile([])])), null);
+});
+
+test("the oldest addon among the saves with characters decides whether the addon is out of date", function theOldestAddonAmongThe() {
+  assert.equal(isOlderVersion("0.2.0", "0.3.1"), true);
+  assert.equal(isOlderVersion("0.10.0", "0.3.1"), false);
+  assert.equal(isOlderVersion("0.3.1", "0.3.1"), false);
+  assert.equal(isOlderVersion("", "0.3.1"), true);
+  const oldSave = savedFile([heroRecord("Test", "true")]);
+  const newSave = oldSave.replace("[\"addonVersion\"] = \"0.1.2\"", "[\"addonVersion\"] = \"0.3.1\"");
+  const emptySave = savedFile([]).replace("[\"addonVersion\"] = \"0.1.2\"", "[\"addonVersion\"] = \"0.0.1\"");
+  assert.equal(oldestAddonVersion(charactersFromSaves([newSave, oldSave, emptySave])), "0.3.1");
+  assert.equal(oldestAddonVersion(charactersFromSaves([oldSave, emptySave])), "0.1.2");
+  assert.equal(oldestAddonVersion(charactersFromSaves([emptySave])), null);
+});
+
+test("the gear page says when QuestieDB or auction house prices are missing, but only once a folder is connected", function theGearPageSaysWhen() {
+  const { state } = resetPlanner();
+  function keys(): string[] {
+    return missingDataNotices().map(function keyOf(notice) { return notice.key; });
+  }
+  state.wowFolderConnected = false;
+  state.questie = null;
+  state.tsm = null;
+  assert.deepEqual(keys(), []);
+  state.wowFolderConnected = true;
+  assert.deepEqual(keys(), ["questie", "prices"]);
+  assert.equal(missingDataNotices()[0].linkUrl, "https://www.curseforge.com/wow/addons/questiedb");
+  state.tsm = tsmPrices({ scope: null });
+  assert.deepEqual(keys(), ["questie", "price-scope"]);
+  state.questie = questieDetails({ items: {} });
+  state.tsm = tsmPrices({ scope: "PvP-Horde" });
+  assert.deepEqual(keys(), []);
+  state.wowFolderConnected = false;
+});
+
+test("an out of date addon gets a notice with both versions, an up to date one or no folder none", function anOutOfDateAddon() {
+  const { state } = resetPlanner();
+  state.addonVersion = "0.2.0";
+  assert.equal(addonNotice()?.versions, "(0.2.0; the newest is " + NEWEST_ADDON_VERSION + ")");
+  state.addonVersion = "";
+  assert.equal(addonNotice()?.versions, "(the newest is " + NEWEST_ADDON_VERSION + ")");
+  state.addonVersion = NEWEST_ADDON_VERSION;
+  assert.equal(addonNotice(), null);
+  state.addonVersion = null;
+  assert.equal(addonNotice(), null);
+});
+
+test("reads the legacy perks the addon saved, and a pick of your own counts only when it differs", function readsTheLegacyPerksThe() {
+  const { character, state } = resetPlanner();
+  const characters = parseAddonSave(savedFile([heroRecord("Test", "true")]));
+  assert.deepEqual(characters[0].perks, { Bartering: 2 });
+  assert.equal(barteringRankOf(character), 0);
+  state.addonCharacters = characters;
+  assert.equal(barteringRankOf(character), 2);
+  assert.equal(workingOvertimeRankOf(character), 0);
+  choosePerkRank(character, "Bartering", 1);
+  assert.deepEqual(character.perkChoices, { Bartering: 1 });
+  assert.equal(barteringRankOf(character), 1);
+  choosePerkRank(character, "Bartering", 2);
+  assert.deepEqual(character.perkChoices, {});
+  assert.equal(barteringRankOf(character), 2);
+  state.addonCharacters = null;
+  assert.equal(barteringRankOf(character), 0);
+});

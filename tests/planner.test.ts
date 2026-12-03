@@ -1,0 +1,632 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { resetPlanner } from "./helpers/realm.ts";
+import { questieDetails, questieItem, tsmPrices } from "./helpers/fixtures.ts";
+import { bestArmorType, bestSuffixVariant, canUseItem, characterWeights, gearScore, isWorthwhileGain, itemScore, itemWithSuffix, slotDefinitionByKey, suitsSpec, weightsForSpec } from "../web/src/scoring.ts";
+import { averageMaterialCost, cheapestCost, earliestSourceLevel, hasKnownSource, isBuyableOnAuctionHouse, isEasySource, isLevelEstimated, isReputationWithinReach, isWithinGoldLimit, itemDungeons, itemFaction, itemsInGame, itemUsableLevel, meetsReputation, obtainableSources, reputationRequirementText, resetSourceCaches, skippableDungeons, sourcesForCharacter, unskippedSources } from "../web/src/sources.ts";
+import { compareUpgradeOptions, emptyBlockList, isOffPath, isUpgradeForAnySpec, offPathCandidates, pairedUpgradeOptions, quickerOption, rankedCandidatesForSlot, routeAvailability, upgradeOptions } from "../web/src/upgrades.ts";
+import { clampedLookahead, validatedSettings } from "../web/src/settings.ts";
+import { selectedCharacter } from "../web/src/state.ts";
+import { auctionOnlyText, describeSource, effectNote, gainView, goldShortOf, missingReputationText, offPathText, rowPrices, slotGainBadge, statLabel } from "../web/src/ui/upgrade-card.ts";
+import type { Inventory, InventoryCharacter } from "../web/src/crafting-plan.ts";
+import type { Candidate, CraftSource, Item, ItemScan, ItemSource, QuestieQuest, SlotDefinition, Swing } from "../web/src/types.ts";
+
+const LOOKAHEAD_LEVELS = 3;
+
+function sampleItem(overrides: Partial<Item>): Item {
+  return Object.assign({
+    id: 1, name: "Sample", quality: "UNCOMMON", slot: "HEAD", itemClass: "Armor", itemSubclass: "Leather",
+    itemLevel: 40, requiredLevel: 40, usableLevel: 40, armor: 0, stats: {}, effects: []
+  }, overrides);
+}
+
+function tsmPrice(marketValue: number, minBuyout: number, numAuctions: number): Record<string, number> {
+  return { marketValue: marketValue, minBuyout: minBuyout, numAuctions: numAuctions };
+}
+
+function slotOf(slotKey: string): SlotDefinition {
+  const slotDefinition = slotDefinitionByKey(slotKey);
+  assert.ok(slotDefinition);
+  return slotDefinition;
+}
+
+function candidateOf(item: Item, availableLevel: number, gain: number): Candidate {
+  return { item: item, availableLevel: availableLevel, routeLeg: null, gain: gain };
+}
+
+function questSource(questId: number, quest: string, zone: string): ItemSource {
+  return { type: "quest", questId: questId, quest: quest, zone: zone };
+}
+
+function questQuest(overrides: Partial<QuestieQuest>): QuestieQuest {
+  return Object.assign({ id: 1, name: "Quest", questLevel: 1, requiredLevel: 1, zone: "Badlands", faction: null, classes: 0 }, overrides);
+}
+
+function inventoryCharacter(name: string, faction: string, ruleset: string, places: Partial<InventoryCharacter>): InventoryCharacter {
+  return Object.assign({ name: name, faction: faction, ruleset: ruleset, bags: {}, bank: {}, mail: {}, auctions: {}, money: 0, professions: [], classKey: "DRUID" }, places);
+}
+
+function inventoryOf(characters: Record<string, InventoryCharacter>): Inventory {
+  return { characters: characters, modifiedAt: 0, accountCount: 1 };
+}
+
+function candidateName(candidate: Candidate): string {
+  return candidate.item.name;
+}
+
+function sourceType(source: ItemSource): string {
+  return source.type;
+}
+
+function isOwnedSource(source: ItemSource): boolean {
+  return source.type === "owned";
+}
+
+test("weapon damage counts for the slot the weapon goes in", function countsWeaponDamagePerSlot() {
+  resetPlanner();
+  const weights = { MAIN_HAND_DPS: 10, OFF_HAND_DPS: 2, RANGED_DPS: 5 };
+  const sword = sampleItem({ slot: "WEAPON", weapon: { damagePerSecond: 10 } });
+  const bow = sampleItem({ slot: "RANGED", weapon: { damagePerSecond: 10 } });
+  assert.equal(itemScore(sword, weights, "MAIN_HAND"), 100);
+  assert.equal(itemScore(sword, weights, "OFF_HAND"), 20);
+  assert.equal(itemScore(bow, weights, "RANGED"), 50);
+});
+
+test("plain attack power on an item counts as ranged attack power too", function countsAttackPowerAsRanged() {
+  resetPlanner();
+  const weights = { RANGED_ATTACK_POWER: 1, AGILITY: 2 };
+  assert.equal(itemScore(sampleItem({ stats: { ATTACK_POWER: 20 } }), weights, "HEAD"), 20);
+  assert.equal(itemScore(sampleItem({ stats: { ATTACK_POWER: 20, RANGED_ATTACK_POWER: 20 } }), weights, "HEAD"), 20);
+  assert.equal(itemScore(sampleItem({ stats: { ATTACK_POWER: 20 } }), { AGILITY: 2 }, "HEAD"), 0);
+});
+
+test("a random-suffix item is scored as its best suffix", function scoresBestSuffix() {
+  resetPlanner();
+  const helmet = sampleItem({
+    randomSuffixes: [
+      { bonusId: 1, name: "of the Owl", stats: { INTELLECT: 13, SPIRIT: 13 } },
+      { bonusId: 2, name: "of the Tiger", stats: { AGILITY: 13, STRENGTH: 13 } }
+    ]
+  });
+  const best = bestSuffixVariant(helmet, { AGILITY: 2, STRENGTH: 2 }, "HEAD");
+  assert.equal(best.name, "Sample of the Tiger");
+  assert.equal(best.suffix?.bonusId, 2);
+});
+
+test("questing halves hit, and a PvP realm keeps stamina worth something", function questingHalvesHit() {
+  const { character, snapshot } = resetPlanner(null, { playstyle: "questing" });
+  const cat = window.GAME_RULES.specPresets["feral-cat"].weights;
+  assert.equal(characterWeights(character, snapshot).HIT_RATING, cat.HIT_RATING * 0.5);
+  snapshot.ruleset = "PvP";
+  const stamina = characterWeights(character, snapshot).STAMINA;
+  assert.ok(Math.abs(stamina - cat.AGILITY * 0.6) < 0.001);
+});
+
+test("druids can't use plate, and anyone can wear rings", function checksProficiencies() {
+  const { snapshot, state } = resetPlanner();
+  assert.equal(canUseItem(sampleItem({ itemSubclass: "Plate" }), snapshot, state), false);
+  assert.equal(canUseItem(sampleItem({ itemSubclass: "Leather" }), snapshot, state), true);
+  assert.equal(canUseItem(sampleItem({ slot: "FINGER", itemSubclass: "Miscellaneous" }), snapshot, state), true);
+});
+
+test("the gold limit ignores AH prices when nothing is listed", function ignoresAuctionPricesForGoldLimit() {
+  const vendorItem = sampleItem({ id: 7, vendorPrice: 500000 });
+  const { character, snapshot, state } = resetPlanner([vendorItem], { maxGoldPerUpgrade: 20 });
+  state.tsm = tsmPrices({ prices: { 7: tsmPrice(150000, 0, 0) } });
+  state.questie = questieDetails({ items: { 7: questieItem([{ type: "vendor", npc: "Trader", friendlyTo: "AH" }]) } });
+  assert.equal(cheapestCost(vendorItem, snapshot, character, state), 500000);
+  assert.equal(isWithinGoldLimit(cheapestCost(vendorItem, snapshot, character, state), character), false);
+});
+
+test("a listed item costs its cheapest listing, not its usual price", function costsCheapestListing() {
+  const blade = sampleItem({ id: 8 });
+  const { character, snapshot, state } = resetPlanner([blade]);
+  state.tsm = tsmPrices({ prices: { 8: tsmPrice(26700, 31000, 4) } });
+  assert.equal(cheapestCost(blade, snapshot, character, state), 31000);
+});
+
+test("a vendor item without a known price is not a quick option under a gold limit", function vendorWithoutPriceIsNotQuick() {
+  const { character, snapshot } = resetPlanner([], { maxGoldPerUpgrade: 20 });
+  assert.equal(isEasySource({ type: "vendor" }, snapshot, character), false);
+  const selected = selectedCharacter();
+  assert.ok(selected);
+  selected.maxGoldPerUpgrade = null;
+  assert.equal(isEasySource({ type: "vendor" }, snapshot, character), true);
+});
+
+test("random-suffix items are never bought on the AH", function neverBuysSuffixOnAuctionHouse() {
+  const maul = sampleItem({ id: 9 });
+  const { character, snapshot, state } = resetPlanner([maul]);
+  state.tsm = tsmPrices({ prices: { 9: tsmPrice(26700, 26000, 4) } });
+  const tiger = itemWithSuffix(maul, { bonusId: 1, name: "of the Tiger", stats: {} });
+  assert.equal(isBuyableOnAuctionHouse(maul, character, state), true);
+  assert.equal(isBuyableOnAuctionHouse(tiger, character, state), false);
+  assert.equal(cheapestCost(tiger, snapshot, character, state), null);
+});
+
+test("trash drops and containers don't count, boss drops do", function skipsTrashAndContainers() {
+  const trash = sampleItem({ id: 20 });
+  const boss = sampleItem({ id: 21 });
+  const chest = sampleItem({ id: 22 });
+  const { character, snapshot, state } = resetPlanner([trash, boss, chest]);
+  const trashDrops: ItemSource[] = [1, 2, 3].map(function trashMob(id) { return { type: "drop", npcId: id, npc: "Brute", zone: "Tanaris" }; });
+  trashDrops.push({ type: "more-drops", count: 5 });
+  state.questie = questieDetails({ items: {
+    20: questieItem(trashDrops),
+    21: questieItem([{ type: "drop", npcId: 9, npc: "Boss", zone: "Zul'Farrak" }]),
+    22: questieItem([{ type: "object", name: "Solid Chest", zone: "Tanaris" }])
+  } });
+  assert.equal(hasKnownSource(trash, snapshot, character, state), false);
+  assert.equal(hasKnownSource(boss, snapshot, character, state), true);
+  assert.equal(hasKnownSource(chest, snapshot, character, state), false);
+});
+
+test("a skipped dungeon's drops stop counting", function skippedDungeonStopsCounting() {
+  const item = sampleItem({ id: 30 });
+  const { snapshot, character, state } = resetPlanner([item]);
+  state.questie = questieDetails({ items: { 30: questieItem([{ type: "drop", npcId: 9, npc: "Boss", zone: "Zul'Farrak" }]) } });
+  assert.equal(hasKnownSource(item, snapshot, character, state), true);
+  character.skippedDungeons = ["Zul'Farrak"];
+  assert.equal(hasKnownSource(item, snapshot, character, state), false);
+  assert.ok(itemDungeons(item, snapshot, character, state).has("Zul'Farrak"));
+});
+
+test("on a route, a quest reward counts from the quest's level", function questRewardCountsFromQuestLevel() {
+  const item = sampleItem({ id: 40, usableLevel: 40, sources: [{ type: "quest", questId: 500, quest: "Late Quest", zone: "Tanaris", level: 48 }] });
+  const { character, snapshot, state } = resetPlanner([item]);
+  character.route = { startLevel: 43, legs: [{ zone: "Tanaris", toLevel: 50 }] };
+  const availability = routeAvailability(item, snapshot, character, state);
+  assert.equal(availability?.level, 48);
+  assert.equal(availability?.leg?.zone, "Tanaris");
+});
+
+test("an elite quest counts from its required level, since you can group up for it", function eliteQuestCountsFromRequiredLevel() {
+  const chest = sampleItem({ id: 42, slot: "CHEST", usableLevel: 40, sources: [questSource(793, "Broken Alliances", "Badlands")] });
+  const { character, snapshot, state } = resetPlanner([chest]);
+  const brokenAlliances = questQuest({ id: 793, name: "Broken Alliances", requiredLevel: 40, questLevel: 50, zone: "Badlands", faction: "HORDE" });
+  state.questie = questieDetails({ items: { 42: questieItem([], { quests: [brokenAlliances] }) } });
+  character.route = { startLevel: 38, legs: [{ zone: "Badlands", toLevel: 45 }] };
+  assert.equal(routeAvailability(chest, snapshot, character, state), null);
+  window.FOREVER_ELITE_QUEST_IDS = [793];
+  resetSourceCaches();
+  const availability = routeAvailability(chest, snapshot, character, state);
+  assert.equal(availability?.level, 40);
+  assert.equal(availability?.leg?.zone, "Badlands");
+  const source = obtainableSources(chest, snapshot, character, state)[0];
+  assert.equal(source.elite, true);
+  assert.equal(source.questLevel, 50);
+});
+
+test("a quest reward with no level requirement is usable from the level the quest can be picked up", function questRewardUsableFromPickUpLevel() {
+  const chest = sampleItem({ id: 43, slot: "CHEST", itemLevel: 57, usableLevel: 52, levelEstimated: true });
+  const { character, snapshot, state } = resetPlanner([chest]);
+  const hardQuest = questQuest({ id: 794, name: "Hard Quest", requiredLevel: 40, questLevel: 50, zone: "Badlands" });
+  state.questie = questieDetails({ items: { 43: questieItem([], { quests: [hardQuest] }) } });
+  resetSourceCaches();
+  assert.equal(itemUsableLevel(chest, snapshot, state), 40);
+  assert.equal(earliestSourceLevel(chest, snapshot, character, state), 50);
+});
+
+test("a zone visited twice counts on its later visit too", function countsLaterVisit() {
+  const item = sampleItem({ id: 41, usableLevel: 50, sources: [questSource(501, "Return", "Tanaris")] });
+  const { character, snapshot, state } = resetPlanner([item]);
+  character.route = { startLevel: 43, legs: [{ zone: "Tanaris", toLevel: 45 }, { zone: "Feralas", toLevel: 48 }, { zone: "Tanaris", toLevel: 52 }] };
+  const availability = routeAvailability(item, snapshot, character, state);
+  assert.notEqual(availability, null);
+  assert.equal(availability?.leg?.fromLevel, 48);
+});
+
+test("a vendor's faction doesn't hide an item that also drops", function vendorFactionKeepsDrops() {
+  const item = sampleItem({ id: 50 });
+  const { state } = resetPlanner([item]);
+  const questie = questieDetails({ items: { 50: questieItem([{ type: "vendor", npc: "Quartermaster", friendlyTo: "A" }, { type: "drop", npcId: 9, npc: "Boss", zone: "Zul'Farrak" }], { vendorFaction: "ALLIANCE" }) } });
+  state.questie = questie;
+  assert.equal(itemFaction(item, state), null);
+  questie.items[50].sources.pop();
+  assert.equal(itemFaction(item, state), "ALLIANCE");
+});
+
+test("a battleground reward needs the standing the game asks for, with the faction of the vendor on your side", function battlegroundRewardNeedsStanding() {
+  const item = sampleItem({ id: 19590, name: "Forest Stalker's Bracers", slot: "WRIST" });
+  const { character, snapshot, state } = resetPlanner([item]);
+  window.FOREVER_VENDOR_REPUTATIONS = { items: { 19590: 7 }, templates: { 1514: [890, "Silverwing Sentinels"], 1515: [889, "Warsong Outriders"] } };
+  state.questie = questieDetails({ items: { 19590: questieItem([{ type: "vendor", npc: "Illiyana Moonblaze", friendlyTo: "A", factionTemplate: 1514 }, { type: "vendor", npc: "Kelm Hargunth", friendlyTo: "H", factionTemplate: 1515 }]) } });
+  snapshot.factionType = "HORDE";
+  snapshot.reputations = { 889: 3 };
+  assert.equal(isReputationWithinReach(item, snapshot, state), false);
+  assert.equal(reputationRequirementText(item, snapshot, state), "Requires Warsong Outriders - Exalted (you're Neutral)");
+  const wrist = slotOf("WRIST");
+  assert.equal(offPathCandidates(wrist, snapshot, character, [item], state)[0].item.name, "Forest Stalker's Bracers");
+  assert.equal(offPathText(item, snapshot, character), "Requires Warsong Outriders - Exalted (you're Neutral)");
+  assert.equal(missingReputationText(item, snapshot, offPathText(item, snapshot, character)), "");
+  assert.equal(missingReputationText(item, snapshot, ""), "Requires Warsong Outriders - Exalted (you're Neutral)");
+  snapshot.reputations = { 889: 6 };
+  assert.equal(isReputationWithinReach(item, snapshot, state), true);
+  assert.equal(meetsReputation(item, snapshot, state), false);
+  snapshot.factionType = "ALLIANCE";
+  snapshot.reputations = { 890: 7 };
+  assert.equal(meetsReputation(item, snapshot, state), true);
+  assert.equal(reputationRequirementText(item, snapshot, state), "Requires Silverwing Sentinels - Exalted (you have it)");
+  window.FOREVER_VENDOR_REPUTATIONS = undefined;
+});
+
+test("imported settings get a sane lookahead and gold limit", function validatesImportedSettings() {
+  resetPlanner();
+  const settings = validatedSettings({
+    lookaheadLevels: "99",
+    characters: [{ slug: "a", displayName: "A", maxGoldPerUpgrade: "lots" }]
+  });
+  assert.ok(settings);
+  assert.equal(settings.lookaheadLevels, 10);
+  assert.equal(settings.characters[0].maxGoldPerUpgrade, null);
+  assert.deepEqual(Array.from(settings.characters[0].skippedDungeons ?? []), []);
+  assert.equal(clampedLookahead("-3"), 3);
+});
+
+test("the quicker option prefers an easy source you can use now", function prefersEasySource() {
+  const { character, snapshot, state } = resetPlanner();
+  const dropBest = candidateOf(sampleItem({ id: 60, name: "Boss Helm" }), 43, 30);
+  const questHelm = candidateOf(sampleItem({ id: 61, name: "Quest Helm", sources: [questSource(700, "Helm Quest", "Tanaris")] }), 43, 10);
+  assert.equal(quickerOption(dropBest, [dropBest, questHelm], snapshot, character, state)?.item.name, "Quest Helm");
+  assert.equal(quickerOption(questHelm, [questHelm, dropBest], snapshot, character, state), null);
+});
+
+test("one quest reward can't fill both ring slots", function oneRewardFillsOneRing() {
+  const bigRing = sampleItem({ id: 70, name: "Big Ring", slot: "FINGER", itemSubclass: "Miscellaneous", stats: { AGILITY: 10 }, sources: [questSource(900, "Ring Quest", "Tanaris")] });
+  const smallRing = sampleItem({ id: 71, name: "Small Ring", slot: "FINGER", itemSubclass: "Miscellaneous", stats: { AGILITY: 5 }, sources: [questSource(901, "Other Quest", "Tanaris")] });
+  const { snapshot, state } = resetPlanner([bigRing, smallRing]);
+  const selected = selectedCharacter();
+  assert.ok(selected);
+  const group = pairedUpgradeOptions(slotOf("FINGER_1"), snapshot, selected, LOOKAHEAD_LEVELS, state);
+  const bests = group.parts.map(function bestName(part) { return part.best.item.name; });
+  assert.deepEqual(bests, ["Big Ring", "Small Ring"]);
+});
+
+test("an item you can only buy says so instead of listing chance drops and chests", function sayItemIsAuctionOnly() {
+  const ring = sampleItem({ id: 7552, name: "Falcon's Hook", slot: "FINGER" });
+  const { character, snapshot, state } = resetPlanner([ring]);
+  const questie = questieDetails({ items: { 7552: questieItem([{ type: "world-drop", count: 144 }, { type: "object", name: "Solid Chest", zone: "Stranglethorn Vale" }]) } });
+  state.questie = questie;
+  assert.equal(auctionOnlyText(ring, snapshot, character), "");
+  state.tsm = tsmPrices({ prices: { 7552: tsmPrice(5581, 9000, 18) } });
+  resetSourceCaches();
+  assert.equal(auctionOnlyText(ring, snapshot, character), "Buy it on the auction house (18 listed)");
+  questie.items[7552].sources.push(questSource(900, "Ring Quest", "Stranglethorn Vale"));
+  resetSourceCaches();
+  assert.equal(auctionOnlyText(ring, snapshot, character), "");
+});
+
+test("a card says when even the cheapest way to get an item costs more than the character's gold", function saysGoldShort() {
+  const ring = sampleItem({ id: 7552, name: "Falcon's Hook", slot: "FINGER" });
+  const { character, snapshot, state } = resetPlanner([ring]);
+  state.tsm = tsmPrices({ prices: { 7552: tsmPrice(5581, 9000, 18) } });
+  resetSourceCaches();
+  assert.equal(goldShortOf(ring, snapshot, character), null);
+  snapshot.money = 8000;
+  resetSourceCaches();
+  assert.equal(goldShortOf(ring, snapshot, character), 8000);
+  snapshot.money = 9000;
+  assert.equal(goldShortOf(ring, snapshot, character), null);
+  snapshot.money = 8000;
+  state.questie = questieDetails({ items: { 7552: questieItem([questSource(900, "Ring Quest", "Stranglethorn Vale")]) } });
+  resetSourceCaches();
+  assert.equal(goldShortOf(ring, snapshot, character), null);
+});
+
+test("feral only gets leather armor; resto may still use cloth, and cloaks are fine for both", function feralGetsLeatherOnly() {
+  const clothMask = sampleItem({ id: 80, name: "White Bandit Mask", slot: "HEAD", itemSubclass: "Cloth", stats: { AGILITY: 11, STRENGTH: 11, INTELLECT: 9 }, sources: [questSource(950, "Mask Quest", "Tanaris")] });
+  const leatherCap = sampleItem({ id: 81, name: "Leather Cap", slot: "HEAD", itemSubclass: "Leather", stats: { AGILITY: 4, INTELLECT: 2 }, sources: [questSource(951, "Cap Quest", "Tanaris")] });
+  const clothCloak = sampleItem({ id: 82, name: "Agile Cloak", slot: "CLOAK", itemSubclass: "Cloth", stats: { AGILITY: 5 }, sources: [questSource(952, "Cloak Quest", "Tanaris")] });
+  const { character, snapshot, state } = resetPlanner([clothMask, leatherCap, clothCloak]);
+  snapshot.talentSpecs = ["druid-feral-cat", "druid-restoration"];
+  const head = slotOf("HEAD");
+  const back = slotOf("BACK");
+  function names(slot: SlotDefinition): string[] {
+    return rankedCandidatesForSlot(slot, snapshot, character, LOOKAHEAD_LEVELS, state).map(candidateName);
+  }
+  assert.deepEqual(names(head), ["Leather Cap"]);
+  assert.deepEqual(names(back), ["Agile Cloak"]);
+  character.gearFor = "off";
+  resetSourceCaches();
+  assert.equal(names(head)[0], "White Bandit Mask");
+  character.gearFor = "main";
+  assert.equal(isUpgradeForAnySpec(clothMask, character, snapshot, state), true);
+});
+
+test("hunters wear mail only from level 40, and then only mail for armor slots", function huntersWearMailFromForty() {
+  function quest(questId: number): ItemSource[] {
+    return [questSource(questId, "Quest " + questId, "Stranglethorn Vale")];
+  }
+  const mailHelm = sampleItem({ id: 90, name: "Mail Helm", slot: "HEAD", itemSubclass: "Mail", requiredLevel: 35, usableLevel: 35, stats: { AGILITY: 12 }, sources: quest(960) });
+  const leatherHelm = sampleItem({ id: 91, name: "Leather Helm", slot: "HEAD", itemSubclass: "Leather", requiredLevel: 36, usableLevel: 36, stats: { AGILITY: 8 }, sources: quest(961) });
+  const { character, snapshot, state } = resetPlanner([mailHelm, leatherHelm]);
+  snapshot.className = "Hunter";
+  snapshot.talentSpecs = ["hunter-marksmanship"];
+  snapshot.level = 38;
+  assert.equal(itemUsableLevel(mailHelm, snapshot, state), 40);
+  assert.equal(itemUsableLevel(leatherHelm, snapshot, state), 36);
+  assert.equal(isLevelEstimated(mailHelm, snapshot, state), false);
+  const head = slotOf("HEAD");
+  function ranked(): string[] {
+    resetSourceCaches();
+    return rankedCandidatesForSlot(head, snapshot, character, LOOKAHEAD_LEVELS, state).map(function describe(candidate) { return candidate.item.name + "@" + candidate.availableLevel; });
+  }
+  assert.deepEqual(ranked(), ["Mail Helm@40", "Leather Helm@36"]);
+  snapshot.level = 41;
+  assert.deepEqual(ranked(), ["Mail Helm@40"]);
+});
+
+test("casters and healers keep lighter armor types; warriors get plate from 40", function castersKeepLighterArmor() {
+  const intellectLeather = sampleItem({ id: 92, name: "Intellect Leather", slot: "CHEST", itemSubclass: "Leather", stats: { INTELLECT: 15, SPIRIT: 8 }, sources: [questSource(970, "Robe Quest", "Tanaris")] });
+  const { snapshot, state } = resetPlanner([intellectLeather]);
+  snapshot.className = "Shaman";
+  snapshot.talentSpecs = ["shaman-restoration"];
+  snapshot.level = 45;
+  assert.equal(suitsSpec(intellectLeather, "shaman-restoration", snapshot, state), true);
+  assert.equal(suitsSpec(intellectLeather, "shaman-enhancement", snapshot, state), false);
+  snapshot.className = "Warrior";
+  const plate = sampleItem({ id: 93, slot: "CHEST", itemSubclass: "Plate", requiredLevel: 40, usableLevel: 40 });
+  const mail = sampleItem({ id: 94, slot: "CHEST", itemSubclass: "Mail", requiredLevel: 30, usableLevel: 30 });
+  snapshot.level = 38;
+  assert.equal(bestArmorType("Warrior", 38), "Mail");
+  assert.equal(suitsSpec(mail, "warrior-arms", snapshot, state), true);
+  assert.equal(suitsSpec(plate, "warrior-arms", snapshot, state), true);
+  snapshot.level = 40;
+  assert.equal(suitsSpec(mail, "warrior-arms", snapshot, state), false);
+  assert.equal(bestArmorType("Rogue", 60), "Leather");
+});
+
+test("slots are ordered by their biggest improvement, even if it needs a level or two", function ordersSlotsByImprovement() {
+  function quest(questId: number): ItemSource[] {
+    return [questSource(questId, "Quest " + questId, "Stranglethorn Vale")];
+  }
+  const bigHelm = sampleItem({ id: 100, name: "Big Helm", slot: "HEAD", requiredLevel: 44, usableLevel: 44, stats: { AGILITY: 15 }, sources: quest(980) });
+  const smallBoots = sampleItem({ id: 101, name: "Small Boots", slot: "FEET", requiredLevel: 40, usableLevel: 40, stats: { AGILITY: 9 }, sources: quest(981) });
+  const { character, snapshot, state } = resetPlanner([bigHelm, smallBoots]);
+  const head = upgradeOptions(slotOf("HEAD"), snapshot, character, emptyBlockList(), LOOKAHEAD_LEVELS, state);
+  const feet = upgradeOptions(slotOf("FEET"), snapshot, character, emptyBlockList(), LOOKAHEAD_LEVELS, state);
+  assert.ok(head);
+  assert.ok(feet);
+  assert.equal(head.best.availableLevel > snapshot.level, true);
+  assert.deepEqual([feet, head].sort(compareUpgradeOptions).map(function slotKeyOf(options) { return options.slotDefinition.key; }), ["HEAD", "FEET"]);
+});
+
+test("upgrades under 2% of the whole gear's worth are not suggested", function hidesSmallUpgrades() {
+  function quest(questId: number): ItemSource[] {
+    return [questSource(questId, "Quest " + questId, "Stranglethorn Vale")];
+  }
+  const tinyLegs = sampleItem({ id: 110, name: "Tiny Legs", slot: "LEGS", stats: { AGILITY: 11 }, sources: quest(990) });
+  const realLegs = sampleItem({ id: 111, name: "Real Legs", slot: "LEGS", stats: { AGILITY: 13 }, sources: quest(991) });
+  const { character, snapshot, state } = resetPlanner([tinyLegs, realLegs]);
+  const mainHand = sampleItem({ id: 112, slot: "TWOHWEAPON", itemClass: "Weapon", itemSubclass: "Mace", stats: { STRENGTH: 100 } });
+  const legs = sampleItem({ id: 113, slot: "LEGS", stats: { AGILITY: 10 } });
+  snapshot.equipment.MAIN_HAND = mainHand;
+  snapshot.equipment.LEGS = legs;
+  const weights = characterWeights(character, snapshot);
+  const whole = gearScore(snapshot, weights);
+  assert.equal(whole, itemScore(mainHand, weights, "MAIN_HAND") + itemScore(legs, weights, "LEGS"));
+  assert.equal(isWorthwhileGain(whole * 0.019, snapshot, weights), false);
+  assert.equal(isWorthwhileGain(whole * 0.021, snapshot, weights), true);
+  const names = rankedCandidatesForSlot(slotOf("LEGS"), snapshot, character, LOOKAHEAD_LEVELS, state).map(candidateName);
+  assert.deepEqual(names, ["Real Legs"]);
+  assert.equal(isUpgradeForAnySpec(tinyLegs, character, snapshot, state), false);
+});
+
+test("an upgrade row shows its gain as a share of your gear, and its auction price with the gold per point on hover", function showsGainShare() {
+  const legs = sampleItem({ id: 114, name: "Real Legs", slot: "LEGS", stats: { AGILITY: 13 } });
+  const { character, snapshot, state } = resetPlanner([legs]);
+  snapshot.equipment.MAIN_HAND = sampleItem({ id: 115, slot: "TWOHWEAPON", itemClass: "Weapon", itemSubclass: "Mace", stats: { STRENGTH: 100 } });
+  const weights = characterWeights(character, snapshot);
+  const gain = Math.round(gearScore(snapshot, weights) * 0.104 * 10) / 10;
+  const view = gainView(candidateOf(legs, 40, gain), character);
+  assert.equal(view.share, "+10.4%");
+  assert.equal(view.amount.startsWith("+" + gain + " "), true);
+  assert.equal(slotGainBadge(candidateOf(legs, 40, gain), character), "+10%");
+  assert.equal(slotGainBadge(candidateOf(legs, 40, 0), character), "");
+  state.tsm = tsmPrices({ prices: { 114: { marketValue: 50000 } } });
+  const prices = rowPrices(legs, null, snapshot, character, 10, "attack power");
+  assert.deepEqual(prices.map(function brief(price) { return [price.label, price.copper, price.title]; }), [["AH", 50000, "About 50s per attack power"]]);
+});
+
+test("a small upgrade still shows when it is free in a zone on your leveling path", function showsFreeSmallUpgrade() {
+  const pendant = sampleItem({ id: 120, name: "Corrupted Riverglades Pendant", slot: "NECK", itemSubclass: "Miscellaneous", requiredLevel: 36, usableLevel: 36, stats: { AGILITY: 3 }, sources: [{ type: "drop", npcId: 7, npc: "Mad Marrius", zone: "Stranglethorn Vale" }] });
+  const tinyCharm = sampleItem({ id: 122, name: "Tiny Charm", slot: "NECK", itemSubclass: "Miscellaneous", requiredLevel: 36, usableLevel: 36, stats: { AGILITY: 1 }, sources: [{ type: "drop", npcId: 8, npc: "Small Rare", zone: "Stranglethorn Vale" }] });
+  const { character, snapshot, state } = resetPlanner([pendant, tinyCharm]);
+  snapshot.equipment.MAIN_HAND = sampleItem({ id: 121, slot: "TWOHWEAPON", itemClass: "Weapon", itemSubclass: "Mace", stats: { STRENGTH: 300 } });
+  const neck = slotOf("NECK");
+  function candidateNames(): string[] {
+    resetSourceCaches();
+    return rankedCandidatesForSlot(neck, snapshot, character, LOOKAHEAD_LEVELS, state).map(candidateName);
+  }
+  assert.deepEqual(candidateNames(), []);
+  character.route = { startLevel: 43, legs: [{ zone: "Stranglethorn Vale", toLevel: 45 }] };
+  assert.deepEqual(candidateNames(), ["Corrupted Riverglades Pendant"]);
+  assert.equal(isUpgradeForAnySpec(pendant, character, snapshot, state), true);
+  assert.equal(isUpgradeForAnySpec(tinyCharm, character, snapshot, state), false);
+  character.route = { startLevel: 43, legs: [{ zone: "Tanaris", toLevel: 48 }] };
+  assert.deepEqual(candidateNames(), []);
+});
+
+test("a free upgrade on your leveling path shows as 'On your way' when the other picks aren't", function showsOnYourWay() {
+  const pendant = sampleItem({ id: 130, name: "Path Pendant", slot: "NECK", itemSubclass: "Miscellaneous", requiredLevel: 36, usableLevel: 36, stats: { AGILITY: 3 }, sources: [{ type: "drop", npcId: 7, npc: "Mad Marrius", zone: "Stranglethorn Vale" }] });
+  const bigPendant = sampleItem({ id: 131, name: "Big Pendant", slot: "NECK", itemSubclass: "Miscellaneous", requiredLevel: 40, usableLevel: 40, stats: { AGILITY: 20 }, sources: [] });
+  const { character, snapshot, state } = resetPlanner([pendant, bigPendant]);
+  state.tsm = tsmPrices({ prices: { 131: tsmPrice(50000, 50000, 3) } });
+  snapshot.equipment.MAIN_HAND = sampleItem({ id: 132, slot: "TWOHWEAPON", itemClass: "Weapon", itemSubclass: "Mace", stats: { STRENGTH: 300 } });
+  character.route = { startLevel: 43, legs: [{ zone: "Stranglethorn Vale", toLevel: 45 }] };
+  const neck = slotOf("NECK");
+  const options = upgradeOptions(neck, snapshot, character, emptyBlockList(), LOOKAHEAD_LEVELS, state);
+  assert.ok(options);
+  assert.equal(options.best.item.name, "Big Pendant");
+  assert.equal(options.onTheWay?.item.name, "Path Pendant");
+  character.route = { startLevel: null, legs: [] };
+  resetSourceCaches();
+  assert.equal(upgradeOptions(neck, snapshot, character, emptyBlockList(), LOOKAHEAD_LEVELS, state)?.onTheWay, null);
+});
+
+test("gear in the character's own bags counts as a free source; gear on your other characters doesn't", function ownBagsCountAsFreeSource() {
+  const bagHelm = sampleItem({ id: 140, name: "Bag Helm", slot: "HEAD", stats: { AGILITY: 20 }, sources: [] });
+  const altBoots = sampleItem({ id: 141, name: "Alt Boots", slot: "FEET", binding: "ON_EQUIP", stats: { AGILITY: 20 }, sources: [] });
+  const boundGloves = sampleItem({ id: 142, name: "Bound Gloves", slot: "HAND", binding: "ON_ACQUIRE", stats: { AGILITY: 20 }, sources: [] });
+  const allianceBelt = sampleItem({ id: 143, name: "Alliance Belt", slot: "WAIST", stats: { AGILITY: 20 }, sources: [] });
+  const { character, snapshot, state } = resetPlanner([bagHelm, altBoots, boundGloves, allianceBelt]);
+  snapshot.faction = "Horde";
+  state.inventory = inventoryOf({
+    "Test Hero": inventoryCharacter("Test Hero", "Horde", "Normal", { bags: { 140: 1 } }),
+    "Bank Alt": inventoryCharacter("Bank Alt", "Horde", "Normal", { bank: { 141: 1, 142: 1 } }),
+    "Ally Twink": inventoryCharacter("Ally Twink", "Alliance", "Normal", { bags: { 143: 1 } })
+  });
+  function owned(item: Item): ItemSource[] {
+    return sourcesForCharacter(item, snapshot, character, state).filter(isOwnedSource);
+  }
+  assert.equal(describeSource(owned(bagHelm)[0]), "You have it, in your bags");
+  assert.deepEqual(owned(altBoots), []);
+  assert.deepEqual(owned(boundGloves), []);
+  assert.deepEqual(owned(allianceBelt), []);
+  assert.equal(cheapestCost(bagHelm, snapshot, character, state), 0);
+  const head = upgradeOptions(slotOf("HEAD"), snapshot, character, emptyBlockList(), LOOKAHEAD_LEVELS, state);
+  assert.ok(head);
+  assert.equal(head.best.item.name, "Bag Helm");
+  assert.equal(head.best.availableLevel, 40);
+});
+
+test("a craft's cost counts every material at market price, even ones you have", function craftCostCountsOwnedMaterials() {
+  const { character, snapshot, state } = resetPlanner([]);
+  window.FOREVER_CRAFTING_ITEMS = {};
+  snapshot.faction = "Horde";
+  state.tsm = tsmPrices({ prices: { 2318: tsmPrice(100, 100, 5), 2320: tsmPrice(20, 20, 5) } });
+  const craft: CraftSource = { type: "craft", profession: "Leatherworking", recipeId: 1, reagents: [{ id: 2318, name: "Light Leather", quantity: 6 }, { id: 2320, name: "Coarse Thread", quantity: 2 }] };
+  state.inventory = inventoryOf({ "Test Hero": inventoryCharacter("Test Hero", "Horde", "Normal", { bags: { 2318: 4 }, bank: { 2320: 5 } }) });
+  assert.deepEqual(averageMaterialCost(craft, snapshot, character, state), { total: 640, missing: 0 });
+});
+
+test("a pick is off your path when no zone on it has it, but a dungeon or the auction house still counts", function picksOffPathNeedNoZone() {
+  const valeHelm = sampleItem({ id: 140, name: "Vale Helm", slot: "HEAD", stats: { AGILITY: 15 }, sources: [questSource(995, "Vale Quest", "Stranglethorn Vale")] });
+  const auctionHelm = sampleItem({ id: 141, name: "Auction Helm", slot: "HEAD", stats: { AGILITY: 12 }, sources: [] });
+  const dungeonHelm = sampleItem({ id: 142, name: "Troll Helm", slot: "HEAD", stats: { AGILITY: 13 }, sources: [{ type: "drop", npcId: 9, npc: "Troll Boss", zone: "Zul'Farrak" }] });
+  const { character, snapshot, state } = resetPlanner([valeHelm, auctionHelm, dungeonHelm]);
+  snapshot.level = 45;
+  state.tsm = tsmPrices({ prices: { 141: tsmPrice(5000, 5000, 2) } });
+  character.route = { startLevel: 45, legs: [{ zone: "Tanaris", toLevel: 48 }] };
+  const head = slotOf("HEAD");
+  const offPath = offPathCandidates(head, snapshot, character, [valeHelm, auctionHelm, dungeonHelm], state);
+  assert.deepEqual(offPath.map(candidateName), ["Vale Helm"]);
+  assert.equal(offPath[0].gain > 0, true);
+  character.route = { startLevel: null, legs: [] };
+  resetSourceCaches();
+  assert.equal(isOffPath(valeHelm, snapshot, character, state), false);
+});
+
+test("items the last game scan didn't find are left out, and nothing is without a scan", function leavesOutUnscannedItems() {
+  const items = [sampleItem({ id: 1 }), sampleItem({ id: 2 }), sampleItem({ id: 3 })];
+  const scan: ItemScan = { gameVersion: "1.60.1", gameBuild: "71139", scannedAt: "2026-12-01", notInGame: [2] };
+  assert.deepEqual(itemsInGame(items, scan).map(function idOf(item) { return item.id; }), [1, 3]);
+  assert.equal(itemsInGame(items, undefined).length, 3);
+});
+
+test("an item's sources follow a new inventory without clearing anything", function sourcesFollowInventory() {
+  const helm = sampleItem({ id: 150, name: "Kept Helm", slot: "HEAD", sources: [] });
+  const { character, snapshot, state } = resetPlanner([helm]);
+  snapshot.faction = "Horde";
+  state.inventory = null;
+  assert.equal(sourcesForCharacter(helm, snapshot, character, state).some(isOwnedSource), false);
+  state.inventory = inventoryOf({ "Test Hero": inventoryCharacter("Test Hero", "Horde", "Normal", { bags: { 150: 1 } }) });
+  assert.equal(sourcesForCharacter(helm, snapshot, character, state).some(isOwnedSource), true);
+});
+
+test("a pick that only drops in a dungeon you skipped is marked in the plan", function marksSkippedDungeonPick() {
+  const ring = sampleItem({ id: 160, name: "Jeweled Ring", slot: "FINGER", itemSubclass: "Miscellaneous", stats: { AGILITY: 6 } });
+  const { character, snapshot, state } = resetPlanner([ring]);
+  state.questie = questieDetails({ items: { 160: questieItem([{ type: "drop", npcId: 1763, npc: "Gilnid", zone: "The Deadmines" }]) } });
+  const finger = slotOf("FINGER_1");
+  assert.deepEqual(offPathCandidates(finger, snapshot, character, [ring], state), []);
+  character.skippedDungeons = ["The Deadmines"];
+  assert.equal(offPathCandidates(finger, snapshot, character, [ring], state)[0].item.name, "Jeweled Ring");
+  assert.equal(offPathText(ring, snapshot, character), "Only from The Deadmines, which you skipped");
+});
+
+test("a card only offers to skip a dungeon when skipping would change something", function offersSkipOnlyWhenItMatters() {
+  const ring = sampleItem({ id: 170, name: "Jeweled Ring", slot: "FINGER", itemSubclass: "Miscellaneous", binding: "", stats: { AGILITY: 6 } });
+  const { character, snapshot, state } = resetPlanner([ring]);
+  snapshot.faction = "Horde";
+  state.questie = questieDetails({ items: { 170: questieItem([{ type: "drop", npcId: 1763, npc: "Gilnid", zone: "The Deadmines" }]) } });
+  assert.deepEqual(skippableDungeons(ring, snapshot, character, state), ["The Deadmines"]);
+  state.inventory = inventoryOf({ "Test Hero": inventoryCharacter("Test Hero", "Horde", snapshot.ruleset, { bank: { 170: 1 } }) });
+  assert.deepEqual(skippableDungeons(ring, snapshot, character, state), []);
+  assert.deepEqual(unskippedSources(ring, snapshot, character, state).map(sourceType), ["owned", "drop"]);
+  character.skippedDungeons = ["The Deadmines"];
+  assert.deepEqual(unskippedSources(ring, snapshot, character, state).map(sourceType), ["owned"]);
+  state.inventory = null;
+  assert.deepEqual(skippableDungeons(ring, snapshot, character, state), []);
+});
+
+test("a weapon's chance-on-hit damage counts as its damage per second, and a stat proc as its average stat", function countsWeaponProcs() {
+  const sword = sampleItem({ id: 180, name: "Proc Sword", slot: "WEAPONMAINHAND", itemClass: "Weapon", itemSubclass: "Sword", weapon: { minimumDamage: 10, maximumDamage: 20, speed: 2, damagePerSecond: 7.5 }, effects: ["Chance on hit: Fireball", "Chance on hit: Might", "Use: Shiny"] });
+  resetPlanner([sword]);
+  const weights = { MAIN_HAND_DPS: 10, STRENGTH: 2 };
+  const plain = itemScore(sword, weights, "MAIN_HAND");
+  window.FOREVER_ITEM_EFFECTS = { 180: {
+    "Chance on hit: Fireball": { ppm: 1, damage: 120 },
+    "Chance on hit: Might": { ppm: 1.5, buffs: [{ stat: "STRENGTH", amount: 200, seconds: 12 }] }
+  } };
+  assert.equal(itemScore(sword, weights, "MAIN_HAND"), Math.round((plain + 2 * 10 + 51.8 * 2) * 10) / 10);
+  const noMainHand: Swing = { seconds: 0, averageHit: 0 };
+  assert.equal(effectNote(sword, "Chance on hit: Fireball", noMainHand), " — counted as +2 damage per second (120 damage, about once a minute)");
+  assert.equal(effectNote(sword, "Chance on hit: Might", noMainHand), " — counted as +51.8 " + statLabel("STRENGTH") + " (200 " + statLabel("STRENGTH") + " for 12 sec, about 1.5 times a minute)");
+  assert.equal(effectNote(sword, "Use: Shiny", noMainHand), " — not counted");
+  window.FOREVER_ITEM_EFFECTS = {};
+});
+
+test("a proc on armor goes off on your main hand's hits, slowed by its internal cooldown", function countsArmorProcs() {
+  const gloves = sampleItem({ id: 181, name: "Proc Gloves", slot: "HAND", effects: ["Chance on hit: Smite", "Chance on hit: Extra Swing"] });
+  resetPlanner([gloves]);
+  window.FOREVER_ITEM_EFFECTS = { 181: {
+    "Chance on hit: Smite": { perHit: 0.15, icdSeconds: 20, damage: 50 },
+    "Chance on hit: Extra Swing": { perHit: 0.05, weaponHits: 1 }
+  } };
+  const unarmed = { MAIN_HAND_DPS: 10, AGILITY: 1 };
+  const armed = { MAIN_HAND_DPS: 10, AGILITY: 1, SWING_SECONDS: 2.5, SWING_AVERAGE_HIT: 100 };
+  const plain = itemScore(gloves, unarmed, "HAND");
+  assert.equal(itemScore(gloves, unarmed, "HAND"), plain);
+  assert.equal(itemScore(gloves, armed, "HAND"), Math.round((plain + (1.4 + 2) * 10) * 10) / 10);
+  assert.equal(effectNote(gloves, "Chance on hit: Smite", { seconds: 2.5, averageHit: 100 }), " — counted as +1.4 damage per second (50 damage, about 1.6 times a minute)");
+  window.FOREVER_ITEM_EFFECTS = {};
+});
+
+test("attack and casting speed count as haste rating, 10 rating per 1%, for the specs that use that speed", function countsSpeedAsHaste() {
+  const kissText = "Use: Increases your attack speed by 20% for 15 sec. (2 Min Cooldown)";
+  const gemText = "Use: Quickens the mind, increasing the Mage's casting speed by 33% for 20 sec. (5 Min Cooldown)";
+  const kiss = sampleItem({ id: 183, name: "Kiss of the Spider", slot: "TRINKET", effects: [kissText] });
+  const gem = sampleItem({ id: 184, name: "Mind Quickening Gem", slot: "TRINKET", effects: [gemText] });
+  const { character, snapshot } = resetPlanner([kiss, gem]);
+  window.FOREVER_ITEM_EFFECTS = {
+    183: { [kissText]: { everySeconds: 120, buffs: [{ stat: "ATTACK_SPEED_PERCENT", amount: 20, seconds: 15 }] } },
+    184: { [gemText]: { everySeconds: 300, buffs: [{ stat: "CASTING_SPEED_PERCENT", amount: 33, seconds: 20 }] } }
+  };
+  const catHaste = window.GAME_RULES.specPresets["feral-cat"].weights.HASTE_RATING;
+  const cat = weightsForSpec(character, snapshot, "druid-feral-cat");
+  assert.equal(cat.ATTACK_SPEED_PERCENT, catHaste * 10);
+  assert.equal(cat.MELEE_SPEED_PERCENT, catHaste * 10);
+  assert.equal(cat.CASTING_SPEED_PERCENT, undefined);
+  assert.ok(Math.abs(itemScore(kiss, cat, "TRINKET_1") - 2.5 * catHaste * 10) < 0.06);
+  assert.equal(itemScore(gem, cat, "TRINKET_1"), 0);
+  const hunter = weightsForSpec(character, snapshot, "hunter-marksmanship");
+  assert.equal(hunter.RANGED_SPEED_PERCENT, window.GAME_RULES.specPresets["hunter-ranged"].weights.HASTE_RATING * 10);
+  assert.equal(hunter.MELEE_SPEED_PERCENT, undefined);
+  const mage = weightsForSpec(character, snapshot, "mage-fire");
+  assert.equal(itemScore(gem, mage, "TRINKET_1"), 22);
+  assert.equal(itemScore(kiss, mage, "TRINKET_1"), 0);
+  assert.equal(effectNote(kiss, kissText, { seconds: 0, averageHit: 0 }), " — counted as +2.5% Attack speed (20% Attack speed for 15 sec, every 2 min)");
+  assert.equal(effectNote(gem, gemText, { seconds: 0, averageHit: 0 }), " — counted as +2.2% Casting speed (33% Casting speed for 20 sec, every 5 min)");
+  window.FOREVER_ITEM_EFFECTS = {};
+});
+
+test("a trinket's Use: buff counts as its share of the cooldown", function countsUseBuffShare() {
+  const useText = "Use: Increases attack power by 280 for 20 sec. (2 Min Cooldown)";
+  const trinket = sampleItem({ id: 182, name: "Earthy Stone", slot: "TRINKET", effects: [useText] });
+  resetPlanner([trinket]);
+  window.FOREVER_ITEM_EFFECTS = { 182: { [useText]: { everySeconds: 120, buffs: [{ stat: "ATTACK_POWER", amount: 280, seconds: 20 }] } } };
+  assert.equal(itemScore(trinket, { ATTACK_POWER: 1 }, "TRINKET_1"), 46.7);
+  assert.equal(effectNote(trinket, useText, { seconds: 0, averageHit: 0 }), " — counted as +46.7 " + statLabel("ATTACK_POWER") + " (280 " + statLabel("ATTACK_POWER") + " for 20 sec, every 2 min)");
+  window.FOREVER_ITEM_EFFECTS = {};
+});

@@ -1,0 +1,232 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { resetPlanner } from "./helpers/realm.ts";
+import { tsmPrices } from "./helpers/fixtures.ts";
+import { itemWithSuffix, slotDefinitionByKey } from "../web/src/scoring.ts";
+import { addBestUpgrades, characterPlan, emptiedPlan, emptyPlan, isPicked, planCost, planGroups, plannedItemsBySlot, pruneGearPlan, removePick, togglePick, undoEmptyPlan } from "../web/src/ui/gear-plan.ts";
+import type { PlanEntry, PlanGroup } from "../web/src/ui/gear-plan.ts";
+import { offPathText } from "../web/src/ui/upgrade-card.ts";
+import { upgradeRows } from "../web/src/ui/upgrade-rows.ts";
+import type { PairedUpgradeRow, SlotUpgradeRow, UpgradeRow } from "../web/src/ui/upgrade-rows.ts";
+import type { Candidate, Item, PairedUpgradeOptions, RandomSuffix, SlotDefinition, Snapshot, UpgradeOptions } from "../web/src/types.ts";
+
+function sampleItem(overrides: Partial<Item>): Item {
+  return Object.assign({
+    id: 1, name: "Sample", quality: "UNCOMMON", slot: "HEAD", itemClass: "Armor", itemSubclass: "Leather",
+    itemLevel: 40, requiredLevel: 40, usableLevel: 40, armor: 0, stats: { AGILITY: 10 }, effects: []
+  }, overrides);
+}
+
+function slotOf(slotKey: string): SlotDefinition {
+  const slotDefinition = slotDefinitionByKey(slotKey);
+  assert.ok(slotDefinition);
+  return slotDefinition;
+}
+
+function candidateOf(item: Item, gain: number): Candidate {
+  return { item: item, availableLevel: 40, routeLeg: null, gain: gain };
+}
+
+function optionsOf(slotKey: string, best: Item, quicker: Item | null): UpgradeOptions {
+  let quickerCandidate: Candidate | null = null;
+  if (quicker !== null) {
+    quickerCandidate = candidateOf(quicker, 1);
+  }
+  return { slotDefinition: slotOf(slotKey), best: candidateOf(best, 1), quicker: quickerCandidate, onTheWay: null, priority: 1 };
+}
+
+function entryPricedAt(price: number | null): PlanEntry {
+  return { key: "entry", slotKey: "HEAD", slotLabel: "Head", item: sampleItem({}), kind: "auction", source: null, price: price, offPathNote: "" };
+}
+
+function snapshotWithMoney(money: number | null | undefined): Snapshot {
+  return { level: 43, className: "Druid", factionType: "HORDE", ruleset: "Normal", equipment: {}, professions: [], reputations: {}, money: money };
+}
+
+function entriesOf(group: PlanGroup): PlanEntry[] {
+  return group.entries;
+}
+
+test("clicking a card picks it, clicking again unpicks it, and a slot can hold several picks", function togglesPicks() {
+  const helm = sampleItem({ id: 1, name: "Helm A" });
+  const otherHelm = sampleItem({ id: 2, name: "Helm B" });
+  const { character, snapshot } = resetPlanner([helm, otherHelm]);
+  togglePick("HEAD", helm);
+  togglePick("HEAD", otherHelm);
+  assert.equal(isPicked(character, "HEAD", helm), true);
+  assert.equal(isPicked(character, "HEAD", otherHelm), true);
+  assert.equal(planGroups(character, snapshot).flatMap(entriesOf).length, 2);
+  togglePick("HEAD", helm);
+  assert.equal(isPicked(character, "HEAD", helm), false);
+  assert.equal(isPicked(character, "HEAD", otherHelm), true);
+  removePick("HEAD", otherHelm);
+  assert.deepEqual(Object.keys(characterPlan(character)), []);
+});
+
+test("each spec has its own plan, cat and bear included", function keepsPlanPerSpec() {
+  const helm = sampleItem({ id: 5, name: "Cat Helm" });
+  const robe = sampleItem({ id: 6, name: "Healer Robe", slot: "CHEST" });
+  const { character, snapshot } = resetPlanner([helm, robe]);
+  snapshot.talentSpecs = ["druid-feral-cat", "druid-restoration"];
+  togglePick("HEAD", helm);
+  character.gearFor = "off";
+  assert.equal(isPicked(character, "HEAD", helm), false);
+  togglePick("CHEST", robe);
+  assert.equal(planGroups(character, snapshot).flatMap(entriesOf).length, 1);
+  character.gearFor = "main";
+  character.feralForm = "bear";
+  assert.equal(isPicked(character, "HEAD", helm), false);
+  assert.deepEqual(Object.keys(characterPlan(character)), []);
+  character.feralForm = "cat";
+  assert.equal(isPicked(character, "HEAD", helm), true);
+  assert.equal(isPicked(character, "CHEST", robe), false);
+  assert.deepEqual(Object.keys(character.plans as object).sort(), ["druid-feral-cat", "druid-restoration"]);
+});
+
+test("a random-suffix pick remembers its suffix", function remembersSuffix() {
+  const tigerSuffix: RandomSuffix = { name: "of the Tiger", bonusId: 1, stats: { AGILITY: 3 } };
+  const cloak = sampleItem({ id: 3, name: "Wild Cloak", slot: "CLOAK", randomSuffixes: [tigerSuffix] });
+  const { character, snapshot } = resetPlanner([cloak]);
+  const tiger = itemWithSuffix(cloak, tigerSuffix);
+  togglePick("BACK", tiger);
+  assert.equal(isPicked(character, "BACK", tiger), true);
+  assert.equal(isPicked(character, "BACK", cloak), false);
+  assert.equal(planGroups(character, snapshot)[0].entries[0].item.name, "Wild Cloak of the Tiger");
+});
+
+test("the plan is grouped by where: buy and craft first, then path zones in order with their dungeons, then elsewhere", function groupsPlanByWhere() {
+  const items = [
+    sampleItem({ id: 10, name: "Tanaris Helm", slot: "HEAD", sources: [{ type: "quest", questId: 100, quest: "Desert Quest", zone: "Tanaris" }] }),
+    sampleItem({ id: 11, name: "Vale Boots", slot: "FEET", sources: [{ type: "drop", npcId: 5, npc: "Named Raptor", zone: "Stranglethorn Vale" }] }),
+    sampleItem({ id: 12, name: "Far Belt", slot: "WAIST", sources: [{ type: "quest", questId: 101, quest: "Far Quest", zone: "Desolace" }] }),
+    sampleItem({ id: 13, name: "Vendor Gloves", slot: "HAND", sources: [{ type: "vendor", npcId: 6, npc: "Trader", zone: "Tanaris", price: 5000 }] }),
+    sampleItem({ id: 16, name: "City Cloak", slot: "CLOAK", sources: [{ type: "vendor", npcId: 7, npc: "Tailor", zone: "Orgrimmar", price: 800 }] }),
+    sampleItem({ id: 17, name: "Auction Bracers", slot: "WRIST", sources: [] }),
+    sampleItem({ id: 14, name: "Crafted Bracers", slot: "WRIST", sources: [{ type: "craft", profession: "Leatherworking", recipeId: 1, reagents: [] }] }),
+    sampleItem({ id: 15, name: "Troll Ring", slot: "FINGER", itemSubclass: "Miscellaneous", sources: [{ type: "drop", npcId: 9, npc: "Troll Boss", zone: "Zul'Farrak" }] })
+  ];
+  const { character, snapshot, state } = resetPlanner(items, { route: { startLevel: 40, legs: [{ zone: "Stranglethorn Vale", toLevel: 44 }, { zone: "Tanaris", toLevel: 48 }] } });
+  snapshot.level = 40;
+  state.tsm = tsmPrices({ prices: { 17: { marketValue: 30000, minBuyout: 30000, numAuctions: 4 } } });
+  const picks: [string, Item][] = [["HEAD", items[0]], ["FEET", items[1]], ["WAIST", items[2]], ["HANDS", items[3]], ["WRIST", items[4]], ["FINGER_1", items[5]], ["BACK", items[6]], ["WRIST", items[7]]];
+  for (const [slotKey, item] of picks) {
+    togglePick(slotKey, item);
+  }
+  const groups = planGroups(character, snapshot);
+  assert.deepEqual(groups.map(function titleOf(group) { return group.title; }), ["Buy on the auction house", "Craft", "Stranglethorn Vale (40–44)", "Tanaris (44–48)", "Zul'Farrak (dungeon in Tanaris)", "Desolace", "Orgrimmar"]);
+  assert.equal(groups[0].entries[0].kind, "auction");
+  assert.equal(groups[1].entries[0].kind, "craft");
+  assert.equal(groups[2].entries[0].kind, "drop");
+  assert.deepEqual(groups[3].entries.map(function kindOf(entry) { return entry.kind; }).sort(), ["quest", "vendor"]);
+  assert.equal(groups[6].entries[0].price, 800);
+});
+
+test("Refresh drops picks you equipped or outgrew", function dropsEquippedPicks() {
+  const helm = sampleItem({ id: 20, name: "Picked Helm", slot: "HEAD", stats: { AGILITY: 10 } });
+  const boots = sampleItem({ id: 21, name: "Picked Boots", slot: "FEET", stats: { AGILITY: 5 } });
+  const ring = sampleItem({ id: 22, name: "Picked Ring", slot: "FINGER", itemSubclass: "Miscellaneous", stats: { AGILITY: 8 } });
+  const { character, snapshot } = resetPlanner([helm, boots, ring]);
+  togglePick("HEAD", helm);
+  togglePick("FEET", boots);
+  togglePick("FINGER_1", ring);
+  snapshot.equipment.HEAD = helm;
+  snapshot.equipment.FEET = sampleItem({ id: 23, name: "Better Boots", slot: "FEET", stats: { AGILITY: 20 } });
+  assert.deepEqual(pruneGearPlan(character, snapshot).sort(), ["Picked Boots", "Picked Helm"]);
+  assert.equal(Object.keys(characterPlan(character)).length, 1);
+});
+
+test("adds the best upgrade of every slot, pairs included, and empties the plan with an undo", function addsBestUpgrades() {
+  const helm = sampleItem({ id: 61, name: "Best Helm" });
+  const quickHelm = sampleItem({ id: 62, name: "Quick Helm" });
+  const ringA = sampleItem({ id: 63, name: "Ring A", slot: "FINGER" });
+  const ringB = sampleItem({ id: 64, name: "Ring B", slot: "FINGER" });
+  const { character, state } = resetPlanner([helm, quickHelm, ringA, ringB]);
+  const rings: PairedUpgradeOptions = {
+    group: true, slotDefinition: slotOf("FINGER_1"), parts: [optionsOf("FINGER_1", ringA, null), optionsOf("FINGER_2", ringB, null)], priority: 1
+  };
+  state.upgradeOptions = [optionsOf("HEAD", helm, quickHelm), rings];
+  addBestUpgrades();
+  assert.equal(isPicked(character, "HEAD", helm), true);
+  assert.equal(isPicked(character, "HEAD", quickHelm), false);
+  assert.equal(isPicked(character, "FINGER_1", ringA), true);
+  assert.equal(isPicked(character, "FINGER_2", ringB), true);
+  addBestUpgrades();
+  assert.equal(characterPlan(character).HEAD.length, 1);
+  emptyPlan();
+  assert.deepEqual(Object.keys(characterPlan(character)), []);
+  assert.notEqual(emptiedPlan.value, null);
+  undoEmptyPlan();
+  assert.deepEqual(Object.keys(characterPlan(character)).sort(), ["FINGER_1", "FINGER_2", "HEAD"]);
+  assert.equal(emptiedPlan.value, null);
+});
+
+test("a pick that's no longer on your path is marked in the plan and says why on its card", function marksOffPathPick() {
+  const valeBoots = sampleItem({ id: 40, name: "Vale Boots", slot: "FEET", sources: [{ type: "drop", npcId: 5, npc: "Named Raptor", zone: "Stranglethorn Vale" }] });
+  const tanarisHelm = sampleItem({ id: 41, name: "Tanaris Helm", slot: "HEAD", sources: [{ type: "quest", questId: 100, quest: "Desert Quest", zone: "Tanaris" }] });
+  const { character, snapshot } = resetPlanner([valeBoots, tanarisHelm], { route: { startLevel: 45, legs: [{ zone: "Tanaris", toLevel: 48 }] } });
+  snapshot.level = 45;
+  togglePick("FEET", valeBoots);
+  togglePick("HEAD", tanarisHelm);
+  const notes: Record<string, string> = {};
+  for (const group of planGroups(character, snapshot)) {
+    for (const entry of group.entries) {
+      notes[entry.item.name] = entry.offPathNote;
+    }
+  }
+  assert.deepEqual(notes, { "Tanaris Helm": "", "Vale Boots": "Not on your path" });
+  assert.deepEqual(Object.keys(plannedItemsBySlot(character)).sort(), ["FEET", "HEAD"]);
+  assert.equal(plannedItemsBySlot(character).FEET[0].name, "Vale Boots");
+  assert.equal(offPathText(valeBoots, snapshot, character), "Stranglethorn Vale isn't on your path");
+});
+
+test("the upgrade list puts a pick that's off your path on its slot's row, or gives the slot a row of its own", function listsOffPathPicks() {
+  const valeBoots = sampleItem({ id: 50, name: "Vale Boots", slot: "FEET", sources: [{ type: "drop", npcId: 5, npc: "Named Raptor", zone: "Stranglethorn Vale" }] });
+  const otherBoots = sampleItem({ id: 51, name: "Other Boots", slot: "FEET", sources: [] });
+  const valeRing = sampleItem({ id: 52, name: "Vale Ring", slot: "FINGER", itemSubclass: "Miscellaneous", sources: [{ type: "quest", questId: 102, quest: "Vale Quest", zone: "Stranglethorn Vale" }] });
+  const helm = sampleItem({ id: 53, name: "Tanaris Helm", slot: "HEAD", sources: [{ type: "quest", questId: 100, quest: "Desert Quest", zone: "Tanaris" }] });
+  const { character, snapshot } = resetPlanner([valeBoots, otherBoots, valeRing, helm], { route: { startLevel: 45, legs: [{ zone: "Tanaris", toLevel: 48 }] } });
+  snapshot.level = 45;
+  togglePick("FEET", valeBoots);
+  togglePick("FINGER_2", valeRing);
+  const ranked: UpgradeOptions[] = [
+    { slotDefinition: slotOf("HEAD"), best: candidateOf(helm, 50), quicker: null, onTheWay: null, priority: 50 },
+    { slotDefinition: slotOf("FEET"), best: candidateOf(otherBoots, 40), quicker: null, onTheWay: null, priority: 40 }
+  ];
+  function summary(rows: UpgradeRow[]): string[] {
+    return rows.map(function rowOf(row) {
+      let parts: SlotUpgradeRow[] = [];
+      if (!("parts" in row)) {
+        parts = [row];
+      }
+      if ("parts" in row) {
+        parts = row.parts;
+      }
+      return parts.map(function partOf(part) {
+        let best = "-";
+        if (part.best !== null) {
+          best = part.best.item.name;
+        }
+        return part.slotDefinition.key + " " + best + " / " + part.offPath.map(function nameOf(candidate) { return candidate.item.name; }).join(",");
+      }).join(" + ");
+    });
+  }
+  const rows = upgradeRows(ranked, character, snapshot);
+  assert.deepEqual(summary(rows).sort(), ["FEET Other Boots / Vale Boots", "FINGER_2 - / Vale Ring", "HEAD Tanaris Helm / "]);
+  const rings = rows.find(function isRings(row): row is PairedUpgradeRow { return "group" in row && row.group === true; });
+  assert.ok(rings);
+  assert.equal(rings.slotDefinition.groupLabel, "Rings");
+  assert.equal(rings.priority, rings.parts[0].offPath[0].gain);
+  removePick("FEET", valeBoots);
+  assert.deepEqual(summary(upgradeRows(ranked, character, snapshot)).sort(), ["FEET Other Boots / ", "FINGER_2 - / Vale Ring", "HEAD Tanaris Helm / "]);
+});
+
+test("the plan adds up what its picks cost to buy, and says when that is more than the character has", function addsUpPlanCost() {
+  const groups: PlanGroup[] = [
+    { key: "auction", title: "Buy", entries: [entryPricedAt(940000), entryPricedAt(307090)] },
+    { key: "zone", title: "Tanaris", entries: [entryPricedAt(null), entryPricedAt(27818)] }
+  ];
+  assert.deepEqual(planCost(groups, snapshotWithMoney(336831)), { total: 1274908, money: 336831, isShort: true, moneyClass: "verdict-bad" });
+  assert.deepEqual(planCost(groups, snapshotWithMoney(2000000)), { total: 1274908, money: 2000000, isShort: false, moneyClass: "muted" });
+  assert.deepEqual(planCost(groups, snapshotWithMoney(undefined)), { total: 1274908, money: null, isShort: false, moneyClass: "muted" });
+  assert.equal(planCost([{ key: "zone", title: "Tanaris", entries: [entryPricedAt(null)] }], snapshotWithMoney(1)), null);
+});
