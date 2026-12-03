@@ -1,7 +1,7 @@
 ## Interface: 16001
 ## Title: Upgradinator
 ## Notes: Saves your character for the Upgradinator website: gear, talents, legacy perks, professions, reputations, quests, and what's in your bags, bank and mailbox. It only reads; nothing changes in game.
-## Version: 0.4.0
+## Version: 0.4.1
 ## IconTexture: Interface\Icons\INV_Misc_Note_01
 ## X-Website: https://asherat.github.io/upgradinator/
 ## X-Curse-Project-ID: 1848872
