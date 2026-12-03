@@ -426,15 +426,40 @@ function prepRow(part: PrepPart, planned: PlannedStep, context: CrafterContext, 
   };
 }
 
-function stepRange(step: GuideStep): string {
-  return step.from + " → " + step.to;
+interface KeptRun {
+  recipeId: number;
+  itemId: number | null;
+  spareItemId: number | null;
+  from: number;
+  to: number;
+  count: number;
 }
 
-function spareName(entry: KeptFor): string {
-  if (entry.spareItemId === null) {
+function keptRun(entry: KeptFor): KeptRun {
+  return { recipeId: entry.step.recipeId, itemId: entry.step.itemId, spareItemId: entry.spareItemId, from: entry.step.from, to: entry.step.to, count: entry.count };
+}
+
+function keptRuns(kept: KeptFor[]): KeptRun[] {
+  const runs: KeptRun[] = [];
+  for (const entry of kept) {
+    const continued = runs.find(function continuesInto(run) {
+      return run.recipeId === entry.step.recipeId && run.spareItemId === entry.spareItemId && run.to === entry.step.from;
+    });
+    if (continued === undefined) {
+      runs.push(keptRun(entry));
+    } else {
+      continued.count += entry.count;
+      continued.to = entry.step.to;
+    }
+  }
+  return runs;
+}
+
+function spareName(run: KeptRun): string {
+  if (run.spareItemId === null) {
     return "";
   }
-  return " " + craftingItem(entry.spareItemId).name;
+  return " " + craftingItem(run.spareItemId).name;
 }
 
 function coins(copper: number): string {
@@ -496,8 +521,8 @@ function keptText(part: StepPart): string {
   if (part.kept.length === 0) {
     return "";
   }
-  return "Keep " + part.kept.map(function noteOf(entry: KeptFor) {
-    return entry.count + spareName(entry) + " for " + stepName(entry.step.recipeId, entry.step.itemId) + " (" + stepRange(entry.step) + ")";
+  return "Keep " + keptRuns(part.kept).map(function noteOf(run: KeptRun) {
+    return run.count + spareName(run) + " for " + stepName(run.recipeId, run.itemId) + " (" + run.from + " → " + run.to + ")";
   }).join(", ");
 }
 
