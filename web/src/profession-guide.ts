@@ -1134,7 +1134,7 @@ function addMadeForStep(pool: StockPool, made: MadeForStep[], position: number):
   for (const entry of made) {
     if (entry.position === position) {
       const holdings = pool.get(entry.itemId) || [];
-      holdings.push({ character: MADE_EARLIER, place: TICKED_PREP, count: entry.count });
+      holdings.push({ character: MADE_EARLIER, place: TICKED_PREP, count: entry.count, usedFirst: true });
       pool.set(entry.itemId, holdings);
     }
   }
