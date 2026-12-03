@@ -36,6 +36,8 @@ Game data in `web/public/data/` is generated. Don't edit it by hand.
 - Recipe levels, trainer fees and vendor stock limits (`tools/build-recipe-levels.js`, `tools/build-vendor-stock.js`) are rebuilt by hand when Forever changes its professions or vendors.
 - Items Forever hides are checked in game with the developer addon in `addons/ForeverPlannerScanner/` (`/fpscan`), then `node tools/check-item-scan.js "<WoW folder>"`.
 - A new version of the Upgradinator addon changes three places together: `## Version` in its `.toc`, `ADDON_VERSION` in its Lua and `NEWEST_ADDON_VERSION` in `web/src/addon.ts` (a test fails if they differ). The site then tells players with an older addon to update it.
+- To publish an addon version on CurseForge, release the site as usual, then tag the same commit `addon-vX.Y.Z` with the addon's version and push the tag. The "Upload addon to CurseForge" workflow zips `addons/Upgradinator`, finds the game version from the `.toc`'s `## Interface` (16001 is 1.60.1) and uploads it as a release, with QuestieDB as a required and TradeSkillMaster as an optional dependency. It needs a CurseForge API token in the repository secret `CF_API_KEY`.
+- When Forever patches, WoW marks the addon "Out of date" until its `## Interface` matches the game. The **Refresh game data** workflow checks this twice a month (`tools/check-addon-interface.js`) and fails that one job with the number to set; the data refresh itself carries on.
 
 CLAUDE.md's "Data rebuilds" section has every step and its order.
 

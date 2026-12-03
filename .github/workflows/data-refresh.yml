@@ -42,6 +42,19 @@ jobs:
           npm run build
           npm run test:release
 
+  addon-interface:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: develop
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+      - name: Check the addon is built for the current Forever version
+        run: node tools/check-addon-interface.js
+
   rebuild:
     needs: check
     runs-on: ubuntu-latest
