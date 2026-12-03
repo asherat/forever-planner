@@ -2,6 +2,10 @@
 
 All notable changes to Forever Planner. Versions follow `vX.Y.Z` tags on `main`; the live site shows the current version in its header.
 
+## v0.134.1 — 2026-12-03
+
+- The setup steps and Settings → WoW folder explain what to do when Chrome says the folder "contains system files": the game is in Program Files, which Chrome never lets websites open, so move it once and use Battle.net's Locate the game.
+
 ## v0.134.0 — 2026-12-03
 
 - Every page says when your Forever Planner addon is out of date, with both versions, where to download it and how to update.

@@ -5,6 +5,7 @@ import GearPlan from "./GearPlan.vue";
 import NotInterested from "./NotInterested.vue";
 import PlayControls from "./PlayControls.vue";
 import PriorityList from "./PriorityList.vue";
+import ProgramFilesHint from "./ProgramFilesHint.vue";
 import RoutePanel from "./RoutePanel.vue";
 import SlotColumn from "./SlotColumn.vue";
 import UndoNotice from "./UndoNotice.vue";
@@ -49,7 +50,7 @@ const addonUrl = ADDON_DOWNLOAD_URL;
     <ol class="setup-steps">
       <li>Get the Forever Planner addon: <a :href="addonUrl" target="_blank" rel="noopener">download it</a> and put its <code>ForeverPlanner</code> folder in <code>_forever_\Interface\AddOns</code>.</li>
       <li>Log in with each character you want to plan. The addon saves it a few seconds after the loading screen.</li>
-      <li><button type="button" @click="connectWowFolder">Connect WoW folder</button> and pick your World of Warcraft folder.</li>
+      <li><button type="button" @click="connectWowFolder">Connect WoW folder</button> and pick your World of Warcraft folder.<ProgramFilesHint /></li>
     </ol>
     <p class="muted">Later, after playing: /reload or log out, then press Refresh.</p>
   </section>

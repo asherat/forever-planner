@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import "../legacy.ts";
+import ProgramFilesHint from "./ProgramFilesHint.vue";
 import { connectWowFolder, disconnectWowFolder, folderStatusText, sourceStatuses } from "../ui/settings.ts";
 
 const folderStatus = computed(function folderStatusView() {
@@ -28,4 +29,5 @@ const statuses = computed(function statusRows() {
     <button id="wow-folder-connect-button" type="button" @click="connectWowFolder">Connect WoW folder</button>
     <button id="wow-folder-disconnect-button" type="button" class="link" @click="disconnectWowFolder">Disconnect</button>
   </div>
+  <ProgramFilesHint />
 </template>
