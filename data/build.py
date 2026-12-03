@@ -135,8 +135,11 @@ def fetch_access_token():
     )
     basic_credentials = base64.b64encode(f"{client_id}:{client_secret}".encode()).decode()
     request.add_header("Authorization", f"Basic {basic_credentials}")
-    with urllib.request.urlopen(request, timeout=30) as response:
-        return json.load(response)["access_token"]
+    try:
+        with urllib.request.urlopen(request, timeout=30) as response:
+            return json.load(response)["access_token"]
+    except urllib.error.HTTPError as error:
+        raise RuntimeError(f"Battle.net sign-in failed with {error.code}") from error
 
 
 def get_access_token():
@@ -164,7 +167,7 @@ def api_get(path, parameters=None):
             if error.code in (429, 500, 502, 503, 504):
                 time.sleep(1 + attempt * 2)
                 continue
-            raise
+            raise RuntimeError(f"Battle.net answered {error.code}: {url}") from error
         except (urllib.error.URLError, TimeoutError):
             time.sleep(1 + attempt * 2)
     raise RuntimeError(f"Giving up on {url}")
@@ -202,7 +205,7 @@ def download_text(url, timeout):
                 return response.read().decode("utf-8")
         except urllib.error.HTTPError as error:
             if error.code not in RETRYABLE_STATUS_CODES:
-                raise
+                raise RuntimeError(f"Download failed with {error.code}: {url}") from error
         except (urllib.error.URLError, TimeoutError):
             pass
         time.sleep(1 + attempt * 2)
