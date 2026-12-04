@@ -25,7 +25,9 @@ function backedUpSettings(): Settings {
       { slug: "doran-kettleby", displayName: "Doran Kettleby", hiddenItemIds: [], skippedDungeons: [] }
     ],
     selectedCharacterSlug: "doran-kettleby",
-    lookaheadLevels: 5
+    lookaheadLevels: 5,
+    professionPlanPath: "profit",
+    removedCharacters: { "nella-brightwater": 1795956253000 }
   };
 }
 
@@ -108,4 +110,13 @@ test("a settings file with a character missing its name is refused whole", async
   expect(state.settings).toEqual(backedUpSettings());
   expect(line.textContent).toBe("That file is not a valid settings file. Nothing was changed.");
   expect(line.dataset.kind).toBe("error");
+});
+
+test("a backup with an unknown plan tab or a bad removal time keeps only what is valid", async function keepsValidParts() {
+  const line = statusLine();
+  const odd = { characters: [{ slug: "nella-brightwater", displayName: "Nella Brightwater" }], selectedCharacterSlug: "nella-brightwater", lookaheadLevels: 3, professionPlanPath: "cheapest", removedCharacters: { "mira-stonebrook": 1795956253000, "doran-kettleby": "yesterday" } };
+  await importSettings(new File([JSON.stringify(odd)], "upgradinator-settings.json"));
+  expect(state.settings.professionPlanPath).toBe(undefined);
+  expect(state.settings.removedCharacters).toEqual({ "mira-stonebrook": 1795956253000 });
+  expect(line.dataset.kind).toBe("success");
 });
