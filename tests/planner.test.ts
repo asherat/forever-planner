@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { resetPlanner } from "./helpers/realm.ts";
 import { candidateOf, inventoryCharacter, inventoryOf, questieDetails, questieItem, sampleItem, slotOf, tsmPrices } from "./helpers/fixtures.ts";
-import { bestArmorType, bestSuffixVariant, canUseItem, characterWeights, gearScore, isWorthwhileGain, itemScore, itemWithSuffix, suitsSpec, weightsForSpec } from "../web/src/scoring.ts";
+import { bestArmorType, bestSuffixVariant, canUseItem, characterWeights, isWorthwhileGain, itemScore, itemWithSuffix, suitsSpec, weightsForSpec } from "../web/src/scoring.ts";
 import { averageMaterialCost, cheapestCost, earliestSourceLevel, hasKnownSource, isBuyableOnAuctionHouse, isEasySource, isLevelEstimated, isReputationWithinReach, isWithinGoldLimit, itemDungeons, itemFaction, itemsInGame, itemUsableLevel, meetsReputation, obtainableSources, reputationRequirementText, resetSourceCaches, skippableDungeons, sourcesForCharacter, unskippedSources } from "../web/src/sources.ts";
 import { dropFinishedZones, isRouteActive } from "../web/src/route.ts";
 import { compareUpgradeOptions, emptyBlockList, isOffPath, isUpgradeForAnySpec, offPathCandidates, pairedUpgradeOptions, quickerOption, rankedCandidatesForSlot, reachProblem, routeAvailability, upgradeOptions } from "../web/src/upgrades.ts";
@@ -392,48 +392,51 @@ test("slots are ordered by their biggest improvement, even if it needs a level o
   assert.deepEqual([feet, head].sort(compareUpgradeOptions).map(function slotKeyOf(options) { return options.slotDefinition.key; }), ["HEAD", "FEET"]);
 });
 
-test("upgrades under 2% of the whole gear's worth are not suggested", function hidesSmallUpgrades() {
+test("upgrades under 5% of the item they replace are not suggested, however big the weapon", function hidesSmallUpgrades() {
   function quest(questId: number): ItemSource[] {
     return [questSource(questId, "Quest " + questId, "Stranglethorn Vale")];
   }
-  const tinyLegs = sampleItem({ id: 110, name: "Tiny Legs", slot: "LEGS", stats: { AGILITY: 11 }, sources: quest(990) });
-  const realLegs = sampleItem({ id: 111, name: "Real Legs", slot: "LEGS", stats: { AGILITY: 13 }, sources: quest(991) });
+  const tinyLegs = sampleItem({ id: 110, name: "Tiny Legs", slot: "LEGS", stats: { AGILITY: 41 }, sources: quest(990) });
+  const realLegs = sampleItem({ id: 111, name: "Real Legs", slot: "LEGS", stats: { AGILITY: 43 }, sources: quest(991) });
   const { character, snapshot, state } = resetPlanner([tinyLegs, realLegs]);
-  const mainHand = sampleItem({ id: 112, slot: "TWOHWEAPON", itemClass: "Weapon", itemSubclass: "Mace", stats: { STRENGTH: 100 } });
-  const legs = sampleItem({ id: 113, slot: "LEGS", stats: { AGILITY: 10 } });
-  snapshot.equipment.MAIN_HAND = mainHand;
+  snapshot.equipment.MAIN_HAND = sampleItem({ id: 112, slot: "TWOHWEAPON", itemClass: "Weapon", itemSubclass: "Mace", stats: { STRENGTH: 1000 } });
+  const legs = sampleItem({ id: 113, slot: "LEGS", stats: { AGILITY: 40 } });
   snapshot.equipment.LEGS = legs;
-  const weights = characterWeights(character, snapshot);
-  const whole = gearScore(snapshot, weights);
-  assert.equal(whole, itemScore(mainHand, weights, "MAIN_HAND") + itemScore(legs, weights, "LEGS"));
-  assert.equal(isWorthwhileGain(whole * 0.019, whole), false);
-  assert.equal(isWorthwhileGain(whole * 0.021, whole), true);
+  const worn = itemScore(legs, characterWeights(character, snapshot), "LEGS");
+  assert.equal(isWorthwhileGain(worn * 0.049, worn), false);
+  assert.equal(isWorthwhileGain(worn * 0.051, worn), true);
+  assert.equal(isWorthwhileGain(0.1, 0), true);
   const names = rankedCandidatesForSlot(slotOf("LEGS"), snapshot, character, LOOKAHEAD_LEVELS, state).map(candidateName);
   assert.deepEqual(names, ["Real Legs"]);
   assert.equal(isUpgradeForAnySpec(tinyLegs, character, snapshot, state), false);
+  assert.equal(isUpgradeForAnySpec(realLegs, character, snapshot, state), true);
 });
 
-test("an upgrade row shows its gain as a share of your gear, and its auction price with the gold per point on hover", function showsGainShare() {
+test("an upgrade row shows its gain as a share of the item it replaces, and its auction price with the gold per point on hover", function showsGainShare() {
   const legs = sampleItem({ id: 114, name: "Real Legs", slot: "LEGS", stats: { AGILITY: 13 } });
   const { character, snapshot, state } = resetPlanner([legs]);
   snapshot.equipment.MAIN_HAND = sampleItem({ id: 115, slot: "TWOHWEAPON", itemClass: "Weapon", itemSubclass: "Mace", stats: { STRENGTH: 100 } });
-  const weights = characterWeights(character, snapshot);
-  const gain = Math.round(gearScore(snapshot, weights) * 0.104 * 10) / 10;
-  const view = gainView(candidateOf(legs, { gain: gain }), character);
-  assert.equal(view.share, "+10.4%");
+  const worn = sampleItem({ id: 116, slot: "LEGS", stats: { AGILITY: 10 } });
+  snapshot.equipment.LEGS = worn;
+  const gain = Math.round(itemScore(worn, characterWeights(character, snapshot), "LEGS") * 0.45 * 10) / 10;
+  const view = gainView(candidateOf(legs, { gain: gain }), character, slotOf("LEGS"));
+  assert.equal(view.share, "+45%");
   assert.equal(view.amount.startsWith("+" + gain + " "), true);
-  assert.equal(slotGainBadge(candidateOf(legs, { gain: gain }), character), "+10%");
-  assert.equal(slotGainBadge(candidateOf(legs), character), "");
+  assert.equal(slotGainBadge(candidateOf(legs, { gain: gain }), character, slotOf("LEGS")), "+45%");
+  assert.equal(slotGainBadge(candidateOf(legs), character, slotOf("LEGS")), "");
+  snapshot.equipment.LEGS = undefined;
+  assert.equal(slotGainBadge(candidateOf(legs, { gain: gain }), character, slotOf("LEGS")), "+100%");
   state.tsm = tsmPrices({ prices: { 114: { marketValue: 50000 } } });
   const prices = rowPrices(legs, null, snapshot, 10, "attack power");
   assert.deepEqual(prices.map(function brief(price) { return [price.label, price.copper, price.title]; }), [["AH", 50000, "About 50s per attack power"]]);
 });
 
 test("a small upgrade still shows when it is free in a zone on your leveling path", function showsFreeSmallUpgrade() {
-  const pendant = sampleItem({ id: 120, name: "Corrupted Riverglades Pendant", slot: "NECK", itemSubclass: "Miscellaneous", requiredLevel: 36, usableLevel: 36, stats: { AGILITY: 3 }, sources: [{ type: "drop", npcId: 7, npc: "Mad Marrius", zone: "Stranglethorn Vale" }] });
-  const tinyCharm = sampleItem({ id: 122, name: "Tiny Charm", slot: "NECK", itemSubclass: "Miscellaneous", requiredLevel: 36, usableLevel: 36, stats: { AGILITY: 1 }, sources: [{ type: "drop", npcId: 8, npc: "Small Rare", zone: "Stranglethorn Vale" }] });
+  const pendant = sampleItem({ id: 120, name: "Corrupted Riverglades Pendant", slot: "NECK", itemSubclass: "Miscellaneous", requiredLevel: 36, usableLevel: 36, stats: { AGILITY: 103 }, sources: [{ type: "drop", npcId: 7, npc: "Mad Marrius", zone: "Stranglethorn Vale" }] });
+  const tinyCharm = sampleItem({ id: 122, name: "Tiny Charm", slot: "NECK", itemSubclass: "Miscellaneous", requiredLevel: 36, usableLevel: 36, stats: { AGILITY: 101 }, sources: [{ type: "drop", npcId: 8, npc: "Small Rare", zone: "Stranglethorn Vale" }] });
   const { character, snapshot, state } = resetPlanner([pendant, tinyCharm]);
   snapshot.equipment.MAIN_HAND = sampleItem({ id: 121, slot: "TWOHWEAPON", itemClass: "Weapon", itemSubclass: "Mace", stats: { STRENGTH: 300 } });
+  snapshot.equipment.NECK = sampleItem({ id: 123, slot: "NECK", itemSubclass: "Miscellaneous", stats: { AGILITY: 100 } });
   const neck = slotOf("NECK");
   function candidateNames(): string[] {
     resetSourceCaches();
