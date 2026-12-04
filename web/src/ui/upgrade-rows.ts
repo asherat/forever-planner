@@ -2,7 +2,7 @@ import "../legacy.ts";
 import type { Candidate, Character, Item, PairedUpgradeOptions, SlotDefinition, Snapshot, UpgradeOptions } from "../types.ts";
 import { compareUpgradeOptions, offPathCandidates } from "../upgrades.ts";
 import { plannedItemsBySlot } from "./gear-plan.ts";
-import { state } from "../state.ts";
+import { selectedPlayer, state } from "../state.ts";
 
 export interface SlotUpgradeRow {
   slotDefinition: SlotDefinition;
@@ -128,4 +128,32 @@ export function upgradeRows(options: (UpgradeOptions | PairedUpgradeOptions)[], 
     }
   }
   return list.rows.sort(compareUpgradeOptions);
+}
+
+interface PriorityListEntry {
+  key: string;
+  options: UpgradeRow;
+}
+
+interface PriorityListView {
+  character: Character;
+  snapshot: Snapshot;
+  entries: PriorityListEntry[];
+}
+
+function priorityListEntry(options: UpgradeRow): PriorityListEntry {
+  return { key: options.slotDefinition.key, options: options };
+}
+
+export function priorityListView(): PriorityListView | null {
+  const player = selectedPlayer();
+  if (player === null) {
+    return null;
+  }
+  const allOptions = (state.upgradeOptions || []) as (UpgradeOptions | PairedUpgradeOptions)[];
+  return {
+    character: player.character,
+    snapshot: player.snapshot,
+    entries: upgradeRows(allOptions, player.character, player.snapshot).map(priorityListEntry)
+  };
 }

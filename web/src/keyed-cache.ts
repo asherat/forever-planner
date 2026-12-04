@@ -1,19 +1,19 @@
-export interface KeyedCache<T> {
+export interface KeyedCache<T, Key = number> {
   inputs: unknown[];
-  entries: Map<number, T>;
+  entries: Map<Key, T>;
 }
 
-export function keyedCache<T>(): KeyedCache<T> {
+export function keyedCache<T, Key = number>(): KeyedCache<T, Key> {
   return { inputs: [], entries: new Map() };
 }
 
-function hasSameInputs(cache: KeyedCache<unknown>, inputs: unknown[]): boolean {
+function hasSameInputs<T, Key>(cache: KeyedCache<T, Key>, inputs: unknown[]): boolean {
   return inputs.length === cache.inputs.length && inputs.every(function isUnchanged(input, position) {
     return input === cache.inputs[position];
   });
 }
 
-export function entriesFor<T>(cache: KeyedCache<T>, inputs: unknown[]): Map<number, T> {
+export function entriesFor<T, Key>(cache: KeyedCache<T, Key>, inputs: unknown[]): Map<Key, T> {
   if (!hasSameInputs(cache, inputs)) {
     cache.inputs = inputs;
     cache.entries = new Map();
@@ -21,7 +21,7 @@ export function entriesFor<T>(cache: KeyedCache<T>, inputs: unknown[]): Map<numb
   return cache.entries;
 }
 
-export function forgetEntries<T>(cache: KeyedCache<T>): void {
+export function forgetEntries<T, Key>(cache: KeyedCache<T, Key>): void {
   cache.inputs = [];
   cache.entries = new Map();
 }

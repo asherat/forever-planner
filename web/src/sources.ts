@@ -1,7 +1,7 @@
 import "./legacy.ts";
 import { dungeonForArea, guideZone } from "./route.ts";
-import type { Character, CraftSource, FolderData, Item, ItemScan, ItemSource, QuestieItemDetail, QuestieQuest, ReputationRequirement, Snapshot } from "./types.ts";
-import { isBlackMarketVendor, priceFor, unitCost, vendorDiscountRate } from "./prices.ts";
+import type { Character, CraftSource, FolderData, Item, ItemScan, ItemSource, QuestieItemDetail, QuestieQuest, ReputationRequirement, Snapshot, SourceType } from "./types.ts";
+import { COPPER_PER_GOLD, discountedVendorPrice, factionLetterOf, isBlackMarketVendor, isVendorSourceFor, priceFor, unitCost } from "./prices.ts";
 import { buyOffer } from "./crafting-plan.ts";
 import type { Supply } from "./crafting-plan.ts";
 import { knowsRecipe, perkRank, professionOf } from "./state.ts";
@@ -11,17 +11,25 @@ export const CLASS_BITS: Record<string, number> = { Warrior: 1, Paladin: 2, Hunt
 const REPUTATION_TIER_NAMES = ["Hated", "Hostile", "Unfriendly", "Neutral", "Friendly", "Honored", "Revered", "Exalted"];
 const NEUTRAL_REPUTATION_TIER = 3;
 const REPUTATION_TIERS_WITHIN_REACH = 1;
-const COPPER_PER_GOLD = 10000;
 const FARMABLE_DROP_CREATURE_LIMIT = 3;
+const FREE_SOURCE_TYPES: SourceType[] = ["quest", "drop"];
+const ACCESSORY_SLOTS = ["CLOAK", "NECK", "FINGER", "TRINKET"];
+
+interface CharacterSources {
+  all: ItemSource[];
+  obtainable: ItemSource[];
+}
 
 const completedQuestCache: { snapshot: Snapshot | null; questIds: Set<number> } = { snapshot: null, questIds: new Set() };
-const sourceCache = keyedCache<ItemSource[]>();
+const sourceCache = keyedCache<CharacterSources>();
 const itemIndex = keyedCache<Item>();
+const eliteQuestIndex = keyedCache<boolean>();
 
 export function resetSourceCaches(): void {
   completedQuestCache.snapshot = null;
   forgetEntries(sourceCache);
   forgetEntries(itemIndex);
+  forgetEntries(eliteQuestIndex);
 }
 
 export function itemById(itemId: number): Item | null {
@@ -67,11 +75,6 @@ export function itemsInGame(items: Item[], scan: ItemScan | undefined): Item[] {
   });
 }
 
-function isVendorFor(source: ItemSource, letter: string): boolean {
-  const friendlyTo = source.friendlyTo as string | undefined;
-  return source.type === "vendor" && (!friendlyTo || friendlyTo.indexOf(letter) !== -1);
-}
-
 function vendorReputation(item: Item, snapshot: Snapshot, folder: FolderData): ReputationRequirement | null {
   const reputations = window.FOREVER_VENDOR_REPUTATIONS;
   const detail = questieDetail(item, folder);
@@ -79,10 +82,10 @@ function vendorReputation(item: Item, snapshot: Snapshot, folder: FolderData): R
     return null;
   }
   const tier = reputations.items[item.id];
-  const letter = factionLetter(snapshot.factionType);
+  const letter = factionLetterOf(snapshot.factionType);
   for (const source of detail.sources) {
     const faction = reputations.templates[source.factionTemplate as number];
-    if (faction !== undefined && isVendorFor(source, letter)) {
+    if (faction !== undefined && isVendorSourceFor(source, letter)) {
       return { factionId: faction[0], tier: tier, text: "Requires " + faction[1] + " - " + REPUTATION_TIER_NAMES[tier] };
     }
   }
@@ -129,13 +132,6 @@ function questieDetail(item: Item, folder: FolderData): QuestieItemDetail | null
     return null;
   }
   return folder.questie.items[item.id] || null;
-}
-
-function factionLetter(factionType: string): string {
-  if (factionType === "ALLIANCE") {
-    return "A";
-  }
-  return "H";
 }
 
 function isForClass(classes: number, snapshot: Snapshot): boolean {
@@ -189,10 +185,22 @@ export function armorTrainingLevel(className: string, armorType: string): number
   return proficiencies.armorFromLevel[armorType] || 0;
 }
 
+export function isAccessory(item: Item): boolean {
+  return ACCESSORY_SLOTS.indexOf(item.slot) !== -1;
+}
+
+export function armorTypeOf(item: Item): string | null {
+  if (item.itemClass !== "Armor" || isAccessory(item)) {
+    return null;
+  }
+  return item.itemSubclass;
+}
+
 export function itemUsableLevel(item: Item, snapshot: Snapshot, folder: FolderData): number {
   let level = itemRequiredLevel(item, snapshot, folder);
-  if (item.itemClass === "Armor") {
-    level = Math.max(level, armorTrainingLevel(snapshot.className, item.itemSubclass));
+  const armorType = armorTypeOf(item);
+  if (armorType !== null) {
+    level = Math.max(level, armorTrainingLevel(snapshot.className, armorType));
   }
   return level;
 }
@@ -255,17 +263,22 @@ function isQuestForCharacter(questId: number | undefined, snapshot: Snapshot, fo
 }
 
 function sourceInputs(snapshot: Snapshot, character: Character, folder: FolderData): unknown[] {
-  return [snapshot, folder.questie, folder.tsm, folder.inventory, character, character.displayName, goldLimitInCopper(character), skippedDungeons(character).join("|"), perkRank(snapshot, "Bartering")];
+  return [snapshot, folder.questie, folder.tsm, folder.inventory, character, character.displayName, goldLimitInCopper(character), skippedDungeons(character).join("|"), perkRank(snapshot, "Bartering"), window.FOREVER_DUNGEONS, window.FOREVER_ELITE_QUEST_IDS];
 }
 
-export function sourcesForCharacter(item: Item, snapshot: Snapshot, character: Character, folder: FolderData): ItemSource[] {
+function characterSources(item: Item, snapshot: Snapshot, character: Character, folder: FolderData): CharacterSources {
   const entries = entriesFor(sourceCache, sourceInputs(snapshot, character, folder));
   let sources = entries.get(item.id);
   if (sources === undefined) {
-    sources = collectSourcesForCharacter(item, snapshot, character, folder);
+    const all = collectSourcesForCharacter(item, snapshot, character, folder);
+    sources = { all: all, obtainable: withoutSkippedDungeons(all, character).filter(isObtainableSource) };
     entries.set(item.id, sources);
   }
   return sources;
+}
+
+export function sourcesForCharacter(item: Item, snapshot: Snapshot, character: Character, folder: FolderData): ItemSource[] {
+  return characterSources(item, snapshot, character, folder).all;
 }
 
 const OWNED_PLACES: ("bags" | "bank" | "mail")[] = ["bags", "bank", "mail"];
@@ -321,7 +334,13 @@ function questContext(detail: QuestieItemDetail | null, snapshot: Snapshot): Que
 }
 
 function isEliteQuest(questId: number): boolean {
-  return window.FOREVER_ELITE_QUEST_IDS.indexOf(questId) !== -1;
+  const eliteQuestIds = entriesFor(eliteQuestIndex, [window.FOREVER_ELITE_QUEST_IDS]);
+  if (eliteQuestIds.size === 0) {
+    for (const eliteQuestId of window.FOREVER_ELITE_QUEST_IDS) {
+      eliteQuestIds.set(eliteQuestId, true);
+    }
+  }
+  return eliteQuestIds.has(questId);
 }
 
 function questLevelFields(questId: number, quest: { questLevel: number; requiredLevel: number }): Partial<ItemSource> {
@@ -377,7 +396,7 @@ function unlistedQuestieQuests(context: QuestContext, listedQuestIds: Set<number
 
 function questieWorldSources(item: Item, detail: QuestieItemDetail, snapshot: Snapshot): ItemSource[] {
   const sources: ItemSource[] = [];
-  const ownLetter = factionLetter(snapshot.factionType);
+  const ownLetter = factionLetterOf(snapshot.factionType);
   const dropCreatures = dropCreatureCount(detail.sources);
   const isWorldDrop = dropCreatures > FARMABLE_DROP_CREATURE_LIMIT;
   if (isWorldDrop) {
@@ -395,7 +414,7 @@ function questieWorldSources(item: Item, detail: QuestieItemDetail, snapshot: Sn
       continue;
     }
     if (source.type === "vendor" && item.vendorPrice) {
-      sources.push(Object.assign({}, source, { price: item.vendorPrice * (1 - vendorDiscountRate(perkRank(snapshot, "Bartering"))) }));
+      sources.push(Object.assign({}, source, { price: discountedVendorPrice(item.vendorPrice, perkRank(snapshot, "Bartering")) }));
       continue;
     }
     sources.push(source);
@@ -462,10 +481,14 @@ function isFromSkippedDungeon(source: ItemSource, character: Character): boolean
   return dungeon !== null && skippedDungeons(character).indexOf(dungeon.name) !== -1;
 }
 
-export function unskippedSources(item: Item, snapshot: Snapshot, character: Character, folder: FolderData): ItemSource[] {
-  return sourcesForCharacter(item, snapshot, character, folder).filter(function isNotSkipped(source) {
+function withoutSkippedDungeons(sources: ItemSource[], character: Character): ItemSource[] {
+  return sources.filter(function isNotSkipped(source) {
     return !isFromSkippedDungeon(source, character);
   });
+}
+
+export function unskippedSources(item: Item, snapshot: Snapshot, character: Character, folder: FolderData): ItemSource[] {
+  return withoutSkippedDungeons(sourcesForCharacter(item, snapshot, character, folder), character);
 }
 
 function isOwnedSource(source: ItemSource): boolean {
@@ -483,13 +506,19 @@ export function skippableDungeons(item: Item, snapshot: Snapshot, character: Cha
 }
 
 export function obtainableSources(item: Item, snapshot: Snapshot, character: Character, folder: FolderData): ItemSource[] {
-  const sources: ItemSource[] = [];
-  for (const source of gettableSources(item, snapshot, character, folder)) {
-    if (!isFromSkippedDungeon(source, character)) {
-      sources.push(source);
+  return characterSources(item, snapshot, character, folder).obtainable;
+}
+
+export function questsThenDrops(sources: ItemSource[]): ItemSource[] {
+  const ordered: ItemSource[] = [];
+  for (const type of FREE_SOURCE_TYPES) {
+    for (const source of sources) {
+      if (source.type === type) {
+        ordered.push(source);
+      }
     }
   }
-  return sources;
+  return ordered;
 }
 
 function skippedDungeonOf(source: ItemSource): string {
@@ -538,7 +567,7 @@ function isCraftSource(source: ItemSource): source is CraftSource {
   return source.type === "craft";
 }
 
-function sourceCost(source: ItemSource, snapshot: Snapshot, folder: FolderData): number | null {
+export function sourceCost(source: ItemSource, snapshot: Snapshot, folder: FolderData): number | null {
   if (source.type === "vendor") {
     if (source.price === undefined) {
       return null;
@@ -662,7 +691,7 @@ export function equippedItemIds(snapshot: Snapshot): Set<number> {
 }
 
 function materialSupply(snapshot: Snapshot, folder: FolderData): Supply {
-  return { tsm: folder.tsm, questie: folder.questie, factionLetter: factionLetter(snapshot.factionType), barteringRank: perkRank(snapshot, "Bartering"), stock: [], disenchant: null, hasEnchanter: false };
+  return { tsm: folder.tsm, questie: folder.questie, factionLetter: factionLetterOf(snapshot.factionType), barteringRank: perkRank(snapshot, "Bartering"), stock: [], disenchant: null, hasEnchanter: false };
 }
 
 function materialUnitPrice(itemId: number, snapshot: Snapshot, folder: FolderData): number | null {

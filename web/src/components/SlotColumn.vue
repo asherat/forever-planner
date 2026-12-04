@@ -1,29 +1,13 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import "../legacy.ts";
-import type { Character, SlotDefinition, Snapshot, UpgradeOptions } from "../types.ts";
+import { slotColumnView } from "../ui/paper-doll-slot.ts";
 import PaperDollSlot from "./PaperDollSlot.vue";
-import { selectedCharacter, state } from "../state.ts";
 
 const props = defineProps<{ column: string }>();
 
-function slotOptions(slotDefinition: SlotDefinition): UpgradeOptions | null {
-  const upgradesBySlot = (state.upgradesBySlot || {}) as Record<string, UpgradeOptions>;
-  return upgradesBySlot[slotDefinition.key] || null;
-}
-
-const view = computed(function columnView(): { character: Character; snapshot: Snapshot; slots: { slotDefinition: SlotDefinition; options: UpgradeOptions | null }[] } | null {
-  const character = selectedCharacter();
-  if (character === null || !state.snapshots[character.slug]) {
-    return null;
-  }
-  const slots: { slotDefinition: SlotDefinition; options: UpgradeOptions | null }[] = [];
-  for (const slotDefinition of window.GAME_RULES.equipmentSlots) {
-    if (slotDefinition.column === props.column) {
-      slots.push({ slotDefinition: slotDefinition, options: slotOptions(slotDefinition) });
-    }
-  }
-  return { character: character, snapshot: state.snapshots[character.slug], slots: slots };
+const view = computed(function columnView() {
+  return slotColumnView(props.column);
 });
 </script>
 

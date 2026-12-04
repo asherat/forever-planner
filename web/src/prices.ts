@@ -1,6 +1,6 @@
 import type { QuestieDetails } from "./questie.ts";
 import type { TsmPrices } from "./tsm.ts";
-import type { Item } from "./types.ts";
+import type { Item, ItemSource } from "./types.ts";
 
 const BARTERING_DISCOUNT_PER_RANK = 0.05;
 const VENDOR_PREFERENCE_MARGIN = 0.15;
@@ -113,13 +113,24 @@ export function isBlackMarketVendor(source: { [field: string]: unknown }): boole
   return typeof source.title === "string" && BLACK_MARKET.test(source.title);
 }
 
+export function factionLetterOf(factionType: string): string {
+  if (factionType === "ALLIANCE") {
+    return "A";
+  }
+  return "H";
+}
+
+export function isVendorSourceFor(source: ItemSource, factionLetter: string): boolean {
+  const friendlyTo = source.friendlyTo as string | undefined;
+  return source.type === "vendor" && (!friendlyTo || friendlyTo.indexOf(factionLetter) !== -1);
+}
+
 export function isVendorSoldFor(questie: QuestieDetails | null, itemId: number, factionLetter: string): boolean {
   if (questie === null || !questie.items[itemId]) {
     return false;
   }
   for (const source of questie.items[itemId].sources) {
-    const friendlyTo = source.friendlyTo as string | undefined;
-    if (source.type === "vendor" && !isBlackMarketVendor(source) && (!friendlyTo || friendlyTo.indexOf(factionLetter) !== -1)) {
+    if (isVendorSourceFor(source, factionLetter) && !isBlackMarketVendor(source)) {
       return true;
     }
   }
@@ -139,6 +150,10 @@ export function vendorDiscountRate(barteringRank: number): number {
   return (Number(barteringRank) || 0) * BARTERING_DISCOUNT_PER_RANK;
 }
 
+export function discountedVendorPrice(price: number, barteringRank: number): number {
+  return price * (1 - vendorDiscountRate(barteringRank));
+}
+
 export function preferredOffer<Offer extends { price: number }>(vendorOffer: Offer | null, auctionOffer: Offer | null): Offer | null {
   if (vendorOffer === null) {
     return auctionOffer;
@@ -149,8 +164,8 @@ export function preferredOffer<Offer extends { price: number }>(vendorOffer: Off
   return auctionOffer;
 }
 
-const COPPER_PER_SILVER = 100;
-const COPPER_PER_GOLD = 10000;
+export const COPPER_PER_SILVER = 100;
+export const COPPER_PER_GOLD = 10000;
 const GOLD_ONLY_FROM = 10 * COPPER_PER_GOLD;
 
 export function roundedMoney(copper: number): number {
@@ -168,9 +183,9 @@ export function roundedMoney(copper: number): number {
 }
 
 export function formatMoney(copper: number): string {
-  const gold = Math.floor(copper / 10000);
-  const silver = Math.floor((copper % 10000) / 100);
-  const copperLeft = copper % 100;
+  const gold = Math.floor(copper / COPPER_PER_GOLD);
+  const silver = Math.floor((copper % COPPER_PER_GOLD) / COPPER_PER_SILVER);
+  const copperLeft = copper % COPPER_PER_SILVER;
   const parts: string[] = [];
   if (gold > 0) {
     parts.push(gold + "g");

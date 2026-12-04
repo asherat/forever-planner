@@ -16,7 +16,7 @@ import type { CrafterContext } from "../profession-plan.ts";
 import { readWowFolder } from "../folder-data.ts";
 import { barteringRankOf, classKeyOf, knowsRecipe, professionOf, saveSettings, selectedCharacter, snapshotOf, state, workingOvertimeRankOf } from "../state.ts";
 import type { Character, MaterialSource, PlanPath, PrepTick, SavedGuide } from "../types.ts";
-import { classIconUrl, formatMoney } from "../prices.ts";
+import { classIconUrl, COPPER_PER_SILVER, formatMoney } from "../prices.ts";
 import type { CharacterLook } from "./profession-checklist.ts";
 import { currentSupply } from "./price-scope.ts";
 import { planning, planningLabel } from "./planning.ts";
@@ -257,7 +257,6 @@ function remakeWithSkipped(saved: SavedGuide, skippedRecipeIds: number[]): void 
 
 const NEW_PLAN_MIN_SAVING = 10000;
 const NEW_PLAN_MIN_SHARE = 0.1;
-const COPPER_PER_SILVER = 100;
 
 export interface NewPlanHint {
   from: number;

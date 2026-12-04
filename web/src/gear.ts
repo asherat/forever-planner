@@ -6,7 +6,7 @@ import { reportFolderError } from "./ui/folder-error.ts";
 import { dropFinishedZones } from "./route.ts";
 import { itemsInGame } from "./sources.ts";
 import { restoreAddonCharacters } from "./addon.ts";
-import { loadState, saveSettings, selectedCharacter, setStatus, state } from "./state.ts";
+import { loadState, saveSettings, selectedPlayer, setStatus, state } from "./state.ts";
 import type { BlockList, Character, PairedUpgradeOptions, SlotDefinition, Snapshot, UpgradeOptions } from "./types.ts";
 import { blockQuestPicks, compareUpgradeOptions, emptyBlockList, pairedUpgradeOptions, upgradeOptions } from "./upgrades.ts";
 
@@ -66,11 +66,12 @@ function rankEverySlot(ranking: SlotRanking): void {
 }
 
 export function render(): void {
-  const character = selectedCharacter();
-  if (character === null || !state.snapshots[character.slug]) {
+  const player = selectedPlayer();
+  if (player === null) {
     return;
   }
-  const snapshot = state.snapshots[character.slug];
+  const character = player.character;
+  const snapshot = player.snapshot;
   const lookaheadLevels = Number(state.settings.lookaheadLevels);
   if (dropFinishedZones(character, snapshot).length > 0) {
     saveSettings();
@@ -83,10 +84,9 @@ export function render(): void {
 }
 
 function currentPriceScope(): PriceScope {
-  const character = selectedCharacter();
-  if (character !== null && state.snapshots[character.slug]) {
-    const snapshot = state.snapshots[character.slug];
-    return { ruleset: snapshot.ruleset, faction: snapshot.faction as string };
+  const player = selectedPlayer();
+  if (player !== null) {
+    return { ruleset: player.snapshot.ruleset, faction: player.snapshot.faction as string };
   }
   return { ruleset: "", faction: "" };
 }

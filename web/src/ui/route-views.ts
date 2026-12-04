@@ -1,18 +1,13 @@
 import "../legacy.ts";
 import { guideZone, isEmptyLeg, MAX_CHARACTER_LEVEL, nextZoneSuggestions, routeEditor, routeEndLevel, routeLegs, shownZoneSuggestions } from "../route.ts";
 import type { PendingGap } from "../route.ts";
-import type { Character, GuideZone, RouteLeg, Snapshot } from "../types.ts";
+import type { GuideZone, RouteLeg, Snapshot } from "../types.ts";
 import { hasMap, zoneMapAttributes } from "./map-target.ts";
 import type { MapAttributes } from "./map-target.ts";
 import { tierColor } from "./tiers.ts";
-import { selectedCharacter, state } from "../state.ts";
+import { selectedPlayer } from "../state.ts";
 
 const FILLER_ZONES_SHOWN = 3;
-
-interface RoutePanelState {
-  character: Character;
-  snapshot: Snapshot;
-}
 
 interface RouteLegRow {
   key: string;
@@ -153,14 +148,6 @@ export function routeLegView(leg: RouteLeg, index: number, level: number): Route
   };
 }
 
-function currentRoutePanel(): RoutePanelState | null {
-  const character = selectedCharacter();
-  if (character === null || !state.snapshots[character.slug]) {
-    return null;
-  }
-  return { character: character, snapshot: state.snapshots[character.slug] };
-}
-
 function legRow(leg: RouteLeg, index: number, all: RouteLeg[]): RouteLegRow {
   let nextZone = "";
   if (index + 1 < all.length && all[index + 1].zone !== null) {
@@ -199,7 +186,7 @@ function asksWhereNext(pendingGap: PendingGap | null, status: PathStatus): boole
 }
 
 export function routePanelView(): RoutePanelView | null {
-  const panel = currentRoutePanel();
+  const panel = selectedPlayer();
   if (panel === null) {
     return null;
   }

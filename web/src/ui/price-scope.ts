@@ -1,4 +1,5 @@
 import type { InventoryCharacter, Supply } from "../crafting-plan.ts";
+import { factionLetterOf } from "../prices.ts";
 import { professionOf, savedBarteringRank, selectedCharacter, state } from "../state.ts";
 import type { Character, PriceScope, Snapshot } from "../types.ts";
 import { crafting } from "./crafting-settings.ts";
@@ -46,10 +47,7 @@ export function currentPriceScope(): PriceScope {
 }
 
 export function ownFactionLetter(): string {
-  if (currentPriceScope().faction === "Alliance") {
-    return "A";
-  }
-  return "H";
+  return factionLetterOf(currentPriceScope().faction.toUpperCase());
 }
 
 function isScope(scope: PriceScope, ruleset: string, faction: string): boolean {

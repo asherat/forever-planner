@@ -1,8 +1,11 @@
 import "../legacy.ts";
 import { dungeonForArea, guideZone, routeLegs } from "../route.ts";
-import { activeSpec, characterWeights, countedEffects, effectValue, gearShare, isPercentStat, isTwoHanded, mainHandSwing, specPreset, weaponDamageWeight } from "../scoring.ts";
-import { averageMaterialCost, cheapestCost, isBuyableOnAuctionHouse, isLevelEstimated, isReputationWithinReach, itemUsableLevel, meetsReputation, obtainableSources, onlySkippedDungeons, reputationRequirementText } from "../sources.ts";
+import { activeSpec, characterWeights, countedEffects, effectValue, gearShare, isPercentStat, mainHandSwing, replacedItems, specPreset, weaponDamageWeight } from "../scoring.ts";
+import type { WornItem } from "../scoring.ts";
+import { averageMaterialCost, cheapestCost, isBuyableOnAuctionHouse, isLevelEstimated, itemUsableLevel, meetsReputation, obtainableSources, questsThenDrops, reputationRequirementText } from "../sources.ts";
 import type { Candidate, Character, CountedEffect, CraftSource, EffectValue, Item, ItemSource, SlotDefinition, Snapshot, Stats, Swing } from "../types.ts";
+import { reachProblem } from "../upgrades.ts";
+import type { ReachProblem } from "../upgrades.ts";
 import { tierColor } from "./tiers.ts";
 import { placeForSource } from "./map-popover.ts";
 import { formatMoney, priceFor, qualityClass, unitCost } from "../prices.ts";
@@ -152,24 +155,11 @@ function weaponDamagePerSecond(item: Item | undefined): number {
   return 0;
 }
 
-function comparedItems(slotDefinition: SlotDefinition, snapshot: Snapshot, upgradeItem: Item): Item[] {
-  const items: Item[] = [];
-  const equipped = snapshot.equipment[slotDefinition.key];
-  if (equipped) {
-    items.push(equipped);
-  }
-  const offHand = snapshot.equipment.OFF_HAND;
-  if (slotDefinition.key === "MAIN_HAND" && isTwoHanded(upgradeItem) && offHand) {
-    items.push(offHand);
-  }
-  return items;
-}
-
-function summedStats(items: Item[]): Stats {
+function summedStats(wornItems: WornItem[]): Stats {
   const totals: Stats = {};
-  for (const item of items) {
-    for (const statKey of Object.keys(item.stats || {})) {
-      totals[statKey] = (totals[statKey] || 0) + item.stats[statKey];
+  for (const worn of wornItems) {
+    for (const statKey of Object.keys(worn.item.stats || {})) {
+      totals[statKey] = (totals[statKey] || 0) + worn.item.stats[statKey];
     }
   }
   return totals;
@@ -266,8 +256,7 @@ export function comparisonTooltip(slotDefinition: SlotDefinition, snapshot: Snap
     subtitle += " · " + levelText(upgradeItem, snapshot, "level ");
   }
   const lines: TooltipLine[] = [];
-  const currentItems = comparedItems(slotDefinition, snapshot, upgradeItem);
-  const currentStats = summedStats(currentItems);
+  const currentStats = summedStats(replacedItems(slotDefinition, snapshot, upgradeItem));
   const upgradeStats = upgradeItem.stats || {};
   const newDamage = weaponDamagePerSecond(upgradeItem);
   if (newDamage > 0) {
@@ -352,38 +341,38 @@ export function routeBadge(candidate: Candidate): { className: string; text: str
 }
 
 function freeSourceZone(item: Item, snapshot: Snapshot, character: Character): string | null {
-  for (const type of ["quest", "drop"]) {
-    for (const source of obtainableSources(item, snapshot, character, state)) {
-      if (source.type === type && source.zone && dungeonForArea(source.zone) === null) {
-        return source.zone;
-      }
+  for (const source of questsThenDrops(obtainableSources(item, snapshot, character, state))) {
+    if (source.zone && dungeonForArea(source.zone) === null) {
+      return source.zone;
     }
   }
   return null;
 }
 
-export function missingReputationText(item: Item, snapshot: Snapshot, offPathNote: string): string {
-  if (meetsReputation(item, snapshot, state)) {
+export function missingReputationText(item: Item, snapshot: Snapshot, problem: ReachProblem | null): string {
+  if (meetsReputation(item, snapshot, state) || (problem !== null && problem.kind === "reputation")) {
     return "";
   }
-  const text = reputationRequirementText(item, snapshot, state);
-  if (text === offPathNote) {
-    return "";
-  }
-  return text;
+  return reputationRequirementText(item, snapshot, state);
 }
 
-export function offPathText(item: Item, snapshot: Snapshot, character: Character): string {
-  if (!isReputationWithinReach(item, snapshot, state)) {
+export function reachNote(problem: ReachProblem | null, item: Item, snapshot: Snapshot): string {
+  if (problem === null) {
+    return "";
+  }
+  if (problem.kind === "reputation") {
     return reputationRequirementText(item, snapshot, state);
   }
-  const skipped = onlySkippedDungeons(item, snapshot, character, state);
-  if (skipped.length > 0) {
-    return "Only from " + skipped.join(" and ") + ", which you skipped";
+  if (problem.kind === "skipped") {
+    return "Only from " + problem.dungeons.join(" and ") + ", which you skipped";
   }
+  return "Not on your path";
+}
+
+function offPathZoneText(item: Item, snapshot: Snapshot, character: Character): string | null {
   const zone = freeSourceZone(item, snapshot, character);
   if (zone === null) {
-    return "Not on your path";
+    return null;
   }
   const isZoneOnPath = routeLegs(character, snapshot).some(function isThisZone(leg) {
     return leg.zone === zone;
@@ -392,6 +381,28 @@ export function offPathText(item: Item, snapshot: Snapshot, character: Character
     return "You leave " + zone + " before you can get it";
   }
   return zone + " isn't on your path";
+}
+
+export function reachProblemText(problem: ReachProblem | null, item: Item, snapshot: Snapshot, character: Character): string {
+  if (problem !== null && problem.kind === "off-path") {
+    const zoneText = offPathZoneText(item, snapshot, character);
+    if (zoneText !== null) {
+      return zoneText;
+    }
+  }
+  return reachNote(problem, item, snapshot);
+}
+
+export function offPathProblem(item: Item, snapshot: Snapshot, character: Character): ReachProblem {
+  const problem = reachProblem(item, snapshot, character, state);
+  if (problem === null) {
+    return { kind: "off-path" };
+  }
+  return problem;
+}
+
+export function offPathText(item: Item, snapshot: Snapshot, character: Character): string {
+  return reachProblemText(offPathProblem(item, snapshot, character), item, snapshot, character);
 }
 
 export function sourcePlace(source: ItemSource): PlaceOnMap | null {

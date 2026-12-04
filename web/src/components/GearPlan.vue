@@ -17,7 +17,7 @@ const canUndoEmpty = computed(function emptiedRecently() {
 <template>
   <template v-if="view">
     <p v-if="canUndoEmpty" class="undo-notice" role="status">Emptied your gear plan. <button type="button" class="link" @click="undoEmptyPlan">Undo</button></p>
-    <template v-if="view.isEmpty">
+    <template v-if="!view.hasPicks">
       <p class="muted">Click the upgrades you want on the left. They show up here, grouped by where to get them along your leveling path.</p>
       <button v-if="view.hasUpgrades" type="button" class="primary" @click="addBestUpgrades">Add the best upgrade for every slot</button>
     </template>

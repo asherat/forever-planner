@@ -1,5 +1,5 @@
 import "./legacy.ts";
-import { armorTrainingLevel, itemById, itemFaction, itemUsableLevel } from "./sources.ts";
+import { armorTrainingLevel, armorTypeOf, isAccessory, itemById, itemFaction, itemUsableLevel } from "./sources.ts";
 import type { AttackSpeed, Character, CountedEffect, EffectValue, FolderData, Item, Swing, Proficiencies, RandomSuffix, SlotDefinition, Snapshot, Stats, TalentSpecializations, Weights } from "./types.ts";
 
 type TalentGroup = NonNullable<TalentSpecializations["specialization_groups"]>[number];
@@ -194,7 +194,7 @@ export function countedEffects(item: Item): Record<string, CountedEffect> {
 const SECONDS_PER_MINUTE = 60;
 const MANA_REGENERATION_SECONDS = 5;
 
-function oneDecimal(value: number): number {
+export function oneDecimal(value: number): number {
   return Math.round(value * 10) / 10;
 }
 
@@ -287,7 +287,7 @@ export function itemScore(item: Item | null | undefined, weights: Weights, slotK
   if (weights.ARMOR) {
     score += itemArmor(item) * weights.ARMOR;
   }
-  return Math.round(score * 10) / 10;
+  return oneDecimal(score);
 }
 
 export function itemWithSuffix(item: Item, suffix: RandomSuffix): Item {
@@ -337,14 +337,12 @@ export function canUseItem(item: Item, snapshot: Snapshot, folder: FolderData): 
   if (faction !== null && faction !== snapshot.factionType) {
     return false;
   }
-  if (!proficiencies) {
+  if (!proficiencies || isAccessory(item)) {
     return true;
   }
-  if (item.slot === "CLOAK" || item.slot === "NECK" || item.slot === "FINGER" || item.slot === "TRINKET") {
-    return true;
-  }
-  if (item.itemClass === "Armor") {
-    return proficiencies.armor.indexOf(item.itemSubclass) !== -1;
+  const armorType = armorTypeOf(item);
+  if (armorType !== null) {
+    return proficiencies.armor.indexOf(armorType) !== -1;
   }
   if (item.itemClass === "Weapon") {
     return weaponProficiency(proficiencies, item).indexOf(item.itemSubclass) !== -1;
@@ -369,11 +367,12 @@ export function bestArmorType(className: string, level: number): string | null {
 }
 
 export function suitsSpec(item: Item, specKey: string, snapshot: Snapshot, folder: FolderData): boolean {
-  if (!rules().specs[specKey].bestArmorOnly || item.slot === "CLOAK" || ARMOR_TYPES.indexOf(item.itemSubclass) === -1) {
+  const armorType = armorTypeOf(item);
+  if (!rules().specs[specKey].bestArmorOnly || armorType === null || ARMOR_TYPES.indexOf(armorType) === -1) {
     return true;
   }
   const levelWorn = Math.max(snapshot.level, itemUsableLevel(item, snapshot, folder));
-  return item.itemSubclass === bestArmorType(snapshot.className, levelWorn);
+  return armorType === bestArmorType(snapshot.className, levelWorn);
 }
 
 export function isTwoHanded(item: Item | null | undefined): boolean {
@@ -389,12 +388,47 @@ export function slotItemTypes(slotDefinition: SlotDefinition, snapshot: Snapshot
   return types;
 }
 
-export function comparisonBaseline(slotDefinition: SlotDefinition, snapshot: Snapshot, item: Item, weights: Weights): number {
-  const equipment = snapshot.equipment;
-  if (slotDefinition.key === "MAIN_HAND" && isTwoHanded(item)) {
-    return itemScore(equipment.MAIN_HAND, weights, "MAIN_HAND") + itemScore(equipment.OFF_HAND, weights, "OFF_HAND");
+export interface WornItem {
+  slotKey: string;
+  item: Item;
+}
+
+function replacedSlotKeys(slotDefinition: SlotDefinition, twoHanded: boolean): string[] {
+  if (slotDefinition.key === "MAIN_HAND" && twoHanded) {
+    return ["MAIN_HAND", "OFF_HAND"];
   }
-  return itemScore(equipment[slotDefinition.key], weights, slotDefinition.key);
+  return [slotDefinition.key];
+}
+
+function wornItemsReplaced(slotDefinition: SlotDefinition, snapshot: Snapshot, twoHanded: boolean): WornItem[] {
+  const worn: WornItem[] = [];
+  for (const slotKey of replacedSlotKeys(slotDefinition, twoHanded)) {
+    const item = snapshot.equipment[slotKey];
+    if (item) {
+      worn.push({ slotKey: slotKey, item: item });
+    }
+  }
+  return worn;
+}
+
+export function replacedItems(slotDefinition: SlotDefinition, snapshot: Snapshot, item: Item): WornItem[] {
+  return wornItemsReplaced(slotDefinition, snapshot, isTwoHanded(item));
+}
+
+export function slotBaseline(slotDefinition: SlotDefinition, snapshot: Snapshot, twoHanded: boolean, weights: Weights): number {
+  let baseline = 0;
+  for (const worn of wornItemsReplaced(slotDefinition, snapshot, twoHanded)) {
+    baseline += itemScore(worn.item, weights, worn.slotKey);
+  }
+  return baseline;
+}
+
+export function exactSlotGain(slotDefinition: SlotDefinition, snapshot: Snapshot, item: Item, weights: Weights): number {
+  return itemScore(item, weights, slotDefinition.key) - slotBaseline(slotDefinition, snapshot, isTwoHanded(item), weights);
+}
+
+export function slotGain(slotDefinition: SlotDefinition, snapshot: Snapshot, item: Item, weights: Weights): number {
+  return oneDecimal(exactSlotGain(slotDefinition, snapshot, item, weights));
 }
 
 export function slotDefinitionByKey(slotKey: string): SlotDefinition | null {
@@ -419,20 +453,30 @@ export function gearScore(snapshot: Snapshot, weights: Weights): number {
   return total;
 }
 
-export function gearShare(gain: number, snapshot: Snapshot, weights: Weights): number {
-  const total = gearScore(snapshot, weights);
-  if (total <= 0) {
+function shareOfGear(gain: number, gearTotal: number): number {
+  if (gearTotal <= 0) {
     return 1;
   }
-  return gain / total;
+  return gain / gearTotal;
 }
 
-export function hasGearShare(gain: number, snapshot: Snapshot, weights: Weights, share: number): boolean {
-  return gain > 0 && gearShare(gain, snapshot, weights) >= share;
+export function gearShare(gain: number, snapshot: Snapshot, weights: Weights): number {
+  return shareOfGear(gain, gearScore(snapshot, weights));
 }
 
-export function isWorthwhileGain(gain: number, snapshot: Snapshot, weights: Weights): boolean {
-  return hasGearShare(gain, snapshot, weights, WORTHWHILE_GEAR_SHARE);
+export function hasGearShare(gain: number, gearTotal: number, share: number): boolean {
+  return gain > 0 && shareOfGear(gain, gearTotal) >= share;
+}
+
+export function isWorthwhileGain(gain: number, gearTotal: number): boolean {
+  return hasGearShare(gain, gearTotal, WORTHWHILE_GEAR_SHARE);
+}
+
+export function lowestCountedShare(routeActive: boolean): number {
+  if (routeActive) {
+    return FREE_ON_PATH_GEAR_SHARE;
+  }
+  return WORTHWHILE_GEAR_SHARE;
 }
 
 export function bestGainAnySlot(item: Item, snapshot: Snapshot, weights: Weights): number {
@@ -445,8 +489,7 @@ export function bestGainAnySlot(item: Item, snapshot: Snapshot, weights: Weights
       continue;
     }
     const variant = bestSuffixVariant(item, weights, slotDefinition.key);
-    const gain = itemScore(variant, weights, slotDefinition.key) - comparisonBaseline(slotDefinition, snapshot, variant, weights);
-    best = Math.max(best, gain);
+    best = Math.max(best, exactSlotGain(slotDefinition, snapshot, variant, weights));
   }
   return best;
 }

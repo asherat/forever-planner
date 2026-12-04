@@ -1,7 +1,7 @@
 import "./legacy.ts";
 import type { QuestieDetails } from "./questie.ts";
 import type { DisenchantTable, TsmPrices } from "./tsm.ts";
-import { isVendorSoldFor, isVendorSoldInBulk, preferredOffer, unitCost, vendorDiscountRate } from "./prices.ts";
+import { discountedVendorPrice, isVendorSoldFor, isVendorSoldInBulk, preferredOffer, unitCost } from "./prices.ts";
 import { entriesFor, keyedCache } from "./keyed-cache.ts";
 
 export const MAX_RECIPE_DEPTH = 6;
@@ -230,7 +230,7 @@ export function isBindOnPickup(itemId: number): boolean {
 }
 
 function discountedVendorOffer(itemId: number, supply: Supply): Offer {
-  return { price: craftingItem(itemId).vendorPrice * (1 - vendorDiscountRate(supply.barteringRank)), where: "vendor" };
+  return { price: discountedVendorPrice(craftingItem(itemId).vendorPrice, supply.barteringRank), where: "vendor" };
 }
 
 export function vendorOffer(itemId: number, supply: Supply): Offer | null {

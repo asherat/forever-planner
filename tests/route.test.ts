@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { resetPlanner } from "./helpers/realm.ts";
-import { chooseZone, dropFinishedZones, fillEmptyLevels, isRouteActive, legForSource, nextZoneSuggestions, removeLeg, resolveGap, routeEditor, routeLegs, shownZoneSuggestions, startNextZoneEarlier } from "../web/src/route.ts";
+import { chooseZone, dropFinishedZones, dungeonForArea, fillEmptyLevels, isRouteActive, legForSource, nextZoneSuggestions, removeLeg, resolveGap, routeEditor, routeLegs, shownZoneSuggestions, startNextZoneEarlier } from "../web/src/route.ts";
 import type { Character, GuideZone, Snapshot } from "../web/src/types.ts";
 
 interface RouteSetUp {
@@ -188,4 +188,15 @@ test("zones you've finished drop off the path, which then starts where the last 
   assert.deepEqual(dropFinishedZones(character, snapshot), ["Tanaris", "Un'Goro Crater"]);
   assert.equal(isRouteActive(character), false);
   assert.equal(character.route.startLevel, null);
+});
+
+test("the dungeon of an area follows a new dungeon list", function dungeonAreasFollowList() {
+  const realDungeons = window.FOREVER_DUNGEONS;
+  window.FOREVER_DUNGEONS = [{ name: "Old Vault", minLevel: 20, areas: ["Vault Halls"], questIds: [] }];
+  assert.equal(dungeonForArea("Vault Halls")?.name, "Old Vault");
+  window.FOREVER_DUNGEONS = [{ name: "New Vault", minLevel: 30, areas: ["Vault Halls"], questIds: [] }];
+  assert.equal(dungeonForArea("Vault Halls")?.name, "New Vault");
+  window.FOREVER_DUNGEONS = realDungeons;
+  assert.equal(dungeonForArea("Vault Halls"), null);
+  assert.equal(dungeonForArea(undefined), null);
 });

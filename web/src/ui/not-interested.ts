@@ -2,7 +2,7 @@ import { ref } from "vue";
 import "../legacy.ts";
 import { itemById, itemName } from "../sources.ts";
 import type { Character, Item, Snapshot } from "../types.ts";
-import { dungeonHasUpgrades, isUpgradeForAnySpec } from "../upgrades.ts";
+import { dungeonsWithUpgrades, isUpgradeForAnySpec } from "../upgrades.ts";
 import { saveSettings, selectedCharacter, state } from "../state.ts";
 import { render } from "../gear.ts";
 
@@ -95,6 +95,14 @@ export function undoLastHide(): void {
   }
 }
 
+function skippedDungeonsWithUpgrades(character: Character, snapshot: Snapshot): Set<string> {
+  const skipped = character.skippedDungeons || [];
+  if (state.questie === null) {
+    return new Set(skipped);
+  }
+  return dungeonsWithUpgrades(skipped, character, snapshot, state);
+}
+
 export function pruneNotInterested(character: Character, snapshot: Snapshot): string[] {
   const removedNames: string[] = [];
   const keptItems: number[] = [];
@@ -107,8 +115,9 @@ export function pruneNotInterested(character: Character, snapshot: Snapshot): st
     }
   }
   const keptDungeons: string[] = [];
+  const stillWorthSkipping = skippedDungeonsWithUpgrades(character, snapshot);
   for (const dungeonName of character.skippedDungeons || []) {
-    if (state.questie === null || dungeonHasUpgrades(dungeonName, character, snapshot, state)) {
+    if (stillWorthSkipping.has(dungeonName)) {
       keptDungeons.push(dungeonName);
     } else {
       removedNames.push(dungeonName);
