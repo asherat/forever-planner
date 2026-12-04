@@ -4,6 +4,7 @@ import { resetPlanner } from "./helpers/realm.ts";
 import { candidateOf, inventoryCharacter, inventoryOf, questieDetails, questieItem, sampleItem, slotOf, tsmPrices } from "./helpers/fixtures.ts";
 import { bestArmorType, bestSuffixVariant, canUseItem, characterWeights, gearScore, isWorthwhileGain, itemScore, itemWithSuffix, suitsSpec, weightsForSpec } from "../web/src/scoring.ts";
 import { averageMaterialCost, cheapestCost, earliestSourceLevel, hasKnownSource, isBuyableOnAuctionHouse, isEasySource, isLevelEstimated, isReputationWithinReach, isWithinGoldLimit, itemDungeons, itemFaction, itemsInGame, itemUsableLevel, meetsReputation, obtainableSources, reputationRequirementText, resetSourceCaches, skippableDungeons, sourcesForCharacter, unskippedSources } from "../web/src/sources.ts";
+import { dropFinishedZones, isRouteActive } from "../web/src/route.ts";
 import { compareUpgradeOptions, emptyBlockList, isOffPath, isUpgradeForAnySpec, offPathCandidates, pairedUpgradeOptions, quickerOption, rankedCandidatesForSlot, routeAvailability, upgradeOptions } from "../web/src/upgrades.ts";
 import { clampedLookahead, validatedSettings } from "../web/src/settings.ts";
 import { selectedCharacter } from "../web/src/state.ts";
@@ -603,4 +604,15 @@ test("a trinket's Use: buff counts as its share of the cooldown", function count
   assert.equal(itemScore(trinket, { ATTACK_POWER: 1 }, "TRINKET_1"), 46.7);
   assert.equal(effectNote(trinket, useText, { seconds: 0, averageHit: 0 }), " — counted as +46.7 " + statLabel("ATTACK_POWER") + " (280 " + statLabel("ATTACK_POWER") + " for 20 sec, every 2 min)");
   window.FOREVER_ITEM_EFFECTS = {};
+});
+
+test("at level 60 the finished path drops away, so quest rewards in every zone count again", function levelSixtyCountsEveryZone() {
+  const ring = sampleItem({ id: 180, slot: "FINGER", itemSubclass: "Miscellaneous", requiredLevel: 58, usableLevel: 58, stats: { AGILITY: 10 }, sources: [questSource(900, "Winter Quest", "Winterspring")] });
+  const { character, snapshot, state } = resetPlanner([ring]);
+  snapshot.level = 60;
+  character.route = { startLevel: 55, legs: [{ zone: "Felwood", toLevel: 60 }] };
+  assert.equal(isOffPath(ring, snapshot, character, state), true);
+  dropFinishedZones(character, snapshot);
+  assert.equal(isRouteActive(character), false);
+  assert.equal(isOffPath(ring, snapshot, character, state), false);
 });

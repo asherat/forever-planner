@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { resetPlanner } from "./helpers/realm.ts";
 import { inventoryCharacter, inventoryOf, questieDetails, tsmPrices } from "./helpers/fixtures.ts";
 import type { Item, Snapshot } from "../web/src/types.ts";
-import { NEWEST_ADDON_VERSION, addonInventory, addonSnapshot, applyAddonCharacters, charactersFromSaves, isOlderVersion, oldestAddonVersion, parseAddonSave, parseItemLink, rememberAddonCharacters, restoreAddonCharacters } from "../web/src/addon.ts";
+import { NEWEST_ADDON_VERSION, addonInventory, addonSnapshot, applyAddonCharacters, charactersFromSaves, isOlderVersion, oldestAddonVersion, parseAddonSave, parseItemLink, readAddonSaves, rememberAddonCharacters, restoreAddonCharacters, withEarlierCharacters } from "../web/src/addon.ts";
 import { barteringRankOf, choosePerkRank, isRemovedName, listedCharacters, workingOvertimeRankOf } from "../web/src/state.ts";
 import { includedInventoryCharacters } from "../web/src/ui/price-scope.ts";
 import { addonNotice } from "../web/src/ui/addon-notice.ts";
@@ -357,4 +357,15 @@ test("reads the legacy perks the addon saved, and a pick of your own counts only
   assert.equal(barteringRankOf(character), 2);
   state.addonCharacters = null;
   assert.equal(barteringRankOf(character), 0);
+});
+
+test("a save that can't be read is skipped, and the characters it held stay as they were last read", function skipsUnreadableSave() {
+  resetPlanner();
+  const good = savedFile([heroRecord("Test", "true")]);
+  const cutOff = savedFile([heroRecord("Other", "true")]).slice(0, 120);
+  const reading = readAddonSaves([good, cutOff]);
+  assert.equal(reading.unreadable, 1);
+  assert.deepEqual(reading.characters.map(function nameOf(character) { return character.displayName; }), ["Test Hero"]);
+  const earlier = charactersFromSaves([savedFile([heroRecord("Test", "true"), heroRecord("Other", "true")])]);
+  assert.deepEqual(withEarlierCharacters(reading.characters, earlier).map(function nameOf(character) { return character.displayName; }), ["Test Hero", "Other Hero"]);
 });

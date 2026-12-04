@@ -14,6 +14,7 @@ import { selectedCharacter, state } from "../state.ts";
 import { ADDON_DOWNLOAD_URL, portraitFailed } from "../ui/portrait.ts";
 import { characterHeader } from "../ui/character-header.ts";
 import { connectWowFolder } from "../ui/settings.ts";
+import { canReadFolders } from "../ui/folder-picker.ts";
 
 const header = computed(function headerView() {
   const character = selectedCharacter();
@@ -43,6 +44,7 @@ const lookahead = computed(function lookaheadLevels() {
 
 const routeCredit = window.ZONE_GUIDE.credit;
 const addonUrl = ADDON_DOWNLOAD_URL;
+const readsFolders = canReadFolders();
 </script>
 
 <template>
@@ -51,7 +53,8 @@ const addonUrl = ADDON_DOWNLOAD_URL;
     <ol class="setup-steps">
       <li>Get the Upgradinator addon: <a :href="addonUrl" target="_blank" rel="noopener">download it</a> and put its <code>Upgradinator</code> folder in <code>_forever_\Interface\AddOns</code>.</li>
       <li>Log in with each character you want to plan. The addon saves it a few seconds after the loading screen. Open each profession window once so it saves your recipes, and visit your bank and mailbox so it sees what's in them.</li>
-      <li><button type="button" @click="connectWowFolder">Connect WoW folder</button> and pick your World of Warcraft folder.<ProgramFilesHint /></li>
+      <li v-if="readsFolders"><button type="button" @click="connectWowFolder">Connect WoW folder</button> and pick your World of Warcraft folder.<ProgramFilesHint /></li>
+      <li v-else>This browser can't read folders. Use Chrome or Edge.</li>
     </ol>
     <p class="muted">Later, after playing: /reload or log out, then press Refresh.</p>
   </section>
