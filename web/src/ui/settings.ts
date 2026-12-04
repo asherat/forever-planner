@@ -8,6 +8,7 @@ import { findCharacter, listedCharacters, saveSettings, setStatus, state } from 
 import { shortDateTime } from "../dates.ts";
 import { WOW_FOLDER } from "../wow-folder.ts";
 import { render } from "../gear.ts";
+import { pickWowFolder } from "./folder-picker.ts";
 
 export const SETTINGS_TABS = [
   { key: "characters", label: "Characters" },
@@ -135,17 +136,10 @@ export function sourceStatuses(): SourceStatus[] {
 }
 
 export async function connectWowFolder(): Promise<void> {
-  if (!window.showDirectoryPicker) {
-    setStatus("This browser can't read local folders. Use Chrome.", "error");
-    return;
-  }
   try {
-    const folder = await window.showDirectoryPicker({ id: "wow-folder", mode: "read" });
-    if ((await WOW_FOLDER.addonsDirectory(folder)) === null) {
-      setStatus("That folder has no Interface/AddOns inside. Pick your World of Warcraft or _forever_ folder.", "error");
+    if (!(await pickWowFolder())) {
       return;
     }
-    await WOW_FOLDER.storeHandle(WOW_FOLDER.folderKey, folder);
     setStatus("Reading your WoW folder…", "info");
     await readWowFolder(true);
     setStatus("WoW folder connected.", "success");

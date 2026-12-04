@@ -11,7 +11,7 @@ It should work as well for a brand-new player as for an experienced one, so **si
 - No stat-weight knobs. Weights come from spec presets plus one Questing / Dungeons choice. Questing halves hit and expertise (same-level mobs need far less hit than the bosses the presets are tuned for), and on a PvP-ruleset character gives Stamina at least 60% of the main stat's weight. Dungeons use the presets as they are.
 - Specs are detected from talents. Main/off spec is one selector, plus cat/bear for feral druids.
 - Every UI choice should make sense to a new player without reading docs.
-- Suggestions must be things you can actually get: right faction and class, a known source, reputation within reach, quests not yet done, a zone on your path.
+- Suggestions must be things you can actually get: right faction and class, a known source, reputation within reach, quests not yet done, and for quest rewards and drops a zone on your path (dungeons, vendors, the auction house and crafting count anywhere).
 
 ## Architecture
 
@@ -127,7 +127,7 @@ DataStore (Altoholic) is not a source: its saved file rounds the numbers it pack
 
 ### Data
 
-- **One source per fact, in this order:** Blizzard (the Battle.net API, and the game files through wago.tools for what the API doesn't say); the player's own addons (Questie, TSM: nothing of theirs is redistributed, and it's as fresh as their install); our addons (the companion addon for characters, the scanner for whether hidden items are in the game and their reputation requirements); external databases (wowsims, Wowhead) only for what nothing above has, checked against the others where possible. The order is applied when data is built; the app never tries one source after another at runtime. One exception: a creature Questie gives no zone takes the wowsims zone (`FOREVER_NPC_ZONES`, `npcZoneName`), because most dungeon bosses had none. Items the last scan found not in the game are left out (`itemsInGame`, `item-scan.js`).
+- **One source per fact, in this order:** Blizzard (the Battle.net API, and the game files through wago.tools for what the API doesn't say); the player's own addons (Questie, TSM: nothing of theirs is redistributed, and it's as fresh as their install); our addons (the companion addon for characters, the scanner for whether hidden items are in the game and their reputation requirements); external databases (wowsims, Wowhead) only for what nothing above has, checked against the others where possible. The order is applied when data is built; the app never tries one source after another at runtime. Exceptions: a creature Questie gives no zone takes the wowsims zone (`FOREVER_NPC_ZONES`, `npcZoneName`), because most dungeon bosses had none; worn gear the item data lacks takes the stats the addon read in game (`equipmentDetails`); and inventory comes from TSM's saved file when there is one, else from the addon (to become the addon only, with mail it sends, once that is checked in game). Items the last scan found not in the game are left out (`itemsInGame`, `item-scan.js`).
 - **Hosted on GitHub Pages.** Not an extension, exe, `.bat`, server or Claude artifact: players use Chrome on Windows and must not need any tooling.
 - **No QuestieDB data in the repo**, since its licence is unclear: it's always read from the player's install. Fetching it from GitHub doesn't work (no CORS on release files) and the raw repo lacks Forever's content.
 - **Zone level ranges come from Icy Veins' guide**, not Questie quest levels, which disagree with how people actually level. Mount Hyjal stays 55–60.
@@ -163,13 +163,14 @@ DataStore (Altoholic) is not a source: its saved file rounds the numbers it pack
 ### Gear plan and leveling path
 
 - **You click upgrades to pick them**, any number per slot. Each spec has its own plan, cat and bear included (`character.plans`). The plan groups picks by where: "You have it", Buy on the auction house, Craft (with "Craft all"), then path zones in order with their dungeons, then other zones; vendor buys go under the vendor's zone. "Add the best upgrade for every slot" adds only each card's best pick (a plan is what you work towards); emptying offers an Undo.
-- **Refresh prunes the plan**: picks equipped or no longer an upgrade.
+- **Refresh prunes the plan**: picks equipped or no better than what you now wear (any gain keeps a pick; the 2% bar is only for suggestions).
 - **A pick you can't reach stays, marked, never removed by itself** (it's your pick): off your path (`isOffPath`), only from skipped dungeons (`onlySkippedDungeons`) or a reputation too far (`missingReputationText`). It shows as one more row in its slot's upgrades with a red stripe, the reason and an × (`upgradeRows`).
 - **Finished zones drop off the path** (`dropFinishedZones`), on Refresh and in `render()`.
 
 ### Crafting page
 
 - **No tie to the gear page**: it starts empty, and only "Craft all" fills it (`#items=`).
+- **A bind-on-pickup material counts only in the crafter's own bags** (`canBeMailed`): an alt can't mail it. This holds for profession plans too.
 - **Materials are shared down the list** (`sharesMaterials`, on by default): the first craft takes them. Reorder with ↑ ↓; items that need no crafting come first.
 - **Search suggests as you type** from 2 letters (`searchSuggestions`): starts-with first, with icon and profession. Hovering shows the item's tooltip (`craftedItemTooltip`); `items.js` loads on the first hover only (`loadItemData`).
 - **A recipe says who knows it**, or what learning it costs and who sells the pattern (`knownByText`, `recipesToLearnCost`).
