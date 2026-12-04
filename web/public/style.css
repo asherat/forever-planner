@@ -1810,20 +1810,12 @@ legend {
 
 .guide-options {
   flex-basis: 100%;
+  margin: 0;
   font-size: var(--text-sm);
 }
 
-.guide-options summary {
-  cursor: pointer;
-  color: var(--muted);
-}
-
-.guide-options-fields {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: 10px 16px;
-  margin-top: 8px;
+.guide-options .checkbox-line {
+  display: inline-flex;
 }
 
 .data-chip {
@@ -1896,12 +1888,6 @@ legend {
 
 .summary-big {
   font-size: var(--text-h2);
-}
-
-.bartering-choice {
-  display: grid;
-  gap: 4px;
-  margin-bottom: 8px;
 }
 
 .guide-comparison {
@@ -2543,19 +2529,6 @@ legend {
   .topbar {
     position: static;
   }
-}
-
-.guide-form .guide-form-option {
-  display: flex;
-  flex-basis: 100%;
-  flex-wrap: nowrap;
-  align-items: flex-start;
-  gap: 8px;
-  order: 1;
-}
-
-.guide-form .guide-form-option input {
-  margin-top: 0.2em;
 }
 
 .app-icon {

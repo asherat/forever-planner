@@ -1,6 +1,6 @@
 import { reactive } from "vue";
 import "../legacy.ts";
-import { WORKING_OVERTIME_RANKS, recipeById, skillRankAt, stepName, workingOvertimeBonus } from "../profession-recipes.ts";
+import { recipeById, skillRankAt, stepName } from "../profession-recipes.ts";
 import type { CraftCheck, SkillRank } from "../profession-recipes.ts";
 import { toolCategoryOfItem } from "../profession-tools.ts";
 import { buildGuide } from "../profession-guide.ts";
@@ -14,8 +14,7 @@ import { skippedRecipesOf, toggledPrepTicks } from "../profession-plan.ts";
 import { remainingNetCost } from "../profession-stages.ts";
 import type { CrafterContext } from "../profession-plan.ts";
 import { readWowFolder } from "../folder-data.ts";
-import { BARTERING_CHOICES } from "./bartering.ts";
-import { barteringRankOf, choosePerkRank, classKeyOf, knowsRecipe, professionOf, saveSettings, selectedCharacter, setStatus, snapshotOf, state, workingOvertimeRankOf } from "../state.ts";
+import { barteringRankOf, classKeyOf, knowsRecipe, professionOf, saveSettings, selectedCharacter, setStatus, snapshotOf, state, workingOvertimeRankOf } from "../state.ts";
 import type { Character, MaterialSource, PlanPath, PrepTick, SavedGuide } from "../types.ts";
 import { classIconUrl, formatMoney } from "../prices.ts";
 import type { CharacterLook } from "./profession-checklist.ts";
@@ -26,7 +25,7 @@ export const MAX_SKILL = 300;
 const SECONDARY_PROFESSIONS = ["Cooking", "First Aid", "Fishing"];
 const PRIMARY_PROFESSION_LIMIT = 2;
 
-export const guideForm = reactive({ profession: "", from: 1, to: MAX_SKILL, usesCooldowns: false, workingOvertimeRank: 0 });
+export const guideForm = reactive({ profession: "", from: 1, to: MAX_SKILL, usesCooldowns: false });
 
 export const PLAN_PATHS: PlanPath[] = ["easy", "profit"];
 
@@ -119,37 +118,17 @@ export function savedGuide(character: Character | null, profession: string, path
   return guides[profession] || null;
 }
 
-function savedWorkingOvertimeRank(character: Character | null): number {
-  return workingOvertimeRankOf(character);
-}
-
-export interface WorkingOvertimeChoice {
-  rank: number;
-  label: string;
-}
-
-export const WORKING_OVERTIME_CHOICES: WorkingOvertimeChoice[] = WORKING_OVERTIME_RANKS.map(function choiceOf(rank) {
-  if (rank === 0) {
-    return { rank: rank, label: "None" };
+export function perksText(character: Character | null): string {
+  const perks: string[] = [];
+  const workingOvertime = workingOvertimeRankOf(character);
+  if (workingOvertime > 0) {
+    perks.push("Working Overtime " + workingOvertime);
   }
-  return { rank: rank, label: "Rank " + rank + " (+" + Math.round(workingOvertimeBonus(rank) * 100) + "%)" };
-});
-
-function choiceLabel(choices: WorkingOvertimeChoice[], rank: number): string {
-  for (const choice of choices) {
-    if (choice.rank === rank) {
-      return choice.label;
-    }
+  const bartering = barteringRankOf(character);
+  if (bartering > 0) {
+    perks.push("Bartering " + bartering);
   }
-  return "None";
-}
-
-export function optionsSummary(workingOvertimeRank: number, barteringRank: number, usesCooldowns: boolean): string {
-  let cooldowns = "off";
-  if (usesCooldowns) {
-    cooldowns = "on";
-  }
-  return "Working Overtime: " + choiceLabel(WORKING_OVERTIME_CHOICES, workingOvertimeRank) + " · Bartering: " + choiceLabel(BARTERING_CHOICES, barteringRank) + " · Cooldown crafts: " + cooldowns;
+  return perks.join(" · ");
 }
 
 function targetSkill(saved: SavedGuide | null, from: number): number {
@@ -167,7 +146,6 @@ export function chooseProfession(profession: string): void {
   guideForm.profession = profession;
   guideForm.from = startingSkill(selectedCharacter(), profession);
   guideForm.to = targetSkill(savedGuide(selectedCharacter(), profession), guideForm.from);
-  guideForm.workingOvertimeRank = savedWorkingOvertimeRank(selectedCharacter());
 }
 
 export function boughtKey(rank: SkillRank, itemId: number): string {
@@ -205,7 +183,6 @@ export function refreshGuideForm(): void {
   if (guideForm.to <= guideForm.from) {
     guideForm.to = targetSkill(savedGuide(character, guideForm.profession), guideForm.from);
   }
-  guideForm.workingOvertimeRank = savedWorkingOvertimeRank(character);
 }
 
 function ownedToolCategories(): number[] {
@@ -265,8 +242,7 @@ export function makeGuide(path: PlanPath): void {
   }
   const from = Math.max(1, Math.min(MAX_SKILL - 1, Math.floor(guideForm.from)));
   const to = Math.max(from + 1, Math.min(MAX_SKILL, Math.floor(guideForm.to)));
-  choosePerkRank(character, "Working Overtime", guideForm.workingOvertimeRank);
-  saveNewGuide(character, { profession: guideForm.profession, from: from, to: to, usesCooldowns: guideForm.usesCooldowns, countsAuctionSales: countsSalesOn(path), workingOvertimeRank: guideForm.workingOvertimeRank, skippedRecipeIds: skippedRecipesOf(savedGuide(character, guideForm.profession, path)) });
+  saveNewGuide(character, { profession: guideForm.profession, from: from, to: to, usesCooldowns: guideForm.usesCooldowns, countsAuctionSales: countsSalesOn(path), workingOvertimeRank: workingOvertimeRankOf(character), skippedRecipeIds: skippedRecipesOf(savedGuide(character, guideForm.profession, path)) });
 }
 
 function remakeWithSkipped(saved: SavedGuide, skippedRecipeIds: number[]): void {

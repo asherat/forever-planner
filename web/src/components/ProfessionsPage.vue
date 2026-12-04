@@ -2,9 +2,8 @@
 import { computed } from "vue";
 import "../legacy.ts";
 import DataStatusChip from "./DataStatusChip.vue";
-import { BARTERING_CHOICES, chooseBarteringRank, selectedBarteringRank } from "../ui/bartering.ts";
 import { listedCharacters, selectedCharacter, state } from "../state.ts";
-import { MAX_SKILL, WORKING_OVERTIME_CHOICES, optionsSummary, characterSkill, chooseCharacter, choosePlanPath, chooseProfession, discardGuide, guideForm, madeLine, makeGuide, newPlanHint, openPlanPath, otherPlanPath, remakeFromSkill, professionChoices, savedGuide, ignoredCharactersOf, skipPattern, skippedPatternRows, toggleBought, toggleIgnoredCharacter, togglePrep, toggleSteps, toggleTask, unskipPattern } from "../ui/profession-page.ts";
+import { MAX_SKILL, perksText, characterSkill, chooseCharacter, choosePlanPath, chooseProfession, discardGuide, guideForm, madeLine, makeGuide, newPlanHint, openPlanPath, otherPlanPath, remakeFromSkill, professionChoices, savedGuide, ignoredCharactersOf, skipPattern, skippedPatternRows, toggleBought, toggleIgnoredCharacter, togglePrep, toggleSteps, toggleTask, unskipPattern } from "../ui/profession-page.ts";
 import { compareProfessions, comparison, comparisonNote, comparisonRows, hideComparison, refreshComparison } from "../ui/profession-comparison.ts";
 import { planning, planningLabel, whilePlanning } from "../ui/planning.ts";
 import { bankTaking, costStillToBuy, guideSummary, otherCharacterTaking, planTabTitle, planTabs, planTotals, shoppingRows, stageRows, toggleStageBought } from "../ui/profession-stage-rows.ts";
@@ -15,8 +14,8 @@ import ProfessionPlanTabs from "./ProfessionPlanTabs.vue";
 import ProfessionGuideSidebar from "./ProfessionGuideSidebar.vue";
 import ProfessionGuideStage from "./ProfessionGuideStage.vue";
 
-const optionsText = computed(function optionsLine() {
-  return optionsSummary(guideForm.workingOvertimeRank, barteringRank.value, guideForm.usesCooldowns);
+const perks = computed(function perksLine() {
+  return perksText(selectedCharacter());
 });
 
 const showsStageTotals = computed(function severalStages() {
@@ -36,14 +35,6 @@ const selectedSlug = computed(function selectedSlugView() {
 const professions = computed(function professionOptions() {
   return professionChoices(selectedCharacter());
 });
-
-const barteringRank = computed(function barteringRankView() {
-  return selectedBarteringRank();
-});
-
-function barteringChosen(event: Event): void {
-  chooseBarteringRank(Number((event.target as HTMLSelectElement).value) || 0);
-}
 
 const skill = computed(function currentSkill() {
   return characterSkill(selectedCharacter(), guideForm.profession);
@@ -303,22 +294,7 @@ function discard(): void {
     </label>
     <button type="button" class="primary" :disabled="hasNoPrices || planning.busy" @click="formPlanMade">{{ makeLabel }}</button>
     <button type="button" class="link" :disabled="hasNoPrices" @click="compareProfessions">Compare professions</button>
-    <details class="guide-options">
-      <summary>{{ optionsText }}</summary>
-      <div class="guide-options-fields">
-        <label>Working Overtime (Legacy perk)
-          <select v-model.number="guideForm.workingOvertimeRank">
-            <option v-for="choice in WORKING_OVERTIME_CHOICES" :key="choice.rank" :value="choice.rank">{{ choice.label }}</option>
-          </select>
-        </label>
-        <label>Bartering (Legacy perk)
-          <select :value="barteringRank" @change="barteringChosen">
-            <option v-for="choice in BARTERING_CHOICES" :key="choice.rank" :value="choice.rank">{{ choice.label }}</option>
-          </select>
-        </label>
-        <label class="checkbox-line guide-form-option"><input v-model="guideForm.usesCooldowns" type="checkbox"> Craft recipes with a cooldown myself (transmutes, Mooncloth) instead of buying what they make</label>
-      </div>
-    </details>
+    <p class="guide-options"><label class="checkbox-line"><input v-model="guideForm.usesCooldowns" type="checkbox"> Use crafts with a cooldown</label><span v-if="perks" class="muted">{{ " · " + perks }}</span></p>
   </section>
 
   <ProfessionPlanTabs v-if="showsTabs" :tabs="tabs" @choose="tabChosen" />
