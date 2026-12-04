@@ -1,15 +1,16 @@
 import "../legacy.ts";
 import { aggregatePlans, collectNodes, craftingItem, isBindOnPickup, planList, recipesByItem } from "../crafting-plan.ts";
 import { crafting, saveCraftingList } from "./crafting-settings.ts";
-import { isInScope } from "./price-scope.ts";
+import { inventoryCharactersInScope, snapshotsInScope } from "./price-scope.ts";
 import { qualityClass } from "../prices.ts";
-import type { CraftingEntry, Inventory, Plan, PlanMode, PlanNode, PlanTotals, Recipe, ShoppingLine, TakingLine } from "../crafting-plan.ts";
+import type { CraftingEntry, InventoryCharacter, Plan, PlanMode, PlanNode, PlanTotals, Recipe, ShoppingLine, TakingLine } from "../crafting-plan.ts";
 import { takingPlaces } from "./inventory-text.ts";
 import type { ExportLine } from "./shopping-export.ts";
-import { isRemovedName, knowsRecipe, professionOf, selectedCharacter, setStatus, state } from "../state.ts";
+import { knowsRecipe, professionOf, setStatus, state } from "../state.ts";
 import { recipeSource } from "./recipe-sources.ts";
 import type { RecipeSourceView } from "./recipe-sources.ts";
 import { currentSupply } from "./price-scope.ts";
+import { selectedCharacterName } from "./character-choice.ts";
 import { learnCost } from "../profession-recipes.ts";
 import { ICON_PATHS } from "./icons.ts";
 type ChoosableMode = Exclude<PlanMode, "buy">;
@@ -165,13 +166,9 @@ function entryMoves(moveUp: number | null, moveDown: number | null): EntryMoves 
 
 function charactersKnowingRecipe(recipe: Recipe): string[] {
   const names: string[] = [];
-  for (const character of state.settings.characters) {
-    const snapshot = state.snapshots[character.slug];
-    if (!snapshot || !isInScope(snapshot.ruleset, snapshot.faction as string)) {
-      continue;
-    }
-    if (knowsRecipe(snapshot, recipe.profession, recipe.id)) {
-      names.push(character.displayName);
+  for (const found of snapshotsInScope()) {
+    if (knowsRecipe(found.snapshot, recipe.profession, recipe.id)) {
+      names.push(found.character.displayName);
     }
   }
   return names;
@@ -324,28 +321,17 @@ function crafterListed(crafters: Crafter[], name: string): boolean {
 
 function knownCrafters(profession: string): Crafter[] {
   const crafters: Crafter[] = [];
-  const known = state.inventory as Inventory | null;
-  if (known !== null) {
-    for (const name of Object.keys(known.characters)) {
-      const character = known.characters[name];
-      if (!isInScope(character.ruleset, character.faction) || isRemovedName(name)) {
-        continue;
-      }
-      for (const entry of character.professions) {
-        if (entry.name === profession) {
-          crafters.push({ name: name, level: entry.level });
-        }
+  for (const character of inventoryCharactersInScope()) {
+    for (const entry of character.professions) {
+      if (entry.name === profession) {
+        crafters.push({ name: character.name, level: entry.level });
       }
     }
   }
-  for (const character of state.settings.characters) {
-    const snapshot = state.snapshots[character.slug];
-    if (!snapshot || !isInScope(snapshot.ruleset, snapshot.faction as string)) {
-      continue;
-    }
-    const entry = professionOf(snapshot, profession);
-    if (entry !== null && !crafterListed(crafters, character.displayName)) {
-      crafters.push({ name: character.displayName, level: entry.skillPoints });
+  for (const found of snapshotsInScope()) {
+    const entry = professionOf(found.snapshot, profession);
+    if (entry !== null && !crafterListed(crafters, found.character.displayName)) {
+      crafters.push({ name: found.character.displayName, level: entry.skillPoints });
     }
   }
   return crafters;
@@ -380,8 +366,8 @@ export interface InventoryRow {
   included: boolean;
 }
 
-function compareNames(first: string, second: string): number {
-  return first.localeCompare(second);
+function compareNames(first: InventoryCharacter, second: InventoryCharacter): number {
+  return first.name.localeCompare(second.name);
 }
 
 export function inventoryHint(): string {
@@ -395,16 +381,12 @@ export function inventoryHint(): string {
 }
 
 export function inventoryRows(): InventoryRow[] | null {
-  const known = state.inventory as Inventory | null;
-  if (known === null) {
+  if (state.inventory === null) {
     return null;
   }
   const rows: InventoryRow[] = [];
-  for (const name of Object.keys(known.characters).sort(compareNames)) {
-    const character = known.characters[name];
-    if (!isInScope(character.ruleset, character.faction) || isRemovedName(name)) {
-      continue;
-    }
+  for (const character of inventoryCharactersInScope().sort(compareNames)) {
+    const name = character.name;
     rows.push({ key: name, name: name, label: " " + name + " ", money: character.money, included: crafting.list.excludedCharacters.indexOf(name) === -1 });
   }
   return rows;
@@ -636,16 +618,8 @@ export function addFromLocationHash(): void {
 }
 
 
-function crafterNameOf(): string {
-  const character = selectedCharacter();
-  if (character === null) {
-    return "";
-  }
-  return character.displayName;
-}
-
 export function plannedList(): Plan[] {
-  return planList(crafting.list, crafterNameOf(), currentSupply());
+  return planList(crafting.list, selectedCharacterName(), currentSupply());
 }
 
 interface CraftingRow {

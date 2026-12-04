@@ -120,14 +120,36 @@ async function gameDirectory(rootHandle: FileSystemDirectoryHandle): Promise<Fil
   return null;
 }
 
-async function readFile(directory: FileSystemDirectoryHandle, fileName: string): Promise<FileContents | null> {
+async function openFile(directory: FileSystemDirectoryHandle, fileName: string): Promise<File | null> {
   try {
     const fileHandle = await directory.getFileHandle(fileName);
-    const file = await fileHandle.getFile();
-    return { text: await file.text(), modifiedAt: file.lastModified };
+    return await fileHandle.getFile();
   } catch {
     return null;
   }
+}
+
+async function textOf(file: File): Promise<string | null> {
+  try {
+    return await file.text();
+  } catch {
+    return null;
+  }
+}
+
+async function contentsOf(file: File | null): Promise<FileContents | null> {
+  if (file === null) {
+    return null;
+  }
+  const text = await textOf(file);
+  if (text === null) {
+    return null;
+  }
+  return { text: text, modifiedAt: file.lastModified };
+}
+
+async function readFile(directory: FileSystemDirectoryHandle, fileName: string): Promise<FileContents | null> {
+  return contentsOf(await openFile(directory, fileName));
 }
 
 export async function readSavedVariablesFiles(rootHandle: FileSystemDirectoryHandle, fileName: string): Promise<AccountFile[]> {
@@ -156,11 +178,7 @@ export async function readSavedVariablesFiles(rootHandle: FileSystemDirectoryHan
   return files;
 }
 
-export async function readAddonFile(rootHandle: FileSystemDirectoryHandle, addonName: string, fileName: string): Promise<FileContents | null> {
-  const addons = await addonsDirectory(rootHandle);
-  if (addons === null) {
-    return null;
-  }
+async function openAddonFile(addons: FileSystemDirectoryHandle | null, addonName: string, fileName: string): Promise<File | null> {
   let directory = await childDirectory(addons, addonName);
   const pathParts = fileName.split("/");
   const baseName = pathParts.pop() as string;
@@ -170,7 +188,11 @@ export async function readAddonFile(rootHandle: FileSystemDirectoryHandle, addon
   if (directory === null) {
     return null;
   }
-  return readFile(directory, baseName);
+  return openFile(directory, baseName);
+}
+
+export async function readAddonFile(addons: FileSystemDirectoryHandle | null, addonName: string, fileName: string): Promise<FileContents | null> {
+  return contentsOf(await openAddonFile(addons, addonName, fileName));
 }
 
 export const WOW_FOLDER = {
@@ -180,6 +202,8 @@ export const WOW_FOLDER = {
   forgetHandle: forgetHandle,
   ensureReadPermission: ensureReadPermission,
   addonsDirectory: addonsDirectory,
+  openAddonFile: openAddonFile,
+  textOf: textOf,
   readAddonFile: readAddonFile,
   readSavedVariablesFiles: readSavedVariablesFiles
 };

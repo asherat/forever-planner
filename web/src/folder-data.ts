@@ -7,7 +7,12 @@ import { state } from "./state.ts";
 import { TSM } from "./tsm.ts";
 import { WOW_FOLDER } from "./wow-folder.ts";
 
-type FolderReader = (folder: FileSystemDirectoryHandle) => Promise<void>;
+interface FolderPlaces {
+  root: FileSystemDirectoryHandle;
+  addons: Promise<FileSystemDirectoryHandle | null>;
+}
+
+type FolderReader = (places: FolderPlaces) => Promise<void>;
 
 export const UNREADABLE_SAVE = "a save couldn't be read";
 
@@ -33,27 +38,33 @@ export function useFolderScope(scope: FolderScope): void {
   pageScope = scope;
 }
 
-async function readQuestieFile(folder: FileSystemDirectoryHandle): Promise<void> {
-  const questieFile = await WOW_FOLDER.readAddonFile(folder, QUESTIE.addonName, QUESTIE.fileName);
+async function readQuestieFile(places: FolderPlaces): Promise<void> {
+  const addons = await places.addons;
+  const questieFile = await WOW_FOLDER.openAddonFile(addons, QUESTIE.addonName, QUESTIE.fileName);
   if (questieFile === null) {
     state.questie = null;
     return;
   }
-  if (state.questie !== null && state.questie.modifiedAt === questieFile.modifiedAt) {
+  if (state.questie !== null && state.questie.modifiedAt === questieFile.lastModified) {
     return;
   }
-  const details = QUESTIE.buildDetails(questieFile.text, pageScope.questieItemIds(), window.FOREVER_ZONES, pageScope.questieQuestIds(), window.FOREVER_NPC_ZONES) as QuestieDetails;
-  details.modifiedAt = questieFile.modifiedAt;
+  const questieText = await WOW_FOLDER.textOf(questieFile);
+  if (questieText === null) {
+    state.questie = null;
+    return;
+  }
+  const details = QUESTIE.buildDetails(questieText, pageScope.questieItemIds(), window.FOREVER_ZONES, pageScope.questieQuestIds(), window.FOREVER_NPC_ZONES) as QuestieDetails;
+  details.modifiedAt = questieFile.lastModified;
   details.dungeonEntrances = {};
-  const dungeonFile = await WOW_FOLDER.readAddonFile(folder, QUESTIE.addonName, QUESTIE.dungeonFile);
+  const dungeonFile = await WOW_FOLDER.readAddonFile(addons, QUESTIE.addonName, QUESTIE.dungeonFile);
   if (dungeonFile !== null) {
     details.dungeonEntrances = QUESTIE.parseDungeonEntrances(dungeonFile.text, window.FOREVER_ZONES);
   }
   state.questie = details;
 }
 
-async function readTsmFromFolder(folder: FileSystemDirectoryHandle): Promise<void> {
-  const tsmFile = await WOW_FOLDER.readAddonFile(folder, TSM.addonName, TSM.fileName);
+async function readTsmFromFolder(places: FolderPlaces): Promise<void> {
+  const tsmFile = await WOW_FOLDER.readAddonFile(await places.addons, TSM.addonName, TSM.fileName);
   if (tsmFile === null) {
     state.tsm = null;
     return;
@@ -62,13 +73,16 @@ async function readTsmFromFolder(folder: FileSystemDirectoryHandle): Promise<voi
   state.tsm = TSM.readPrices(tsmFile.text, scope.ruleset, scope.faction);
 }
 
-async function readDisenchantFromFolder(folder: FileSystemDirectoryHandle): Promise<void> {
-  const disenchantFile = await WOW_FOLDER.readAddonFile(folder, TSM.mainAddonName, TSM.disenchantFile);
+async function readDisenchantFromFolder(places: FolderPlaces): Promise<void> {
+  const addons = await places.addons;
+  const [disenchantFile, excludedFile] = await Promise.all([
+    WOW_FOLDER.readAddonFile(addons, TSM.mainAddonName, TSM.disenchantFile),
+    WOW_FOLDER.readAddonFile(addons, TSM.mainAddonName, TSM.nonDisenchantableFile)
+  ]);
   if (disenchantFile === null) {
     state.disenchant = null;
     return;
   }
-  const excludedFile = await WOW_FOLDER.readAddonFile(folder, TSM.mainAddonName, TSM.nonDisenchantableFile);
   let excludedText = "";
   if (excludedFile !== null) {
     excludedText = excludedFile.text;
@@ -76,8 +90,8 @@ async function readDisenchantFromFolder(folder: FileSystemDirectoryHandle): Prom
   state.disenchant = TSM.readDisenchanting(disenchantFile.text, excludedText);
 }
 
-async function readAddonFromFolder(folder: FileSystemDirectoryHandle): Promise<void> {
-  const files = await WOW_FOLDER.readSavedVariablesFiles(folder, ADDON_SAVED_VARIABLES_FILE);
+async function readAddonFromFolder(places: FolderPlaces): Promise<void> {
+  const files = await WOW_FOLDER.readSavedVariablesFiles(places.root, ADDON_SAVED_VARIABLES_FILE);
   const reading = readAddonSaves(files.map(function textOf(file) {
     return file.text;
   }));
@@ -95,9 +109,20 @@ async function readAddonFromFolder(folder: FileSystemDirectoryHandle): Promise<v
   state.inventory = addonInventory(state.addonCharacters);
 }
 
-async function readFolderSource(sourceKey: string, reader: FolderReader, folder: FileSystemDirectoryHandle): Promise<void> {
+function hasReadAddonSaves(): boolean {
+  const error = state.folderErrors.addon;
+  return state.wowFolderConnected && (error === undefined || error === UNREADABLE_SAVE);
+}
+
+export function leaveOutRemovedCharacters(): void {
+  if (hasReadAddonSaves()) {
+    state.inventory = addonInventory(state.addonCharacters);
+  }
+}
+
+async function readFolderSource(sourceKey: string, reader: FolderReader, places: FolderPlaces): Promise<void> {
   try {
-    await reader(folder);
+    await reader(places);
   } catch (error) {
     state.folderErrors[sourceKey] = (error as Error).message;
     if (sourceKey === "questie") {
@@ -110,6 +135,11 @@ async function readFolderSource(sourceKey: string, reader: FolderReader, folder:
       state.inventory = null;
     }
   }
+}
+
+async function readAddonThenPrices(places: FolderPlaces): Promise<void> {
+  await readFolderSource("addon", readAddonFromFolder, places);
+  await readFolderSource("tsm", readTsmFromFolder, places);
 }
 
 export function forgetAddonCharacters(): void {
@@ -133,10 +163,12 @@ export async function readWowFolder(askPermission: boolean): Promise<void> {
   const directory = folder as FileSystemDirectoryHandle;
   state.wowFolderConnected = true;
   state.folderErrors = {};
-  await readFolderSource("addon", readAddonFromFolder, directory);
-  await readFolderSource("questie", readQuestieFile, directory);
-  await readFolderSource("tsm", readTsmFromFolder, directory);
-  await readFolderSource("disenchant", readDisenchantFromFolder, directory);
+  const places: FolderPlaces = { root: directory, addons: WOW_FOLDER.addonsDirectory(directory) };
+  await Promise.all([
+    readAddonThenPrices(places),
+    readFolderSource("questie", readQuestieFile, places),
+    readFolderSource("disenchant", readDisenchantFromFolder, places)
+  ]);
 }
 
 function folderErrorText(sourceKey: string): string {

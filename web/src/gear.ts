@@ -2,6 +2,7 @@ import "./legacy.ts";
 import { readWowFolder, useFolderScope } from "./folder-data.ts";
 import type { PriceScope } from "./types.ts";
 import { enableMapPopovers } from "./ui/map-popover.ts";
+import { reportFolderError } from "./ui/folder-error.ts";
 import { dropFinishedZones } from "./route.ts";
 import { itemsInGame } from "./sources.ts";
 import { restoreAddonCharacters } from "./addon.ts";
@@ -115,10 +116,6 @@ function questieItemIds(): number[] {
   return Array.from(itemIds);
 }
 
-export function handleTsmStartupError(error: Error): void {
-  setStatus("Could not read your WoW folder: " + error.message, "error");
-}
-
 function leaveOutItemsNotInGame(): void {
   if (window.FOREVER_ITEMS) {
     window.FOREVER_ITEMS = itemsInGame(window.FOREVER_ITEMS, window.FOREVER_ITEM_SCAN);
@@ -136,5 +133,5 @@ export function startGearPage(): void {
     return;
   }
   render();
-  readWowFolder(false).then(render).catch(handleTsmStartupError);
+  readWowFolder(false).then(render).catch(reportFolderError);
 }

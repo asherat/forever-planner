@@ -89,11 +89,12 @@ test("finds AddOns in the World of Warcraft folder, the _forever_ folder or AddO
 });
 
 test("reads an addon file, also from a subfolder", async function readsAnAddonFileAlso() {
-  const root = asHandle(folder("World of Warcraft", { _forever_: gameFolder("_forever_") }));
-  assert.deepEqual(await readAddonFile(root, "QuestieDB", "QuestieDB_Forever.toc"), { text: "toc text", modifiedAt: 1700000000000 });
-  assert.equal((await readAddonFile(root, "QuestieDB", "support/Forever/Zones/dungeons.lua"))?.text, "dungeons text");
-  assert.equal(await readAddonFile(root, "QuestieDB", "support/Nowhere/dungeons.lua"), null);
-  assert.equal(await readAddonFile(root, "TradeSkillMaster", "AppData.lua"), null);
+  const addons = await addonsDirectory(asHandle(folder("World of Warcraft", { _forever_: gameFolder("_forever_") })));
+  assert.deepEqual(await readAddonFile(addons, "QuestieDB", "QuestieDB_Forever.toc"), { text: "toc text", modifiedAt: 1700000000000 });
+  assert.equal((await readAddonFile(addons, "QuestieDB", "support/Forever/Zones/dungeons.lua"))?.text, "dungeons text");
+  assert.equal(await readAddonFile(addons, "QuestieDB", "support/Nowhere/dungeons.lua"), null);
+  assert.equal(await readAddonFile(addons, "TradeSkillMaster", "AppData.lua"), null);
+  assert.equal(await readAddonFile(null, "QuestieDB", "QuestieDB_Forever.toc"), null);
 });
 
 test("reads a saved-variables file from every account that has one", async function readsASavedVariablesFile() {

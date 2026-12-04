@@ -1,11 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { resetPlanner } from "./helpers/realm.ts";
-import { inventoryCharacter, inventoryOf, questieDetails, tsmPrices } from "./helpers/fixtures.ts";
+import { questieDetails, tsmPrices } from "./helpers/fixtures.ts";
 import type { Item, Snapshot } from "../web/src/types.ts";
 import { NEWEST_ADDON_VERSION, addonInventory, addonSnapshot, applyAddonCharacters, charactersFromSaves, isOlderVersion, oldestAddonVersion, parseAddonSave, parseItemLink, readAddonSaves, rememberAddonCharacters, restoreAddonCharacters, withEarlierCharacters } from "../web/src/addon.ts";
 import { barteringRankOf, isRemovedName, listedCharacters, workingOvertimeRankOf } from "../web/src/state.ts";
 import { includedInventoryCharacters } from "../web/src/ui/price-scope.ts";
+import { removeCharacter, undoRemoval } from "../web/src/ui/settings.ts";
 import { addonNotice } from "../web/src/ui/addon-notice.ts";
 import { missingDataNotices } from "../web/src/ui/missing-data.ts";
 import { readFileSync } from "node:fs";
@@ -264,21 +265,50 @@ test("a removed character is left out, its inventory too, until the addon saves 
     return characters.map(function nameOf(character) { return character.displayName || character.name; });
   }
   const savedSeconds = 1795956253;
-  rememberAddonCharacters(parseAddonSave(savedFile([heroRecord("Test", "true"), heroRecord("Other", "true")])));
-  state.inventory = inventoryOf([inventoryCharacter("Other Hero", { ruleset: "PvP", bags: { 2589: 5 } })]);
+  function withBags(record: string[]): string[] {
+    const holding = record.slice();
+    holding.splice(holding.length - 1, 0, "[\"bags\"] = {", "[2589] = 5,", "},");
+    return holding;
+  }
+  rememberAddonCharacters(parseAddonSave(savedFile([withBags(heroRecord("Test", "true")), withBags(heroRecord("Other", "true"))])));
   state.settings.selectedCharacterSlug = "other-hero";
   state.settings.removedCharacters = { "other-hero": savedSeconds * 1000 + 1000 };
   applyAddonCharacters();
+  state.inventory = addonInventory(state.addonCharacters);
   assert.deepEqual(namesOf(listedCharacters()), ["Test Hero"]);
   assert.equal(state.snapshots["other-hero"], undefined);
   assert.equal(state.settings.selectedCharacterSlug, "test-hero");
   assert.equal(isRemovedName("Other Hero"), true);
-  assert.deepEqual(namesOf(includedInventoryCharacters()), []);
-  const newer = heroRecord("Other", "true").map(function savedLater(line) { return line.replace(String(savedSeconds), String(savedSeconds + 60)); });
-  rememberAddonCharacters(parseAddonSave(savedFile([heroRecord("Test", "true"), newer])));
+  assert.deepEqual(Object.keys(state.inventory?.characters || {}), ["Test Hero"]);
+  assert.equal(state.inventory?.modifiedAt, savedSeconds * 1000);
+  assert.deepEqual(namesOf(includedInventoryCharacters()), ["Test Hero"]);
+  const newer = withBags(heroRecord("Other", "true")).map(function savedLater(line) { return line.replace(String(savedSeconds), String(savedSeconds + 60)); });
+  rememberAddonCharacters(parseAddonSave(savedFile([withBags(heroRecord("Test", "true")), newer])));
+  state.inventory = addonInventory(state.addonCharacters);
   assert.deepEqual(namesOf(listedCharacters()), ["Test Hero", "Other Hero"]);
   assert.equal(state.settings.removedCharacters["other-hero"], undefined);
-  assert.deepEqual(namesOf(includedInventoryCharacters()), ["Other Hero"]);
+  assert.deepEqual(namesOf(includedInventoryCharacters()), ["Test Hero", "Other Hero"]);
+});
+
+test("removing a character in the settings leaves its bags out at once, and Undo brings them back", function removingLeavesBagsOut() {
+  const { state } = resetPlanner(CATALOG);
+  function holding(name: string): string[] {
+    const record = heroRecord(name, "true");
+    record.splice(record.length - 1, 0, "[\"bags\"] = {", "[2589] = 5,", "},");
+    return record;
+  }
+  rememberAddonCharacters(parseAddonSave(savedFile([holding("Test"), holding("Other")])));
+  state.inventory = addonInventory(state.addonCharacters);
+  state.wowFolderConnected = true;
+  state.folderErrors = {};
+  removeCharacter("other-hero");
+  assert.deepEqual(Object.keys(state.inventory?.characters || {}), ["Test Hero"]);
+  undoRemoval();
+  assert.deepEqual(Object.keys(state.inventory?.characters || {}), ["Test Hero", "Other Hero"]);
+  state.folderErrors = { addon: "could not read" };
+  state.inventory = null;
+  removeCharacter("other-hero");
+  assert.equal(state.inventory, null);
 });
 
 test("the site's newest addon version is the version in the addon's own files", function theSiteSNewestAddon() {

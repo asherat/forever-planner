@@ -2,7 +2,7 @@ import { reactive } from "vue";
 import "../legacy.ts";
 import { characterSpecs, specLabel } from "../scoring.ts";
 import { validatedSettings } from "../settings.ts";
-import { addonStatusText, forgetAddonCharacters, inventoryStatusText, questieStatusText, readWowFolder, tsmStatusText } from "../folder-data.ts";
+import { addonStatusText, forgetAddonCharacters, inventoryStatusText, leaveOutRemovedCharacters, questieStatusText, readWowFolder, tsmStatusText } from "../folder-data.ts";
 import { applyAddonCharacters } from "../addon.ts";
 import { findCharacter, listedCharacters, saveSettings, setStatus, state } from "../state.ts";
 import { shortDateTime } from "../dates.ts";
@@ -114,6 +114,7 @@ export function characterRows(): CharacterRow[] {
 function showCharacterChange(): void {
   saveSettings();
   applyAddonCharacters();
+  leaveOutRemovedCharacters();
   render();
 }
 
