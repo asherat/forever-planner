@@ -23,7 +23,7 @@ const EQUIP_LOCATION_PREFIX = "INVTYPE_";
 const EQUIP_LOCATION_SLOTS: Record<string, string> = { INVTYPE_2HWEAPON: "TWOHWEAPON" };
 const PORTRAIT_HOST = "https://render.worldofwarcraft.com/forever-eu";
 const ADDON_VERSION_PATTERN = /\["addonVersion"\]\s*=\s*"([^"]*)"/;
-export const NEWEST_ADDON_VERSION = "0.4.1";
+export const NEWEST_ADDON_VERSION = "0.5.0";
 const PROFESSIONS_BY_SKILL_LINE: Record<string, string> = { "129": "First Aid", "164": "Blacksmithing", "165": "Leatherworking", "171": "Alchemy", "182": "Herbalism", "185": "Cooking", "186": "Mining", "197": "Tailoring", "202": "Engineering", "333": "Enchanting", "356": "Fishing", "393": "Skinning" };
 const PERKS_BY_NODE: Record<string, string> = { "110286": "Bartering", "110290": "Working Overtime" };
 const CLASS_NAMES: Record<string, string> = { DRUID: "Druid", HUNTER: "Hunter", MAGE: "Mage", PALADIN: "Paladin", PRIEST: "Priest", ROGUE: "Rogue", SHAMAN: "Shaman", WARLOCK: "Warlock", WARRIOR: "Warrior" };
@@ -460,11 +460,57 @@ function inventoryCharacterOf(character: AddonCharacter): InventoryCharacter {
     bags: itemCountsOf(record.bags),
     bank: itemCountsOf(record.bank),
     mail: itemCountsOf(record.mail),
-    auctions: {},
     money: numberOf(record.money),
     professions: inventoryProfessions(record.professions),
     classKey: textOf(identity.classFile)
   };
+}
+
+interface SentMail {
+  to: string;
+  at: number;
+  items: Record<string, number>;
+}
+
+function sentMailOf(character: AddonCharacter): SentMail[] {
+  return listOf(character.record.sentMail).map(function sentMailEntry(value) {
+    const entry = tableOf(value);
+    return { to: textOf(entry.to), at: numberOf(entry.at), items: itemCountsOf(entry.items) };
+  });
+}
+
+function firstNameOf(displayName: string): string {
+  return displayName.split(" ")[0];
+}
+
+function recipientOf(name: string, characters: AddonCharacter[]): AddonCharacter | null {
+  for (const character of characters) {
+    if (character.displayName === name) {
+      return character;
+    }
+  }
+  const sameFirstName = characters.filter(function hasFirstName(character) {
+    return firstNameOf(character.displayName) === name;
+  });
+  if (sameFirstName.length === 1) {
+    return sameFirstName[0];
+  }
+  return null;
+}
+
+function addMailOnItsWay(byName: Record<string, InventoryCharacter>, characters: AddonCharacter[]): void {
+  for (const sender of characters) {
+    for (const sent of sentMailOf(sender)) {
+      const recipient = recipientOf(sent.to, characters);
+      if (recipient === null || byName[recipient.displayName] === undefined || numberOf(recipient.record.mailReadAt) >= sent.at) {
+        continue;
+      }
+      const mail = byName[recipient.displayName].mail;
+      for (const itemId of Object.keys(sent.items)) {
+        mail[itemId] = (mail[itemId] || 0) + sent.items[itemId];
+      }
+    }
+  }
 }
 
 export function addonInventory(characters: AddonCharacter[] | null): Inventory | null {
@@ -478,7 +524,8 @@ export function addonInventory(characters: AddonCharacter[] | null): Inventory |
     byName[character.displayName] = inventoryCharacterOf(character);
     newest = Math.max(newest, character.savedAt);
   }
-  return { characters: byName, modifiedAt: newest, accountCount: 1 };
+  addMailOnItsWay(byName, characters || []);
+  return { characters: byName, modifiedAt: newest };
 }
 
 function newestAddonCharacters(characters: AddonCharacter[]): AddonCharacter[] {

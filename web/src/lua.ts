@@ -118,24 +118,6 @@ export function parseLuaValue(text: string): LuaValue {
   return readValue({ text: text, offset: 0 });
 }
 
-export function braceBalance(line: string): number {
-  let balance = 0;
-  let inString = false;
-  for (let index = 0; index < line.length; index += 1) {
-    const character = line[index];
-    if (character === "\\") {
-      index += 1;
-    } else if (character === "\"") {
-      inString = !inString;
-    } else if (!inString && character === "{") {
-      balance += 1;
-    } else if (!inString && character === "}") {
-      balance -= 1;
-    }
-  }
-  return balance;
-}
-
 export function isLuaTable(value: LuaValue | undefined): value is LuaTable {
   return value !== null && value !== undefined && typeof value === "object";
 }

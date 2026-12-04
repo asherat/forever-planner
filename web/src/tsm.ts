@@ -1,5 +1,3 @@
-import { braceBalance, isLuaTable, parseLuaValue } from "./lua.ts";
-import type { LuaTable, LuaValue } from "./lua.ts";
 
 type TsmPriceRow = Record<string, number>;
 
@@ -37,25 +35,6 @@ export interface DisenchantTable {
   excluded: number[];
 }
 
-interface TsmProfession {
-  name: string;
-  level: number;
-  maxLevel: number;
-}
-
-export interface TsmInventoryCharacter {
-  name: string;
-  faction: string;
-  ruleset: string;
-  bags: Record<string, number>;
-  bank: Record<string, number>;
-  mail: Record<string, number>;
-  auctions: Record<string, number>;
-  money: number;
-  professions: TsmProfession[];
-  classKey: string;
-}
-
 const LINE_PATTERN = /LoadData\("([A-Z_]+)","([^"]+)",\[\[return (.*)\]\]\)/;
 const FIELDS_PATTERN = /fields=\{([^}]*)\}/;
 const DOWNLOAD_TIME_PATTERN = /downloadTime=(\d+)/;
@@ -70,9 +49,6 @@ const FOREVER_DISENCHANT_START = "DATA.Forever = {";
 const DISENCHANT_MATERIAL_PATTERN = /\["i:(\d+)"\]\s*=\s*\{/g;
 const DISENCHANT_SOURCE_PATTERN = /class = Disenchant\.ITEM_CLASSES\.([A-Z]+), quality = (\d+), minItemLevel = (\d+), maxItemLevel = (\d+),[^}]*?amountOfMats = ([\d.]+)/g;
 const NON_DISENCHANTABLE_PATTERN = /\["i:(\d+)"\]\s*=\s*true/g;
-const INVENTORY_LINE_PATTERN = /^\s*\["s@(.+?) - (Horde|Alliance) - (.+?)@internalData@(\w+)"\] = (.*)$/;
-const PENDING_MAIL_PATTERN = /^\s*\["f@(Horde|Alliance) - (.+?)@internalData@pendingMail"\] = (.*)$/;
-const INVENTORY_FIELDS = ["bagQuantity", "bankQuantity", "mailQuantity", "auctionQuantity", "money", "playerProfessions", "classKey"];
 
 function decodeValue(rawValue: string): number {
   return parseInt(rawValue, 32);
@@ -237,162 +213,13 @@ function readTsmPrices(text: string, rulesetName: string, factionName: string): 
   return mergePrices(sets, scopeForCharacter(sets, rulesetName, factionName));
 }
 
-function itemCounts(value: LuaValue): Record<string, number> {
-  const counts: Record<string, number> = {};
-  if (!isLuaTable(value)) {
-    return counts;
-  }
-  for (const itemString of Object.keys(value)) {
-    const itemId = tsmItemId(itemString);
-    const amount = value[itemString];
-    if (itemId !== null && typeof amount === "number") {
-      counts[itemId] = (counts[itemId] || 0) + amount;
-    }
-  }
-  return counts;
-}
-
-function numberField(table: LuaTable, firstName: string, secondName: string): number {
-  const first = table[firstName];
-  if (typeof first === "number") {
-    return first;
-  }
-  const second = table[secondName];
-  if (typeof second === "number") {
-    return second;
-  }
-  return 0;
-}
-
-function professionList(value: LuaValue): TsmProfession[] {
-  const professions: TsmProfession[] = [];
-  if (!isLuaTable(value)) {
-    return professions;
-  }
-  for (const name of Object.keys(value)) {
-    const entry = value[name];
-    let level = 0;
-    let maxLevel = 0;
-    if (isLuaTable(entry)) {
-      level = numberField(entry, "level", "skillLevel");
-      maxLevel = numberField(entry, "maxLevel", "skillMaxLevel");
-    }
-    professions.push({ name: name, level: level, maxLevel: maxLevel });
-  }
-  return professions;
-}
-
-function emptyCharacter(name: string, faction: string, ruleset: string): TsmInventoryCharacter {
-  return { name: name, faction: faction, ruleset: ruleset, bags: {}, bank: {}, mail: {}, auctions: {}, money: 0, professions: [], classKey: "" };
-}
-
-function storeField(character: TsmInventoryCharacter, fieldName: string, value: LuaValue): void {
-  if (fieldName === "bagQuantity") {
-    character.bags = itemCounts(value);
-  } else if (fieldName === "bankQuantity") {
-    character.bank = itemCounts(value);
-  } else if (fieldName === "mailQuantity") {
-    character.mail = itemCounts(value);
-  } else if (fieldName === "auctionQuantity") {
-    character.auctions = itemCounts(value);
-  } else if (fieldName === "money") {
-    character.money = Number(value) || 0;
-  } else if (fieldName === "playerProfessions") {
-    character.professions = professionList(value);
-  } else if (fieldName === "classKey") {
-    character.classKey = String(value || "");
-  }
-}
-
-interface PendingMail {
-  faction: string;
-  ruleset: string;
-  value: LuaValue;
-}
-
-interface TableText {
-  text: string;
-  end: number;
-}
-
-function tableText(lines: string[], start: number, firstValue: string): TableText {
-  let index = start;
-  let valueText = firstValue;
-  let balance = braceBalance(valueText);
-  while (balance > 0 && index + 1 < lines.length) {
-    index += 1;
-    valueText += "\n" + lines[index];
-    balance += braceBalance(lines[index]);
-  }
-  return { text: valueText.replace(/,\s*$/, ""), end: index };
-}
-
-function addPendingMail(characters: Record<string, TsmInventoryCharacter>, pending: PendingMail): void {
-  if (!isLuaTable(pending.value)) {
-    return;
-  }
-  for (const name of Object.keys(pending.value)) {
-    const sent = itemCounts(pending.value[name]);
-    if (Object.keys(sent).length === 0) {
-      continue;
-    }
-    if (!characters[name]) {
-      characters[name] = emptyCharacter(name, pending.faction, pending.ruleset);
-    }
-    const mail = characters[name].mail;
-    for (const itemId of Object.keys(sent)) {
-      mail[itemId] = (mail[itemId] || 0) + sent[itemId];
-    }
-  }
-}
-
-function parseTsmInventory(text: string): Record<string, TsmInventoryCharacter> {
-  const characters: Record<string, TsmInventoryCharacter> = {};
-  const pendingMails: PendingMail[] = [];
-  const lines = text.split(/\r?\n/);
-  for (let index = 0; index < lines.length; index += 1) {
-    const pending = PENDING_MAIL_PATTERN.exec(lines[index]);
-    if (pending !== null) {
-      const table = tableText(lines, index, pending[3]);
-      index = table.end;
-      try {
-        pendingMails.push({ faction: pending[1], ruleset: pending[2], value: parseLuaValue(table.text) });
-      } catch {
-        continue;
-      }
-      continue;
-    }
-    const match = INVENTORY_LINE_PATTERN.exec(lines[index]);
-    if (match === null || INVENTORY_FIELDS.indexOf(match[4]) === -1) {
-      continue;
-    }
-    const table = tableText(lines, index, match[5]);
-    index = table.end;
-    const name = match[1];
-    if (!characters[name]) {
-      characters[name] = emptyCharacter(name, match[2], match[3]);
-    }
-    try {
-      storeField(characters[name], match[4], parseLuaValue(table.text));
-    } catch {
-      continue;
-    }
-  }
-  for (const pending of pendingMails) {
-    addPendingMail(characters, pending);
-  }
-  return characters;
-}
-
 export const TSM = {
   addonName: "TradeSkillMaster_AppHelper",
   fileName: "AppData.lua",
-  savedVariablesFile: "TradeSkillMaster.lua",
   mainAddonName: "TradeSkillMaster",
   disenchantFile: "LibTSMData/Destroy/Disenchant.lua",
   nonDisenchantableFile: "LibTSMData/Item/NonDisenchantable.lua",
   readPrices: readTsmPrices,
   readDisenchanting: parseDisenchantTable,
-  parseInventory: parseTsmInventory,
   parseAppData: parseTsmAppData
 };
