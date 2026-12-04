@@ -3,52 +3,26 @@ import { computed } from "vue";
 import "../legacy.ts";
 import { aggregatePlans } from "../crafting-plan.ts";
 import { crafting } from "../ui/crafting-settings.ts";
-import type { Plan } from "../crafting-plan.ts";
-import { plannedList, recipesToLearnCost, shareMaterials } from "../ui/crafting-page.ts";
+import { craftingGroups, plannedList, recipesToLearnCost, shareMaterials } from "../ui/crafting-page.ts";
 import CraftingItemSearch from "./CraftingItemSearch.vue";
 import DataStatusChip from "./DataStatusChip.vue";
 import CraftingEntry from "./CraftingEntry.vue";
 import CraftingSummary from "./CraftingSummary.vue";
 
-interface PlanRow {
-  key: string;
-  index: number;
-  plan: Plan;
-  moveUp: number | null;
-  moveDown: number | null;
-}
+const plans = computed(function currentPlans() {
+  return plannedList();
+});
 
-function isBoughtReadyMade(plan: Plan): boolean {
-  return plan.root.recipe === null;
-}
-
-const plans = computed(function currentPlans(): PlanRow[] {
-  return plannedList().map(function entryOf(plan, index) {
-    return { key: index + ":" + plan.entry.itemId, index: index, plan: plan, moveUp: null, moveDown: null };
-  });
+const groups = computed(function listGroups() {
+  return craftingGroups(plans.value);
 });
 
 const boughtRows = computed(function boughtPlans() {
-  return plans.value.filter(function isBought(row) {
-    return isBoughtReadyMade(row.plan);
-  });
+  return groups.value.readyMade;
 });
 
-const craftedRows = computed(function craftedPlans(): PlanRow[] {
-  const crafted = plans.value.filter(function isCrafted(row) {
-    return !isBoughtReadyMade(row.plan);
-  });
-  return crafted.map(function withMoves(row, position) {
-    let moveUp: number | null = null;
-    let moveDown: number | null = null;
-    if (position > 0) {
-      moveUp = crafted[position - 1].index;
-    }
-    if (position < crafted.length - 1) {
-      moveDown = crafted[position + 1].index;
-    }
-    return { key: row.key, index: row.index, plan: row.plan, moveUp: moveUp, moveDown: moveDown };
-  });
+const craftedRows = computed(function craftedPlans() {
+  return groups.value.toCraft;
 });
 
 const hasBought = computed(function anyBought() {
@@ -68,15 +42,11 @@ function sharingToggled(event: Event): void {
 }
 
 const totals = computed(function planTotals() {
-  return aggregatePlans(plans.value.map(function planOf(row) {
-    return row.plan;
-  }));
+  return aggregatePlans(plans.value);
 });
 
 const learning = computed(function recipesToLearn() {
-  return recipesToLearnCost(plans.value.map(function planOf(row) {
-    return row.plan;
-  }));
+  return recipesToLearnCost(plans.value);
 });
 
 const hasPlans = computed(function anyPlans() {

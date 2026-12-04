@@ -539,3 +539,47 @@ function crafterNameOf(): string {
 export function plannedList(): Plan[] {
   return planList(crafting.list, crafterNameOf(), currentSupply());
 }
+
+interface CraftingRow {
+  key: string;
+  index: number;
+  plan: Plan;
+  moveUp: number | null;
+  moveDown: number | null;
+}
+
+export interface CraftingGroups {
+  readyMade: CraftingRow[];
+  toCraft: CraftingRow[];
+}
+
+function isReadyMade(row: CraftingRow): boolean {
+  return row.plan.root.recipe === null;
+}
+
+function needsCrafting(row: CraftingRow): boolean {
+  return !isReadyMade(row);
+}
+
+function craftingRowOf(plan: Plan, index: number): CraftingRow {
+  return { key: index + ":" + plan.entry.itemId, index: index, plan: plan, moveUp: null, moveDown: null };
+}
+
+function withMoves(crafted: CraftingRow[]): CraftingRow[] {
+  return crafted.map(function rowWithMoves(row, position) {
+    let moveUp: number | null = null;
+    let moveDown: number | null = null;
+    if (position > 0) {
+      moveUp = crafted[position - 1].index;
+    }
+    if (position < crafted.length - 1) {
+      moveDown = crafted[position + 1].index;
+    }
+    return { key: row.key, index: row.index, plan: row.plan, moveUp: moveUp, moveDown: moveDown };
+  });
+}
+
+export function craftingGroups(plans: Plan[]): CraftingGroups {
+  const rows = plans.map(craftingRowOf);
+  return { readyMade: rows.filter(isReadyMade), toCraft: withMoves(rows.filter(needsCrafting)) };
+}
