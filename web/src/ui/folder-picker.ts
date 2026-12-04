@@ -1,5 +1,5 @@
 import "../legacy.ts";
-import { setStatus } from "../state.ts";
+import { setStatus, state } from "../state.ts";
 import { WOW_FOLDER } from "../wow-folder.ts";
 
 export function canReadFolders(): boolean {
@@ -12,8 +12,9 @@ export async function pickWowFolder(): Promise<boolean> {
     return false;
   }
   const folder = await window.showDirectoryPicker({ id: "wow-folder", mode: "read" });
-  if ((await WOW_FOLDER.addonsDirectory(folder)) === null) {
-    setStatus("That folder has no Interface/AddOns inside. Pick your World of Warcraft or _forever_ folder.", "error");
+  if (!(await WOW_FOLDER.isGameFolder(folder))) {
+    state.folderCheck = { isGameFolder: false, addons: [] };
+    setStatus("That isn't the World of Warcraft folder. Pick the one that holds _forever_.", "error");
     return false;
   }
   await WOW_FOLDER.storeHandle(WOW_FOLDER.folderKey, folder);

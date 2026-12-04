@@ -80,11 +80,20 @@ test("a browser that can't read folders gets no steps to follow", function noFol
   assert.equal(setupStepsView().readsFolders, false);
 });
 
-test("coming back to the tab reads the folder again while setup is open, and not otherwise", async function rechecksOnReturn() {
+function settled(): Promise<void> {
+  return new Promise(function later(resolve) {
+    setTimeout(resolve, 0);
+  });
+}
+
+test("coming back to the tab or clicking into the browser reads the folder again while setup is open, and not otherwise", async function rechecksOnReturn() {
   const state = setUp();
   const listeners: Record<string, () => void> = {};
   const page = { visibilityState: "hidden", addEventListener: function listen(name: string, listener: () => void) { listeners[name] = listener; } };
   globalThis.document = page as unknown as Document;
+  window.addEventListener = function listenOnWindow(name: string, listener: () => void) {
+    listeners["window " + name] = listener;
+  } as typeof window.addEventListener;
   let reads = 0;
   WOW_FOLDER.loadHandle = async function countedHandle() {
     reads += 1;
@@ -96,13 +105,19 @@ test("coming back to the tab reads the folder again while setup is open, and not
   listeners.visibilitychange();
   page.visibilityState = "visible";
   listeners.visibilitychange();
-  await Promise.resolve();
+  listeners["window focus"]();
+  await settled();
   assert.equal(reads, 1);
+  state.wowFolderConnected = true;
+  listeners["window focus"]();
+  await settled();
+  assert.equal(reads, 2);
   state.wowFolderConnected = false;
   listeners.visibilitychange();
-  await Promise.resolve();
-  assert.equal(reads, 1);
+  await settled();
+  assert.equal(reads, 2);
   Reflect.deleteProperty(globalThis, "document");
+  Reflect.deleteProperty(window, "addEventListener");
 });
 
 interface FakeFolder {

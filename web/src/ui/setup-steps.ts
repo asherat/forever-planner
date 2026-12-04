@@ -59,7 +59,7 @@ function folderNote(stepState: SetupStepState): string {
   if (stepState === "done") {
     return "Connected";
   }
-  if (state.wowFolderConnected && state.folderCheck !== null) {
+  if (state.folderCheck !== null && !state.folderCheck.isGameFolder) {
     return "That isn't the World of Warcraft folder. Pick the one that holds _forever_.";
   }
   return "Pick the World of Warcraft folder.";
@@ -145,12 +145,21 @@ function isSetupOpen(): boolean {
   return state.wowFolderConnected && selectedPlayer() === null;
 }
 
+const returnCheck = { isRunning: false };
+
+function finishReturnCheck(): void {
+  returnCheck.isRunning = false;
+}
+
 function checkOnReturn(): void {
-  if (document.visibilityState === "visible" && isSetupOpen()) {
-    readWowFolder(false).then(render).catch(reportFolderError);
+  if (returnCheck.isRunning || document.visibilityState !== "visible" || !isSetupOpen()) {
+    return;
   }
+  returnCheck.isRunning = true;
+  readWowFolder(false).then(render).catch(reportFolderError).finally(finishReturnCheck);
 }
 
 export function recheckSetupOnReturn(): void {
   document.addEventListener("visibilitychange", checkOnReturn);
+  window.addEventListener("focus", checkOnReturn);
 }
