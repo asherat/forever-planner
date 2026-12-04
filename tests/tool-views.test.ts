@@ -212,7 +212,7 @@ function checklistLine(fields: Partial<ChecklistLine>): ChecklistLine {
 }
 
 function checklistGroup(fields: Partial<ChecklistGroup>): ChecklistGroup {
-  const group: ChecklistGroup = { key: "shop", number: 2, look: { icon: "", nameClass: "" }, name: "Test Hero", place: "", title: "", subtitle: "", lines: [], bags: [], isShop: true, folds: false };
+  const group: ChecklistGroup = { key: "shop", number: 2, look: { icon: "", nameClass: "" }, name: "Test Hero", place: "", subtitle: "", lines: [], bags: [], isShop: true, folds: false };
   return Object.assign(group, fields);
 }
 

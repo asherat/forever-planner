@@ -16,7 +16,7 @@ import { recipeSource, trainerSource } from "./recipe-sources.ts";
 import { shortDateTime } from "../dates.ts";
 import type { RecipeSourceView } from "./recipe-sources.ts";
 import type { ExportLine } from "./shopping-export.ts";
-import { checklistDone, checklistGroups, craftsNote, requirementRows, unboughtPatterns, unpaidPostage } from "./profession-checklist.ts";
+import { checklistDone, checklistGroups, crafterTitle, craftsNote, isAuctionRow, isVendorRow, requirementRows, unboughtPatterns, unpaidPostage } from "./profession-checklist.ts";
 import type { CharacterLook, ChecklistGroup, ChecklistLine, LessonRow, MaterialRow, RequirementRow, SkipNote } from "./profession-checklist.ts";
 import { PLAN_PATHS, boughtKey, characterLook, characterSkill, crafterContext, guideForm, ignoredCharactersOf, madeLine, nameOf, newPlanHint, openPlanPath, otherPlanPath, savedGuide, skippedPatternRows } from "./profession-page.ts";
 import type { NewPlanHint, SkippedPatternRow } from "./profession-page.ts";
@@ -93,22 +93,14 @@ export interface BuyGroup<Row> {
   rows: Row[];
 }
 
-function isVendorBuy(row: { fromVendor: boolean }): boolean {
-  return row.fromVendor;
-}
-
-function isAuctionBuy(row: { fromVendor: boolean }): boolean {
-  return !row.fromVendor;
-}
-
 function hasRows(group: BuyGroup<unknown>): boolean {
   return group.rows.length > 0;
 }
 
 export function buyGroups<Row extends { fromVendor: boolean }>(rows: Row[]): BuyGroup<Row>[] {
   return [
-    { key: "auction", label: "On the auction house", rows: rows.filter(isAuctionBuy) },
-    { key: "vendor", label: "From a vendor", rows: rows.filter(isVendorBuy) }
+    { key: "auction", label: "On the auction house", rows: rows.filter(isAuctionRow) },
+    { key: "vendor", label: "From a vendor", rows: rows.filter(isVendorRow) }
   ].filter(hasRows);
 }
 
@@ -170,20 +162,17 @@ export interface StageRow {
   key: string;
   title: string;
   training: string;
-  trainers: RecipeSourceView | null;
   cost: number;
   moneyBack: number;
   salesBack: number;
   runningTotal: number;
   steps: StepRow[];
-  lessons: LessonRow[];
   requirements: RequirementRow[];
   hasRequirements: boolean;
   groups: ChecklistGroup[];
   craftNumber: number;
   craftLook: CharacterLook;
   craftName: string;
-  craftTitle: string;
   progress: string;
   materials: MaterialRow[];
   hasMaterials: boolean;
@@ -226,13 +215,6 @@ function trainingFee(rank: SkillRank, guide: Guide): number {
   return rankTrainingCost(guide.profession, rank.name);
 }
 
-function crafterLabel(name: string): string {
-  if (name === "") {
-    return "You";
-  }
-  return name;
-}
-
 function groupLines(group: ChecklistGroup): ChecklistLine[] {
   return group.lines;
 }
@@ -268,9 +250,9 @@ function tickAllLabel(allBought: boolean): string {
   return "Tick all";
 }
 
-type StageHeading = Pick<StageRow, "key" | "title" | "training" | "trainers" | "cost" | "moneyBack" | "salesBack" | "runningTotal">;
+type StageHeading = Pick<StageRow, "key" | "title" | "training" | "cost" | "moneyBack" | "salesBack" | "runningTotal">;
 
-type CrafterFields = Pick<StageRow, "craftNumber" | "craftLook" | "craftName" | "craftTitle" | "progress">;
+type CrafterFields = Pick<StageRow, "craftNumber" | "craftLook" | "craftName" | "progress">;
 
 type StageShopping = Pick<StageRow, "materials" | "hasMaterials" | "taking" | "altCrafts" | "allBought" | "tickAllLabel" | "stillToBuy" | "exportName" | "toBuy" | "hasToBuy">;
 
@@ -303,13 +285,13 @@ function stageRequirements(guide: Guide, planned: PlannedStage, skill: number | 
   return requirementRows({ from: stageFrom(rank, guide), skill: skill, training: training, trainingCost: trainingFee(rank, guide), trainers: trainers, tools: stageTools(guide.profession, planned.steps) });
 }
 
-function stageHeading(guide: Guide, planned: PlannedStage, training: string, trainers: RecipeSourceView | null): StageHeading {
+function stageHeading(guide: Guide, planned: PlannedStage, training: string): StageHeading {
   const rank = planned.rank;
-  return { key: rank.name, title: rank.name + " " + stageFrom(rank, guide) + " → " + Math.min(rank.to, guide.to), training: training, trainers: trainers, cost: planned.cost, moneyBack: planned.moneyBack, salesBack: planned.salesBack, runningTotal: planned.runningTotal };
+  return { key: rank.name, title: rank.name + " " + stageFrom(rank, guide) + " → " + Math.min(rank.to, guide.to), training: training, cost: planned.cost, moneyBack: planned.moneyBack, salesBack: planned.salesBack, runningTotal: planned.runningTotal };
 }
 
 function crafterFields(name: string, groups: ChecklistGroup[], steps: StepRow[], firstNumber: number): CrafterFields {
-  return { craftNumber: firstNumber + groups.length, craftLook: characterLook(name), craftName: crafterLabel(name), craftTitle: crafterLabel(name) + " · craft", progress: progressText(groups, steps) };
+  return { craftNumber: firstNumber + groups.length, craftLook: characterLook(name), craftName: crafterTitle(name), progress: progressText(groups, steps) };
 }
 
 function stageShopping(guide: Guide, planned: PlannedStage, materials: MaterialRow[], groups: ChecklistGroup[]): StageShopping {
@@ -338,8 +320,8 @@ function stageRow(saved: SavedGuide, planned: PlannedStage, context: CrafterCont
   const groups = checklistGroups(saved, { rankName: planned.rank.name, ownName: context.name, tallies: planned.tallies, materials: materials, patterns: lessons, knownRecipeIds: context.knownRecipeIds, lookOf: characterLook, firstNumber: firstNumber });
   const requirements = stageRequirements(guide, planned, context.skill, training, trainers);
   return Object.assign(
-    stageHeading(guide, planned, training, trainers),
-    { steps: steps, lessons: lessons, requirements: requirements, hasRequirements: requirements.length > 0, groups: groups },
+    stageHeading(guide, planned, training),
+    { steps: steps, requirements: requirements, hasRequirements: requirements.length > 0, groups: groups },
     crafterFields(context.name, groups, steps, firstNumber),
     stageShopping(guide, planned, materials, groups)
   );
@@ -387,19 +369,16 @@ function compareShoppingRows(first: ShoppingRow, second: ShoppingRow): number {
 }
 
 export function shoppingRows(stages: StageRow[]): ShoppingRow[] {
-  const counts = new Map<number, number>();
   const rows = new Map<number, ShoppingRow>();
   for (const stage of stages) {
     for (const material of stage.materials) {
       if (material.bought) {
         continue;
       }
-      const count = (counts.get(material.itemId) || 0) + material.count;
       const row = rows.get(material.itemId) || { key: material.itemId, itemId: material.itemId, count: 0, fromVendor: material.fromVendor, quantity: "", cost: 0, hasPrice: material.hasPrice };
       row.cost += material.cost;
-      row.count = count;
-      row.quantity = count + "×";
-      counts.set(material.itemId, count);
+      row.count += material.count;
+      row.quantity = row.count + "×";
       rows.set(material.itemId, row);
     }
   }
