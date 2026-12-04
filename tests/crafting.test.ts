@@ -7,7 +7,7 @@ import type { CraftingEntry, Inventory, PlanMode, Recipe } from "../web/src/craf
 import type { PlannerState } from "../web/src/state.ts";
 import { crafting } from "../web/src/ui/crafting-settings.ts";
 import { currentSupply } from "../web/src/ui/price-scope.ts";
-import { addFromLocationHash, inventoryHint, knownByText, loadedItemsText, planRequirements, recipesToLearnCost, searchSuggestions } from "../web/src/ui/crafting-page.ts";
+import { addFromLocationHash, inventoryHint, knownByText, loadedItemsText, planRequirements, plannedList, recipesToLearnCost, removeEntry, searchSuggestions, swapEntries } from "../web/src/ui/crafting-page.ts";
 import { characterPlan, togglePick } from "../web/src/ui/gear-plan.ts";
 import { chooseBarteringRank, selectedBarteringRank } from "../web/src/ui/bartering.ts";
 import { craftedItemTooltip } from "../web/src/ui/item-tooltip.ts";
@@ -220,6 +220,43 @@ test("in list order the first craft takes your materials; switched off, each cra
   plans = planList(crafting.list, "Test Hero", currentSupply());
   assert.equal(plans[0].root.children[0].ownUsed, 4);
   assert.equal(plans[1].root.children[0].ownUsed, 4);
+});
+
+function setUpTwoCraftsSharingLeather(): void {
+  const inventory = inventoryOf([inventoryCharacter("Alt", { bags: { [LEATHER]: 4 } })]);
+  setUp({ entries: [{ itemId: ARMOR, quantity: 1 }, { itemId: 5001, quantity: 1 }, { itemId: LEATHER, quantity: 2 }], prices: { [LEATHER]: auction(50), [ARMOR]: auction(5000) }, inventory: inventory });
+  window.FOREVER_RECIPES = window.FOREVER_RECIPES.concat([{ id: 9, profession: "Leatherworking", itemId: 5001, quantity: 1, reagents: [[LEATHER, 4]] }]);
+}
+
+function plannedItemIds(): number[] {
+  return plannedList().map(function itemIdOf(plan) {
+    return plan.entry.itemId;
+  });
+}
+
+test("moving a craft up the list swaps it with the one above, and it takes your materials first", function swapMovesCraft() {
+  setUpTwoCraftsSharingLeather();
+  assert.equal(plannedList()[0].root.children[0].ownUsed, 4);
+  swapEntries(1, 0);
+  assert.deepEqual(plannedItemIds(), [5001, ARMOR, LEATHER]);
+  const plans = plannedList();
+  assert.equal(plans[0].root.children[0].ownUsed, 4);
+  assert.equal(plans[1].root.children[0].ownUsed, 0);
+});
+
+test("removing a craft drops it from the list, and the next craft gets the materials it had", function removeDropsCraft() {
+  setUpTwoCraftsSharingLeather();
+  removeEntry(0);
+  assert.deepEqual(plannedItemIds(), [5001, LEATHER]);
+  assert.equal(plannedList()[0].root.children[0].ownUsed, 4);
+});
+
+test("an item no recipe makes is planned without a recipe, apart from the crafts", function noRecipeNoCraft() {
+  setUpTwoCraftsSharingLeather();
+  const withRecipe = plannedList().map(function hasRecipe(plan) {
+    return plan.root.recipe !== null;
+  });
+  assert.deepEqual(withRecipe, [true, true, false]);
 });
 
 test("buys a few of something whose recipe makes more than is needed, when the whole batch costs more", function buysAFew() {
