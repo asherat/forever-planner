@@ -1,19 +1,44 @@
 import "./legacy.ts";
-import { isRouteActive, legsForSource } from "./route.ts";
-import { activeSpec, bestGainAnySlot, bestSuffixVariant, canUseItem, characterSpecs, characterWeights, comparisonBaseline, FREE_ON_PATH_GEAR_SHARE, hasGearShare, isTwoHanded, isWorthwhileGain, itemScore, slotDefinitionByKey, slotItemTypes, suitsSpec, weightsForSpec } from "./scoring.ts";
+import { activeRouteLegs, isRouteActive, legsForSource } from "./route.ts";
+import { activeSpec, bestGainAnySlot, bestSuffixVariant, canUseItem, characterSpecs, characterWeights, FREE_ON_PATH_GEAR_SHARE, gearScore, hasGearShare, isTwoHanded, isWorthwhileGain, itemScore, lowestCountedShare, oneDecimal, slotBaseline, slotDefinitionByKey, slotGain, slotItemTypes, suitsSpec, weightsForSpec } from "./scoring.ts";
 import { cheapestCost, earliestSourceLevel, equippedItemIds, hasEasySource, hasKnownSource, hasOwnProfessionCraft, isBuyableOnAuctionHouse, isReputationWithinReach, isWithinGoldLimit, itemDungeons, itemUsableLevel, obtainableSources, onlySkippedDungeons, sourcesForCharacter } from "./sources.ts";
 import type { BlockList, Candidate, Character, FolderData, Item, ItemSource, PairedUpgradeOptions, RouteLeg, SlotDefinition, Snapshot, UpgradeOptions, Weights } from "./types.ts";
 
 const QUICKER_PASSES = ["easy-now", "easy-soon", "own-profession", "usable-now"];
 
+export type ReachProblem = { kind: "reputation" } | { kind: "skipped"; dungeons: string[] } | { kind: "off-path" };
+
+interface Availability {
+  level: number;
+  leg: RouteLeg | null;
+}
+
+interface PathContext {
+  snapshot: Snapshot;
+  character: Character;
+  folder: FolderData;
+  routeActive: boolean;
+  pathLegs: RouteLeg[];
+}
+
+interface SpecScale {
+  specKey: string;
+  weights: Weights;
+  gearTotal: number;
+}
+
 function compareCandidates(first: Candidate, second: Candidate): number {
   return second.gain - first.gain;
 }
 
-export function routeAvailability(item: Item, snapshot: Snapshot, character: Character, folder: FolderData): { level: number; leg: RouteLeg | null } | null {
-  const usableLevel = itemUsableLevel(item, snapshot, folder);
-  const sources = obtainableSources(item, snapshot, character, folder);
-  if (sources.length === 0 || isBuyableOnAuctionHouse(item, character, folder)) {
+function pathContext(snapshot: Snapshot, character: Character, folder: FolderData): PathContext {
+  return { snapshot: snapshot, character: character, folder: folder, routeActive: isRouteActive(character), pathLegs: activeRouteLegs(character, snapshot) };
+}
+
+function availabilityOnPath(item: Item, context: PathContext): Availability | null {
+  const usableLevel = itemUsableLevel(item, context.snapshot, context.folder);
+  const sources = obtainableSources(item, context.snapshot, context.character, context.folder);
+  if (sources.length === 0 || isBuyableOnAuctionHouse(item, context.character, context.folder)) {
     return { level: usableLevel, leg: null };
   }
   let best: { level: number; leg: RouteLeg } | null = null;
@@ -24,7 +49,7 @@ export function routeAvailability(item: Item, snapshot: Snapshot, character: Cha
     if (!source.zone) {
       continue;
     }
-    for (const leg of legsForSource(character, snapshot, source)) {
+    for (const leg of legsForSource(context.pathLegs, source)) {
       const level = Math.max(usableLevel, leg.fromLevel, source.level || 0);
       if (level > leg.toLevel + 1) {
         continue;
@@ -35,6 +60,10 @@ export function routeAvailability(item: Item, snapshot: Snapshot, character: Cha
     }
   }
   return best;
+}
+
+export function routeAvailability(item: Item, snapshot: Snapshot, character: Character, folder: FolderData): Availability | null {
+  return availabilityOnPath(item, pathContext(snapshot, character, folder));
 }
 
 function isFreeSource(source: ItemSource): boolean {
@@ -49,8 +78,22 @@ export function isOffPath(item: Item, snapshot: Snapshot, character: Character, 
   return isRouteActive(character) && routeAvailability(item, snapshot, character, folder) === null;
 }
 
+export function reachProblem(item: Item, snapshot: Snapshot, character: Character, folder: FolderData): ReachProblem | null {
+  if (!isReputationWithinReach(item, snapshot, folder)) {
+    return { kind: "reputation" };
+  }
+  const skipped = onlySkippedDungeons(item, snapshot, character, folder);
+  if (skipped.length > 0) {
+    return { kind: "skipped", dungeons: skipped };
+  }
+  if (isOffPath(item, snapshot, character, folder)) {
+    return { kind: "off-path" };
+  }
+  return null;
+}
+
 function isOutOfReach(item: Item, snapshot: Snapshot, character: Character, folder: FolderData): boolean {
-  return isOffPath(item, snapshot, character, folder) || onlySkippedDungeons(item, snapshot, character, folder).length > 0 || !isReputationWithinReach(item, snapshot, folder);
+  return reachProblem(item, snapshot, character, folder) !== null;
 }
 
 export function offPathCandidates(slotDefinition: SlotDefinition, snapshot: Snapshot, character: Character, plannedItems: Item[], folder: FolderData): Candidate[] {
@@ -58,50 +101,55 @@ export function offPathCandidates(slotDefinition: SlotDefinition, snapshot: Snap
   const candidates: Candidate[] = [];
   for (const item of plannedItems) {
     if (isOutOfReach(item, snapshot, character, folder)) {
-      const gain = itemScore(item, weights, slotDefinition.key) - comparisonBaseline(slotDefinition, snapshot, item, weights);
-      candidates.push({ item: item, availableLevel: itemUsableLevel(item, snapshot, folder), routeLeg: null, gain: Math.round(gain * 10) / 10 });
+      candidates.push({ item: item, availableLevel: itemUsableLevel(item, snapshot, folder), routeLeg: null, gain: slotGain(slotDefinition, snapshot, item, weights) });
     }
   }
   return candidates.sort(compareCandidates);
 }
 
-function isFreeOnRoute(item: Item, snapshot: Snapshot, character: Character, folder: FolderData): boolean {
-  for (const source of obtainableSources(item, snapshot, character, folder)) {
-    if (isFreeSource(source) && legsForSource(character, snapshot, source).some(isZoneLeg)) {
+function isFreeOnPath(item: Item, context: PathContext): boolean {
+  for (const source of obtainableSources(item, context.snapshot, context.character, context.folder)) {
+    if (isFreeSource(source) && legsForSource(context.pathLegs, source).some(isZoneLeg)) {
       return true;
     }
   }
   return false;
 }
 
-interface SlotSearch {
+function countsAsUpgrade(gain: number, gearTotal: number, item: Item, context: PathContext): boolean {
+  return isWorthwhileGain(gain, gearTotal) || (context.routeActive && hasGearShare(gain, gearTotal, FREE_ON_PATH_GEAR_SHARE) && isFreeOnPath(item, context));
+}
+
+interface SlotSearch extends PathContext {
   slotDefinition: SlotDefinition;
-  snapshot: Snapshot;
-  character: Character;
-  folder: FolderData;
   itemTypes: string[];
   maximumLevel: number;
   weights: Weights;
+  gearTotal: number;
+  lowestShare: number;
+  baseline: number;
+  twoHandedBaseline: number;
   equippedIds: Set<number>;
   hiddenIds: Set<number>;
-  routeActive: boolean;
   specKey: string;
 }
 
 function slotSearch(slotDefinition: SlotDefinition, snapshot: Snapshot, character: Character, lookaheadLevels: number, folder: FolderData): SlotSearch {
-  return {
+  const context = pathContext(snapshot, character, folder);
+  const weights = characterWeights(character, snapshot);
+  return Object.assign(context, {
     slotDefinition: slotDefinition,
-    snapshot: snapshot,
-    character: character,
-    folder: folder,
     itemTypes: slotItemTypes(slotDefinition, snapshot),
     maximumLevel: snapshot.level + lookaheadLevels,
-    weights: characterWeights(character, snapshot),
+    weights: weights,
+    gearTotal: gearScore(snapshot, weights),
+    lowestShare: lowestCountedShare(context.routeActive),
+    baseline: slotBaseline(slotDefinition, snapshot, false, weights),
+    twoHandedBaseline: slotBaseline(slotDefinition, snapshot, true, weights),
     equippedIds: equippedItemIds(snapshot),
     hiddenIds: new Set(character.hiddenItemIds || []),
-    routeActive: isRouteActive(character),
     specKey: activeSpec(character, snapshot)
-  };
+  });
 }
 
 function isWearableForSpec(search: SlotSearch, item: Item): boolean {
@@ -111,21 +159,28 @@ function isWearableForSpec(search: SlotSearch, item: Item): boolean {
   return canUseItem(item, search.snapshot, search.folder) && suitsSpec(item, search.specKey, search.snapshot, search.folder) && isReputationWithinReach(item, search.snapshot, search.folder);
 }
 
-function isWorthGetting(search: SlotSearch, variant: Item, gain: number): boolean {
-  const snapshot = search.snapshot;
-  const character = search.character;
-  if (gain <= 0 || !hasKnownSource(variant, snapshot, character, search.folder) || !isWithinGoldLimit(cheapestCost(variant, snapshot, character, search.folder), character)) {
-    return false;
+function wornBaseline(search: SlotSearch, item: Item): number {
+  if (isTwoHanded(item)) {
+    return search.twoHandedBaseline;
   }
-  return isWorthwhileGain(gain, snapshot, search.weights) || (search.routeActive && hasGearShare(gain, snapshot, search.weights, FREE_ON_PATH_GEAR_SHARE) && isFreeOnRoute(variant, snapshot, character, search.folder));
+  return search.baseline;
 }
 
-function whenAvailable(search: SlotSearch, item: Item, variant: Item): { level: number; leg: RouteLeg | null } | null {
-  const usableLevel = Math.max(itemUsableLevel(item, search.snapshot, search.folder), earliestSourceLevel(variant, search.snapshot, search.character, search.folder));
-  if (!search.routeActive) {
-    return { level: usableLevel, leg: null };
+function isWorthGetting(search: SlotSearch, variant: Item, gain: number): boolean {
+  if (!hasGearShare(gain, search.gearTotal, search.lowestShare)) {
+    return false;
   }
-  return routeAvailability(variant, search.snapshot, search.character, search.folder);
+  if (!hasKnownSource(variant, search.snapshot, search.character, search.folder) || !isWithinGoldLimit(cheapestCost(variant, search.snapshot, search.character, search.folder), search.character)) {
+    return false;
+  }
+  return countsAsUpgrade(gain, search.gearTotal, variant, search);
+}
+
+function whenAvailable(search: SlotSearch, item: Item, variant: Item): Availability | null {
+  if (search.routeActive) {
+    return availabilityOnPath(variant, search);
+  }
+  return { level: Math.max(itemUsableLevel(item, search.snapshot, search.folder), earliestSourceLevel(variant, search.snapshot, search.character, search.folder)), leg: null };
 }
 
 function rankedCandidate(search: SlotSearch, item: Item): Candidate | null {
@@ -134,7 +189,7 @@ function rankedCandidate(search: SlotSearch, item: Item): Candidate | null {
   }
   const slotKey = search.slotDefinition.key;
   const variant = bestSuffixVariant(item, search.weights, slotKey);
-  const gain = itemScore(variant, search.weights, slotKey) - comparisonBaseline(search.slotDefinition, search.snapshot, variant, search.weights);
+  const gain = itemScore(variant, search.weights, slotKey) - wornBaseline(search, variant);
   if (!isWorthGetting(search, variant, gain)) {
     return null;
   }
@@ -142,7 +197,7 @@ function rankedCandidate(search: SlotSearch, item: Item): Candidate | null {
   if (available === null || available.level > search.maximumLevel) {
     return null;
   }
-  return { item: variant, availableLevel: available.level, routeLeg: available.leg, gain: Math.round(gain * 10) / 10 };
+  return { item: variant, availableLevel: available.level, routeLeg: available.leg, gain: oneDecimal(gain) };
 }
 
 export function rankedCandidatesForSlot(slotDefinition: SlotDefinition, snapshot: Snapshot, character: Character, lookaheadLevels: number, folder: FolderData): Candidate[] {
@@ -210,6 +265,9 @@ function isBlockedByPartner(item: Item, snapshot: Snapshot, character: Character
   if (blocked.names.has(item.name)) {
     return true;
   }
+  if (blocked.questIds.size === 0) {
+    return false;
+  }
   const questIds = questOnlyIds(item, snapshot, character, folder);
   if (questIds === null || questIds.length === 0) {
     return false;
@@ -270,15 +328,15 @@ export function upgradeOptions(slotDefinition: SlotDefinition, snapshot: Snapsho
   }
   const best = candidates[0];
   const quicker = quickerOption(best, candidates, snapshot, character, folder);
-  return { slotDefinition: slotDefinition, best: best, quicker: quicker, onTheWay: onTheWayOption(best, quicker, candidates, snapshot, character, folder), priority: best.gain };
+  return { slotDefinition: slotDefinition, best: best, quicker: quicker, onTheWay: onTheWayOption(best, quicker, candidates, pathContext(snapshot, character, folder)), priority: best.gain };
 }
 
-function onTheWayOption(best: Candidate, quicker: Candidate | null, candidates: Candidate[], snapshot: Snapshot, character: Character, folder: FolderData): Candidate | null {
-  if (!isRouteActive(character) || isFreeOnRoute(best.item, snapshot, character, folder) || (quicker !== null && isFreeOnRoute(quicker.item, snapshot, character, folder))) {
+function onTheWayOption(best: Candidate, quicker: Candidate | null, candidates: Candidate[], context: PathContext): Candidate | null {
+  if (!context.routeActive || isFreeOnPath(best.item, context) || (quicker !== null && isFreeOnPath(quicker.item, context))) {
     return null;
   }
   for (const candidate of candidates) {
-    if (candidate !== best && candidate !== quicker && isFreeOnRoute(candidate.item, snapshot, character, folder)) {
+    if (candidate !== best && candidate !== quicker && isFreeOnPath(candidate.item, context)) {
       return candidate;
     }
   }
@@ -314,23 +372,55 @@ export function compareUpgradeOptions(first: { priority: number }, second: { pri
   return second.priority - first.priority;
 }
 
-export function isUpgradeForAnySpec(item: Item, character: Character, snapshot: Snapshot, folder: FolderData): boolean {
-  for (const specKey of characterSpecs(character, snapshot)) {
+function specScales(character: Character, snapshot: Snapshot): SpecScale[] {
+  return characterSpecs(character, snapshot).map(function specScale(specKey): SpecScale {
     const weights = weightsForSpec(character, snapshot, specKey);
-    const gain = bestGainAnySlot(item, snapshot, weights);
-    const counts = isWorthwhileGain(gain, snapshot, weights) || (isRouteActive(character) && hasGearShare(gain, snapshot, weights, FREE_ON_PATH_GEAR_SHARE) && isFreeOnRoute(item, snapshot, character, folder));
-    if (suitsSpec(item, specKey, snapshot, folder) && counts) {
+    return { specKey: specKey, weights: weights, gearTotal: gearScore(snapshot, weights) };
+  });
+}
+
+function upgradesAnySpec(item: Item, scales: SpecScale[], context: PathContext): boolean {
+  for (const scale of scales) {
+    if (suitsSpec(item, scale.specKey, context.snapshot, context.folder) && countsAsUpgrade(bestGainAnySlot(item, context.snapshot, scale.weights), scale.gearTotal, item, context)) {
       return true;
     }
   }
   return false;
 }
 
-export function dungeonHasUpgrades(dungeonName: string, character: Character, snapshot: Snapshot, folder: FolderData): boolean {
-  for (const item of window.FOREVER_ITEMS) {
-    if (canUseItem(item, snapshot, folder) && itemDungeons(item, snapshot, character, folder).has(dungeonName) && isUpgradeForAnySpec(item, character, snapshot, folder)) {
-      return true;
+export function isUpgradeForAnySpec(item: Item, character: Character, snapshot: Snapshot, folder: FolderData): boolean {
+  return upgradesAnySpec(item, specScales(character, snapshot), pathContext(snapshot, character, folder));
+}
+
+function pendingDungeonsOf(item: Item, pending: Set<string>, context: PathContext): string[] {
+  const reached: string[] = [];
+  for (const dungeonName of itemDungeons(item, context.snapshot, context.character, context.folder)) {
+    if (pending.has(dungeonName)) {
+      reached.push(dungeonName);
     }
   }
-  return false;
+  return reached;
+}
+
+export function dungeonsWithUpgrades(dungeonNames: string[], character: Character, snapshot: Snapshot, folder: FolderData): Set<string> {
+  const pending = new Set(dungeonNames);
+  const found = new Set<string>();
+  const context = pathContext(snapshot, character, folder);
+  const scales = specScales(character, snapshot);
+  for (const item of window.FOREVER_ITEMS) {
+    if (pending.size === 0) {
+      break;
+    }
+    if (!canUseItem(item, snapshot, folder)) {
+      continue;
+    }
+    const reached = pendingDungeonsOf(item, pending, context);
+    if (reached.length > 0 && upgradesAnySpec(item, scales, context)) {
+      for (const dungeonName of reached) {
+        pending.delete(dungeonName);
+        found.add(dungeonName);
+      }
+    }
+  }
+  return found;
 }

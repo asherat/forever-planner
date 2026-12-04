@@ -1,6 +1,6 @@
 import { shortDateTime } from "../dates.ts";
 import { classIconUrl } from "../prices.ts";
-import { selectedCharacter, state } from "../state.ts";
+import { selectedPlayer, state } from "../state.ts";
 import type { Character, Snapshot } from "../types.ts";
 import { portraitView } from "./portrait.ts";
 import type { PortraitView } from "./portrait.ts";
@@ -52,11 +52,11 @@ interface GearPageView {
 }
 
 function selectedCharacterHeader(): CharacterHeader | null {
-  const character = selectedCharacter();
-  if (character === null || !state.snapshots[character.slug]) {
+  const player = selectedPlayer();
+  if (player === null) {
     return null;
   }
-  return characterHeader(character, state.snapshots[character.slug]);
+  return characterHeader(player.character, player.snapshot);
 }
 
 export function gearPageView(): GearPageView {

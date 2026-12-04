@@ -2,7 +2,7 @@ import "../legacy.ts";
 import { activeSpec, characterPlaystyle, characterSpecs, hasFeralSpec, isPvpRuleset, specLabel } from "../scoring.ts";
 import { specIconUrl } from "../prices.ts";
 import type { Character, Snapshot } from "../types.ts";
-import { saveSettings, selectedCharacter, state } from "../state.ts";
+import { saveSettings, selectedCharacter, selectedPlayer, state } from "../state.ts";
 import { clampedLookahead } from "../settings.ts";
 import { render } from "../gear.ts";
 import { characterHeader } from "./character-header.ts";
@@ -74,11 +74,12 @@ interface PlayControlsView {
 }
 
 export function playControlsView(): PlayControlsView | null {
-  const character = selectedCharacter();
-  if (character === null || !state.snapshots[character.slug]) {
+  const player = selectedPlayer();
+  if (player === null) {
     return null;
   }
-  const snapshot = state.snapshots[character.slug];
+  const character = player.character;
+  const snapshot = player.snapshot;
   const header = characterHeader(character, snapshot);
   return {
     playstyle: playstyleGroup(character, snapshot),

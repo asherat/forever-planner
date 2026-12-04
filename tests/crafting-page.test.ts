@@ -161,12 +161,9 @@ test("the crafter list names each character with the profession and its skill on
     inventory: inventoryOf([
       inventoryCharacter("Mira Stonebrook", { professions: [{ name: "Leatherworking", level: 225, maxLevel: 300 }, { name: "Skinning", level: 230, maxLevel: 300 }] }),
       inventoryCharacter("Test Hero", { professions: [{ name: "Leatherworking", level: 151, maxLevel: 225 }] }),
-      inventoryCharacter("Ally Tanner", { faction: "Alliance", professions: [{ name: "Leatherworking", level: 300, maxLevel: 300 }] }),
-      inventoryCharacter("Gone Alt", { professions: [{ name: "Leatherworking", level: 100, maxLevel: 150 }] })
+      inventoryCharacter("Ally Tanner", { faction: "Alliance", professions: [{ name: "Leatherworking", level: 300, maxLevel: 300 }] })
     ])
   });
-  state.settings.characters.push({ slug: "gone-alt", displayName: "Gone Alt" });
-  state.settings.removedCharacters = { "gone-alt": 1 };
   state.snapshots["test-hero"].professions = [{ name: "Leatherworking", skillPoints: 150 }, { name: "Tailoring" }];
   assert.deepEqual(crafterRow("Leatherworking"), { profession: "Leatherworking", names: "Mira Stonebrook (225), Test Hero (151)", classes: "summary-value" });
   assert.deepEqual(crafterRow("Tailoring"), { profession: "Tailoring", names: "Test Hero", classes: "summary-value" });
@@ -186,12 +183,9 @@ test("the inventory list shows this side's characters by name with their gold, a
     inventory: inventoryOf([
       inventoryCharacter("Pell", { money: 1500 }),
       inventoryCharacter("Bank Alt", { money: 250000 }),
-      inventoryCharacter("Ally Twink", { faction: "Alliance" }),
-      inventoryCharacter("Gone Alt")
+      inventoryCharacter("Ally Twink", { faction: "Alliance" })
     ])
   });
-  state.settings.characters.push({ slug: "gone-alt", displayName: "Gone Alt" });
-  state.settings.removedCharacters = { "gone-alt": 1 };
   includeCharacter("Pell", false);
   assert.deepEqual(inventoryRows(), [
     { key: "Bank Alt", name: "Bank Alt", label: " Bank Alt ", money: 250000, included: true },

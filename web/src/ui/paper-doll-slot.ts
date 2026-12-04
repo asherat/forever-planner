@@ -4,6 +4,7 @@ import type { Character, Item, SlotDefinition, Snapshot, UpgradeOptions } from "
 import { characterPlan, pickedItem, slotPicks } from "./gear-plan.ts";
 import { comparisonTooltip, itemTooltip, slotGainBadge } from "./upgrade-card.ts";
 import type { Tooltip } from "./upgrade-card.ts";
+import { selectedPlayer, state } from "../state.ts";
 
 interface SlotUpgradeTooltip {
   label: string;
@@ -105,4 +106,34 @@ export function paperDollSlotView(slotDefinition: SlotDefinition, snapshot: Snap
     equippedTooltip: equippedSlotTooltip(slotDefinition, snapshot, equipped),
     upgrade: slotUpgradeTooltip(slotDefinition, snapshot, character, picked, options)
   };
+}
+
+interface SlotColumnEntry {
+  slotDefinition: SlotDefinition;
+  options: UpgradeOptions | null;
+}
+
+interface SlotColumnView {
+  character: Character;
+  snapshot: Snapshot;
+  slots: SlotColumnEntry[];
+}
+
+function slotOptions(slotDefinition: SlotDefinition): UpgradeOptions | null {
+  const upgradesBySlot = (state.upgradesBySlot || {}) as Record<string, UpgradeOptions>;
+  return upgradesBySlot[slotDefinition.key] || null;
+}
+
+export function slotColumnView(column: string): SlotColumnView | null {
+  const player = selectedPlayer();
+  if (player === null) {
+    return null;
+  }
+  const slots: SlotColumnEntry[] = [];
+  for (const slotDefinition of window.GAME_RULES.equipmentSlots) {
+    if (slotDefinition.column === column) {
+      slots.push({ slotDefinition: slotDefinition, options: slotOptions(slotDefinition) });
+    }
+  }
+  return { character: player.character, snapshot: player.snapshot, slots: slots };
 }

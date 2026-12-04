@@ -1,5 +1,6 @@
 import "./legacy.ts";
 import { buyOneOffer } from "./crafting-plan.ts";
+import { entriesFor, keyedCache } from "./keyed-cache.ts";
 import type { Recipe, Supply } from "./crafting-plan.ts";
 
 export type RecipeLevels = [number, number, number, number];
@@ -164,11 +165,24 @@ export function learnCost(recipe: Recipe, supply: Supply): number | null {
   return null;
 }
 
-export function recipeById(profession: string, recipeId: number): Recipe | null {
-  for (const recipe of professionRecipes(profession)) {
-    if (recipe.id === recipeId) {
-      return recipe;
+const recipesById = keyedCache<Recipe>();
+
+function leveledRecipesById(): Map<number, Recipe> {
+  const byId = entriesFor(recipesById, [window.FOREVER_RECIPES, window.FOREVER_RECIPE_LEVELS]);
+  if (byId.size === 0) {
+    for (const recipe of window.FOREVER_RECIPES) {
+      if (!byId.has(recipe.id) && recipeLevels(recipe.id) !== null) {
+        byId.set(recipe.id, recipe);
+      }
     }
   }
-  return null;
+  return byId;
+}
+
+export function recipeById(profession: string, recipeId: number): Recipe | null {
+  const recipe = leveledRecipesById().get(recipeId);
+  if (recipe === undefined || recipe.profession !== profession) {
+    return null;
+  }
+  return recipe;
 }

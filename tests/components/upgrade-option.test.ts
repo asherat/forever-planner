@@ -15,7 +15,13 @@ vi.mock("../../web/src/ui/upgrade-card.ts", function upgradeCardMock() {
     gainView: function gain() { return { share: "+10.4%", amount: "+92.2 attack power", className: "upgrade-gain gain-positive" }; },
     goldShortOf: function goldShort() { return calls.goldShort; },
     missingReputationText: function reputation() { return ""; },
-    offPathText: function offPath() { return calls.offPath; },
+    offPathProblem: function problem() { return { kind: "reputation" }; },
+    reachProblemText: function offPath(problem: unknown) {
+      if (problem === null) {
+        return "";
+      }
+      return calls.offPath;
+    },
     optionSubtitle: function subtitle() { return "Mace · level 47"; },
     routeBadge: function badge() { return null; },
     rowPrices: function prices() { return calls.prices || [{ key: "auction", label: "AH", copper: 939900, note: "", title: "About 1g 2s per attack power" }]; },
@@ -23,6 +29,7 @@ vi.mock("../../web/src/ui/upgrade-card.ts", function upgradeCardMock() {
   };
 });
 vi.mock("../../web/src/sources.ts", function sourcesMock() {
+
   return {
     firstCraftSource: function craft() { return null; },
     skippableDungeons: function dungeons() { return ["Zul'Farrak"]; },

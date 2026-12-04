@@ -89,7 +89,10 @@ function parseLine(line: string): TsmPriceSet | null {
       if (itemId !== null) {
         const row: TsmPriceRow = {};
         for (let fieldIndex = 1; fieldIndex < fields.length && fieldIndex < values.length; fieldIndex += 1) {
-          row[fields[fieldIndex]] = decodeValue(values[fieldIndex]);
+          const value = decodeValue(values[fieldIndex]);
+          if (Number.isFinite(value)) {
+            row[fields[fieldIndex]] = value;
+          }
         }
         rows[itemId] = row;
       }

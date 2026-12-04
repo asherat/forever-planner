@@ -6,27 +6,19 @@ import { dropFinishedZones, routeEditor } from "../route.ts";
 import { pruneNotInterested } from "./not-interested.ts";
 import { pruneGearPlan } from "./gear-plan.ts";
 import { readWowFolder } from "../folder-data.ts";
-import { listedCharacters, saveSettings, selectedCharacter, setStatus, state } from "../state.ts";
-import { handleTsmStartupError, render } from "../gear.ts";
+import { saveSettings, selectedCharacter, setStatus, state } from "../state.ts";
+import { render } from "../gear.ts";
+import { characterOptions } from "./character-choice.ts";
+import type { CharacterOption } from "./character-choice.ts";
+import { reportFolderError } from "./folder-error.ts";
 
 export const isRefreshing = ref(false);
-
-interface CharacterOption {
-  slug: string;
-  name: string;
-}
 
 interface TopBarControlsView {
   options: CharacterOption[];
   selectedSlug: string | null;
   hasNoCharacters: boolean;
   needsFolder: boolean;
-}
-
-function characterOptions(): CharacterOption[] {
-  return listedCharacters().map(function optionOf(character) {
-    return { slug: character.slug, name: character.displayName };
-  });
 }
 
 export function topBarControlsView(): TopBarControlsView {
@@ -45,7 +37,7 @@ export function selectCharacter(slug: string): void {
   routeEditor.pendingGap = null;
   saveSettings();
   render();
-  readWowFolder(false).then(render).catch(handleTsmStartupError);
+  readWowFolder(false).then(render).catch(reportFolderError);
 }
 
 function refreshMessage(finishedZones: string[], removedNames: string[], outgrownNames: string[]): string | null {

@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { resetPlanner } from "./helpers/realm.ts";
 import { auction, inventoryCharacter, inventoryOf, questieDetails, questieItem, tsmPrices } from "./helpers/fixtures.ts";
-import { aggregatePlans, craftingAndPatternItemIds, defaultCraftingList, marketCost, planList } from "../web/src/crafting-plan.ts";
+import { aggregatePlans, cheapestRecipeFor, craftingAndPatternItemIds, defaultCraftingList, marketCost, planList } from "../web/src/crafting-plan.ts";
 import type { CraftingEntry, Inventory, PlanMode, Recipe } from "../web/src/crafting-plan.ts";
 import type { PlannerState } from "../web/src/state.ts";
 import { crafting } from "../web/src/ui/crafting-settings.ts";
@@ -263,6 +263,19 @@ test("market costs follow new auction prices without clearing anything", functio
   assert.equal(marketCost(LEATHER, currentSupply()), 100);
   state.tsm = tsmPrices({ prices: { [LEATHER]: auction(300) } });
   assert.equal(marketCost(LEATHER, currentSupply()), 300);
+});
+
+test("the cheapest recipe follows new auction prices", function cheapestRecipeFollows() {
+  const recipes: Recipe[] = [
+    { id: 1, profession: "Leatherworking", itemId: ARMOR, quantity: 1, reagents: [[LEATHER, 4]] },
+    { id: 2, profession: "Tailoring", itemId: ARMOR, quantity: 1, reagents: [[POTION, 1]] }
+  ];
+  const state = setUp({ entries: [], recipes: recipes, prices: { [LEATHER]: auction(10), [POTION]: auction(100) } });
+  assert.equal(cheapestRecipeFor(ARMOR, currentSupply())?.id, 1);
+  assert.equal(cheapestRecipeFor(ARMOR, currentSupply())?.id, 1);
+  state.tsm = tsmPrices({ prices: { [LEATHER]: auction(50), [POTION]: auction(100) } });
+  assert.equal(cheapestRecipeFor(ARMOR, currentSupply())?.id, 2);
+  assert.equal(cheapestRecipeFor(LEATHER, currentSupply()), null);
 });
 
 test("the item search lists nothing under 2 letters, then names that start with the text, then words, then the rest", function itemSearch() {

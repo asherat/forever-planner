@@ -175,8 +175,10 @@ test("treats an either-or prerequisite as met when one of them is done", functio
     tocLine("Quest-3-13", encodeBase64([1, 2]))
   ]);
   const details = questie.buildDetails(toc, [], zones, []);
-  const chain = questie.questChain(details, 3);
-  assert.equal(questie.availableSteps(chain, new Set([1]))[0].name, "Shared Next");
+  const hordeChain = questie.questChain(details, 3).filter(function isNotAllianceStart(step) {
+    return step.id !== 2;
+  });
+  assert.equal(questie.availableSteps(hordeChain, new Set([1]))[0].name, "Shared Next");
 });
 
 test("reads spawns of creatures in zone 1, which are packed as a plain list", function readsSpawnsOfCreaturesIn() {
@@ -229,4 +231,37 @@ test("finds ranked profession trainers by title, with where they stand", functio
   assert.deepEqual(artisans.map(function placeOf(trainer) { return [trainer.npcId, trainer.name, trainer.zone, trainer.x, trainer.y, trainer.friendlyTo]; }), [[1, "Drakk Stonehand", "The Barrens", 13, 43, "H"]]);
   assert.equal(questie.trainersTitled(details, "Expert Leatherworker").length, 1);
   assert.equal(questie.trainersTitled(details, "Leatherworking Supplies").length, 0);
+});
+
+test("keeps a step after an either-or prerequisite locked until one of them is done", function keepsEitherOrStepLocked() {
+  const toc = buildToc([
+    tocLine("Quest-1-S", encodeBase64({ 1: "Horde Start", 5: 30, 17: 17 })),
+    tocLine("Quest-2-S", encodeBase64({ 1: "Alliance Start", 5: 30, 17: 17 })),
+    tocLine("Quest-3-S", encodeBase64({ 1: "Shared Next", 5: 31, 17: 17 })),
+    tocLine("Quest-3-13", encodeBase64([1, 2]))
+  ]);
+  const details = questie.buildDetails(toc, [], zones, []);
+  const chain = questie.questChain(details, 3);
+  const allianceChain = chain.filter(function isNotHordeStart(step) {
+    return step.id !== 1;
+  });
+  assert.deepEqual(chain.map(function stepId(step) {
+    return step.id;
+  }), [1, 2, 3]);
+  assert.deepEqual(questie.availableSteps(allianceChain, new Set()).map(function stepName(step) {
+    return step.name;
+  }), ["Alliance Start"]);
+  assert.equal(questie.availableSteps(allianceChain, new Set([2]))[0].name, "Shared Next");
+});
+
+test("treats an either-or prerequisite outside the chain as met", function treatsOutsideEitherOrAsMet() {
+  const toc = buildToc([
+    tocLine("Quest-3-S", encodeBase64({ 1: "Shared Next", 5: 31, 17: 17 })),
+    tocLine("Quest-3-13", encodeBase64([1, 2]))
+  ]);
+  const details = questie.buildDetails(toc, [], zones, []);
+  const chain = questie.questChain(details, 3).filter(function isShared(step) {
+    return step.id === 3;
+  });
+  assert.equal(questie.availableSteps(chain, new Set())[0].name, "Shared Next");
 });

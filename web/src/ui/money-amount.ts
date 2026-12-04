@@ -1,5 +1,5 @@
 import "../legacy.ts";
-import { formatMoney, roundedMoney } from "../prices.ts";
+import { COPPER_PER_GOLD, COPPER_PER_SILVER, formatMoney, roundedMoney } from "../prices.ts";
 
 interface Coin {
   coin: string;
@@ -24,9 +24,9 @@ function displayedCopper(copper: number, short: boolean | undefined): number {
 function moneyCoins(shownCopper: number): Coin[] {
   const amount = Math.abs(shownCopper);
   const amounts = [
-    { value: Math.floor(amount / 10000), coin: "gold" },
-    { value: Math.floor((amount % 10000) / 100), coin: "silver" },
-    { value: amount % 100, coin: "copper" }
+    { value: Math.floor(amount / COPPER_PER_GOLD), coin: "gold" },
+    { value: Math.floor((amount % COPPER_PER_GOLD) / COPPER_PER_SILVER), coin: "silver" },
+    { value: amount % COPPER_PER_SILVER, coin: "copper" }
   ];
   const shown: Coin[] = [];
   for (const part of amounts) {

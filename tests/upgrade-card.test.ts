@@ -244,7 +244,7 @@ test("a pick whose quest has no known zone is simply not on your path", function
 
 test("an item without a reputation requirement has no reputation note", function noReputationNote() {
   const { snapshot } = resetPlanner();
-  assert.equal(missingReputationText(sampleItem({ id: 32 }), snapshot, ""), "");
+  assert.equal(missingReputationText(sampleItem({ id: 32 }), snapshot, null), "");
 });
 
 test("without a quest giver or a place, a source has nothing to show on a map", function sourceWithoutPlace() {
