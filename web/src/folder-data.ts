@@ -1,5 +1,5 @@
 import "./legacy.ts";
-import { ADDON_SAVED_VARIABLES_FILE, addonInventory, oldestAddonVersion, readAddonSaves, rememberAddonCharacters, withEarlierCharacters } from "./addon.ts";
+import { ADDON_FOLDER, ADDON_SAVED_VARIABLES_FILE, addonInventory, oldestAddonVersion, readAddonSaves, rememberAddonCharacters, withEarlierCharacters } from "./addon.ts";
 import { shortDateTime } from "./dates.ts";
 import { QUESTIE } from "./questie.ts";
 import type { QuestieDetails } from "./questie.ts";
@@ -137,6 +137,13 @@ async function readFolderSource(sourceKey: string, reader: FolderReader, places:
   }
 }
 
+export const SETUP_ADDONS = [ADDON_FOLDER, QUESTIE.addonName];
+
+async function checkFolder(places: FolderPlaces): Promise<void> {
+  const isGameFolder = await WOW_FOLDER.isGameFolder(places.root);
+  state.folderCheck = { isGameFolder: isGameFolder, addons: await WOW_FOLDER.installedAddons(await places.addons, SETUP_ADDONS) };
+}
+
 async function readAddonThenPrices(places: FolderPlaces): Promise<void> {
   await readFolderSource("addon", readAddonFromFolder, places);
   await readFolderSource("tsm", readTsmFromFolder, places);
@@ -151,6 +158,7 @@ export async function readWowFolder(askPermission: boolean): Promise<void> {
   const folder = await WOW_FOLDER.loadHandle(WOW_FOLDER.folderKey);
   if (folder === null) {
     state.wowFolderConnected = false;
+    state.folderCheck = null;
     state.questie = null;
     forgetAddonCharacters();
     state.tsm = null;
@@ -165,6 +173,7 @@ export async function readWowFolder(askPermission: boolean): Promise<void> {
   state.folderErrors = {};
   const places: FolderPlaces = { root: directory, addons: WOW_FOLDER.addonsDirectory(directory) };
   await Promise.all([
+    readFolderSource("folder", checkFolder, places),
     readAddonThenPrices(places),
     readFolderSource("questie", readQuestieFile, places),
     readFolderSource("disenchant", readDisenchantFromFolder, places)
