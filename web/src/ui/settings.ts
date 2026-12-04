@@ -10,7 +10,7 @@ import { WOW_FOLDER } from "../wow-folder.ts";
 import { render } from "../gear.ts";
 import { pickWowFolder } from "./folder-picker.ts";
 
-export const SETTINGS_TABS = [
+const SETTINGS_TABS = [
   { key: "characters", label: "Characters" },
   { key: "folder", label: "WoW folder" },
   { key: "backup", label: "Backup" }
@@ -30,6 +30,40 @@ function settingsDialog(): HTMLDialogElement {
 
 export function showSettingsTab(tabKey: string): void {
   settingsForm.tab = tabKey;
+}
+
+export interface SettingsTabRow {
+  key: string;
+  label: string;
+  id: string;
+  panel: string;
+  selected: boolean;
+  tabIndex: number;
+}
+
+export function settingsTabRows(openTab: string): SettingsTabRow[] {
+  return SETTINGS_TABS.map(function tabOf(tab) {
+    const selected = tab.key === openTab;
+    let tabIndex = -1;
+    if (selected) {
+      tabIndex = 0;
+    }
+    return { key: tab.key, label: tab.label, id: "settings-tab-" + tab.key, panel: "settings-panel-" + tab.key, selected: selected, tabIndex: tabIndex };
+  });
+}
+
+export interface HiddenSettingsPanels {
+  characters: boolean;
+  folder: boolean;
+  backup: boolean;
+}
+
+export function hiddenSettingsPanels(openTab: string): HiddenSettingsPanels {
+  return {
+    characters: openTab !== "characters",
+    folder: openTab !== "folder",
+    backup: openTab !== "backup"
+  };
 }
 
 export function openSettings(): void {
@@ -117,19 +151,35 @@ export function folderStatusText(): string {
   return "Not connected.";
 }
 
-export interface SourceStatus {
+interface SourceStatus {
   key: string;
   text: string;
   found: boolean;
 }
 
-export function sourceStatuses(): SourceStatus[] {
+function sourceStatuses(): SourceStatus[] {
   return [
     { key: "addon-status", text: addonStatusText(), found: state.addonCharacters !== null },
     { key: "questie-status", text: questieStatusText(), found: state.questie !== null },
     { key: "tsm-status", text: tsmStatusText(), found: state.tsm !== null && state.tsm.scope !== null },
     { key: "inventory-status", text: inventoryStatusText(), found: state.inventory !== null }
   ];
+}
+
+export interface SourceStatusRow {
+  key: string;
+  text: string;
+  className: string;
+}
+
+export function sourceStatusRows(): SourceStatusRow[] {
+  return sourceStatuses().map(function withClass(status) {
+    let className = "";
+    if (status.found) {
+      className = "source-found";
+    }
+    return { key: status.key, text: status.text, className: className };
+  });
 }
 
 export async function connectWowFolder(): Promise<void> {

@@ -14,11 +14,12 @@ import { skippedRecipesOf, toggledPrepTicks } from "../profession-plan.ts";
 import { remainingNetCost } from "../profession-stages.ts";
 import type { CrafterContext } from "../profession-plan.ts";
 import { readWowFolder } from "../folder-data.ts";
-import { barteringRankOf, classKeyOf, knowsRecipe, professionOf, saveSettings, selectedCharacter, setStatus, snapshotOf, state, workingOvertimeRankOf } from "../state.ts";
+import { barteringRankOf, classKeyOf, knowsRecipe, listedCharacters, professionOf, saveSettings, selectedCharacter, setStatus, snapshotOf, state, workingOvertimeRankOf } from "../state.ts";
 import type { Character, MaterialSource, PlanPath, PrepTick, SavedGuide } from "../types.ts";
 import { classIconUrl, formatMoney } from "../prices.ts";
 import type { CharacterLook } from "./profession-checklist.ts";
 import { currentSupply } from "./price-scope.ts";
+import { planningLabel } from "./planning.ts";
 
 export const PROFESSIONS = ["Alchemy", "Blacksmithing", "Cooking", "Enchanting", "Engineering", "First Aid", "Leatherworking", "Tailoring"];
 export const MAX_SKILL = 300;
@@ -341,6 +342,13 @@ export function skippedPatternRows(saved: SavedGuide): SkippedPatternRow[] {
   });
 }
 
+export function skippedPatternsOf(saved: SavedGuide | null): SkippedPatternRow[] {
+  if (saved === null) {
+    return [];
+  }
+  return skippedPatternRows(saved);
+}
+
 export function discardGuide(profession: string, path: PlanPath): void {
   const character = selectedCharacter();
   if (character === null) {
@@ -534,4 +542,22 @@ export function nameOf(character: Character | null): string {
     return "";
   }
   return character.displayName;
+}
+
+export function makePlansLabel(saved: SavedGuide | null, otherSaved: SavedGuide | null): string {
+  if (saved !== null || otherSaved !== null) {
+    return planningLabel("form", "Make new plans");
+  }
+  return planningLabel("form", "Make a plan");
+}
+
+export interface CharacterOption {
+  slug: string;
+  name: string;
+}
+
+export function characterOptions(): CharacterOption[] {
+  return listedCharacters().map(function optionOf(character) {
+    return { slug: character.slug, name: character.displayName };
+  });
 }

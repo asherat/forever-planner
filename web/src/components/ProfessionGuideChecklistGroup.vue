@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from "vue";
-import { groupSummary } from "../ui/profession-checklist.ts";
+import { groupHeadTag, groupPanelClasses, groupSummary, groupWrapperAttributes, groupWrapperTag } from "../ui/profession-checklist.ts";
 import type { ChecklistGroup, ChecklistLine } from "../ui/profession-checklist.ts";
 import type { ExportLine } from "../ui/shopping-export.ts";
 import ClassIcon from "./ClassIcon.vue";
@@ -25,31 +25,19 @@ const summary = computed(function groupSummaryView() {
 });
 
 const wrapperTag = computed(function wrapperElement() {
-  if (props.group.folds) {
-    return "details";
-  }
-  return "section";
+  return groupWrapperTag(props.group);
 });
 
 const headTag = computed(function headElement() {
-  if (props.group.folds) {
-    return "summary";
-  }
-  return "div";
+  return groupHeadTag(props.group);
 });
 
 const wrapperAttributes = computed(function foldState() {
-  if (props.group.folds) {
-    return { open: !summary.value.done };
-  }
-  return {};
+  return groupWrapperAttributes(props.group, summary.value);
 });
 
 const groupClasses = computed(function groupClassList() {
-  if (summary.value.done) {
-    return "panel guide-group guide-group-done";
-  }
-  return "panel guide-group";
+  return groupPanelClasses(summary.value);
 });
 
 const hasBags = computed(function anyInBags() {

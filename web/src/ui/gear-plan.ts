@@ -439,7 +439,7 @@ function placement(item: Item, snapshot: Snapshot, character: Character): Placem
   return { key: "other", title: "Other", order: OTHER_ORDER, sortName: "Other", kind: "unknown", source: null };
 }
 
-function entryPrice(kind: PlanKind, item: Item, source: ItemSource | null, snapshot: Snapshot, character: Character): number | null {
+function entryPrice(kind: PlanKind, item: Item, source: ItemSource | null, snapshot: Snapshot): number | null {
   if (kind === "auction") {
     return unitCost(state.tsm, item.id);
   }
@@ -447,7 +447,7 @@ function entryPrice(kind: PlanKind, item: Item, source: ItemSource | null, snaps
     return source.price as number;
   }
   if (kind === "craft" && source !== null) {
-    const cost = averageMaterialCost(source as CraftSource, snapshot, character, state);
+    const cost = averageMaterialCost(source as CraftSource, snapshot, state);
     if (cost.missing === 0) {
       return cost.total;
     }
@@ -479,7 +479,7 @@ export function planGroups(character: Character, snapshot: Snapshot): PlanGroup[
       }
       const place = placement(item, snapshot, character);
       const group = groups.get(place.key) || { key: place.key, title: place.title, order: place.order, sortName: place.sortName, entries: [] };
-      group.entries.push({ key: entryKey(slotKey, item), slotKey: slotKey, slotLabel: slotDefinition.label, item: item, kind: place.kind, source: place.source, price: entryPrice(place.kind, item, place.source, snapshot, character), offPathNote: offPathPlanNote(item, snapshot, character) });
+      group.entries.push({ key: entryKey(slotKey, item), slotKey: slotKey, slotLabel: slotDefinition.label, item: item, kind: place.kind, source: place.source, price: entryPrice(place.kind, item, place.source, snapshot), offPathNote: offPathPlanNote(item, snapshot, character) });
       groups.set(place.key, group);
     }
   }
@@ -502,6 +502,43 @@ export function craftAllHref(itemIds: number[]): string {
   return "crafting.html#items=" + itemIds.map(function withQuantity(itemId) {
     return itemId + ":1";
   }).join(",");
+}
+
+interface PlanGroupView {
+  key: string;
+  title: string;
+  entries: PlanEntry[];
+  showsCraftAll: boolean;
+  craftAll: string;
+}
+
+interface GearPlanView {
+  snapshot: Snapshot;
+  isEmpty: boolean;
+  hasPicks: boolean;
+  hasUpgrades: boolean;
+  cost: PlanCost | null;
+  groups: PlanGroupView[];
+}
+
+export function gearPlanView(): GearPlanView | null {
+  const character = selectedCharacter();
+  if (character === null || !state.snapshots[character.slug]) {
+    return null;
+  }
+  const snapshot = state.snapshots[character.slug];
+  const groups = planGroups(character, snapshot);
+  const craftAll = craftAllHref(craftedPlanItemIds(character, snapshot));
+  return {
+    snapshot: snapshot,
+    isEmpty: groups.length === 0,
+    hasPicks: groups.length > 0,
+    hasUpgrades: state.upgradeOptions.length > 0,
+    cost: planCost(groups, snapshot),
+    groups: groups.map(function withCraftLink(group): PlanGroupView {
+      return { key: group.key, title: group.title, entries: group.entries, showsCraftAll: group.key === "craft", craftAll: craftAll };
+    })
+  };
 }
 
 function isStillAnUpgrade(slotKey: string, item: Item, weights: Weights, snapshot: Snapshot): boolean {

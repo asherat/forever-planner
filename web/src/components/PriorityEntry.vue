@@ -1,38 +1,19 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import type { Character, Snapshot } from "../types.ts";
-import type { PairedUpgradeRow, SlotUpgradeRow, UpgradeRow } from "../ui/upgrade-rows.ts";
+import type { UpgradeRow } from "../ui/upgrade-rows.ts";
+import { priorityGroupView, prioritySingleView } from "../ui/priority-entry.ts";
 import UpgradeOption from "./UpgradeOption.vue";
 import WowheadLink from "./WowheadLink.vue";
 
 const props = defineProps<{ options: UpgradeRow; character: Character; snapshot: Snapshot }>();
 
-function isGroup(options: UpgradeRow): options is PairedUpgradeRow {
-  return "group" in options;
-}
-
-function partView(part: SlotUpgradeRow) {
-  const equipped = props.snapshot.equipment[part.slotDefinition.key];
-  return {
-    options: part,
-    anchor: "upgrade-" + part.slotDefinition.key,
-    equipped: equipped || null,
-    emptyText: "Fill your empty " + part.slotDefinition.label.toLowerCase() + " slot"
-  };
-}
-
 const group = computed(function groupView() {
-  if (!isGroup(props.options)) {
-    return null;
-  }
-  return { label: props.options.slotDefinition.groupLabel, parts: props.options.parts.map(partView) };
+  return priorityGroupView(props.options, props.snapshot);
 });
 
 const single = computed(function singleView() {
-  if (isGroup(props.options)) {
-    return null;
-  }
-  return partView(props.options);
+  return prioritySingleView(props.options, props.snapshot);
 });
 </script>
 

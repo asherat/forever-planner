@@ -678,3 +678,51 @@ export function attachLearnRows(steps: StepRow[], rows: LearnRow[]): void {
 function addLessonFee(total: number, lesson: GuideLesson): number {
   return total + lesson.cost;
 }
+
+export function guideStepClasses(done: boolean): string {
+  if (done) {
+    return "guide-step panel guide-step-done";
+  }
+  return "guide-step panel";
+}
+
+export function learnStepClasses(done: boolean): string {
+  if (done) {
+    return "guide-step panel guide-learn-step guide-step-done";
+  }
+  return "guide-step panel guide-learn-step";
+}
+
+export function stepNetClasses(moneyBack: StepMoneyBackView | null): string {
+  if (moneyBack !== null && moneyBack.net < 0) {
+    return "guide-step-money-net gain-positive";
+  }
+  return "guide-step-money-net";
+}
+
+export function knownCraftedItemId(itemId: number | null): number | null {
+  if (itemId === null || !window.FOREVER_CRAFTING_ITEMS[itemId]) {
+    return null;
+  }
+  return itemId;
+}
+
+export function stepReagentsText(step: GuideStep): string {
+  return step.reagents.map(function reagentLine(reagent) {
+    return reagent[1] * step.crafts + "× " + craftingItem(reagent[0]).name;
+  }).join(", ");
+}
+
+export function materialChevronClasses(isOpen: boolean): string {
+  if (isOpen) {
+    return "material-chevron material-chevron-open";
+  }
+  return "material-chevron";
+}
+
+export function materialExpandLabel(isOpen: boolean): string {
+  if (isOpen) {
+    return "Hide what it's made from";
+  }
+  return "Show what it's made from";
+}

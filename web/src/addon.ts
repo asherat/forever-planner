@@ -446,7 +446,8 @@ export function addonSnapshot(character: AddonCharacter): Snapshot {
     reputations: reputationTiers(record.reputations),
     completedQuestIds: numbersOf(record.completedQuestIds),
     questLog: questLogOf(record.questLog),
-    money: moneyOf(record.money)
+    money: moneyOf(record.money),
+    perks: character.perks || {}
   };
 }
 

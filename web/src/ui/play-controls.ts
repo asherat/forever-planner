@@ -5,6 +5,7 @@ import type { Character, Snapshot } from "../types.ts";
 import { saveSettings, selectedCharacter, state } from "../state.ts";
 import { clampedLookahead } from "../settings.ts";
 import { render } from "../gear.ts";
+import { characterHeader } from "./character-header.ts";
 
 interface Choice {
   value: string;
@@ -17,7 +18,7 @@ export interface ChoiceGroupView {
   selected: string;
 }
 
-export function playstyleGroup(character: Character, snapshot: Snapshot): ChoiceGroupView {
+function playstyleGroup(character: Character, snapshot: Snapshot): ChoiceGroupView {
   const choices: Choice[] = [];
   for (const playstyleKey of Object.keys(window.GAME_RULES.playstyles)) {
     const playstyle = window.GAME_RULES.playstyles[playstyleKey];
@@ -30,7 +31,7 @@ export function playstyleGroup(character: Character, snapshot: Snapshot): Choice
   return { choices: choices, selected: characterPlaystyle(character) };
 }
 
-export function gearForGroup(character: Character, snapshot: Snapshot): ChoiceGroupView | null {
+function gearForGroup(character: Character, snapshot: Snapshot): ChoiceGroupView | null {
   const specs = characterSpecs(character, snapshot);
   if (specs.length < 2) {
     return null;
@@ -42,7 +43,7 @@ export function gearForGroup(character: Character, snapshot: Snapshot): ChoiceGr
   return { choices: [{ value: "main", label: "Main: " + specLabel(specs[0]), iconUrl: specIconUrl(specs[0]) }, { value: "off", label: "Off: " + specLabel(specs[1]), iconUrl: specIconUrl(specs[1]) }], selected: selected };
 }
 
-export function feralFormGroup(character: Character, snapshot: Snapshot): ChoiceGroupView | null {
+function feralFormGroup(character: Character, snapshot: Snapshot): ChoiceGroupView | null {
   if (!hasFeralSpec(snapshot)) {
     return null;
   }
@@ -53,17 +54,43 @@ export function feralFormGroup(character: Character, snapshot: Snapshot): Choice
   return { choices: [{ value: "cat", label: "Cat", iconUrl: specIconUrl(window.GAME_RULES.feralSpecs.cat) }, { value: "bear", label: "Bear", iconUrl: specIconUrl(window.GAME_RULES.feralSpecs.bear) }], selected: selected };
 }
 
-export interface SpecView {
+interface SpecView {
   label: string;
   iconUrl: string;
 }
 
-export function activeSpecView(character: Character, snapshot: Snapshot): SpecView {
+function activeSpecView(character: Character, snapshot: Snapshot): SpecView {
   const specKey = activeSpec(character, snapshot);
   return { label: specLabel(specKey), iconUrl: specIconUrl(specKey) };
 }
 
-export function goldLimitText(character: Character): string {
+interface PlayControlsView {
+  playstyle: ChoiceGroupView;
+  goldLimit: string;
+  money: number | null;
+  spec: SpecView;
+  gearFor: ChoiceGroupView | null;
+  feralForm: ChoiceGroupView | null;
+}
+
+export function playControlsView(): PlayControlsView | null {
+  const character = selectedCharacter();
+  if (character === null || !state.snapshots[character.slug]) {
+    return null;
+  }
+  const snapshot = state.snapshots[character.slug];
+  const header = characterHeader(character, snapshot);
+  return {
+    playstyle: playstyleGroup(character, snapshot),
+    goldLimit: goldLimitText(character),
+    money: header.money,
+    spec: activeSpecView(character, snapshot),
+    gearFor: gearForGroup(character, snapshot),
+    feralForm: feralFormGroup(character, snapshot)
+  };
+}
+
+function goldLimitText(character: Character): string {
   if (character.maxGoldPerUpgrade === undefined || character.maxGoldPerUpgrade === null) {
     return "";
   }

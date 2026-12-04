@@ -2,10 +2,7 @@
 import { computed } from "vue";
 import "../legacy.ts";
 import type { Character, SlotDefinition, Snapshot, UpgradeOptions } from "../types.ts";
-import { characterPlan, pickedItem, slotPicks } from "../ui/gear-plan.ts";
-import { comparisonTooltip, itemTooltip, slotGainBadge } from "../ui/upgrade-card.ts";
-import type { Tooltip } from "../ui/upgrade-card.ts";
-import { mainHandSwing } from "../scoring.ts";
+import { equippedSlotTooltip, firstPickedItem, slotAriaLabel, slotBadgeText, slotGhostItem, slotHref, slotUpgradeTooltip } from "../ui/paper-doll-slot.ts";
 import ComparisonTooltip from "./ComparisonTooltip.vue";
 import ItemIcon from "./ItemIcon.vue";
 
@@ -19,72 +16,32 @@ const equippedItem = computed(function equippedOf() {
   return props.snapshot.equipment[props.slotDefinition.key] || null;
 });
 
-const equippedTooltip = computed(function equippedView(): Tooltip {
-  if (equippedItem.value === null) {
-    return { title: props.slotDefinition.label, titleClass: "", subtitle: "Empty", lines: [] };
-  }
-  return itemTooltip(equippedItem.value, props.slotDefinition.label, mainHandSwing(props.snapshot));
+const equippedTooltip = computed(function equippedView() {
+  return equippedSlotTooltip(props.slotDefinition, props.snapshot, equippedItem.value);
 });
 
 const pickedOne = computed(function firstPick() {
-  const picks = slotPicks(characterPlan(props.character), props.slotDefinition.key);
-  if (picks.length === 0) {
-    return null;
-  }
-  return pickedItem(picks[0]);
+  return firstPickedItem(props.character, props.slotDefinition.key);
 });
 
-const upgrade = computed(function upgradeView(): { label: string; tooltip: Tooltip } | null {
-  if (pickedOne.value !== null) {
-    return { label: "In your plan", tooltip: comparisonTooltip(props.slotDefinition, props.snapshot, props.character, { item: pickedOne.value, availableLevel: 0, routeLeg: null, gain: 0 }) };
-  }
-  if (props.options !== null) {
-    return { label: "Best upgrade", tooltip: comparisonTooltip(props.slotDefinition, props.snapshot, props.character, props.options.best) };
-  }
-  return null;
+const upgrade = computed(function upgradeView() {
+  return slotUpgradeTooltip(props.slotDefinition, props.snapshot, props.character, pickedOne.value, props.options);
 });
 
 const ghostItem = computed(function ghostOf() {
-  if (equippedItem.value !== null) {
-    return null;
-  }
-  if (pickedOne.value !== null) {
-    return pickedOne.value;
-  }
-  if (props.options !== null) {
-    return props.options.best.item;
-  }
-  return null;
+  return slotGhostItem(equippedItem.value, pickedOne.value, props.options);
 });
 
 const gainBadge = computed(function badgeText() {
-  if (props.options === null) {
-    return "";
-  }
-  return slotGainBadge(props.options.best, props.character);
+  return slotBadgeText(props.options, props.character);
 });
 
 const target = computed(function slotTarget() {
-  if (props.options === null && pickedOne.value === null) {
-    return undefined;
-  }
-  return "#upgrade-" + props.slotDefinition.key;
+  return slotHref(props.slotDefinition.key, props.options, pickedOne.value);
 });
 
 const label = computed(function slotLabel() {
-  let text = props.slotDefinition.label + ": ";
-  if (equippedItem.value === null) {
-    text += "empty";
-  } else {
-    text += equippedItem.value.name;
-  }
-  if (gainBadge.value) {
-    text += ". Best upgrade " + gainBadge.value;
-  }
-  if (pickedOne.value !== null) {
-    text += ". In your plan: " + pickedOne.value.name;
-  }
-  return text;
+  return slotAriaLabel(props.slotDefinition.label, equippedItem.value, gainBadge.value, pickedOne.value);
 });
 </script>
 

@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import "../legacy.ts";
-import { craftingItem } from "../crafting-plan.ts";
 import { stepName } from "../profession-recipes.ts";
 import type { GuideStep } from "../profession-guide.ts";
+import { guideStepClasses, knownCraftedItemId, stepNetClasses, stepReagentsText } from "../ui/profession-step-rows.ts";
 import type { MaterialTreeRow, SkillBar, StepMoneyBackView } from "../ui/profession-step-rows.ts";
 import type { Tooltip } from "../ui/upgrade-card.ts";
 import ComparisonTooltip from "./ComparisonTooltip.vue";
@@ -16,10 +16,7 @@ const props = defineProps<{ step: GuideStep; from: number; craftsText: string; c
 const emit = defineEmits<{ toggle: [] }>();
 
 const netClasses = computed(function netClass() {
-  if (props.moneyBack !== null && props.moneyBack.net < 0) {
-    return "guide-step-money-net gain-positive";
-  }
-  return "guide-step-money-net";
+  return stepNetClasses(props.moneyBack);
 });
 
 const hasMaterialTree = computed(function materialTreeShown() {
@@ -27,10 +24,7 @@ const hasMaterialTree = computed(function materialTreeShown() {
 });
 
 const knownItemId = computed(function knownItem() {
-  if (props.step.itemId === null || !window.FOREVER_CRAFTING_ITEMS[props.step.itemId]) {
-    return null;
-  }
-  return props.step.itemId;
+  return knownCraftedItemId(props.step.itemId);
 });
 
 const name = computed(function craftedName() {
@@ -38,10 +32,7 @@ const name = computed(function craftedName() {
 });
 
 const rowClasses = computed(function stepClasses() {
-  if (props.done) {
-    return "guide-step panel guide-step-done";
-  }
-  return "guide-step panel";
+  return guideStepClasses(props.done);
 });
 
 const range = computed(function skillRange() {
@@ -49,9 +40,7 @@ const range = computed(function skillRange() {
 });
 
 const reagents = computed(function reagentText() {
-  return props.step.reagents.map(function reagentLine(reagent) {
-    return reagent[1] * props.step.crafts + "× " + craftingItem(reagent[0]).name;
-  }).join(", ");
+  return stepReagentsText(props.step);
 });
 
 function toggled(): void {

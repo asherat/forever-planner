@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from "vue";
+import { guideStepClasses } from "../ui/profession-step-rows.ts";
 import type { PrepRow } from "../ui/profession-step-rows.ts";
 import CraftingItemLabel from "./CraftingItemLabel.vue";
 import ProfessionGuideMaterialTree from "./ProfessionGuideMaterialTree.vue";
@@ -13,10 +14,7 @@ const hasMaterialTree = computed(function materialTreeShown() {
 });
 
 const rowClasses = computed(function prepClasses() {
-  if (props.prep.done) {
-    return "guide-step panel guide-step-done";
-  }
-  return "guide-step panel";
+  return guideStepClasses(props.prep.done);
 });
 
 function toggled(): void {

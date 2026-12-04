@@ -2,13 +2,14 @@ import { expect, test, vi } from "vitest";
 import { mount } from "@vue/test-utils";
 import type { ChecklistGroup, ChecklistLine } from "../../web/src/ui/profession-checklist.ts";
 
-vi.mock("../../web/src/ui/profession-checklist.ts", function checklistMock() {
-  return {
+vi.mock("../../web/src/ui/profession-checklist.ts", async function checklistMock(importOriginal) {
+  const actual = await importOriginal<typeof import("../../web/src/ui/profession-checklist.ts")>();
+  return Object.assign({}, actual, {
     groupSummary: function summaryOf(group: ChecklistGroup) {
       const done = group.lines.filter(function isDone(line: ChecklistLine) { return line.done; }).length;
       return { progress: done + " of " + group.lines.length + " done", cost: 0, done: group.lines.length > 0 && done === group.lines.length };
     }
-  };
+  });
 });
 
 const ProfessionGuideChecklistGroup = (await import("../../web/src/components/ProfessionGuideChecklistGroup.vue")).default;

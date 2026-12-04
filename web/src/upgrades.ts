@@ -2,7 +2,7 @@ import "./legacy.ts";
 import { isRouteActive, legsForSource } from "./route.ts";
 import { activeSpec, bestGainAnySlot, bestSuffixVariant, canUseItem, characterSpecs, characterWeights, comparisonBaseline, FREE_ON_PATH_GEAR_SHARE, hasGearShare, isTwoHanded, isWorthwhileGain, itemScore, slotDefinitionByKey, slotItemTypes, suitsSpec, weightsForSpec } from "./scoring.ts";
 import { cheapestCost, earliestSourceLevel, equippedItemIds, hasEasySource, hasKnownSource, hasOwnProfessionCraft, isBuyableOnAuctionHouse, isReputationWithinReach, isWithinGoldLimit, itemDungeons, itemUsableLevel, obtainableSources, onlySkippedDungeons, sourcesForCharacter } from "./sources.ts";
-import type { BlockList, Candidate, Character, FolderData, Item, ItemSource, PairedUpgradeOptions, RouteLeg, SlotDefinition, Snapshot, UpgradeOptions } from "./types.ts";
+import type { BlockList, Candidate, Character, FolderData, Item, ItemSource, PairedUpgradeOptions, RouteLeg, SlotDefinition, Snapshot, UpgradeOptions, Weights } from "./types.ts";
 
 const QUICKER_PASSES = ["easy-now", "easy-soon", "own-profession", "usable-now"];
 
@@ -74,48 +74,88 @@ function isFreeOnRoute(item: Item, snapshot: Snapshot, character: Character, fol
   return false;
 }
 
+interface SlotSearch {
+  slotDefinition: SlotDefinition;
+  snapshot: Snapshot;
+  character: Character;
+  folder: FolderData;
+  itemTypes: string[];
+  maximumLevel: number;
+  weights: Weights;
+  equippedIds: Set<number>;
+  hiddenIds: Set<number>;
+  routeActive: boolean;
+  specKey: string;
+}
+
+function slotSearch(slotDefinition: SlotDefinition, snapshot: Snapshot, character: Character, lookaheadLevels: number, folder: FolderData): SlotSearch {
+  return {
+    slotDefinition: slotDefinition,
+    snapshot: snapshot,
+    character: character,
+    folder: folder,
+    itemTypes: slotItemTypes(slotDefinition, snapshot),
+    maximumLevel: snapshot.level + lookaheadLevels,
+    weights: characterWeights(character, snapshot),
+    equippedIds: equippedItemIds(snapshot),
+    hiddenIds: new Set(character.hiddenItemIds || []),
+    routeActive: isRouteActive(character),
+    specKey: activeSpec(character, snapshot)
+  };
+}
+
+function isWearableForSpec(search: SlotSearch, item: Item): boolean {
+  if (search.itemTypes.indexOf(item.slot) === -1 || search.equippedIds.has(item.id) || search.hiddenIds.has(item.id)) {
+    return false;
+  }
+  return canUseItem(item, search.snapshot, search.folder) && suitsSpec(item, search.specKey, search.snapshot, search.folder) && isReputationWithinReach(item, search.snapshot, search.folder);
+}
+
+function isWorthGetting(search: SlotSearch, variant: Item, gain: number): boolean {
+  const snapshot = search.snapshot;
+  const character = search.character;
+  if (gain <= 0 || !hasKnownSource(variant, snapshot, character, search.folder) || !isWithinGoldLimit(cheapestCost(variant, snapshot, character, search.folder), character)) {
+    return false;
+  }
+  return isWorthwhileGain(gain, snapshot, search.weights) || (search.routeActive && hasGearShare(gain, snapshot, search.weights, FREE_ON_PATH_GEAR_SHARE) && isFreeOnRoute(variant, snapshot, character, search.folder));
+}
+
+function whenAvailable(search: SlotSearch, item: Item, variant: Item): { level: number; leg: RouteLeg | null } | null {
+  const usableLevel = Math.max(itemUsableLevel(item, search.snapshot, search.folder), earliestSourceLevel(variant, search.snapshot, search.character, search.folder));
+  if (!search.routeActive) {
+    return { level: usableLevel, leg: null };
+  }
+  return routeAvailability(variant, search.snapshot, search.character, search.folder);
+}
+
+function rankedCandidate(search: SlotSearch, item: Item): Candidate | null {
+  if (!isWearableForSpec(search, item)) {
+    return null;
+  }
+  const slotKey = search.slotDefinition.key;
+  const variant = bestSuffixVariant(item, search.weights, slotKey);
+  const gain = itemScore(variant, search.weights, slotKey) - comparisonBaseline(search.slotDefinition, search.snapshot, variant, search.weights);
+  if (!isWorthGetting(search, variant, gain)) {
+    return null;
+  }
+  const available = whenAvailable(search, item, variant);
+  if (available === null || available.level > search.maximumLevel) {
+    return null;
+  }
+  return { item: variant, availableLevel: available.level, routeLeg: available.leg, gain: Math.round(gain * 10) / 10 };
+}
+
 export function rankedCandidatesForSlot(slotDefinition: SlotDefinition, snapshot: Snapshot, character: Character, lookaheadLevels: number, folder: FolderData): Candidate[] {
-  const equipment = snapshot.equipment;
-  if (slotDefinition.key === "OFF_HAND" && isTwoHanded(equipment.MAIN_HAND)) {
+  if (slotDefinition.key === "OFF_HAND" && isTwoHanded(snapshot.equipment.MAIN_HAND)) {
     return [];
   }
-  const itemTypes = slotItemTypes(slotDefinition, snapshot);
-  const maximumLevel = snapshot.level + lookaheadLevels;
-  const weights = characterWeights(character, snapshot);
-  const equippedIds = equippedItemIds(snapshot);
-  const hiddenIds = new Set(character.hiddenItemIds || []);
-  const routeActive = isRouteActive(character);
-  const specKey = activeSpec(character, snapshot);
+  const search = slotSearch(slotDefinition, snapshot, character, lookaheadLevels, folder);
   const candidates: Candidate[] = [];
   for (const item of window.FOREVER_ITEMS) {
-    if (itemTypes.indexOf(item.slot) === -1 || equippedIds.has(item.id) || hiddenIds.has(item.id)) {
-      continue;
+    const candidate = rankedCandidate(search, item);
+    if (candidate !== null) {
+      candidates.push(candidate);
     }
-    if (!canUseItem(item, snapshot, folder) || !suitsSpec(item, specKey, snapshot, folder) || !isReputationWithinReach(item, snapshot, folder)) {
-      continue;
-    }
-    const variant = bestSuffixVariant(item, weights, slotDefinition.key);
-    const gain = itemScore(variant, weights, slotDefinition.key) - comparisonBaseline(slotDefinition, snapshot, variant, weights);
-    if (gain <= 0 || !hasKnownSource(variant, snapshot, character, folder) || !isWithinGoldLimit(cheapestCost(variant, snapshot, character, folder), character)) {
-      continue;
-    }
-    if (!isWorthwhileGain(gain, snapshot, weights) && !(routeActive && hasGearShare(gain, snapshot, weights, FREE_ON_PATH_GEAR_SHARE) && isFreeOnRoute(variant, snapshot, character, folder))) {
-      continue;
-    }
-    let availableLevel = Math.max(itemUsableLevel(item, snapshot, folder), earliestSourceLevel(variant, snapshot, character, folder));
-    let routeLeg: RouteLeg | null = null;
-    if (routeActive) {
-      const availability = routeAvailability(variant, snapshot, character, folder);
-      if (availability === null) {
-        continue;
-      }
-      availableLevel = availability.level;
-      routeLeg = availability.leg;
-    }
-    if (availableLevel > maximumLevel) {
-      continue;
-    }
-    candidates.push({ item: variant, availableLevel: availableLevel, routeLeg: routeLeg, gain: Math.round(gain * 10) / 10 });
   }
   candidates.sort(compareCandidates);
   return candidates;

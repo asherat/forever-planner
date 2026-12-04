@@ -425,7 +425,7 @@ test("an upgrade row shows its gain as a share of your gear, and its auction pri
   assert.equal(slotGainBadge(candidateOf(legs, { gain: gain }), character), "+10%");
   assert.equal(slotGainBadge(candidateOf(legs), character), "");
   state.tsm = tsmPrices({ prices: { 114: { marketValue: 50000 } } });
-  const prices = rowPrices(legs, null, snapshot, character, 10, "attack power");
+  const prices = rowPrices(legs, null, snapshot, 10, "attack power");
   assert.deepEqual(prices.map(function brief(price) { return [price.label, price.copper, price.title]; }), [["AH", 50000, "About 50s per attack power"]]);
 });
 
@@ -492,13 +492,13 @@ test("gear in the character's own bags counts as a free source; gear on your oth
 });
 
 test("a craft's cost counts every material at market price, even ones you have", function craftCostCountsOwnedMaterials() {
-  const { character, snapshot, state } = resetPlanner([]);
+  const { snapshot, state } = resetPlanner([]);
   window.FOREVER_CRAFTING_ITEMS = {};
   snapshot.faction = "Horde";
   state.tsm = tsmPrices({ prices: { 2318: tsmPrice(100, 100, 5), 2320: tsmPrice(20, 20, 5) } });
   const craft: CraftSource = { type: "craft", profession: "Leatherworking", recipeId: 1, reagents: [{ id: 2318, name: "Light Leather", quantity: 6 }, { id: 2320, name: "Coarse Thread", quantity: 2 }] };
   state.inventory = inventoryOf([inventoryCharacter("Test Hero", { bags: { 2318: 4 }, bank: { 2320: 5 } })]);
-  assert.deepEqual(averageMaterialCost(craft, snapshot, character, state), { total: 640, missing: 0 });
+  assert.deepEqual(averageMaterialCost(craft, snapshot, state), { total: 640, missing: 0 });
 });
 
 test("a pick is off your path when no zone on it has it, but a dungeon or the auction house still counts", function picksOffPathNeedNoZone() {

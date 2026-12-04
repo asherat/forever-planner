@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
 import { chooseMaterialSource } from "../ui/profession-page.ts";
+import { materialChevronClasses, materialExpandLabel } from "../ui/profession-step-rows.ts";
 import type { MaterialTreeRow, SourceOption } from "../ui/profession-step-rows.ts";
 import ComparisonTooltip from "./ComparisonTooltip.vue";
 import CraftingItemLabel from "./CraftingItemLabel.vue";
@@ -11,17 +12,11 @@ const props = defineProps<{ row: MaterialTreeRow }>();
 const isOpen = ref(false);
 
 const chevronClasses = computed(function chevronState() {
-  if (isOpen.value) {
-    return "material-chevron material-chevron-open";
-  }
-  return "material-chevron";
+  return materialChevronClasses(isOpen.value);
 });
 
 const expandLabel = computed(function expandText() {
-  if (isOpen.value) {
-    return "Hide what it's made from";
-  }
-  return "Show what it's made from";
+  return materialExpandLabel(isOpen.value);
 });
 
 function toggled(): void {

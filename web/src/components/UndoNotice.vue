@@ -1,12 +1,9 @@
 <script setup lang="ts">
 import { computed } from "vue";
-import { lastHidden, undoLastHide } from "../ui/not-interested.ts";
+import { lastHidden, undoLastHide, undoNoticeText } from "../ui/not-interested.ts";
 
 const notice = computed(function undoText() {
-  if (lastHidden.value === null) {
-    return "";
-  }
-  return lastHidden.value.text;
+  return undoNoticeText(lastHidden.value);
 });
 
 const isShown = computed(function hasUndo() {

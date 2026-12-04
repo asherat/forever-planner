@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from "vue";
+import { checkLineClasses, checkTextClasses, skipPlanningKey, visibleSkipNote } from "../ui/profession-checklist.ts";
 import type { ChecklistLine } from "../ui/profession-checklist.ts";
 import CraftingItemLabel from "./CraftingItemLabel.vue";
 import MoneyAmount from "./MoneyAmount.vue";
@@ -10,17 +11,11 @@ const props = defineProps<{ line: ChecklistLine }>();
 const emit = defineEmits<{ toggle: []; skipPattern: [recipeId: number] }>();
 
 const textClasses = computed(function textLayout() {
-  if (props.line.items.length > 1) {
-    return "guide-check-text guide-check-stacked";
-  }
-  return "guide-check-text";
+  return checkTextClasses(props.line);
 });
 
 const lineClasses = computed(function lineState() {
-  if (props.line.done) {
-    return "guide-check-line guide-check-done";
-  }
-  return "guide-check-line";
+  return checkLineClasses(props.line);
 });
 
 function toggled(): void {
@@ -28,10 +23,7 @@ function toggled(): void {
 }
 
 const skipKey = computed(function patternSkipKey() {
-  if (props.line.pattern === null) {
-    return "";
-  }
-  return "skip:" + props.line.pattern.key;
+  return skipPlanningKey(props.line);
 });
 
 const skipLabel = computed(function skipButtonLabel() {
@@ -39,10 +31,7 @@ const skipLabel = computed(function skipButtonLabel() {
 });
 
 const shownSkipNote = computed(function skipNoteWhileIdle() {
-  if (props.line.pattern === null || planning.key === skipKey.value) {
-    return null;
-  }
-  return props.line.pattern.skipNote;
+  return visibleSkipNote(props.line, planning.key);
 });
 
 function patternSkipped(): void {

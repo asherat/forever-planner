@@ -1,26 +1,15 @@
 <script setup lang="ts">
 import { computed } from "vue";
-import { SETTINGS_TABS, closeSettings, exportSettings, importSettings, settingsForm, showSettingsTab } from "../ui/settings.ts";
+import { closeSettings, exportSettings, hiddenSettingsPanels, importSettings, settingsForm, settingsTabRows, showSettingsTab } from "../ui/settings.ts";
 import SettingsCharacters from "./SettingsCharacters.vue";
 import SettingsFolder from "./SettingsFolder.vue";
 
 const tabs = computed(function tabsView() {
-  return SETTINGS_TABS.map(function tabOf(tab) {
-    const selected = tab.key === settingsForm.tab;
-    let tabIndex = -1;
-    if (selected) {
-      tabIndex = 0;
-    }
-    return { key: tab.key, label: tab.label, id: "settings-tab-" + tab.key, panel: "settings-panel-" + tab.key, selected: selected, tabIndex: tabIndex };
-  });
+  return settingsTabRows(settingsForm.tab);
 });
 
 const hidden = computed(function hiddenPanels() {
-  return {
-    characters: settingsForm.tab !== "characters",
-    folder: settingsForm.tab !== "folder",
-    backup: settingsForm.tab !== "backup"
-  };
+  return hiddenSettingsPanels(settingsForm.tab);
 });
 
 function enterPressed(event: KeyboardEvent): void {

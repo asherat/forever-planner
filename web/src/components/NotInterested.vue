@@ -1,48 +1,12 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import "../legacy.ts";
-import { itemById } from "../sources.ts";
-import { restoreDungeon, restoreItem } from "../ui/not-interested.ts";
-import type { Item } from "../types.ts";
+import { notInterestedEntries } from "../ui/not-interested.ts";
 import ItemIcon from "./ItemIcon.vue";
 import WowheadLink from "./WowheadLink.vue";
-import { selectedCharacter } from "../state.ts";
-
-interface HiddenEntry {
-  key: string;
-  label: string;
-  item: Item | null;
-  restore: () => void;
-}
-
-function dungeonEntry(dungeonName: string): HiddenEntry {
-  return {
-    key: "dungeon-" + dungeonName,
-    label: dungeonName + " (dungeon)",
-    item: null,
-    restore: function bringBackDungeon() {
-      restoreDungeon(dungeonName);
-    }
-  };
-}
-
-function itemEntry(itemId: number): HiddenEntry {
-  return {
-    key: "item-" + itemId,
-    label: "Item " + itemId,
-    item: itemById(itemId),
-    restore: function bringBackItem() {
-      restoreItem(itemId);
-    }
-  };
-}
 
 const entries = computed(function hiddenEntries() {
-  const character = selectedCharacter();
-  if (character === null) {
-    return [];
-  }
-  return (character.skippedDungeons || []).map(dungeonEntry).concat((character.hiddenItemIds || []).map(itemEntry));
+  return notInterestedEntries();
 });
 
 const hasEntries = computed(function anyHidden() {

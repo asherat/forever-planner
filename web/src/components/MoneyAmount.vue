@@ -1,60 +1,28 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import "../legacy.ts";
-import { formatMoney, roundedMoney } from "../prices.ts";
+import { displayedCopper, exactMoneyText, exactMoneyTitle, moneyCoins } from "../ui/money-amount.ts";
 
 const props = defineProps<{ copper: number; short?: boolean }>();
 
-interface Coin {
-  coin: string;
-  value: number;
-  classes: string;
-}
-
 const shownCopper = computed(function copperShown() {
-  if (props.short) {
-    return roundedMoney(props.copper);
-  }
-  return Math.round(props.copper);
+  return displayedCopper(props.copper, props.short);
 });
 
 const isNegative = computed(function negativeAmount() {
   return shownCopper.value < 0;
 });
 
-const rounded = computed(function roundedCopper() {
-  return Math.abs(shownCopper.value);
-});
-
 const coins = computed(function shownCoins() {
-  const amounts = [
-    { value: Math.floor(rounded.value / 10000), coin: "gold" },
-    { value: Math.floor((rounded.value % 10000) / 100), coin: "silver" },
-    { value: rounded.value % 100, coin: "copper" }
-  ];
-  const shown: Coin[] = [];
-  for (const amount of amounts) {
-    if (amount.value === 0 && !(amount.coin === "copper" && shown.length === 0)) {
-      continue;
-    }
-    shown.push({ coin: amount.coin, value: amount.value, classes: "coin coin-" + amount.coin });
-  }
-  return shown;
+  return moneyCoins(shownCopper.value);
 });
 
 const exact = computed(function exactMoney() {
-  const amount = Math.abs(Math.round(props.copper));
-  if (Math.round(props.copper) < 0) {
-    return "minus " + formatMoney(amount);
-  }
-  return formatMoney(amount);
+  return exactMoneyText(props.copper);
 });
 
 const title = computed(function exactTitle() {
-  if (props.short && Math.abs(Math.round(props.copper)) !== rounded.value) {
-    return exact.value;
-  }
-  return undefined;
+  return exactMoneyTitle(props.copper, props.short);
 });
 </script>
 
