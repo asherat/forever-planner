@@ -196,10 +196,14 @@ export async function readAddonFile(addons: FileSystemDirectoryHandle | null, ad
 }
 
 const GAME_FOLDER_PARTS = [FOREVER_FOLDER_NAME, "Interface", "WTF"];
+const GAME_VERSION_FOLDER = /^_[a-z_]+_$/;
 
 async function isGameFolder(rootHandle: FileSystemDirectoryHandle): Promise<boolean> {
   if (rootHandle.name === FOREVER_FOLDER_NAME) {
     return true;
+  }
+  if (GAME_VERSION_FOLDER.test(rootHandle.name)) {
+    return false;
   }
   for (const part of GAME_FOLDER_PARTS) {
     if ((await childDirectory(rootHandle, part)) !== null) {

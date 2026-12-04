@@ -5,6 +5,7 @@ import type { IncomingMessage, Server, ServerResponse } from "node:http";
 import { chromium } from "playwright-core";
 import type { LaunchOptions, Page } from "playwright-core";
 import { CHARACTER_NAME, WOW_FILES } from "./fixtures.ts";
+import { SETUP_FLOWS, pickFromPrivateFolder } from "./setup-flows.ts";
 
 const SITE_DIRECTORY = path.join(import.meta.dirname, "..", "..", "dist");
 const TIMEOUT_MILLISECONDS = 20000;
@@ -162,6 +163,15 @@ async function main(): Promise<void> {
     problems.push(...checkVersionStamp(await page.content()));
     await runCheck("professions page makes a First Aid plan", checkProfessionsPage, page, origin, problems);
     await runCheck("crafting page plans a Linen Bandage", checkCraftingPage, page, origin, problems);
+    for (const flow of SETUP_FLOWS) {
+      const context = await browser.newContext();
+      await context.addInitScript(pickFromPrivateFolder);
+      const setupPage = await context.newPage();
+      setupPage.setDefaultTimeout(TIMEOUT_MILLISECONDS);
+      watchProblems(setupPage, origin, problems);
+      await runCheck(flow.name, flow.run, setupPage, origin, problems);
+      await context.close();
+    }
   } finally {
     await browser.close();
     server.close();

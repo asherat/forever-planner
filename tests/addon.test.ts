@@ -415,3 +415,35 @@ test("a save that can't be read is skipped, and the characters it held stay as t
   const earlier = charactersFromSaves([savedFile([heroRecord("Test", "true"), heroRecord("Other", "true")])]);
   assert.deepEqual(withEarlierCharacters(reading.characters, earlier).map(function nameOf(character) { return character.displayName; }), ["Test Hero", "Other Hero"]);
 });
+
+test("a Spanish client's save reads the same: names with accents, and professions, perks, class and side by ID or token", function spanishClientSave() {
+  resetPlanner(CATALOG);
+  const spanishCloak = "|cnIQ2:|Hitem:999::::::::44:1484::1:::::::|h[Capa de halcón]|h|r";
+  const record = heroRecord("Iñaki", "true").map(function inSpanish(line) {
+    return line
+      .replace("[\"surname\"] = \"Hero\"", "[\"surname\"] = \"Peñalver\"")
+      .replace("[\"className\"] = \"Druid\"", "[\"className\"] = \"Druida\"")
+      .replace("[\"factionName\"] = \"Horde\"", "[\"factionName\"] = \"Horda\"")
+      .replace("[\"name\"] = \"Leatherworking\",", "[\"name\"] = \"Peletería\", [\"skillLineId\"] = 165,")
+      .replace("[110450] = {", "[110286] = {")
+      .replace("[\"name\"] = \"Bartering\"", "[\"name\"] = \"Trueque\"")
+      .replace(/^\["BACK"\] = .*$/, "[\"BACK\"] = \"" + spanishCloak + "\",");
+  });
+  const details = ["[\"equipmentDetails\"] = {"].concat(
+    detailLines("BACK", spanishCloak, { name: "Capa de halcón", quality: 2, itemType: "Armadura", itemSubType: "Tela", equipLocation: "INVTYPE_CLOAK" }, { ITEM_MOD_STAMINA_SHORT: 5 }),
+    ["},"]
+  );
+  const character = parseAddonSave(savedFile([record.slice(0, -1).concat(details, record.slice(-1))]))[0];
+  assert.equal(character.displayName, "Iñaki Peñalver");
+  assert.equal(character.slug, "iñaki-peñalver");
+  const snapshot = addonSnapshot(character);
+  assert.equal(snapshot.className, "Druid");
+  assert.equal(snapshot.faction, "Horde");
+  assert.equal(snapshot.factionType, "HORDE");
+  assert.equal(snapshot.professions[0].name, "Leatherworking");
+  assert.deepEqual(snapshot.perks, { Bartering: 2 });
+  const cloak = worn(snapshot, "BACK");
+  assert.equal(cloak.name, "Capa de halcón");
+  assert.equal(cloak.slot, "CLOAK");
+  assert.deepEqual(cloak.stats, { STAMINA: 5 });
+});
