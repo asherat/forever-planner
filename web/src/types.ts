@@ -340,6 +340,12 @@ export interface BlockList {
   questIds: Set<number>;
 }
 
+export interface MapZone {
+  uiMapId: number;
+  continent: string;
+  rectangle: [number, number, number, number];
+}
+
 export interface ZoneGuide {
   credit: string;
   tierOrder: string[];

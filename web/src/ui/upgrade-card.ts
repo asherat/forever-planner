@@ -4,7 +4,7 @@ import { activeSpec, characterWeights, countedEffects, effectValue, gearShare, i
 import { averageMaterialCost, cheapestCost, isBuyableOnAuctionHouse, isLevelEstimated, isReputationWithinReach, itemUsableLevel, meetsReputation, obtainableSources, onlySkippedDungeons, reputationRequirementText } from "../sources.ts";
 import type { Candidate, Character, CountedEffect, CraftSource, EffectValue, Item, ItemSource, SlotDefinition, Snapshot, Stats, Swing } from "../types.ts";
 import { tierColor } from "./tiers.ts";
-import { placeForSource } from "../map-popover.ts";
+import { placeForSource } from "./map-popover.ts";
 import { formatMoney, priceFor, qualityClass, unitCost } from "../prices.ts";
 import { QUESTIE } from "../questie.ts";
 import { state } from "../state.ts";

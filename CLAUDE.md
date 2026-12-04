@@ -59,7 +59,7 @@ All code is in `web/src/`; the page entries are `main.ts` (gear), `crafting.ts` 
 | `route.ts` | Leveling path: zone suggestions, legs, gaps, empty levels, dungeons by area |
 | `questie.ts` | CBOR decoder and Questie lookups. A record whose keys are exactly 1..n is packed as a list; `asKeyedTable` reads it as fields 1..n. A creature or object is pinned at its most central spawn (`centralSpawn`), since spawn lists are sorted by x |
 | `tsm.ts`, `lua.ts`, `wow-folder.ts`, `folder-data.ts` | TSM parsers; Lua table reader; folder handle, permission, `Interface/AddOns` and saved variables; reading the folder into the store |
-| `prices.ts`, `map-popover.ts` | Item links, icons, prices, vendor offers, money text; hover maps and where a source is on them |
+| `prices.ts` | Item links, icons, prices, vendor offers, money text |
 | `crafting-plan.ts` | Crafting planner: offers, cheapest recipe (depth and cycle guard), stock from your characters (crafter first), plan trees, totals. Prices, vendors, faction, Bartering and the characters whose bags count come in as a `Supply` (`currentSupply()` in `ui/price-scope.ts`) |
 | `profession-recipes.ts`, `profession-tools.ts` | Recipe facts: levels and colours, skill ranks, skill-up chance, Working Overtime, trainer fees and how a recipe is learned (`learnCost`); tool categories, which a recipe still needs and their cost |
 | `profession-candidates.ts`, `profession-bundles.ts` | What each learnable recipe costs at a skill (material prices through own crafts); what one skill point costs with it (`bundleAt`: worked out once per recipe and skill, and redone only when an item it uses or makes changes, `useBundle`), the best recipe per point and the leftover-point crafts |

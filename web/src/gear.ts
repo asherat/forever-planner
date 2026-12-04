@@ -1,7 +1,7 @@
 import "./legacy.ts";
 import { readWowFolder, useFolderScope } from "./folder-data.ts";
 import type { PriceScope } from "./types.ts";
-import { enableMapPopovers } from "./map-popover.ts";
+import { enableMapPopovers } from "./ui/map-popover.ts";
 import { dropFinishedZones } from "./route.ts";
 import { itemsInGame } from "./sources.ts";
 import { restoreAddonCharacters } from "./addon.ts";

@@ -1,6 +1,6 @@
 import "../legacy.ts";
 import type { GuideZone } from "../types.ts";
-import { dungeonEntrance, mapZone } from "../map-popover.ts";
+import { dungeonEntrance, mapZone } from "./map-popover.ts";
 import { dungeonByName } from "../route.ts";
 
 export type MapAttributes = Record<string, string>;

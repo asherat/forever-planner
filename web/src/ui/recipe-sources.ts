@@ -4,7 +4,7 @@ import { craftingItem } from "../crafting-plan.ts";
 import { isTaughtByTrainer, patternOf } from "../profession-recipes.ts";
 import { ownFactionLetter } from "./price-scope.ts";
 import type { Recipe } from "../crafting-plan.ts";
-import { placeForSource } from "../map-popover.ts";
+import { placeForSource } from "./map-popover.ts";
 import { WOWHEAD_URL } from "../prices.ts";
 import { state } from "../state.ts";
 import { trainersTitled } from "../questie.ts";

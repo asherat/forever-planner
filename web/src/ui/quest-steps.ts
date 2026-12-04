@@ -5,7 +5,7 @@ import { QUESTIE } from "../questie.ts";
 import type { ChainStep, Place, QuestieDetails } from "../questie.ts";
 import { hasMap, mapTargetAttributes } from "./map-target.ts";
 import type { MapAttributes } from "./map-target.ts";
-import { placeForSource } from "../map-popover.ts";
+import { placeForSource } from "./map-popover.ts";
 import { WOWHEAD_URL } from "../prices.ts";
 import { setStatus } from "../state.ts";
 
