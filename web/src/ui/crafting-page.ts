@@ -3,7 +3,9 @@ import { collectNodes, craftingItem, isBindOnPickup, planList, recipesByItem } f
 import { crafting, saveCraftingList } from "./crafting-settings.ts";
 import { isInScope } from "./price-scope.ts";
 import { qualityClass } from "../prices.ts";
-import type { CraftingEntry, Inventory, Plan, PlanMode, PlanNode, Recipe, ShoppingLine } from "../crafting-plan.ts";
+import type { CraftingEntry, Inventory, Plan, PlanMode, PlanNode, Recipe, ShoppingLine, TakingLine } from "../crafting-plan.ts";
+import { takingPlaces } from "./inventory-text.ts";
+import type { ExportLine } from "./shopping-export.ts";
 import { isRemovedName, knowsRecipe, professionOf, selectedCharacter, setStatus, state } from "../state.ts";
 import { recipeSource } from "./recipe-sources.ts";
 import type { RecipeSourceView } from "./recipe-sources.ts";
@@ -110,13 +112,13 @@ export function nodeExplanation(node: PlanNode): string {
   return parts.join(" · ");
 }
 
-export interface Verdict {
+interface Verdict {
   readyMade: number | null;
   saving: number;
   loss: number;
 }
 
-export function planVerdict(plan: Plan): Verdict {
+function planVerdict(plan: Plan): Verdict {
   const verdict: Verdict = { readyMade: plan.readyMadeCost, saving: 0, loss: 0 };
   if (plan.readyMadeCost === null || plan.root.missingPrice) {
     return verdict;
@@ -128,6 +130,37 @@ export function planVerdict(plan: Plan): Verdict {
     verdict.loss = -difference;
   }
   return verdict;
+}
+
+export interface EntryVerdict {
+  isForSale: boolean;
+  readyMade: number;
+  hasSaving: boolean;
+  saving: number;
+  hasLoss: boolean;
+  loss: number;
+}
+
+export function entryVerdict(plan: Plan): EntryVerdict {
+  const verdict = planVerdict(plan);
+  return {
+    isForSale: verdict.readyMade !== null,
+    readyMade: verdict.readyMade || 0,
+    hasSaving: verdict.saving > 0,
+    saving: verdict.saving,
+    hasLoss: verdict.loss > 0,
+    loss: verdict.loss
+  };
+}
+
+export interface EntryMoves {
+  upDisabled: boolean;
+  downDisabled: boolean;
+  showsMoves: boolean;
+}
+
+export function entryMoves(moveUp: number | null, moveDown: number | null): EntryMoves {
+  return { upDisabled: moveUp === null, downDisabled: moveDown === null, showsMoves: moveUp !== null || moveDown !== null };
 }
 
 function charactersKnowingRecipe(recipe: Recipe): string[] {
@@ -233,8 +266,46 @@ export function planRequirements(plan: Plan): Requirements {
   return { recipes: recipeRows, bindOnPickup: bindRows, craftedIsBindOnPickup: isBindOnPickup(plan.entry.itemId) };
 }
 
-export function shoppingText(line: ShoppingLine): string {
+function shoppingText(line: ShoppingLine): string {
   return " ×" + line.quantity;
+}
+
+export interface ShoppingListRow {
+  key: number;
+  itemId: number;
+  quantity: string;
+  hasPrice: boolean;
+  cost: number;
+  where: string;
+}
+
+export function shoppingListRows(lines: ShoppingLine[]): ShoppingListRow[] {
+  return lines.map(function rowOf(line) {
+    let where = "";
+    if (line.offer !== null) {
+      where = " " + line.offer.where;
+    }
+    return { key: line.itemId, itemId: line.itemId, quantity: shoppingText(line), hasPrice: line.offer !== null, cost: line.cost, where: where };
+  });
+}
+
+export interface TakingListRow {
+  key: string;
+  itemId: number;
+  count: string;
+  places: string;
+}
+
+export function takingListRows(lines: TakingLine[]): TakingListRow[] {
+  return lines.map(function rowOf(line) {
+    return { key: line.character + "|" + line.itemId, itemId: line.itemId, count: " ×" + line.count, places: takingPlaces(line) };
+  });
+}
+
+export function shoppingExportLines(lines: ShoppingLine[]): ExportLine[] {
+  return lines.map(function lineOf(line) {
+    return { itemId: line.itemId, quantity: line.quantity, fromVendor: line.offer !== null && line.offer.where === "vendor" };
+  });
 }
 
 interface Crafter {
@@ -337,6 +408,15 @@ export function inventoryRows(): InventoryRow[] | null {
     rows.push({ key: name, name: name, label: " " + name + " ", money: character.money, included: crafting.list.excludedCharacters.indexOf(name) === -1 });
   }
   return rows;
+}
+
+export interface InventorySettings {
+  useInventory: boolean;
+  isLocked: boolean;
+}
+
+export function inventorySettings(): InventorySettings {
+  return { useInventory: crafting.list.useInventory, isLocked: !crafting.list.useInventory };
 }
 
 const MIN_SEARCH_LETTERS = 2;

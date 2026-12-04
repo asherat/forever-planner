@@ -1,5 +1,6 @@
 import { shortDateTime } from "../dates.ts";
 import { classIconUrl } from "../prices.ts";
+import { selectedCharacter, state } from "../state.ts";
 import type { Character, Snapshot } from "../types.ts";
 import { portraitView } from "./portrait.ts";
 import type { PortraitView } from "./portrait.ts";
@@ -41,4 +42,12 @@ export function characterHeader(character: Character, snapshot: Snapshot): Chara
     classRingStyle: { borderColor: "var(--class-" + classKey + ")" },
     portrait: portraitView(snapshot)
   };
+}
+
+export function selectedCharacterHeader(): CharacterHeader | null {
+  const character = selectedCharacter();
+  if (character === null || !state.snapshots[character.slug]) {
+    return null;
+  }
+  return characterHeader(character, state.snapshots[character.slug]);
 }

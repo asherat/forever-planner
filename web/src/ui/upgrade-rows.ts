@@ -1,5 +1,5 @@
 import "../legacy.ts";
-import type { Candidate, Character, PairedUpgradeOptions, SlotDefinition, Snapshot, UpgradeOptions } from "../types.ts";
+import type { Candidate, Character, Item, PairedUpgradeOptions, SlotDefinition, Snapshot, UpgradeOptions } from "../types.ts";
 import { compareUpgradeOptions, offPathCandidates } from "../upgrades.ts";
 import { plannedItemsBySlot } from "./gear-plan.ts";
 import { state } from "../state.ts";
@@ -46,52 +46,86 @@ function isListedSlot(slotDefinition: SlotDefinition): boolean {
   return !slotDefinition.cosmetic;
 }
 
-export function upgradeRows(options: (UpgradeOptions | PairedUpgradeOptions)[], character: Character, snapshot: Snapshot): UpgradeRow[] {
-  const planned = plannedItemsBySlot(character);
-  function offPathOf(slotDefinition: SlotDefinition): Candidate[] {
-    return offPathCandidates(slotDefinition, snapshot, character, planned[slotDefinition.key] || [], state);
+interface OffPathContext {
+  character: Character;
+  snapshot: Snapshot;
+  planned: Record<string, Item[]>;
+}
+
+interface UpgradeRowList {
+  rows: UpgradeRow[];
+  groups: Map<string, PairedUpgradeRow>;
+  shown: Set<string>;
+}
+
+function offPathOf(context: OffPathContext, slotDefinition: SlotDefinition): Candidate[] {
+  return offPathCandidates(slotDefinition, context.snapshot, context.character, context.planned[slotDefinition.key] || [], state);
+}
+
+function rowWithOffPath(context: OffPathContext, part: UpgradeOptions): SlotUpgradeRow {
+  return rankedRow(part, offPathOf(context, part.slotDefinition));
+}
+
+function pairedRow(entry: PairedUpgradeOptions, context: OffPathContext): PairedUpgradeRow {
+  const parts = entry.parts.map(function partRow(part) {
+    return rowWithOffPath(context, part);
+  });
+  return { group: true, slotDefinition: entry.slotDefinition, parts: parts, priority: entry.priority };
+}
+
+function addRankedRow(list: UpgradeRowList, entry: UpgradeOptions | PairedUpgradeOptions, context: OffPathContext): void {
+  if (isPairedOptions(entry)) {
+    const group = pairedRow(entry, context);
+    list.groups.set(pairKey(entry.slotDefinition), group);
+    list.rows.push(group);
+    return;
   }
-  function rowWithOffPath(part: UpgradeOptions): SlotUpgradeRow {
-    return rankedRow(part, offPathOf(part.slotDefinition));
-  }
-  const rows: UpgradeRow[] = [];
-  const groups = new Map<string, PairedUpgradeRow>();
-  const shown = new Set<string>();
-  for (const entry of options) {
-    if (isPairedOptions(entry)) {
-      const group: PairedUpgradeRow = { group: true, slotDefinition: entry.slotDefinition, parts: entry.parts.map(rowWithOffPath), priority: entry.priority };
-      groups.set(pairKey(entry.slotDefinition), group);
-      rows.push(group);
-    } else {
-      rows.push(rowWithOffPath(entry));
-      shown.add(entry.slotDefinition.key);
-    }
-  }
-  for (const group of groups.values()) {
+  list.rows.push(rowWithOffPath(context, entry));
+  list.shown.add(entry.slotDefinition.key);
+}
+
+function markPairedPartsShown(list: UpgradeRowList): void {
+  for (const group of list.groups.values()) {
     for (const part of group.parts) {
-      shown.add(part.slotDefinition.key);
+      list.shown.add(part.slotDefinition.key);
     }
   }
+}
+
+function pairedGroup(list: UpgradeRowList, slotDefinition: SlotDefinition): PairedUpgradeRow {
+  let group = list.groups.get(pairKey(slotDefinition));
+  if (group === undefined) {
+    group = { group: true, slotDefinition: slotDefinition, parts: [], priority: 0 };
+    list.groups.set(pairKey(slotDefinition), group);
+    list.rows.push(group);
+  }
+  return group;
+}
+
+function addOffPathRow(list: UpgradeRowList, slotDefinition: SlotDefinition, offPath: Candidate[]): void {
+  if (offPath.length === 0) {
+    return;
+  }
+  if (!slotDefinition.pairedWith) {
+    list.rows.push(offPathRow(slotDefinition, offPath));
+    return;
+  }
+  const group = pairedGroup(list, slotDefinition);
+  group.parts.push(offPathRow(slotDefinition, offPath));
+  group.priority = group.parts.reduce(highestPriority, 0);
+}
+
+export function upgradeRows(options: (UpgradeOptions | PairedUpgradeOptions)[], character: Character, snapshot: Snapshot): UpgradeRow[] {
+  const context: OffPathContext = { character: character, snapshot: snapshot, planned: plannedItemsBySlot(character) };
+  const list: UpgradeRowList = { rows: [], groups: new Map<string, PairedUpgradeRow>(), shown: new Set<string>() };
+  for (const entry of options) {
+    addRankedRow(list, entry, context);
+  }
+  markPairedPartsShown(list);
   for (const slotDefinition of window.GAME_RULES.equipmentSlots.filter(isListedSlot)) {
-    if (shown.has(slotDefinition.key)) {
-      continue;
+    if (!list.shown.has(slotDefinition.key)) {
+      addOffPathRow(list, slotDefinition, offPathOf(context, slotDefinition));
     }
-    const offPath = offPathOf(slotDefinition);
-    if (offPath.length === 0) {
-      continue;
-    }
-    if (!slotDefinition.pairedWith) {
-      rows.push(offPathRow(slotDefinition, offPath));
-      continue;
-    }
-    let group = groups.get(pairKey(slotDefinition));
-    if (group === undefined) {
-      group = { group: true, slotDefinition: slotDefinition, parts: [], priority: 0 };
-      groups.set(pairKey(slotDefinition), group);
-      rows.push(group);
-    }
-    group.parts.push(offPathRow(slotDefinition, offPath));
-    group.priority = group.parts.reduce(highestPriority, 0);
   }
-  return rows.sort(compareUpgradeOptions);
+  return list.rows.sort(compareUpgradeOptions);
 }

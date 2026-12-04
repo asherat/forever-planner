@@ -6,8 +6,63 @@ import { dropFinishedZones } from "./route.ts";
 import { itemsInGame } from "./sources.ts";
 import { restoreAddonCharacters } from "./addon.ts";
 import { loadState, saveSettings, selectedCharacter, setStatus, state } from "./state.ts";
-import type { PairedUpgradeOptions, UpgradeOptions } from "./types.ts";
+import type { BlockList, Character, PairedUpgradeOptions, SlotDefinition, Snapshot, UpgradeOptions } from "./types.ts";
 import { blockQuestPicks, compareUpgradeOptions, emptyBlockList, pairedUpgradeOptions, upgradeOptions } from "./upgrades.ts";
+
+interface SlotRanking {
+  character: Character;
+  snapshot: Snapshot;
+  lookaheadLevels: number;
+  optionsBySlot: Record<string, UpgradeOptions>;
+  allOptions: (UpgradeOptions | PairedUpgradeOptions)[];
+  handledPairs: Set<string>;
+  weaponQuests: BlockList;
+}
+
+function rankPairedSlots(ranking: SlotRanking, slotDefinition: SlotDefinition, pairedWith: string): void {
+  ranking.handledPairs.add(slotDefinition.key);
+  ranking.handledPairs.add(pairedWith);
+  const group = pairedUpgradeOptions(slotDefinition, ranking.snapshot, ranking.character, ranking.lookaheadLevels, state);
+  for (const part of group.parts) {
+    ranking.optionsBySlot[part.slotDefinition.key] = part;
+  }
+  if (group.parts.length > 0) {
+    ranking.allOptions.push(group);
+  }
+}
+
+function blockedQuestsFor(slotDefinition: SlotDefinition, weaponQuests: BlockList): BlockList {
+  if (slotDefinition.key === "MAIN_HAND" || slotDefinition.key === "OFF_HAND") {
+    return weaponQuests;
+  }
+  return emptyBlockList();
+}
+
+function rankSlot(ranking: SlotRanking, slotDefinition: SlotDefinition): void {
+  const blocked = blockedQuestsFor(slotDefinition, ranking.weaponQuests);
+  const options = upgradeOptions(slotDefinition, ranking.snapshot, ranking.character, blocked, ranking.lookaheadLevels, state);
+  if (options === null) {
+    return;
+  }
+  if (slotDefinition.key === "MAIN_HAND") {
+    blockQuestPicks(options, ranking.snapshot, ranking.character, ranking.weaponQuests, state);
+  }
+  ranking.optionsBySlot[slotDefinition.key] = options;
+  ranking.allOptions.push(options);
+}
+
+function rankEverySlot(ranking: SlotRanking): void {
+  for (const slotDefinition of window.GAME_RULES.equipmentSlots) {
+    if (slotDefinition.cosmetic || ranking.handledPairs.has(slotDefinition.key)) {
+      continue;
+    }
+    if (slotDefinition.pairedWith) {
+      rankPairedSlots(ranking, slotDefinition, slotDefinition.pairedWith);
+    } else {
+      rankSlot(ranking, slotDefinition);
+    }
+  }
+}
 
 export function render(): void {
   const character = selectedCharacter();
@@ -19,43 +74,11 @@ export function render(): void {
   if (dropFinishedZones(character, snapshot).length > 0) {
     saveSettings();
   }
-  const optionsBySlot: Record<string, UpgradeOptions> = {};
-  const allOptions: (UpgradeOptions | PairedUpgradeOptions)[] = [];
-  const handledPairs = new Set<string>();
-  const weaponQuests = emptyBlockList();
-  for (const slotDefinition of window.GAME_RULES.equipmentSlots) {
-    if (slotDefinition.cosmetic || handledPairs.has(slotDefinition.key)) {
-      continue;
-    }
-    if (slotDefinition.pairedWith) {
-      handledPairs.add(slotDefinition.key);
-      handledPairs.add(slotDefinition.pairedWith);
-      const group = pairedUpgradeOptions(slotDefinition, snapshot, character, lookaheadLevels, state);
-      for (const part of group.parts) {
-        optionsBySlot[part.slotDefinition.key] = part;
-      }
-      if (group.parts.length > 0) {
-        allOptions.push(group);
-      }
-      continue;
-    }
-    let blocked = emptyBlockList();
-    if (slotDefinition.key === "MAIN_HAND" || slotDefinition.key === "OFF_HAND") {
-      blocked = weaponQuests;
-    }
-    const options = upgradeOptions(slotDefinition, snapshot, character, blocked, lookaheadLevels, state);
-    if (options === null) {
-      continue;
-    }
-    if (slotDefinition.key === "MAIN_HAND") {
-      blockQuestPicks(options, snapshot, character, weaponQuests, state);
-    }
-    optionsBySlot[slotDefinition.key] = options;
-    allOptions.push(options);
-  }
-  state.upgradesBySlot = optionsBySlot;
-  allOptions.sort(compareUpgradeOptions);
-  state.upgradeOptions = allOptions;
+  const ranking: SlotRanking = { character: character, snapshot: snapshot, lookaheadLevels: lookaheadLevels, optionsBySlot: {}, allOptions: [], handledPairs: new Set<string>(), weaponQuests: emptyBlockList() };
+  rankEverySlot(ranking);
+  state.upgradesBySlot = ranking.optionsBySlot;
+  ranking.allOptions.sort(compareUpgradeOptions);
+  state.upgradeOptions = ranking.allOptions;
 }
 
 function currentPriceScope(): PriceScope {

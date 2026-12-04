@@ -1,12 +1,10 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
 import "../legacy.ts";
-import { craftingItem } from "../crafting-plan.ts";
-import type { Item } from "../types.ts";
 import { addByName, addItem, searchSuggestions } from "../ui/crafting-page.ts";
 import type { SearchSuggestion } from "../ui/crafting-page.ts";
+import { activeOptionId, chosenSearchItem, pointedSuggestionTooltip, searchIconClasses, searchItemIcon, searchOptionClasses, searchOptionId } from "../ui/crafting-item-search.ts";
 import { loadItemData } from "../ui/item-data.ts";
-import { craftedItemTooltip } from "../ui/item-tooltip.ts";
 import AppIcon from "./AppIcon.vue";
 import ComparisonTooltip from "./ComparisonTooltip.vue";
 import ItemIcon from "./ItemIcon.vue";
@@ -27,47 +25,20 @@ const showsList = computed(function listShown() {
 });
 
 const chosenItem = computed(function chosenIcon() {
-  if (chosen.value === null) {
-    return null;
-  }
-  return craftingItem(chosen.value.itemId) as unknown as Item;
+  return chosenSearchItem(chosen.value);
 });
 
 const iconClasses = computed(function iconClass() {
-  if (chosenItem.value !== null) {
-    return "item-search-icon is-chosen";
-  }
-  return "item-search-icon";
+  return searchIconClasses(chosenItem.value);
 });
 
 const pointedTooltip = computed(function pointedStats() {
-  if (!showsList.value || pointed.value < 0 || pointed.value >= suggestions.value.length) {
-    return null;
-  }
-  return craftedItemTooltip(suggestions.value[pointed.value].itemId);
+  return pointedSuggestionTooltip(showsList.value, pointed.value, suggestions.value);
 });
 
 const activeOption = computed(function activeId() {
-  if (!showsList.value || highlighted.value < 0) {
-    return undefined;
-  }
-  return optionId(highlighted.value);
+  return activeOptionId(showsList.value, highlighted.value);
 });
-
-function optionId(index: number): string {
-  return "crafting-search-option-" + index;
-}
-
-function optionClasses(index: number): string {
-  if (index === highlighted.value) {
-    return "item-search-option is-highlighted";
-  }
-  return "item-search-option";
-}
-
-function iconOf(suggestion: SearchSuggestion): Item {
-  return craftingItem(suggestion.itemId) as unknown as Item;
-}
 
 function typed(event: Event): void {
   text.value = (event.target as HTMLInputElement).value;
@@ -144,8 +115,8 @@ function closed(): void {
     <div class="item-search-field">
       <input id="crafting-search" :value="text" type="text" role="combobox" aria-autocomplete="list" aria-controls="crafting-search-list" :aria-expanded="showsList" :aria-activedescendant="activeOption" placeholder="Type an item name" autocomplete="off" @input="typed" @keydown="keyPressed" @blur="closed">
       <ul v-if="showsList" id="crafting-search-list" class="item-search-list" role="listbox" aria-label="Craftable items">
-        <li v-for="(suggestion, index) in suggestions" :id="optionId(index)" :key="suggestion.itemId" :class="optionClasses(index)" role="option" :aria-selected="index === highlighted" @mouseenter="pointAt(index)" @mousedown.prevent="choose(suggestion)">
-          <ItemIcon :item="iconOf(suggestion)" size="icon-tiny" />
+        <li v-for="(suggestion, index) in suggestions" :id="searchOptionId(index)" :key="suggestion.itemId" :class="searchOptionClasses(index, highlighted)" role="option" :aria-selected="index === highlighted" @mouseenter="pointAt(index)" @mousedown.prevent="choose(suggestion)">
+          <ItemIcon :item="searchItemIcon(suggestion.itemId)" size="icon-tiny" />
           <span :class="suggestion.qualityClass">{{ suggestion.before }}<b>{{ suggestion.match }}</b>{{ suggestion.after }}</span>
           <span class="item-search-profession">{{ suggestion.professions }}</span>
         </li>

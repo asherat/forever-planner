@@ -1,15 +1,14 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import "../legacy.ts";
-import { activeSpec, specPreset } from "../scoring.ts";
-import { firstCraftSource, skippableDungeons, unskippedSources } from "../sources.ts";
-import { formatMoney } from "../prices.ts";
+import { unskippedSources } from "../sources.ts";
 import { state } from "../state.ts";
 import type { Candidate, Character, SlotDefinition, Snapshot } from "../types.ts";
-import { hideItem, skipDungeon } from "../ui/not-interested.ts";
+import { hideItem } from "../ui/not-interested.ts";
 import { isPicked, togglePick } from "../ui/gear-plan.ts";
-import { auctionOnlyText, comparisonTooltip, gainView, goldShortOf, missingReputationText, offPathText, optionSubtitle, routeBadge, rowPrices } from "../ui/upgrade-card.ts";
+import { auctionOnlyText, comparisonTooltip, gainView, missingReputationText, optionSubtitle, routeBadge } from "../ui/upgrade-card.ts";
 import type { OptionKind } from "../ui/upgrade-card.ts";
+import { goldShortWarning, moreSourcesText, optionDungeonSkippers, optionOffPathNote, optionPickButton, optionPrices, optionRowClass, shownSourceRows, suffixNameOf } from "../ui/upgrade-option.ts";
 import type { IconName } from "../ui/icons.ts";
 import AppIcon from "./AppIcon.vue";
 import ComparisonTooltip from "./ComparisonTooltip.vue";
@@ -18,7 +17,6 @@ import MoneyAmount from "./MoneyAmount.vue";
 import SourceLine from "./SourceLine.vue";
 import WowheadLink from "./WowheadLink.vue";
 
-const MAX_SOURCES_SHOWN = 2;
 const KIND_PILLS: Record<OptionKind, { icon: IconName; text: string; title: string } | null> = {
   best: null,
   quicker: { icon: "quicker", text: "Quicker", title: "A smaller gain, but you can get it now" },
@@ -33,10 +31,7 @@ const isOffPath = computed(function offPathKind() {
 });
 
 const offPathNote = computed(function offPathMessage() {
-  if (!isOffPath.value) {
-    return "";
-  }
-  return offPathText(props.candidate.item, props.snapshot, props.character);
+  return optionOffPathNote(props.kind, props.candidate.item, props.snapshot, props.character);
 });
 
 const item = computed(function candidateItem() {
@@ -52,10 +47,7 @@ const subtitle = computed(function rowSubtitle() {
 });
 
 const suffixName = computed(function bestSuffix() {
-  if (!props.candidate.item.suffix) {
-    return "";
-  }
-  return props.candidate.item.suffix.name;
+  return suffixNameOf(props.candidate.item);
 });
 
 const tooltip = computed(function rowTooltip() {
@@ -82,31 +74,20 @@ const auctionOnly = computed(function onlyOnAuctionHouse() {
   return auctionOnlyText(props.candidate.item, props.snapshot, props.character);
 });
 
-function sourceRow(source: (typeof sources.value)[number], index: number) {
-  return { key: index, source: source };
-}
-
 const shownSources = computed(function sourcesShown() {
-  return sources.value.slice(0, MAX_SOURCES_SHOWN).map(sourceRow);
+  return shownSourceRows(sources.value);
 });
 
 const moreSources = computed(function hiddenSources() {
-  if (sources.value.length <= MAX_SOURCES_SHOWN) {
-    return "";
-  }
-  return "+" + (sources.value.length - MAX_SOURCES_SHOWN) + " more";
+  return moreSourcesText(sources.value);
 });
 
 const prices = computed(function rowPriceList() {
-  return rowPrices(props.candidate.item, firstCraftSource(sources.value), props.snapshot, props.character, props.candidate.gain, specPreset(activeSpec(props.character, props.snapshot)).unit);
+  return optionPrices(props.candidate, sources.value, props.snapshot, props.character);
 });
 
 const goldShortText = computed(function goldShort() {
-  const money = goldShortOf(props.candidate.item, props.snapshot, props.character);
-  if (money === null) {
-    return "";
-  }
-  return "More than the " + formatMoney(money) + " you have";
+  return goldShortWarning(props.candidate.item, props.snapshot, props.character);
 });
 
 const picked = computed(function isThisPicked() {
@@ -114,23 +95,11 @@ const picked = computed(function isThisPicked() {
 });
 
 const rowClasses = computed(function rowClass() {
-  if (isOffPath.value) {
-    return "upgrade-option is-off-path";
-  }
-  if (picked.value) {
-    return "upgrade-option is-picked";
-  }
-  return "upgrade-option";
+  return optionRowClass(props.kind, picked.value);
 });
 
-const pickButton = computed(function pickButtonView(): { icon: IconName; label: string } {
-  if (isOffPath.value) {
-    return { icon: "remove", label: "Remove " + props.candidate.item.name + " from your plan" };
-  }
-  if (picked.value) {
-    return { icon: "check", label: props.candidate.item.name + " is in your plan" };
-  }
-  return { icon: "plus", label: "Add " + props.candidate.item.name + " to your plan" };
+const pickButton = computed(function pickButtonView() {
+  return optionPickButton(props.kind, picked.value, props.candidate.item);
 });
 
 function pick(): void {
@@ -148,18 +117,8 @@ function notInterested(): void {
   hideItem(props.candidate.item.id);
 }
 
-function skipperFor(dungeonName: string) {
-  return {
-    name: dungeonName,
-    label: "Skip " + dungeonName,
-    skip: function skipThisDungeon() {
-      skipDungeon(dungeonName);
-    }
-  };
-}
-
 const skippers = computed(function dungeonSkippers() {
-  return skippableDungeons(props.candidate.item, props.snapshot, props.character, state).map(skipperFor);
+  return optionDungeonSkippers(props.candidate.item, props.snapshot, props.character);
 });
 
 const hasNotes = computed(function anyNotes() {

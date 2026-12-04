@@ -346,10 +346,11 @@ test("the Bartering and Working Overtime ranks are the ones the addon read", fun
   const characters = parseAddonSave(savedFile([heroRecord("Test", "true")]));
   assert.deepEqual(characters[0].perks, { Bartering: 2 });
   assert.equal(barteringRankOf(character), 0);
-  state.addonCharacters = characters;
+  state.snapshots[character.slug] = addonSnapshot(characters[0]);
+  assert.deepEqual(state.snapshots[character.slug].perks, { Bartering: 2 });
   assert.equal(barteringRankOf(character), 2);
   assert.equal(workingOvertimeRankOf(character), 0);
-  state.addonCharacters = null;
+  state.snapshots[character.slug] = Object.assign({}, state.snapshots[character.slug], { perks: {} });
   assert.equal(barteringRankOf(character), 0);
 });
 

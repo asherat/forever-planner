@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { resetPlanner } from "./helpers/realm.ts";
-import { addonCharacter, auction, inventoryCharacter, inventoryOf, questieDetails, questieItem, tsmPrices } from "./helpers/fixtures.ts";
+import { auction, inventoryCharacter, inventoryOf, questieDetails, questieItem, tsmPrices } from "./helpers/fixtures.ts";
 import { aggregatePlans, craftingAndPatternItemIds, defaultCraftingList, marketCost, planList } from "../web/src/crafting-plan.ts";
 import type { CraftingEntry, Inventory, PlanMode, Recipe } from "../web/src/crafting-plan.ts";
 import type { PlannerState } from "../web/src/state.ts";
@@ -176,7 +176,7 @@ test("changing the Bartering rank updates the plan without a manual redraw", asy
     return aggregatePlans(planList(crafting.list, "Test Hero", currentSupply())).total;
   });
   assert.equal(total.value, 4 * 50 + 2 * 10);
-  state.addonCharacters = [addonCharacter({ perks: { Bartering: 2 } })];
+  state.snapshots["test-hero"] = Object.assign({}, state.snapshots["test-hero"], { perks: { Bartering: 2 } });
   assert.equal(total.value, 4 * 50 + 2 * 9);
 });
 

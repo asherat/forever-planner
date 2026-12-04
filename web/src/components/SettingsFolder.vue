@@ -2,20 +2,14 @@
 import { computed } from "vue";
 import "../legacy.ts";
 import ProgramFilesHint from "./ProgramFilesHint.vue";
-import { connectWowFolder, disconnectWowFolder, folderStatusText, sourceStatuses } from "../ui/settings.ts";
+import { connectWowFolder, disconnectWowFolder, folderStatusText, sourceStatusRows } from "../ui/settings.ts";
 
 const folderStatus = computed(function folderStatusView() {
   return folderStatusText();
 });
 
 const statuses = computed(function statusRows() {
-  return sourceStatuses().map(function withClass(status) {
-    let className = "";
-    if (status.found) {
-      className = "source-found";
-    }
-    return { key: status.key, text: status.text, className: className };
-  });
+  return sourceStatusRows();
 });
 </script>
 

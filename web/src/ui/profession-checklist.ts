@@ -491,3 +491,63 @@ export function groupSummary(group: ChecklistGroup): GroupSummary {
   const done = checklistDone(group.lines);
   return { progress: done + " of " + group.lines.length + " done", cost: group.lines.reduce(addUnpaid, 0), done: done === group.lines.length };
 }
+
+export function groupWrapperTag(group: ChecklistGroup): string {
+  if (group.folds) {
+    return "details";
+  }
+  return "section";
+}
+
+export function groupHeadTag(group: ChecklistGroup): string {
+  if (group.folds) {
+    return "summary";
+  }
+  return "div";
+}
+
+export interface GroupWrapperAttributes {
+  open?: boolean;
+}
+
+export function groupWrapperAttributes(group: ChecklistGroup, summary: GroupSummary): GroupWrapperAttributes {
+  if (group.folds) {
+    return { open: !summary.done };
+  }
+  return {};
+}
+
+export function groupPanelClasses(summary: GroupSummary): string {
+  if (summary.done) {
+    return "panel guide-group guide-group-done";
+  }
+  return "panel guide-group";
+}
+
+export function checkTextClasses(line: ChecklistLine): string {
+  if (line.items.length > 1) {
+    return "guide-check-text guide-check-stacked";
+  }
+  return "guide-check-text";
+}
+
+export function checkLineClasses(line: ChecklistLine): string {
+  if (line.done) {
+    return "guide-check-line guide-check-done";
+  }
+  return "guide-check-line";
+}
+
+export function skipPlanningKey(line: ChecklistLine): string {
+  if (line.pattern === null) {
+    return "";
+  }
+  return "skip:" + line.pattern.key;
+}
+
+export function visibleSkipNote(line: ChecklistLine, planningKey: string): SkipNote | null {
+  if (line.pattern === null || planningKey === skipPlanningKey(line)) {
+    return null;
+  }
+  return line.pattern.skipNote;
+}

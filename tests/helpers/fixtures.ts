@@ -1,13 +1,8 @@
-import type { AddonCharacter } from "../../web/src/addon.ts";
 import type { Inventory, InventoryCharacter } from "../../web/src/crafting-plan.ts";
 import type { QuestieDetails } from "../../web/src/questie.ts";
 import { slotDefinitionByKey } from "../../web/src/scoring.ts";
 import type { TsmPrices } from "../../web/src/tsm.ts";
 import type { Candidate, Item, ItemSource, QuestieItemDetail, SlotDefinition } from "../../web/src/types.ts";
-
-export function addonCharacter(fields: Partial<AddonCharacter>): AddonCharacter {
-  return Object.assign({ slug: "test-hero", displayName: "Test Hero", savedAt: 0, record: {}, perks: null, addonVersion: "0.5.0" }, fields);
-}
 
 export function tsmPrices(fields: Partial<TsmPrices>): TsmPrices {
   return Object.assign({ prices: {}, scope: null, downloadedAt: 0 }, fields);

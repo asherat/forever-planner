@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import type { Plan } from "../crafting-plan.ts";
-import { changeQuantity, planRequirements, planVerdict, removeEntry, swapEntries } from "../ui/crafting-page.ts";
+import { changeQuantity, entryMoves, entryVerdict, planRequirements, removeEntry, swapEntries } from "../ui/crafting-page.ts";
 import CraftingItemHover from "./CraftingItemHover.vue";
 import CraftingItemLabel from "./CraftingItemLabel.vue";
 import MoneyAmount from "./MoneyAmount.vue";
@@ -19,15 +19,7 @@ const quantity = computed(function quantityText() {
 });
 
 const verdict = computed(function verdictView() {
-  const view = planVerdict(props.plan);
-  return {
-    isForSale: view.readyMade !== null,
-    readyMade: view.readyMade || 0,
-    hasSaving: view.saving > 0,
-    saving: view.saving,
-    hasLoss: view.loss > 0,
-    loss: view.loss
-  };
+  return entryVerdict(props.plan);
 });
 
 const isCrafted = computed(function craftsIt() {
@@ -39,7 +31,7 @@ const requirements = computed(function requirementsView() {
 });
 
 const moves = computed(function moveButtons() {
-  return { upDisabled: props.moveUp === null, downDisabled: props.moveDown === null, showsMoves: props.moveUp !== null || props.moveDown !== null };
+  return entryMoves(props.moveUp, props.moveDown);
 });
 
 function movedUp(): void {

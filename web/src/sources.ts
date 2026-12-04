@@ -2,7 +2,7 @@ import "./legacy.ts";
 import { dungeonForArea, guideZone } from "./route.ts";
 import type { Character, CraftSource, FolderData, Item, ItemScan, ItemSource, QuestieItemDetail, QuestieQuest, ReputationRequirement, Snapshot } from "./types.ts";
 import { isBlackMarketVendor, isVendorSoldInBulk, preferredOffer, priceFor, unitCost, vendorDiscountRate } from "./prices.ts";
-import { barteringRankOf, knowsRecipe, professionOf } from "./state.ts";
+import { knowsRecipe, perkRank, professionOf } from "./state.ts";
 import { entriesFor, forgetEntries, keyedCache } from "./keyed-cache.ts";
 
 export const CLASS_BITS: Record<string, number> = { Warrior: 1, Paladin: 2, Hunter: 4, Rogue: 8, Priest: 16, Shaman: 64, Mage: 128, Warlock: 256, Druid: 1024 };
@@ -253,7 +253,7 @@ function isQuestForCharacter(questId: number | undefined, snapshot: Snapshot, fo
 }
 
 function sourceInputs(snapshot: Snapshot, character: Character, folder: FolderData): unknown[] {
-  return [snapshot, folder.questie, folder.tsm, folder.inventory, character, character.displayName, goldLimitInCopper(character), skippedDungeons(character).join("|"), barteringRankOf(character)];
+  return [snapshot, folder.questie, folder.tsm, folder.inventory, character, character.displayName, goldLimitInCopper(character), skippedDungeons(character).join("|"), perkRank(snapshot, "Bartering")];
 }
 
 export function sourcesForCharacter(item: Item, snapshot: Snapshot, character: Character, folder: FolderData): ItemSource[] {
@@ -373,7 +373,7 @@ function unlistedQuestieQuests(context: QuestContext, listedQuestIds: Set<number
   return sources;
 }
 
-function questieWorldSources(item: Item, detail: QuestieItemDetail, snapshot: Snapshot, character: Character): ItemSource[] {
+function questieWorldSources(item: Item, detail: QuestieItemDetail, snapshot: Snapshot): ItemSource[] {
   const sources: ItemSource[] = [];
   const ownLetter = factionLetter(snapshot.factionType);
   const dropCreatures = dropCreatureCount(detail.sources);
@@ -393,7 +393,7 @@ function questieWorldSources(item: Item, detail: QuestieItemDetail, snapshot: Sn
       continue;
     }
     if (source.type === "vendor" && item.vendorPrice) {
-      sources.push(Object.assign({}, source, { price: item.vendorPrice * (1 - vendorDiscountRate(barteringRankOf(character))) }));
+      sources.push(Object.assign({}, source, { price: item.vendorPrice * (1 - vendorDiscountRate(perkRank(snapshot, "Bartering"))) }));
       continue;
     }
     sources.push(source);
@@ -409,7 +409,7 @@ function collectSourcesForCharacter(item: Item, snapshot: Snapshot, character: C
   if (detail === null) {
     return sources;
   }
-  return sources.concat(unlistedQuestieQuests(context, listedQuestIds), questieWorldSources(item, detail, snapshot, character));
+  return sources.concat(unlistedQuestieQuests(context, listedQuestIds), questieWorldSources(item, detail, snapshot));
 }
 
 function isDropSource(source: ItemSource): boolean {
@@ -536,7 +536,7 @@ function isCraftSource(source: ItemSource): source is CraftSource {
   return source.type === "craft";
 }
 
-function sourceCost(source: ItemSource, snapshot: Snapshot, character: Character, folder: FolderData): number | null {
+function sourceCost(source: ItemSource, snapshot: Snapshot, folder: FolderData): number | null {
   if (source.type === "vendor") {
     if (source.price === undefined) {
       return null;
@@ -544,7 +544,7 @@ function sourceCost(source: ItemSource, snapshot: Snapshot, character: Character
     return source.price;
   }
   if (isCraftSource(source)) {
-    const cost = averageMaterialCost(source, snapshot, character, folder);
+    const cost = averageMaterialCost(source, snapshot, folder);
     if (cost.missing > 0) {
       return null;
     }
@@ -559,7 +559,7 @@ export function cheapestCost(item: Item, snapshot: Snapshot, character: Characte
     cheapest = unitCost(folder.tsm, item.id);
   }
   for (const source of obtainableSources(item, snapshot, character, folder)) {
-    const cost = sourceCost(source, snapshot, character, folder);
+    const cost = sourceCost(source, snapshot, folder);
     if (cost !== null && (cheapest === null || cost < cheapest)) {
       cheapest = cost;
     }
@@ -659,11 +659,11 @@ export function equippedItemIds(snapshot: Snapshot): Set<number> {
   return itemIds;
 }
 
-function materialUnitPrice(itemId: number, snapshot: Snapshot, character: Character, folder: FolderData): number | null {
+function materialUnitPrice(itemId: number, snapshot: Snapshot, folder: FolderData): number | null {
   let vendor: { price: number } | null = null;
   const known = window.FOREVER_CRAFTING_ITEMS[itemId];
   if (known && known.vendorPrice && known.vendorPrice > 0 && isVendorSoldInBulk(folder.questie, itemId, factionLetter(snapshot.factionType))) {
-    vendor = { price: known.vendorPrice * (1 - vendorDiscountRate(barteringRankOf(character))) };
+    vendor = { price: known.vendorPrice * (1 - vendorDiscountRate(perkRank(snapshot, "Bartering"))) };
   }
   let auction: { price: number } | null = null;
   const auctionPrice = unitCost(folder.tsm, itemId);
@@ -677,11 +677,11 @@ function materialUnitPrice(itemId: number, snapshot: Snapshot, character: Charac
   return offer.price;
 }
 
-export function averageMaterialCost(source: CraftSource, snapshot: Snapshot, character: Character, folder: FolderData): { total: number; missing: number } {
+export function averageMaterialCost(source: CraftSource, snapshot: Snapshot, folder: FolderData): { total: number; missing: number } {
   let total = 0;
   let missing = 0;
   for (const reagent of source.reagents) {
-    const price = materialUnitPrice(reagent.id, snapshot, character, folder);
+    const price = materialUnitPrice(reagent.id, snapshot, folder);
     if (price === null) {
       missing += 1;
     } else {

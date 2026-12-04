@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from "vue";
+import { learnStepClasses } from "../ui/profession-step-rows.ts";
 import type { LearnRow } from "../ui/profession-step-rows.ts";
 import CraftingItemLabel from "./CraftingItemLabel.vue";
 import MoneyAmount from "./MoneyAmount.vue";
@@ -9,10 +10,7 @@ const props = defineProps<{ learn: LearnRow }>();
 const emit = defineEmits<{ toggle: [] }>();
 
 const rowClasses = computed(function learnClasses() {
-  if (props.learn.done) {
-    return "guide-step panel guide-learn-step guide-step-done";
-  }
-  return "guide-step panel guide-learn-step";
+  return learnStepClasses(props.learn.done);
 });
 
 function toggled(): void {

@@ -10,19 +10,15 @@ import ProgramFilesHint from "./ProgramFilesHint.vue";
 import RoutePanel from "./RoutePanel.vue";
 import SlotColumn from "./SlotColumn.vue";
 import UndoNotice from "./UndoNotice.vue";
-import { MAX_LOOKAHEAD_LEVELS, selectedCharacter, state } from "../state.ts";
+import { MAX_LOOKAHEAD_LEVELS, state } from "../state.ts";
 import { changeLookahead } from "../ui/play-controls.ts";
 import { ADDON_DOWNLOAD_URL, portraitFailed } from "../ui/portrait.ts";
-import { characterHeader } from "../ui/character-header.ts";
+import { selectedCharacterHeader } from "../ui/character-header.ts";
 import { connectWowFolder } from "../ui/settings.ts";
 import { canReadFolders } from "../ui/folder-picker.ts";
 
 const header = computed(function headerView() {
-  const character = selectedCharacter();
-  if (character === null || !state.snapshots[character.slug]) {
-    return null;
-  }
-  return characterHeader(character, state.snapshots[character.slug]);
+  return selectedCharacterHeader();
 });
 
 function portraitMissing(): void {
