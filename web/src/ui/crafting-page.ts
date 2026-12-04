@@ -320,6 +320,16 @@ function compareByAccount(first: string, second: string): number {
   return first.localeCompare(second);
 }
 
+export function inventoryHint(): string {
+  if (state.inventory !== null) {
+    return "";
+  }
+  if (!state.wowFolderConnected) {
+    return "Connect your WoW folder to use what your characters have.";
+  }
+  return "No character has saved their bags yet. Log in with the Upgradinator addon, then /reload in game and press Refresh.";
+}
+
 export function inventoryRows(): InventoryRow[] | null {
   const known = state.inventory as Inventory | null;
   if (known === null) {

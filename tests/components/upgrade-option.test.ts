@@ -107,6 +107,11 @@ test("a quicker option says so", function quickerRow() {
   expect(row("onTheWay").find(".upgrade-pill").text()).toBe("On your way");
 });
 
+test("the quicker and on-your-way badges say what they mean on hover", function explainsPills() {
+  expect(row("quicker").find(".upgrade-pill").attributes("title")).toBe("A smaller gain, but you can get it now");
+  expect(row("onTheWay").find(".upgrade-pill").attributes("title")).toBe("Free, from a quest or drop on your leveling path");
+});
+
 test("the button or the row adds it to the plan, while not interested and skip only do their own thing", async function picking() {
   const view = row("best");
   expect(view.find(".pick-toggle").attributes("aria-label")).toBe("Add Taran Icebreaker to your plan");
