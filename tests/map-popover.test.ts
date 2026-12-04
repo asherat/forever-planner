@@ -5,7 +5,7 @@ import { resetPlanner } from "./helpers/realm.ts";
 import { encodeBase64 } from "./helpers/cbor.ts";
 import { QUESTIE } from "../web/src/questie.ts";
 import type { QuestieDetails } from "../web/src/questie.ts";
-import { dungeonEntrance, enableMapPopovers, mapZone, placeForSource } from "../web/src/map-popover.ts";
+import { dungeonEntrance, enableMapPopovers, mapZone, placeForSource } from "../web/src/ui/map-popover.ts";
 import { mapTargetAttributes, zoneMapAttributes } from "../web/src/ui/map-target.ts";
 import { waypointText } from "../web/src/ui/quest-steps.ts";
 import { sourcePlace } from "../web/src/ui/upgrade-card.ts";

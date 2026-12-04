@@ -4,7 +4,7 @@ import { craftingItem } from "../crafting-plan.ts";
 import { isTaughtByTrainer, patternOf } from "../profession-recipes.ts";
 import { ownFactionLetter } from "./price-scope.ts";
 import type { Recipe } from "../crafting-plan.ts";
-import { placeForSource } from "../map-popover.ts";
+import { placeForSource } from "./map-popover.ts";
 import { WOWHEAD_URL } from "../prices.ts";
 import { state } from "../state.ts";
 import { trainersTitled } from "../questie.ts";
@@ -54,7 +54,7 @@ function recipeSourceText(label: string, source: ItemSource): string {
   if (source.type === "world-drop") {
     return labelled(label, "world drop");
   }
-  return labelled(label, source.type + " in " + source.zone);
+  return labelled(label, "found in " + String(source.name) + " in " + source.zone);
 }
 
 function hasKnownPlace(source: ItemSource): boolean {

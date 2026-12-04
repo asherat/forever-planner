@@ -1,9 +1,8 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import "../legacy.ts";
-import { stepName } from "../profession-recipes.ts";
 import type { GuideStep } from "../profession-guide.ts";
-import { guideStepClasses, knownCraftedItemId, stepNetClasses, stepReagentsText } from "../ui/profession-step-rows.ts";
+import { professionGuideStepView } from "../ui/profession-step-rows.ts";
 import type { MaterialTreeRow, SkillBar, StepMoneyBackView } from "../ui/profession-step-rows.ts";
 import type { Tooltip } from "../ui/upgrade-card.ts";
 import ComparisonTooltip from "./ComparisonTooltip.vue";
@@ -15,32 +14,8 @@ import ProfessionGuideSkillBar from "./ProfessionGuideSkillBar.vue";
 const props = defineProps<{ step: GuideStep; from: number; craftsText: string; craftsHint: string; bar: SkillBar; done: boolean; keep: string; uses: string; moneyBack: StepMoneyBackView | null; cooldown: string; recipe: Tooltip; materialTree: MaterialTreeRow[] }>();
 const emit = defineEmits<{ toggle: [] }>();
 
-const netClasses = computed(function netClass() {
-  return stepNetClasses(props.moneyBack);
-});
-
-const hasMaterialTree = computed(function materialTreeShown() {
-  return props.materialTree.length > 0;
-});
-
-const knownItemId = computed(function knownItem() {
-  return knownCraftedItemId(props.step.itemId);
-});
-
-const name = computed(function craftedName() {
-  return stepName(props.step.recipeId, props.step.itemId);
-});
-
-const rowClasses = computed(function stepClasses() {
-  return guideStepClasses(props.done);
-});
-
-const range = computed(function skillRange() {
-  return props.from + " → " + props.step.to;
-});
-
-const reagents = computed(function reagentText() {
-  return stepReagentsText(props.step);
+const view = computed(function stepView() {
+  return professionGuideStepView(props.step, props.from, props.done, props.moneyBack, props.materialTree);
 });
 
 function toggled(): void {
@@ -49,22 +24,22 @@ function toggled(): void {
 </script>
 
 <template>
-  <li :class="rowClasses">
-    <label class="guide-step-check"><input type="checkbox" :checked="done" @change="toggled"><span class="guide-step-range">{{ range }}</span></label>
+  <li :class="view.rowClasses">
+    <label class="guide-step-check"><input type="checkbox" :checked="done" @change="toggled"><span class="guide-step-range">{{ view.range }}</span></label>
     <div class="guide-step-body">
       <div class="guide-step-title">
         <ProfessionGuideSkillBar :bar="bar" />
         <span :title="craftsHint">{{ craftsText }}</span>
         <span class="recipe-hover">
-          <CraftingItemLabel v-if="knownItemId" :item-id="knownItemId" />
-          <strong v-else tabindex="0">{{ name }}</strong>
+          <CraftingItemLabel v-if="view.knownItemId" :item-id="view.knownItemId" />
+          <strong v-else tabindex="0">{{ view.name }}</strong>
           <ComparisonTooltip :tooltip="recipe" extra-class="tooltip-recipe" />
         </span>
-        <span v-if="moneyBack" class="guide-step-cost guide-step-net" :title="moneyBack.hover" tabindex="0"><span class="muted">{{ "net " }}</span><span :class="netClasses"><MoneyAmount :copper="moneyBack.net" /></span></span>
+        <span v-if="moneyBack" class="guide-step-cost guide-step-net" :title="moneyBack.hover" tabindex="0"><span class="muted">{{ "net " }}</span><span :class="view.netClasses"><MoneyAmount :copper="moneyBack.net" /></span></span>
         <span v-else class="guide-step-cost"><MoneyAmount :copper="step.cost" /></span>
       </div>
-      <ProfessionGuideMaterialTree v-if="hasMaterialTree" :rows="materialTree" />
-      <p v-else class="muted guide-step-reagents">{{ reagents }}</p>
+      <ProfessionGuideMaterialTree v-if="view.hasMaterialTree" :rows="materialTree" />
+      <p v-else class="muted guide-step-reagents">{{ view.reagents }}</p>
       <p v-if="cooldown" class="guide-step-reagents verdict-bad">{{ cooldown }}</p>
       <p v-if="uses" class="muted guide-step-reagents">{{ uses }}</p>
       <p v-if="keep" class="guide-step-craft-first">{{ keep }}</p>

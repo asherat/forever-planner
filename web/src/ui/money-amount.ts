@@ -7,14 +7,21 @@ interface Coin {
   classes: string;
 }
 
-export function displayedCopper(copper: number, short: boolean | undefined): number {
+interface MoneyAmountView {
+  title: string | undefined;
+  isNegative: boolean;
+  coins: Coin[];
+  exact: string;
+}
+
+function displayedCopper(copper: number, short: boolean | undefined): number {
   if (short) {
     return roundedMoney(copper);
   }
   return Math.round(copper);
 }
 
-export function moneyCoins(shownCopper: number): Coin[] {
+function moneyCoins(shownCopper: number): Coin[] {
   const amount = Math.abs(shownCopper);
   const amounts = [
     { value: Math.floor(amount / 10000), coin: "gold" },
@@ -31,7 +38,7 @@ export function moneyCoins(shownCopper: number): Coin[] {
   return shown;
 }
 
-export function exactMoneyText(copper: number): string {
+function exactMoneyText(copper: number): string {
   const amount = Math.abs(Math.round(copper));
   if (Math.round(copper) < 0) {
     return "minus " + formatMoney(amount);
@@ -39,9 +46,19 @@ export function exactMoneyText(copper: number): string {
   return formatMoney(amount);
 }
 
-export function exactMoneyTitle(copper: number, short: boolean | undefined): string | undefined {
+function exactMoneyTitle(copper: number, short: boolean | undefined): string | undefined {
   if (short && Math.abs(Math.round(copper)) !== Math.abs(displayedCopper(copper, short))) {
     return exactMoneyText(copper);
   }
   return undefined;
+}
+
+export function moneyAmountView(copper: number, short: boolean | undefined): MoneyAmountView {
+  const shownCopper = displayedCopper(copper, short);
+  return {
+    title: exactMoneyTitle(copper, short),
+    isNegative: shownCopper < 0,
+    coins: moneyCoins(shownCopper),
+    exact: exactMoneyText(copper)
+  };
 }

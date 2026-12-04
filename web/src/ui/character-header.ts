@@ -44,10 +44,27 @@ export function characterHeader(character: Character, snapshot: Snapshot): Chara
   };
 }
 
-export function selectedCharacterHeader(): CharacterHeader | null {
+interface GearPageView {
+  header: CharacterHeader | null;
+  isLoaded: boolean;
+  isWaiting: boolean;
+  lookahead: string;
+}
+
+function selectedCharacterHeader(): CharacterHeader | null {
   const character = selectedCharacter();
   if (character === null || !state.snapshots[character.slug]) {
     return null;
   }
   return characterHeader(character, state.snapshots[character.slug]);
+}
+
+export function gearPageView(): GearPageView {
+  const header = selectedCharacterHeader();
+  return {
+    header: header,
+    isLoaded: header !== null,
+    isWaiting: header === null,
+    lookahead: String(state.settings.lookaheadLevels)
+  };
 }

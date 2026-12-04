@@ -693,24 +693,46 @@ export function learnStepClasses(done: boolean): string {
   return "guide-step panel guide-learn-step";
 }
 
-export function stepNetClasses(moneyBack: StepMoneyBackView | null): string {
+function stepNetClasses(moneyBack: StepMoneyBackView | null): string {
   if (moneyBack !== null && moneyBack.net < 0) {
     return "guide-step-money-net gain-positive";
   }
   return "guide-step-money-net";
 }
 
-export function knownCraftedItemId(itemId: number | null): number | null {
+function knownCraftedItemId(itemId: number | null): number | null {
   if (itemId === null || !window.FOREVER_CRAFTING_ITEMS[itemId]) {
     return null;
   }
   return itemId;
 }
 
-export function stepReagentsText(step: GuideStep): string {
+function stepReagentsText(step: GuideStep): string {
   return step.reagents.map(function reagentLine(reagent) {
     return reagent[1] * step.crafts + "× " + craftingItem(reagent[0]).name;
   }).join(", ");
+}
+
+interface GuideStepView {
+  rowClasses: string;
+  range: string;
+  knownItemId: number | null;
+  name: string;
+  netClasses: string;
+  hasMaterialTree: boolean;
+  reagents: string;
+}
+
+export function professionGuideStepView(step: GuideStep, from: number, done: boolean, moneyBack: StepMoneyBackView | null, materialTree: MaterialTreeRow[]): GuideStepView {
+  return {
+    rowClasses: guideStepClasses(done),
+    range: from + " → " + step.to,
+    knownItemId: knownCraftedItemId(step.itemId),
+    name: stepName(step.recipeId, step.itemId),
+    netClasses: stepNetClasses(moneyBack),
+    hasMaterialTree: materialTree.length > 0,
+    reagents: stepReagentsText(step)
+  };
 }
 
 export function materialChevronClasses(isOpen: boolean): string {

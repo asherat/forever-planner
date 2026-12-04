@@ -1,0 +1,250 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { resetPlanner } from "./helpers/realm.ts";
+import { encodeBase64 } from "./helpers/cbor.ts";
+import { questieDetails, questieItem } from "./helpers/fixtures.ts";
+import { defaultCraftingList } from "../web/src/crafting-plan.ts";
+import type { Recipe } from "../web/src/crafting-plan.ts";
+import { QUESTIE } from "../web/src/questie.ts";
+import type { QuestieDetails } from "../web/src/questie.ts";
+import type { PlannerState } from "../web/src/state.ts";
+import type { ItemSource } from "../web/src/types.ts";
+import { crafting } from "../web/src/ui/crafting-settings.ts";
+import { recipeSource, trainerSource } from "../web/src/ui/recipe-sources.ts";
+import type { RecipeSourceView } from "../web/src/ui/recipe-sources.ts";
+
+const PATTERN = 5577;
+const BELT = 5000;
+const ZONES = { 17: "The Barrens", 440: "Tanaris", 1537: "Ironforge" };
+
+const PATTERN_RECIPE: Recipe = { id: 10, profession: "Leatherworking", itemId: BELT, quantity: 1, reagents: [[2318, 4]], teachingItemId: PATTERN };
+
+function tocLine(key: string, value: string): string {
+  return "## X-" + key + ": " + value;
+}
+
+function setUp(): PlannerState {
+  const { snapshot, state } = resetPlanner();
+  snapshot.faction = "Horde";
+  crafting.list = defaultCraftingList();
+  window.FOREVER_TRAINING_COSTS = undefined;
+  window.FOREVER_RECIPE_LEVELS = {};
+  window.FOREVER_RECIPES = [PATTERN_RECIPE];
+  window.FOREVER_CRAFTING_ITEMS = {
+    [PATTERN]: { name: "Pattern: Fine Leather Belt", quality: "COMMON", icon: 1, vendorPrice: 0 },
+    [BELT]: { name: "Fine Leather Belt", quality: "UNCOMMON", icon: 2, vendorPrice: 0 }
+  };
+  window.FOREVER_MAPS = {
+    continents: { Kalimdor: { uiMapId: 1414 } },
+    zones: {
+      "The Barrens": { continent: "Kalimdor", uiMapId: 1413, rectangle: [0.375, 0.5, 0.625, 0.75] },
+      "Tanaris": { continent: "Kalimdor", uiMapId: 1446, rectangle: [0.25, 0.5, 0.75, 1] }
+    }
+  };
+  return state;
+}
+
+function patternSoldBy(state: PlannerState, sources: ItemSource[]): void {
+  state.questie = questieDetails({ items: { [PATTERN]: questieItem(sources) } });
+}
+
+function vendor(npcId: number, npc: string, zone: string, friendlyTo: string): ItemSource {
+  return { type: "vendor", npcId: npcId, npc: npc, zone: zone, x: 45, y: 58, friendlyTo: friendlyTo };
+}
+
+function prefixes(view: RecipeSourceView): string[] {
+  return view.lines.map(function prefixOf(line) {
+    return line.prefix + line.npcName + line.suffix + line.coordinates;
+  });
+}
+
+function questieFromToc(lines: string[], itemIds: number[]): QuestieDetails {
+  const toc = ["## Interface: 16001", "## Version: 9.9.9"].concat(lines).join("\r\n");
+  return QUESTIE.buildDetails(toc, itemIds, ZONES, []);
+}
+
+test("a pattern sold by a vendor names the pattern, the vendor with a Wowhead link, the zone and the spot on the map", function patternFromVendor() {
+  const state = setUp();
+  state.questie = questieFromToc([
+    tocLine("Item-5577-14", encodeBase64([55])),
+    tocLine("Npc-55-S", encodeBase64({ 1: "Torvan Ashgrip", 9: 17, 13: "H" })),
+    tocLine("Npc-55-7", encodeBase64({ 17: [[45, 58]] }))
+  ], [PATTERN]);
+  assert.deepEqual(recipeSource(PATTERN_RECIPE, true), {
+    text: "",
+    lines: [{
+      key: 0,
+      prefix: "Pattern: Fine Leather Belt: sold by ",
+      npcUrl: "https://www.wowhead.com/forever/npc=55",
+      npcName: "Torvan Ashgrip",
+      suffix: " in The Barrens",
+      coordinates: " (45.0, 58.0)",
+      mapAttributes: { "data-map-zone": "The Barrens", "data-map-x": "45", "data-map-y": "58", "data-map-caption": "Torvan Ashgrip, The Barrens (45.0, 58.0)" },
+      classes: "recipe-source-line has-map"
+    }]
+  });
+});
+
+test("without the pattern's name, a source line starts with a capital", function capitalWithoutPatternName() {
+  const state = setUp();
+  patternSoldBy(state, [vendor(55, "Torvan Ashgrip", "The Barrens", "H"), { type: "drop", npcId: 77, npc: "Sandscale Raider", zone: "Tanaris", x: 60, y: 40 }]);
+  assert.deepEqual(prefixes(recipeSource(PATTERN_RECIPE, false)), ["Sold by Torvan Ashgrip in The Barrens (45.0, 58.0)", "Drops from Sandscale Raider in Tanaris (60.0, 40.0)"]);
+  assert.deepEqual(prefixes(recipeSource(PATTERN_RECIPE, true)), ["Pattern: Fine Leather Belt: sold by Torvan Ashgrip in The Barrens (45.0, 58.0)", "Pattern: Fine Leather Belt: drops from Sandscale Raider in Tanaris (60.0, 40.0)"]);
+  assert.equal(recipeSource(PATTERN_RECIPE, false).lines[1].npcUrl, "https://www.wowhead.com/forever/npc=77");
+});
+
+test("a vendor of the other faction is left out, and one that sells to both sides stays", function otherFactionVendor() {
+  const state = setUp();
+  patternSoldBy(state, [vendor(1, "Alliance Supplier", "The Barrens", "A"), vendor(2, "Goblin Supplier", "Tanaris", "AH"), vendor(3, "Horde Supplier", "The Barrens", "H")]);
+  assert.deepEqual(recipeSource(PATTERN_RECIPE, false).lines.map(function nameOf(line) { return line.npcName; }), ["Goblin Supplier", "Horde Supplier"]);
+  state.snapshots["test-hero"].faction = "Alliance";
+  assert.deepEqual(recipeSource(PATTERN_RECIPE, false).lines.map(function nameOf(line) { return line.npcName; }), ["Alliance Supplier", "Goblin Supplier"]);
+});
+
+test("only the first two places that teach a recipe are listed, numbered from 0", function twoPlacesAtMost() {
+  const state = setUp();
+  patternSoldBy(state, [vendor(1, "First Supplier", "The Barrens", ""), vendor(2, "Second Supplier", "Tanaris", ""), vendor(3, "Third Supplier", "Tanaris", "")]);
+  const lines = recipeSource(PATTERN_RECIPE, false).lines;
+  assert.deepEqual(lines.map(function keyAndName(line) { return [line.key, line.npcName]; }), [[0, "First Supplier"], [1, "Second Supplier"]]);
+});
+
+test("a pattern that is a world drop says so, with no place to show on a map", function worldDropPattern() {
+  const state = setUp();
+  patternSoldBy(state, [{ type: "world-drop", count: 40 }]);
+  assert.deepEqual(recipeSource(PATTERN_RECIPE, false).lines, [{ key: 0, prefix: "World drop", npcUrl: "", npcName: "", suffix: "", coordinates: "", mapAttributes: {}, classes: "recipe-source-line" }]);
+  assert.equal(recipeSource(PATTERN_RECIPE, true).lines[0].prefix, "Pattern: Fine Leather Belt: world drop");
+});
+
+test("a pattern whose sources have no known place says to check the auction house", function noKnownPlace() {
+  const state = setUp();
+  patternSoldBy(state, [{ type: "more-drops", count: 3 }, { type: "vendor", npcId: 4, npc: "Wandering Trader" }]);
+  assert.deepEqual(recipeSource(PATTERN_RECIPE, true), { text: "Pattern: Fine Leather Belt: source unknown, check the auction house", lines: [] });
+  assert.deepEqual(recipeSource(PATTERN_RECIPE, false), { text: "Source unknown, check the auction house", lines: [] });
+});
+
+test("without Questie, or when Questie doesn't know the pattern, its source is unknown", function patternWithoutQuestie() {
+  const state = setUp();
+  state.questie = null;
+  assert.equal(recipeSource(PATTERN_RECIPE, false).text, "Source unknown, check the auction house");
+  state.questie = questieDetails({ items: {} });
+  assert.equal(recipeSource(PATTERN_RECIPE, false).text, "Source unknown, check the auction house");
+});
+
+test("a vendor in a zone without a map still gets coordinates, but no hover map", function zoneWithoutMap() {
+  const state = setUp();
+  patternSoldBy(state, [vendor(9, "Dwarven Supplier", "Ironforge", "")]);
+  const line = recipeSource(PATTERN_RECIPE, false).lines[0];
+  assert.equal(line.coordinates, " (45.0, 58.0)");
+  assert.deepEqual(line.mapAttributes, {});
+  assert.equal(line.classes, "recipe-source-line");
+});
+
+test("a vendor without a spawn point is shown on its zone's map without coordinates", function vendorWithoutSpawn() {
+  const state = setUp();
+  patternSoldBy(state, [{ type: "vendor", npcId: 9, npc: "Wandering Trader", zone: "Tanaris", x: null, y: null, friendlyTo: "" }]);
+  const line = recipeSource(PATTERN_RECIPE, false).lines[0];
+  assert.equal(line.coordinates, "");
+  assert.deepEqual(line.mapAttributes, { "data-map-zone": "Tanaris", "data-map-caption": "Wandering Trader, Tanaris" });
+  assert.equal(line.classes, "recipe-source-line has-map");
+});
+
+test("a pattern that drops in a dungeon points at the dungeon's entrance on the zone outside", function dungeonDropPattern() {
+  const state = setUp();
+  patternSoldBy(state, [{ type: "drop", npcId: 2, npc: "Chief Ukorz", zone: "Zul'Farrak", x: 30, y: 40 }]);
+  const questie = state.questie as QuestieDetails;
+  questie.dungeonEntrances = { "Zul'Farrak": { zone: "Tanaris", x: 39.2, y: 21.3 } };
+  const line = recipeSource(PATTERN_RECIPE, false).lines[0];
+  assert.equal(line.prefix + line.npcName + line.suffix + line.coordinates, "Drops from Chief Ukorz in Zul'Farrak (39.2, 21.3)");
+  assert.deepEqual(line.mapAttributes, { "data-map-zone": "Tanaris", "data-map-x": "39.2", "data-map-y": "21.3", "data-map-caption": "Zul'Farrak entrance, Tanaris (39.2, 21.3)" });
+});
+
+test("a recipe with a trainer fee is learned from a trainer, even when a pattern also teaches it", function trainerFeeBeatsPattern() {
+  setUp();
+  window.FOREVER_TRAINING_COSTS = { recipes: { 10: 1500 }, ranks: {} };
+  assert.deepEqual(recipeSource(PATTERN_RECIPE, true), { text: "Learned from a Leatherworking trainer.", lines: [] });
+  window.FOREVER_TRAINING_COSTS = undefined;
+});
+
+test("a rank without trainers of its own sends you to any trainer of the profession", function anyTrainer() {
+  setUp();
+  assert.deepEqual(trainerSource("Leatherworking", "Journeyman"), { text: "Any Leatherworking trainer", lines: [] });
+  assert.deepEqual(trainerSource("Cooking", "Expert"), { text: "Any Cooking trainer", lines: [] });
+  assert.deepEqual(trainerSource("Mining", "Artisan"), { text: "Any Mining trainer", lines: [] });
+});
+
+function setUpTrainers(): PlannerState {
+  const state = setUp();
+  state.questie = questieFromToc([
+    tocLine("Npc-1-S", encodeBase64({ 1: "Drakk Stonehand", 9: 17, 13: "H", 14: "Artisan Leatherworker" })),
+    tocLine("Npc-1-7", encodeBase64({ 17: [[13, 43]] })),
+    tocLine("Npc-2-S", encodeBase64({ 1: "Telonis", 9: 17, 13: "A", 14: "Artisan Leatherworker" })),
+    tocLine("Npc-3-S", encodeBase64({ 1: "Wandering Tanner", 9: 440, 14: "Artisan Leatherworker" })),
+    tocLine("Npc-4-S", encodeBase64({ 1: "Late Tanner", 9: 440, 14: "Artisan Leatherworker" })),
+    tocLine("Npc-5-S", encodeBase64({ 1: "Brumn Winterhoof", 9: 17, 13: "A", 14: "Expert Leatherworker" }))
+  ], []);
+  return state;
+}
+
+test("Expert and Artisan trainers are named with where they stand, only your own faction's, two at most", function rankedTrainers() {
+  setUpTrainers();
+  assert.deepEqual(trainerSource("Leatherworking", "Artisan"), {
+    text: "",
+    lines: [
+      {
+        key: 0,
+        prefix: "Artisan Leatherworker: ",
+        npcUrl: "https://www.wowhead.com/forever/npc=1",
+        npcName: "Drakk Stonehand",
+        suffix: " in The Barrens",
+        coordinates: " (13.0, 43.0)",
+        mapAttributes: { "data-map-zone": "The Barrens", "data-map-x": "13", "data-map-y": "43", "data-map-caption": "Drakk Stonehand" },
+        classes: "recipe-source-line has-map"
+      },
+      {
+        key: 1,
+        prefix: "Artisan Leatherworker: ",
+        npcUrl: "https://www.wowhead.com/forever/npc=3",
+        npcName: "Wandering Tanner",
+        suffix: " in Tanaris",
+        coordinates: "",
+        mapAttributes: { "data-map-zone": "Tanaris", "data-map-caption": "Wandering Tanner" },
+        classes: "recipe-source-line has-map"
+      }
+    ]
+  });
+});
+
+test("an Alliance character sees the Alliance trainers and the ones who teach both sides", function allianceTrainers() {
+  const state = setUpTrainers();
+  state.snapshots["test-hero"].faction = "Alliance";
+  const names = trainerSource("Leatherworking", "Artisan").lines.map(function nameOf(line) { return line.npcName; });
+  assert.deepEqual(names, ["Telonis", "Wandering Tanner"]);
+  assert.equal(trainerSource("Leatherworking", "Expert").lines[0].npcName, "Brumn Winterhoof");
+});
+
+test("with no trainer of that rank known on your side, the rank's title is named instead", function trainerTitleOnly() {
+  const state = setUpTrainers();
+  assert.deepEqual(trainerSource("Leatherworking", "Expert"), { text: "An Expert Leatherworker", lines: [] });
+  assert.deepEqual(trainerSource("Tailoring", "Artisan"), { text: "An Artisan Tailor", lines: [] });
+  state.questie = null;
+  assert.deepEqual(trainerSource("Leatherworking", "Artisan"), { text: "An Artisan Leatherworker", lines: [] });
+});
+
+test("a trainer in a zone without a map gets no hover map", function trainerWithoutMap() {
+  const state = setUp();
+  state.questie = questieFromToc([
+    tocLine("Npc-6-S", encodeBase64({ 1: "Fimble Finespindle", 9: 1537, 14: "Expert Tailor" })),
+    tocLine("Npc-6-7", encodeBase64({ 1537: [[72, 76]] }))
+  ], []);
+  const line = trainerSource("Tailoring", "Expert").lines[0];
+  assert.equal(line.prefix + line.npcName + line.suffix + line.coordinates, "Expert Tailor: Fimble Finespindle in Ironforge (72.0, 76.0)");
+  assert.deepEqual(line.mapAttributes, {});
+  assert.equal(line.classes, "recipe-source-line");
+});
+
+test("a pattern found in a container names the container and its zone", function patternInContainer() {
+  const state = setUp();
+  patternSoldBy(state, [{ type: "object", name: "Sealed Crate", zone: "Tanaris" }]);
+  assert.deepEqual(prefixes(recipeSource(PATTERN_RECIPE, true)), ["Pattern: Fine Leather Belt: found in Sealed Crate in Tanaris"]);
+  assert.deepEqual(prefixes(recipeSource(PATTERN_RECIPE, false)), ["Found in Sealed Crate in Tanaris"]);
+});

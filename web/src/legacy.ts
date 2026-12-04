@@ -1,6 +1,5 @@
-import type { CountedEffect, GameRules, GuideDungeon, Item, ItemScan, ZoneGuide } from "./types.ts";
+import type { CountedEffect, GameRules, GuideDungeon, Item, ItemScan, MapZone, ZoneGuide } from "./types.ts";
 import type { Recipe } from "./crafting-plan.ts";
-import type { MapZone } from "./map-popover.ts";
 import type { TrainingCosts } from "./profession-recipes.ts";
 import type { Tools } from "./profession-tools.ts";
 

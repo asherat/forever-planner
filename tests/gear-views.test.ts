@@ -5,22 +5,26 @@ import { candidateOf, questieDetails, questieItem, sampleItem, slotOf, tsmPrices
 import { itemWithSuffix } from "../web/src/scoring.ts";
 import { resetSourceCaches } from "../web/src/sources.ts";
 import { state } from "../web/src/state.ts";
-import { characterHeader, selectedCharacterHeader } from "../web/src/ui/character-header.ts";
+import { characterHeader, gearPageView } from "../web/src/ui/character-header.ts";
+import { comparisonTooltipView } from "../web/src/ui/comparison-tooltip.ts";
+import { folderTopControlsView } from "../web/src/ui/folder-controls.ts";
 import { gearPlanView, togglePick } from "../web/src/ui/gear-plan.ts";
 import type { PlanEntry, PlanKind } from "../web/src/ui/gear-plan.ts";
 import { itemIconUrl } from "../web/src/ui/item-icon.ts";
-import { displayedCopper, exactMoneyText, exactMoneyTitle, moneyCoins } from "../web/src/ui/money-amount.ts";
+import { moneyAmountView } from "../web/src/ui/money-amount.ts";
 import { notInterestedEntries } from "../web/src/ui/not-interested.ts";
-import { equippedSlotTooltip, firstPickedItem, slotAriaLabel, slotBadgeText, slotGhostItem, slotHref, slotUpgradeTooltip } from "../web/src/ui/paper-doll-slot.ts";
-import { entryPriceLabel, entryQuest, entrySourceLine, entryUnknownText, planEntryClassName } from "../web/src/ui/plan-entry.ts";
+import { paperDollSlotView } from "../web/src/ui/paper-doll-slot.ts";
+import { planEntryView } from "../web/src/ui/plan-entry.ts";
 import { playControlsView } from "../web/src/ui/play-controls.ts";
-import { goldShortWarning, moreSourcesText, optionDungeonSkippers, optionOffPathNote, optionPickButton, optionPrices, optionRowClass, shownSourceRows, suffixNameOf } from "../web/src/ui/upgrade-option.ts";
+import { topBarControlsView } from "../web/src/ui/top-bar.ts";
+import { upgradeOptionPickView, upgradeOptionView } from "../web/src/ui/upgrade-option.ts";
 import type { Item, ItemSource, UpgradeOptions } from "../web/src/types.ts";
 
 const ICONS = "https://render.worldofwarcraft.com/forever-eu/icons/56/";
+const COIN_COPPER: Record<string, number> = { gold: 10000, silver: 100, copper: 1 };
 
-function optionsWithBest(slotKey: string, item: Item): UpgradeOptions {
-  return { slotDefinition: slotOf(slotKey), best: candidateOf(item), quicker: null, onTheWay: null, priority: 0 };
+function optionsWithBest(slotKey: string, item: Item, gain?: number): UpgradeOptions {
+  return { slotDefinition: slotOf(slotKey), best: candidateOf(item, { gain: gain || 0 }), quicker: null, onTheWay: null, priority: 0 };
 }
 
 function planEntryOf(kind: PlanKind, fields?: Partial<PlanEntry>): PlanEntry {
@@ -29,6 +33,18 @@ function planEntryOf(kind: PlanKind, fields?: Partial<PlanEntry>): PlanEntry {
 
 function dropSource(npc: string): ItemSource {
   return { type: "drop", npcId: 1, npc: npc, zone: "Tanaris" };
+}
+
+function shownCopperOf(copper: number, short: boolean | undefined): number {
+  const view = moneyAmountView(copper, short);
+  let total = 0;
+  for (const part of view.coins) {
+    total += part.value * COIN_COPPER[part.coin];
+  }
+  if (view.isNegative) {
+    return -total;
+  }
+  return total;
 }
 
 test("the gear plan shows nothing until the selected character has a save", function gearPlanNeedsSave() {
@@ -99,12 +115,70 @@ test("the play controls show your gold, your gold limit and a spec choice only w
 
 test("the character header is the selected character's, and missing until it has a save", function headerOfSelected() {
   const { character, snapshot } = resetPlanner([]);
-  const header = selectedCharacterHeader();
-  assert.ok(header);
-  assert.equal(header.name, "Test Hero");
-  assert.deepEqual(header, characterHeader(character, snapshot));
+  const view = gearPageView();
+  assert.ok(view.header);
+  assert.equal(view.header.name, "Test Hero");
+  assert.deepEqual(view.header, characterHeader(character, snapshot));
+  assert.equal(view.isLoaded, true);
+  assert.equal(view.isWaiting, false);
   state.snapshots = {};
-  assert.equal(selectedCharacterHeader(), null);
+  const waiting = gearPageView();
+  assert.equal(waiting.header, null);
+  assert.equal(waiting.isLoaded, false);
+  assert.equal(waiting.isWaiting, true);
+});
+
+test("the gear page shows how many levels ahead upgrades count", function lookaheadLevels() {
+  resetPlanner([]);
+  state.settings.lookaheadLevels = 5;
+  assert.equal(gearPageView().lookahead, "5");
+});
+
+test("the top bar lists your characters, and asks for the WoW folder only before there are any and it is connected", function topBarControls() {
+  resetPlanner([]);
+  state.wowFolderConnected = false;
+  const view = topBarControlsView();
+  assert.deepEqual(view.options, [{ slug: "test-hero", name: "Test Hero" }]);
+  assert.equal(view.selectedSlug, "test-hero");
+  assert.equal(view.hasNoCharacters, false);
+  assert.equal(view.needsFolder, false);
+  state.snapshots = {};
+  const empty = topBarControlsView();
+  assert.deepEqual(empty.options, []);
+  assert.equal(empty.hasNoCharacters, true);
+  assert.equal(empty.needsFolder, true);
+  state.wowFolderConnected = true;
+  assert.equal(topBarControlsView().needsFolder, false);
+  state.wowFolderConnected = false;
+});
+
+test("the tool pages offer each ruleset and faction your characters play, and hide the choice when there is only one", function folderTopControls() {
+  const { snapshot } = resetPlanner([]);
+  snapshot.faction = "Horde";
+  state.wowFolderConnected = true;
+  const view = folderTopControlsView();
+  assert.deepEqual(view.options, [{ key: "Normal|Horde", label: "Normal · Horde" }]);
+  assert.equal(view.selected, "Normal|Horde");
+  assert.equal(view.hasOneScope, true);
+  assert.equal(view.isConnected, true);
+  state.settings.characters.push({ slug: "other", displayName: "Other" });
+  state.snapshots.other = { level: 20, className: "Mage", factionType: "ALLIANCE", faction: "Alliance", ruleset: "PvP", equipment: {}, professions: [], reputations: {} };
+  const two = folderTopControlsView();
+  assert.deepEqual(two.options.map(function keyOf(option) { return option.key; }), ["Normal|Horde", "PvP|Alliance"]);
+  assert.equal(two.hasOneScope, false);
+  state.wowFolderConnected = false;
+  assert.equal(folderTopControlsView().isConnected, false);
+});
+
+test("a tooltip joins its classes and gives each line its own class, icon and coloured name", function tooltipView() {
+  const view = comparisonTooltipView({ title: "Best Helm", titleClass: "quality-rare", subtitle: "Head · Leather", lines: [{ text: "+5 Agility", className: "tooltip-better" }, { text: " knows it", className: "", iconUrl: "druid.png", name: "Mira", nameClass: "class-name-druid" }] }, "tooltip-comparison");
+  assert.equal(view.classes, "tooltip tooltip-comparison");
+  assert.equal(view.titleClasses, "tooltip-title quality-rare");
+  assert.deepEqual(view.lines, [
+    { key: 0, classes: "tooltip-line tooltip-better", text: "+5 Agility", iconUrl: "", name: "", nameClass: "" },
+    { key: 1, classes: "tooltip-line ", text: " knows it", iconUrl: "druid.png", name: "Mira", nameClass: "class-name-druid" }
+  ]);
+  assert.equal(comparisonTooltipView({ title: "Head", titleClass: "", subtitle: "Empty", lines: [] }, "").classes, "tooltip");
 });
 
 test("not interested lists skipped dungeons, then hidden items, and each one can be brought back", function hiddenEntriesList() {
@@ -136,64 +210,80 @@ test("an item icon falls back to the question mark once its own icon failed to l
 });
 
 test("money is shown exact, or rounded when short", function shownMoney() {
-  assert.equal(displayedCopper(1234.4, false), 1234);
-  assert.equal(displayedCopper(1234.4, undefined), 1234);
-  assert.equal(displayedCopper(1234567, true), 1230000);
-  assert.equal(displayedCopper(-1234567, true), -1230000);
+  assert.equal(shownCopperOf(1234.4, false), 1234);
+  assert.equal(shownCopperOf(1234.4, undefined), 1234);
+  assert.equal(shownCopperOf(1234567, true), 1230000);
+  assert.equal(shownCopperOf(-1234567, true), -1230000);
 });
 
 test("money shows its nonzero coins, and a lone copper coin for nothing", function moneyCoinParts() {
-  assert.deepEqual(moneyCoins(1230000), [{ coin: "gold", value: 123, classes: "coin coin-gold" }]);
-  assert.deepEqual(moneyCoins(-10005), [{ coin: "gold", value: 1, classes: "coin coin-gold" }, { coin: "copper", value: 5, classes: "coin coin-copper" }]);
-  assert.deepEqual(moneyCoins(12345), [{ coin: "gold", value: 1, classes: "coin coin-gold" }, { coin: "silver", value: 23, classes: "coin coin-silver" }, { coin: "copper", value: 45, classes: "coin coin-copper" }]);
-  assert.deepEqual(moneyCoins(0), [{ coin: "copper", value: 0, classes: "coin coin-copper" }]);
+  assert.deepEqual(moneyAmountView(1230000, false).coins, [{ coin: "gold", value: 123, classes: "coin coin-gold" }]);
+  assert.deepEqual(moneyAmountView(-10005, false).coins, [{ coin: "gold", value: 1, classes: "coin coin-gold" }, { coin: "copper", value: 5, classes: "coin coin-copper" }]);
+  assert.equal(moneyAmountView(-10005, false).isNegative, true);
+  assert.deepEqual(moneyAmountView(12345, false).coins, [{ coin: "gold", value: 1, classes: "coin coin-gold" }, { coin: "silver", value: 23, classes: "coin coin-silver" }, { coin: "copper", value: 45, classes: "coin coin-copper" }]);
+  assert.deepEqual(moneyAmountView(0, false).coins, [{ coin: "copper", value: 0, classes: "coin coin-copper" }]);
+  assert.equal(moneyAmountView(0, false).isNegative, false);
 });
 
 test("money reads out exactly, and a rounded amount shows the exact one on hover", function exactMoney() {
-  assert.equal(exactMoneyText(-12345.4), "minus 1g 23s 45c");
-  assert.equal(exactMoneyText(0), "0c");
-  assert.equal(exactMoneyTitle(1234567, true), "123g 45s 67c");
-  assert.equal(exactMoneyTitle(1234567, false), undefined);
-  assert.equal(exactMoneyTitle(1230000, true), undefined);
+  assert.equal(moneyAmountView(-12345.4, false).exact, "minus 1g 23s 45c");
+  assert.equal(moneyAmountView(0, false).exact, "0c");
+  assert.equal(moneyAmountView(1234567, true).exact, "123g 45s 67c");
+  assert.equal(moneyAmountView(1234567, true).title, "123g 45s 67c");
+  assert.equal(moneyAmountView(1234567, false).title, undefined);
+  assert.equal(moneyAmountView(1230000, true).title, undefined);
 });
 
 test("a plan entry shows quest steps for a quest and a source line for owned, drop and vendor picks", function planEntrySources() {
   const quest: ItemSource = { type: "quest", questId: 100, quest: "Desert Quest", zone: "Tanaris" };
-  assert.deepEqual(entryQuest(planEntryOf("quest", { source: quest })), { questId: 100, name: "Desert Quest" });
-  assert.equal(entryQuest(planEntryOf("quest")), null);
-  assert.equal(entryQuest(planEntryOf("drop", { source: dropSource("Raptor") })), null);
+  assert.deepEqual(planEntryView(planEntryOf("quest", { source: quest })).quest, { questId: 100, name: "Desert Quest" });
+  assert.equal(planEntryView(planEntryOf("quest")).quest, null);
+  assert.equal(planEntryView(planEntryOf("drop", { source: dropSource("Raptor") })).quest, null);
   const drop = dropSource("Raptor");
-  assert.equal(entrySourceLine(planEntryOf("drop", { source: drop })), drop);
-  assert.equal(entrySourceLine(planEntryOf("owned", { source: drop })), drop);
-  assert.equal(entrySourceLine(planEntryOf("vendor", { source: drop })), drop);
-  assert.equal(entrySourceLine(planEntryOf("quest", { source: quest })), null);
-  assert.equal(entrySourceLine(planEntryOf("craft", { source: drop })), null);
+  assert.equal(planEntryView(planEntryOf("drop", { source: drop })).sourceLine, drop);
+  assert.equal(planEntryView(planEntryOf("owned", { source: drop })).sourceLine, drop);
+  assert.equal(planEntryView(planEntryOf("vendor", { source: drop })).sourceLine, drop);
+  assert.equal(planEntryView(planEntryOf("quest", { source: quest })).sourceLine, null);
+  assert.equal(planEntryView(planEntryOf("craft", { source: drop })).sourceLine, null);
 });
 
 test("a plan entry labels its price by where you buy it, and says when there is no price or way", function planEntryPrices() {
-  assert.equal(entryPriceLabel(planEntryOf("auction")), "Auction house: ");
-  assert.equal(entryPriceLabel(planEntryOf("craft")), "Craft it, materials about ");
-  assert.equal(entryPriceLabel(planEntryOf("vendor")), "Price: ");
-  assert.equal(entryPriceLabel(planEntryOf("quest")), "");
-  assert.equal(entryUnknownText(planEntryOf("craft")), "Craft it (material prices unknown)");
-  assert.equal(entryUnknownText(planEntryOf("craft", { price: 500 })), "");
-  assert.equal(entryUnknownText(planEntryOf("unknown")), "No known way to get it right now");
-  assert.equal(entryUnknownText(planEntryOf("auction")), "");
+  assert.equal(planEntryView(planEntryOf("auction")).priceLabel, "Auction house: ");
+  assert.equal(planEntryView(planEntryOf("craft")).priceLabel, "Craft it, materials about ");
+  assert.equal(planEntryView(planEntryOf("vendor")).priceLabel, "Price: ");
+  assert.equal(planEntryView(planEntryOf("quest")).priceLabel, "");
+  assert.equal(planEntryView(planEntryOf("craft")).unknownText, "Craft it (material prices unknown)");
+  assert.equal(planEntryView(planEntryOf("craft", { price: 500 })).unknownText, "");
+  assert.equal(planEntryView(planEntryOf("craft", { price: 500 })).price, 500);
+  assert.equal(planEntryView(planEntryOf("unknown")).unknownText, "No known way to get it right now");
+  assert.equal(planEntryView(planEntryOf("unknown")).price, null);
+  assert.equal(planEntryView(planEntryOf("auction")).unknownText, "");
 });
 
 test("a plan entry you can't reach is marked", function planEntryClasses() {
-  assert.equal(planEntryClassName(planEntryOf("drop")), "plan-entry");
-  assert.equal(planEntryClassName(planEntryOf("drop", { offPathNote: "Not on your path" })), "plan-entry plan-entry-off-path");
+  assert.equal(planEntryView(planEntryOf("drop")).classes, "plan-entry");
+  assert.equal(planEntryView(planEntryOf("drop", { offPathNote: "Not on your path" })).classes, "plan-entry plan-entry-off-path");
+});
+
+test("a plan entry names its slot and offers to remove it", function planEntryLabels() {
+  const view = planEntryView(planEntryOf("drop", { item: sampleItem({ name: "Desert Helm" }) }));
+  assert.equal(view.slotText, " · Head");
+  assert.equal(view.removeLabel, "Remove Desert Helm from your plan");
 });
 
 test("a doll slot's equipped tooltip shows the item, or the slot as empty", function equippedTooltip() {
   const helm = sampleItem({ id: 40, name: "Worn Helm" });
-  const { snapshot } = resetPlanner([helm]);
+  const { character, snapshot } = resetPlanner([helm]);
   const head = slotOf("HEAD");
-  assert.deepEqual(equippedSlotTooltip(head, snapshot, null), { title: head.label, titleClass: "", subtitle: "Empty", lines: [] });
-  const tooltip = equippedSlotTooltip(head, snapshot, helm);
-  assert.equal(tooltip.title, "Worn Helm");
-  assert.equal(tooltip.subtitle, head.label + " · Leather");
+  const empty = paperDollSlotView(head, snapshot, character, null);
+  assert.equal(empty.equipped, null);
+  assert.deepEqual(empty.equippedTooltip, { title: head.label, titleClass: "", subtitle: "Empty", lines: [] });
+  snapshot.equipment = { HEAD: helm };
+  const worn = paperDollSlotView(head, snapshot, character, null);
+  assert.equal(worn.equipped, helm);
+  assert.equal(worn.equippedTooltip.title, "Worn Helm");
+  assert.equal(worn.equippedTooltip.subtitle, head.label + " · Leather");
+  assert.equal(worn.classes, "slot slot-left");
 });
 
 test("a doll slot compares with your first pick, else with the best upgrade", function slotPickAndUpgrade() {
@@ -203,98 +293,126 @@ test("a doll slot compares with your first pick, else with the best upgrade", fu
   const { character, snapshot } = resetPlanner([helm, otherHelm, bestHelm]);
   const head = slotOf("HEAD");
   const options = optionsWithBest("HEAD", bestHelm);
-  assert.equal(firstPickedItem(character, "HEAD"), null);
-  assert.equal(slotUpgradeTooltip(head, snapshot, character, null, null), null);
-  const best = slotUpgradeTooltip(head, snapshot, character, null, options);
+  const nothing = paperDollSlotView(head, snapshot, character, null);
+  assert.equal(nothing.isPicked, false);
+  assert.equal(nothing.upgrade, null);
+  const best = paperDollSlotView(head, snapshot, character, options).upgrade;
   assert.equal(best?.label, "Best upgrade");
   assert.equal(best?.tooltip.title, "Best Helm");
   togglePick("HEAD", helm);
   togglePick("HEAD", otherHelm);
-  const picked = firstPickedItem(character, "HEAD");
-  assert.equal(picked?.name, "Picked Helm");
-  const inPlan = slotUpgradeTooltip(head, snapshot, character, picked, options);
-  assert.equal(inPlan?.label, "In your plan");
-  assert.equal(inPlan?.tooltip.title, "Picked Helm");
+  const inPlan = paperDollSlotView(head, snapshot, character, options);
+  assert.equal(inPlan.isPicked, true);
+  assert.equal(inPlan.upgrade?.label, "In your plan");
+  assert.equal(inPlan.upgrade?.tooltip.title, "Picked Helm");
 });
 
 test("an empty doll slot shows its pick, else its best upgrade, faded", function ghostItems() {
   const worn = sampleItem({ id: 44, name: "Worn Helm" });
   const picked = sampleItem({ id: 45, name: "Picked Helm" });
   const best = sampleItem({ id: 46, name: "Best Helm" });
-  resetPlanner([worn, picked, best]);
+  const { character, snapshot } = resetPlanner([worn, picked, best]);
+  const head = slotOf("HEAD");
   const options = optionsWithBest("HEAD", best);
-  assert.equal(slotGhostItem(worn, picked, options), null);
-  assert.equal(slotGhostItem(null, picked, options), picked);
-  assert.equal(slotGhostItem(null, null, options), best);
-  assert.equal(slotGhostItem(null, null, null), null);
+  assert.equal(paperDollSlotView(head, snapshot, character, options).ghost, best);
+  assert.equal(paperDollSlotView(head, snapshot, character, null).ghost, null);
+  togglePick("HEAD", picked);
+  assert.equal(paperDollSlotView(head, snapshot, character, options).ghost?.name, "Picked Helm");
+  snapshot.equipment = { HEAD: worn };
+  assert.equal(paperDollSlotView(head, snapshot, character, options).ghost, null);
 });
 
 test("a doll slot badges only a gain, and links to its upgrades when it has an upgrade or a pick", function slotBadgeAndLink() {
   const best = sampleItem({ id: 47, name: "Best Helm" });
-  const { character } = resetPlanner([best]);
+  const { character, snapshot } = resetPlanner([best]);
+  const head = slotOf("HEAD");
   const options = optionsWithBest("HEAD", best);
-  assert.equal(slotBadgeText(null, character), "");
-  assert.equal(slotBadgeText(options, character), "");
-  assert.equal(slotHref("HEAD", null, null), undefined);
-  assert.equal(slotHref("HEAD", options, null), "#upgrade-HEAD");
-  assert.equal(slotHref("HEAD", null, best), "#upgrade-HEAD");
+  const empty = paperDollSlotView(head, snapshot, character, null);
+  assert.equal(empty.badge, "");
+  assert.equal(empty.href, undefined);
+  const noGain = paperDollSlotView(head, snapshot, character, options);
+  assert.equal(noGain.badge, "");
+  assert.equal(noGain.href, "#upgrade-HEAD");
+  assert.equal(paperDollSlotView(head, snapshot, character, optionsWithBest("HEAD", best, 12)).badge, "+100%");
+  togglePick("HEAD", best);
+  assert.equal(paperDollSlotView(head, snapshot, character, null).href, "#upgrade-HEAD");
 });
 
 test("a doll slot's label says what you wear, the best gain and your pick", function slotLabels() {
   const worn = sampleItem({ id: 48, name: "Worn Helm" });
   const picked = sampleItem({ id: 49, name: "Picked Helm" });
-  assert.equal(slotAriaLabel("Head", null, "", null), "Head: empty");
-  assert.equal(slotAriaLabel("Head", worn, "+10%", null), "Head: Worn Helm. Best upgrade +10%");
-  assert.equal(slotAriaLabel("Head", worn, "+10%", picked), "Head: Worn Helm. Best upgrade +10%. In your plan: Picked Helm");
+  const best = sampleItem({ id: 53, name: "Best Helm" });
+  const { character, snapshot } = resetPlanner([worn, picked, best]);
+  const head = slotOf("HEAD");
+  const options = optionsWithBest("HEAD", best, 10);
+  assert.equal(paperDollSlotView(head, snapshot, character, null).label, "Head: empty");
+  snapshot.equipment = { HEAD: worn };
+  assert.equal(paperDollSlotView(head, snapshot, character, options).label, "Head: Worn Helm. Best upgrade +100%");
+  togglePick("HEAD", picked);
+  assert.equal(paperDollSlotView(head, snapshot, character, options).label, "Head: Worn Helm. Best upgrade +100%. In your plan: Picked Helm");
 });
 
 test("only a pick you can't reach says why", function offPathNotes() {
   const helm = sampleItem({ id: 50, name: "Lost Helm" });
   const { character, snapshot } = resetPlanner([helm]);
-  assert.equal(optionOffPathNote("best", helm, snapshot, character), "");
-  assert.equal(optionOffPathNote("offPath", helm, snapshot, character), "Not on your path");
+  const head = slotOf("HEAD");
+  const best = upgradeOptionView("best", candidateOf(helm), character, snapshot, head);
+  assert.equal(best.notes, null);
+  assert.equal(best.isOffPath, false);
+  const offPath = upgradeOptionView("offPath", candidateOf(helm), character, snapshot, head);
+  assert.equal(offPath.notes?.offPath, "Not on your path");
+  assert.equal(offPath.isOffPath, true);
 });
 
 test("a random-suffix upgrade names its suffix", function suffixNames() {
   const cloak = sampleItem({ id: 51, name: "Wild Cloak", slot: "CLOAK" });
-  assert.equal(suffixNameOf(cloak), "");
-  assert.equal(suffixNameOf(itemWithSuffix(cloak, { name: "of the Tiger", bonusId: 1, stats: { AGILITY: 3 } })), "of the Tiger");
+  const { character, snapshot } = resetPlanner([cloak]);
+  const back = slotOf("BACK");
+  assert.equal(upgradeOptionView("best", candidateOf(cloak), character, snapshot, back).suffixName, "");
+  const tiger = itemWithSuffix(cloak, { name: "of the Tiger", bonusId: 1, stats: { AGILITY: 3 } });
+  assert.equal(upgradeOptionView("best", candidateOf(tiger), character, snapshot, back).suffixName, "of the Tiger");
 });
 
 test("an upgrade shows two sources and counts the rest", function sourceRows() {
   const sources = [dropSource("First"), dropSource("Second"), dropSource("Third")];
-  assert.deepEqual(shownSourceRows(sources), [{ key: 0, source: sources[0] }, { key: 1, source: sources[1] }]);
-  assert.equal(moreSourcesText(sources), "+1 more");
-  assert.equal(moreSourcesText(sources.slice(0, 2)), "");
+  const threeWays = sampleItem({ id: 54, name: "Dropped Helm", sources: sources });
+  const twoWays = sampleItem({ id: 55, name: "Rare Helm", sources: sources.slice(0, 2) });
+  const { character, snapshot } = resetPlanner([threeWays, twoWays]);
+  const head = slotOf("HEAD");
+  const view = upgradeOptionView("best", candidateOf(threeWays), character, snapshot, head);
+  assert.deepEqual(view.shownSources, [{ key: 0, source: sources[0] }, { key: 1, source: sources[1] }]);
+  assert.equal(view.moreSources, "+1 more");
+  assert.equal(upgradeOptionView("best", candidateOf(twoWays), character, snapshot, head).moreSources, "");
 });
 
 test("an upgrade's prices are per unit of the active spec", function optionPriceList() {
   const legs = sampleItem({ id: 114, name: "Market Legs", slot: "LEGS" });
   const { character, snapshot } = resetPlanner([legs]);
   state.tsm = tsmPrices({ prices: { 114: { marketValue: 50000 } } });
-  const prices = optionPrices(candidateOf(legs, { gain: 10 }), [], snapshot, character);
+  const prices = upgradeOptionView("best", candidateOf(legs, { gain: 10 }), character, snapshot, slotOf("LEGS")).prices;
   assert.deepEqual(prices.map(function brief(price) { return [price.label, price.copper, price.title]; }), [["AH", 50000, "About 50s per attack power"]]);
 });
 
 test("an upgrade that costs more than your gold says how much you have", function goldShortWarnings() {
   const ring = sampleItem({ id: 7552, name: "Falcon's Hook", slot: "FINGER" });
   const { character, snapshot } = resetPlanner([ring]);
+  const finger = slotOf("FINGER_1");
   state.tsm = tsmPrices({ prices: { 7552: { marketValue: 5581, minBuyout: 9000, numAuctions: 18 } } });
   resetSourceCaches();
-  assert.equal(goldShortWarning(ring, snapshot, character), "");
+  assert.equal(upgradeOptionView("best", candidateOf(ring), character, snapshot, finger).goldShortText, "");
   snapshot.money = 8000;
   resetSourceCaches();
-  assert.equal(goldShortWarning(ring, snapshot, character), "More than the 80s you have");
+  assert.equal(upgradeOptionView("best", candidateOf(ring), character, snapshot, finger).goldShortText, "More than the 80s you have");
 });
 
 test("an upgrade row is marked off path before picked, and its button removes, shows the tick or adds", function rowStates() {
   const mace = sampleItem({ id: 52, name: "Taran Icebreaker" });
-  assert.equal(optionRowClass("offPath", true), "upgrade-option is-off-path");
-  assert.equal(optionRowClass("best", true), "upgrade-option is-picked");
-  assert.equal(optionRowClass("quicker", false), "upgrade-option");
-  assert.deepEqual(optionPickButton("offPath", true, mace), { icon: "remove", label: "Remove Taran Icebreaker from your plan" });
-  assert.deepEqual(optionPickButton("best", true, mace), { icon: "check", label: "Taran Icebreaker is in your plan" });
-  assert.deepEqual(optionPickButton("onTheWay", false, mace), { icon: "plus", label: "Add Taran Icebreaker to your plan" });
+  const { character } = resetPlanner([mace]);
+  assert.deepEqual(upgradeOptionPickView("quicker", mace, character, "MAIN_HAND"), { rowClass: "upgrade-option", picked: false, button: { icon: "plus", label: "Add Taran Icebreaker to your plan" } });
+  assert.deepEqual(upgradeOptionPickView("onTheWay", mace, character, "MAIN_HAND").button, { icon: "plus", label: "Add Taran Icebreaker to your plan" });
+  togglePick("MAIN_HAND", mace);
+  assert.deepEqual(upgradeOptionPickView("offPath", mace, character, "MAIN_HAND"), { rowClass: "upgrade-option is-off-path", picked: true, button: { icon: "remove", label: "Remove Taran Icebreaker from your plan" } });
+  assert.deepEqual(upgradeOptionPickView("best", mace, character, "MAIN_HAND"), { rowClass: "upgrade-option is-picked", picked: true, button: { icon: "check", label: "Taran Icebreaker is in your plan" } });
 });
 
 test("an upgrade offers to skip each dungeon whose skipping would change something, and skipping it is remembered", function dungeonSkippers() {
@@ -302,8 +420,9 @@ test("an upgrade offers to skip each dungeon whose skipping would change somethi
   const { character, snapshot } = resetPlanner([ring]);
   snapshot.faction = "Horde";
   state.questie = questieDetails({ items: { 170: questieItem([{ type: "drop", npcId: 1763, npc: "Gilnid", zone: "The Deadmines" }]) } });
-  const skippers = optionDungeonSkippers(ring, snapshot, character);
-  assert.deepEqual(skippers.map(function brief(skipper) { return [skipper.name, skipper.label]; }), [["The Deadmines", "Skip The Deadmines"]]);
-  skippers[0].skip();
+  const view = upgradeOptionView("best", candidateOf(ring), character, snapshot, slotOf("FINGER_1"));
+  assert.equal(view.notInterestedLabel, "Not interested in Jeweled Ring");
+  assert.deepEqual(view.skippers.map(function brief(skipper) { return [skipper.name, skipper.label]; }), [["The Deadmines", "Skip The Deadmines"]]);
+  view.skippers[0].skip();
   assert.deepEqual(character.skippedDungeons, ["The Deadmines"]);
 });

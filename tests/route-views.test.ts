@@ -4,23 +4,21 @@ import { resetPlanner } from "./helpers/realm.ts";
 import { encodeBase64 } from "./helpers/cbor.ts";
 import { questieDetails, sampleItem, slotOf } from "./helpers/fixtures.ts";
 import { QUESTIE } from "../web/src/questie.ts";
-import type { ChainStep, Place, QuestieDetails } from "../web/src/questie.ts";
+import type { Place, QuestieDetails } from "../web/src/questie.ts";
 import { chooseZone, routeEditor } from "../web/src/route.ts";
 import type { PendingGap } from "../web/src/route.ts";
-import type { GuideZone, ItemSource, RouteLeg } from "../web/src/types.ts";
+import type { Character, GuideZone, ItemSource, RouteLeg, SavedLeg, Snapshot } from "../web/src/types.ts";
 import type { PairedUpgradeRow, SlotUpgradeRow } from "../web/src/ui/upgrade-rows.ts";
-import { linkedSourceOf, sourceLineClasses, sourceLineTabIndex, sourceMapAttributes } from "../web/src/ui/source-line.ts";
-import { alsoAvailableSteps, chainProgressText, chainQuestTitle, chainStepsFor, firstAvailableStep, isQuestieConnected, moreStepsText, questPlaceClasses, questPlaceCoordinates, questPlaceMapAttributes, questPlaceText, questPlaceWaypoint } from "../web/src/ui/quest-steps.ts";
-import {
-  currentRoutePanel, emptyLevelsEarlyText, emptyLevelsFillers, emptyLevelsQuestion, gapEarlyStartText, gapFillerChoices, gapQuestionText, laterZoneChoices, nextZoneQuestion,
-  readyZoneChoices, routeLegClasses, routeLegMapAttributes, routeLegRows, routeLegTier, routeLegWarnings, routePanelEnd, routePanelLegs, routePathStatus, routeZoneLabelClasses,
-  routeZoneSuggestions, routeZoneTabIndex, showsZoneToggle, stayInZoneText, zoneChoiceClasses, zoneToggleText
-} from "../web/src/ui/route-views.ts";
+import { sourceLineView } from "../web/src/ui/source-line.ts";
+import { questPlaceView, questStepsView } from "../web/src/ui/quest-steps.ts";
+import { emptyLevelsView, gapResolverView, routeLegView, routePanelView, zoneChoiceClasses, zoneChoicesView } from "../web/src/ui/route-views.ts";
 import { priorityGroupView, prioritySingleView } from "../web/src/ui/priority-entry.ts";
 import { undoNoticeText } from "../web/src/ui/not-interested.ts";
 
 const WOWHEAD = "https://www.wowhead.com/forever/";
 const REAL_GUIDE = window.ZONE_GUIDE;
+
+type RoutePanel = NonNullable<ReturnType<typeof routePanelView>>;
 
 function guideZone(name: string, tier: string, minLevel: number, maxLevel: number, faction: string): GuideZone {
   return { name: name, tier: tier, minLevel: minLevel, maxLevel: maxLevel, faction: faction, note: "" };
@@ -51,20 +49,29 @@ function useTestGuide(): ReturnType<typeof resetPlanner> {
 
 afterEach(function restoreGuide() {
   window.ZONE_GUIDE = REAL_GUIDE;
+  routeEditor.pendingGap = null;
 });
 
 function leg(zone: string | null, fromLevel: number, toLevel: number, removedZones?: string[]): RouteLeg {
   return { zone: zone, fromLevel: fromLevel, toLevel: toLevel, removedZones: removedZones || [] };
 }
 
+function savedLeg(zone: string | null, toLevel: number, removedZones?: string[]): SavedLeg {
+  return { zone: zone, toLevel: toLevel, removedZones: removedZones || [] };
+}
+
+function panelWithRoute(startLevel: number | null, legs: SavedLeg[]): RoutePanel {
+  const { character } = useTestGuide();
+  character.route = { startLevel: startLevel, legs: legs };
+  const view = routePanelView();
+  assert.ok(view !== null);
+  return view;
+}
+
 function zoneNames(zones: { zone: GuideZone }[]): string[] {
   return zones.map(function nameOf(entry) {
     return entry.zone.name;
   });
-}
-
-function chainStep(id: number, name: string, questLevel: number): ChainStep {
-  return { id: id, name: name, questLevel: questLevel, requiredLevel: questLevel, zone: "Tanaris", faction: null, classes: 0, starter: null, requiresAll: [], requiresAny: [] };
 }
 
 function place(fields: Partial<Place>): Place {
@@ -75,141 +82,227 @@ function tocLine(key: string, value: string): string {
   return "## X-" + key + ": " + value;
 }
 
+function questLine(questId: number, fields: { [key: string]: string | number }): string {
+  return tocLine("Quest-" + questId + "-S", encodeBase64(fields));
+}
+
+function prerequisitesLine(questId: number, prerequisites: number[]): string {
+  return tocLine("Quest-" + questId + "-12", encodeBase64(prerequisites));
+}
+
+function questDatabase(lines: string[]): QuestieDetails {
+  const toc = ["## Interface: 16001", "## Version: 9.9.9"].concat(lines).join("\r\n");
+  return QUESTIE.buildDetails(toc, [], { 17: "The Barrens" }, []);
+}
+
+function withCompletedQuests(snapshot: Snapshot, questIds: number[]): Snapshot {
+  return Object.assign({}, snapshot, { completedQuestIds: questIds });
+}
+
+function stepLinks(steps: { step: { name: string }; url: string; level: string }[]): { name: string; url: string; level: string }[] {
+  return steps.map(function linkOf(shown) {
+    return { name: shown.step.name, url: shown.url, level: shown.level };
+  });
+}
+
 function slotRow(slotKey: string): SlotUpgradeRow {
   return { slotDefinition: slotOf(slotKey), best: null, quicker: null, onTheWay: null, offPath: [], priority: 1 };
 }
 
 test("a quest, vendor or drop source links its name to Wowhead with its details around it", function linksSourceNames() {
   useTestGuide();
-  assert.deepEqual(linkedSourceOf({ type: "quest", questId: 7, quest: "Bandit Trouble", level: 20, zone: "The Barrens" }), { prefix: "Quest: ", url: WOWHEAD + "quest=7", name: "Bandit Trouble", suffix: " (level 20, The Barrens)" });
-  assert.deepEqual(linkedSourceOf({ type: "quest", questId: 8, quest: "Ogre Den", elite: true, questLevel: 45, zone: "Tanaris" }), { prefix: "Elite quest: ", url: WOWHEAD + "quest=8", name: "Ogre Den", suffix: " (level 45, bring a group, Tanaris)" });
-  assert.deepEqual(linkedSourceOf({ type: "vendor", npcId: 55, npc: "Torvan Ashgrip", title: "Armorer", zone: "The Barrens" }), { prefix: "Vendor: ", url: WOWHEAD + "npc=55", name: "Torvan Ashgrip", suffix: ", Armorer (The Barrens)" });
-  assert.deepEqual(linkedSourceOf({ type: "vendor", npcId: 56, npc: "Wandering Trader" }), { prefix: "Vendor: ", url: WOWHEAD + "npc=56", name: "Wandering Trader", suffix: "" });
-  assert.deepEqual(linkedSourceOf({ type: "drop", npcId: 77, npc: "Sandscale Raider", minLevel: 44, maxLevel: 45, rank: 1, zone: "Tanaris" }), { prefix: "Drops from ", url: WOWHEAD + "npc=77", name: "Sandscale Raider", suffix: " (level 44-45, elite, Tanaris)" });
-  assert.equal(linkedSourceOf({ type: "craft", profession: "Tailoring" }), null);
+  assert.deepEqual(sourceLineView({ type: "quest", questId: 7, quest: "Bandit Trouble", level: 20, zone: "The Barrens" }).linked, { prefix: "Quest: ", url: WOWHEAD + "quest=7", name: "Bandit Trouble", suffix: " (level 20, The Barrens)" });
+  assert.deepEqual(sourceLineView({ type: "quest", questId: 8, quest: "Ogre Den", elite: true, questLevel: 45, zone: "Tanaris" }).linked, { prefix: "Elite quest: ", url: WOWHEAD + "quest=8", name: "Ogre Den", suffix: " (level 45, bring a group, Tanaris)" });
+  assert.deepEqual(sourceLineView({ type: "vendor", npcId: 55, npc: "Torvan Ashgrip", title: "Armorer", zone: "The Barrens" }).linked, { prefix: "Vendor: ", url: WOWHEAD + "npc=55", name: "Torvan Ashgrip", suffix: ", Armorer (The Barrens)" });
+  assert.deepEqual(sourceLineView({ type: "vendor", npcId: 56, npc: "Wandering Trader" }).linked, { prefix: "Vendor: ", url: WOWHEAD + "npc=56", name: "Wandering Trader", suffix: "" });
+  const drop = sourceLineView({ type: "drop", npcId: 77, npc: "Sandscale Raider", minLevel: 44, maxLevel: 45, rank: 1, zone: "Tanaris" });
+  assert.deepEqual(drop.linked, { prefix: "Drops from ", url: WOWHEAD + "npc=77", name: "Sandscale Raider", suffix: " (level 44-45, elite, Tanaris)" });
+  assert.equal(drop.icon, "drop");
+  assert.equal(drop.plainText, "");
+  const craft = sourceLineView({ type: "craft", profession: "Tailoring" });
+  assert.equal(craft.linked, null);
+  assert.equal(craft.icon, "craft");
+  assert.equal(craft.plainText, "Crafted: Tailoring");
 });
 
 test("a source line with a map is marked and focusable, and one without a map is neither", function marksSourceLinesWithMaps() {
   useTestGuide();
   const vendor: ItemSource = { type: "vendor", npcId: 55, npc: "Torvan Ashgrip", zone: "Tanaris", x: 45, y: 58 };
-  const attributes = sourceMapAttributes(vendor);
-  assert.deepEqual(attributes, { "data-map-zone": "Tanaris", "data-map-x": "45", "data-map-y": "58", "data-map-caption": "Torvan Ashgrip, Tanaris (45.0, 58.0)" });
-  assert.equal(sourceLineClasses(attributes), "has-map");
-  assert.equal(sourceLineTabIndex(attributes), 0);
-  const craft = sourceMapAttributes({ type: "craft", profession: "Tailoring" });
-  assert.deepEqual(craft, {});
-  assert.equal(sourceLineClasses(craft), undefined);
-  assert.equal(sourceLineTabIndex(craft), undefined);
+  const mapped = sourceLineView(vendor);
+  assert.deepEqual(mapped.mapAttributes, { "data-map-zone": "Tanaris", "data-map-x": "45", "data-map-y": "58", "data-map-caption": "Torvan Ashgrip, Tanaris (45.0, 58.0)" });
+  assert.equal(mapped.classes, "has-map");
+  assert.equal(mapped.tabIndex, 0);
+  const craft = sourceLineView({ type: "craft", profession: "Tailoring" });
+  assert.deepEqual(craft.mapAttributes, {});
+  assert.equal(craft.classes, undefined);
+  assert.equal(craft.tabIndex, undefined);
 });
 
 test("a quest giver reads who, their title and zone, an item start reads what starts it, and an unknown giver says so", function describesQuestGivers() {
-  assert.equal(questPlaceText(place({ title: "Fight Promoter" })), "From Mira Dunwell, Fight Promoter in Tanaris");
-  assert.equal(questPlaceText(place({ zone: "" })), "From Mira Dunwell");
-  assert.equal(questPlaceText(place({ kind: "item", name: "Torn Letter", title: "Ignored", zone: "" })), "Starts from Torn Letter");
-  assert.equal(questPlaceText(null), "Quest giver unknown");
+  useTestGuide();
+  assert.equal(questPlaceView(place({ title: "Fight Promoter" })).description, "From Mira Dunwell, Fight Promoter in Tanaris");
+  assert.equal(questPlaceView(place({ zone: "" })).description, "From Mira Dunwell");
+  assert.equal(questPlaceView(place({ kind: "item", name: "Torn Letter", title: "Ignored", zone: "" })).description, "Starts from Torn Letter");
+  assert.equal(questPlaceView(null).description, "Quest giver unknown");
 });
 
 test("a quest giver in a mapped zone gets a hover map, and one with coordinates a waypoint", function mapsQuestGivers() {
   useTestGuide();
-  const giver = place({});
-  const attributes = questPlaceMapAttributes(giver);
-  assert.deepEqual(attributes, { "data-map-zone": "Tanaris", "data-map-x": "65", "data-map-y": "21", "data-map-caption": "Tanaris (65.0, 21.0)" });
-  assert.equal(questPlaceClasses(attributes), "quest-step-place has-map");
-  assert.equal(questPlaceWaypoint(giver), "/way Tanaris 65.0 21.0");
-  assert.equal(questPlaceCoordinates(giver), "(65.0, 21.0)");
-  const unmapped = questPlaceMapAttributes(place({ zone: "Duskwood" }));
-  assert.deepEqual(unmapped, {});
-  assert.equal(questPlaceClasses(unmapped), "quest-step-place");
-  assert.deepEqual(questPlaceMapAttributes(place({ zone: "" })), {});
-  assert.deepEqual(questPlaceMapAttributes(null), {});
-  assert.equal(questPlaceWaypoint(null), "");
-  assert.equal(questPlaceCoordinates(place({ x: null, y: null })), "");
-  assert.equal(questPlaceCoordinates(null), "");
+  const giver = questPlaceView(place({}));
+  assert.deepEqual(giver.mapAttributes, { "data-map-zone": "Tanaris", "data-map-x": "65", "data-map-y": "21", "data-map-caption": "Tanaris (65.0, 21.0)" });
+  assert.equal(giver.classes, "quest-step-place has-map");
+  assert.equal(giver.waypoint, "/way Tanaris 65.0 21.0");
+  assert.equal(giver.coordinates, "(65.0, 21.0)");
+  assert.equal(giver.waypointTitle, "Copy /way Tanaris 65.0 21.0 for Questie or TomTom");
+  const unmapped = questPlaceView(place({ zone: "Duskwood" }));
+  assert.deepEqual(unmapped.mapAttributes, {});
+  assert.equal(unmapped.classes, "quest-step-place");
+  assert.deepEqual(questPlaceView(place({ zone: "" })).mapAttributes, {});
+  const unknown = questPlaceView(null);
+  assert.deepEqual(unknown.mapAttributes, {});
+  assert.equal(unknown.waypoint, "");
+  assert.equal(unknown.coordinates, "");
+  assert.equal(questPlaceView(place({ x: null, y: null })).coordinates, "");
 });
 
 test("a quest chain is read only with Questie connected, without the other faction's steps", function readsChainsForTheCharacter() {
   const { snapshot } = resetPlanner();
-  const toc = [
-    "## Interface: 16001",
-    "## Version: 9.9.9",
-    tocLine("Quest-1-S", encodeBase64({ 1: "First Step", 5: 40, 17: 17 })),
-    tocLine("Quest-2-S", encodeBase64({ 1: "Alliance Detour", 5: 40, 6: 77, 17: 17 })),
-    tocLine("Quest-3-S", encodeBase64({ 1: "Final Step", 5: 42, 17: 17 })),
-    tocLine("Quest-3-12", encodeBase64([1, 2]))
-  ].join("\r\n");
-  const details = QUESTIE.buildDetails(toc, [], { 17: "The Barrens" }, []);
-  assert.equal(isQuestieConnected(details), true);
-  assert.deepEqual(chainStepsFor(details, 3, snapshot).map(function stepName(step) {
-    return step.name;
-  }), ["First Step", "Final Step"]);
-  assert.equal(isQuestieConnected(null), false);
-  assert.deepEqual(chainStepsFor(null, 3, snapshot), []);
+  const details = questDatabase([
+    questLine(1, { 1: "First Step", 5: 40, 17: 17 }),
+    questLine(2, { 1: "Alliance Detour", 5: 40, 6: 77, 17: 17 }),
+    questLine(3, { 1: "Final Step", 5: 42, 17: 17 }),
+    prerequisitesLine(3, [1, 2])
+  ]);
+  const connected = questStepsView(details, 3, "Final Step", snapshot);
+  assert.equal(connected.needsQuestie, false);
+  assert.equal(connected.progress, "0 of 2 quests in this chain done");
+  assert.deepEqual(connected.title, { name: "First Step", url: WOWHEAD + "quest=1", level: " (level 40)" });
+  assert.deepEqual(connected.otherSteps, []);
+  const withoutQuestie = questStepsView(null, 3, "Final Step", snapshot);
+  assert.equal(withoutQuestie.needsQuestie, true);
+  assert.equal(withoutQuestie.isChainDone, false);
+  assert.equal(withoutQuestie.nextStep, null);
+  assert.equal(withoutQuestie.progress, "");
+  assert.deepEqual(withoutQuestie.title, { name: "Final Step", url: WOWHEAD + "quest=3", level: "" });
   const withoutReader = Object.assign(questieDetails({}), { reader: undefined }) as unknown as QuestieDetails;
-  assert.equal(isQuestieConnected(withoutReader), false);
-  assert.deepEqual(chainStepsFor(withoutReader, 3, snapshot), []);
+  const unread = questStepsView(withoutReader, 3, "Final Step", snapshot);
+  assert.equal(unread.needsQuestie, true);
+  assert.equal(unread.nextStep, null);
+  assert.equal(unread.progress, "");
 });
 
 test("a chain shows its progress, its first open step as the title, one more open step and how many others", function showsChainSteps() {
-  const opening = chainStep(1, "Opening", 40);
-  const branches = [chainStep(2, "Branch A", 41), chainStep(3, "Branch B", 41), chainStep(4, "Branch C", 42), chainStep(5, "Branch D", 42)];
-  const first = firstAvailableStep(branches);
-  assert.deepEqual(first, { step: branches[0], url: WOWHEAD + "quest=2", level: " (level 41)" });
-  assert.deepEqual(chainQuestTitle(first, "Reward Quest", 9), { name: "Branch A", url: WOWHEAD + "quest=2", level: " (level 41)" });
-  assert.equal(chainProgressText([opening].concat(branches), new Set([1])), "1 of 5 quests in this chain done");
-  assert.deepEqual(alsoAvailableSteps(branches), [{ step: branches[1], url: WOWHEAD + "quest=3", level: " (level 41)" }]);
-  assert.equal(moreStepsText(branches), "+2 more you can pick up now");
-  assert.equal(moreStepsText(branches.slice(0, 2)), "");
+  const { snapshot } = resetPlanner();
+  const details = questDatabase([
+    questLine(1, { 1: "Opening", 5: 40, 17: 17 }),
+    questLine(2, { 1: "Branch A", 5: 41, 17: 17 }),
+    prerequisitesLine(2, [1]),
+    questLine(3, { 1: "Branch B", 5: 41, 17: 17 }),
+    prerequisitesLine(3, [1]),
+    questLine(4, { 1: "Branch C", 5: 42, 17: 17 }),
+    prerequisitesLine(4, [1]),
+    questLine(5, { 1: "Branch D", 5: 42, 17: 17 }),
+    prerequisitesLine(5, [1]),
+    questLine(9, { 1: "Reward Quest", 5: 43, 17: 17 }),
+    prerequisitesLine(9, [2, 3, 4, 5])
+  ]);
+  const view = questStepsView(details, 9, "Reward Quest", withCompletedQuests(snapshot, [1]));
+  assert.ok(view.nextStep !== null);
+  assert.deepEqual(stepLinks([view.nextStep]), [{ name: "Branch A", url: WOWHEAD + "quest=2", level: " (level 41)" }]);
+  assert.deepEqual(view.title, { name: "Branch A", url: WOWHEAD + "quest=2", level: " (level 41)" });
+  assert.equal(view.progress, "1 of 6 quests in this chain done");
+  assert.deepEqual(stepLinks(view.otherSteps), [{ name: "Branch B", url: WOWHEAD + "quest=3", level: " (level 41)" }]);
+  assert.equal(view.moreText, "+2 more you can pick up now");
+  assert.equal(view.isChainDone, false);
+  const twoOpen = questStepsView(details, 9, "Reward Quest", withCompletedQuests(snapshot, [1, 4, 5]));
+  assert.deepEqual(stepLinks(twoOpen.otherSteps), [{ name: "Branch B", url: WOWHEAD + "quest=3", level: " (level 41)" }]);
+  assert.equal(twoOpen.moreText, "");
 });
 
 test("a lone quest or a finished chain keeps the quest's own name and link and shows no progress", function showsLoneQuest() {
-  assert.equal(chainProgressText([chainStep(9, "Reward Quest", 40)], new Set()), "");
-  assert.equal(firstAvailableStep([]), null);
-  assert.deepEqual(chainQuestTitle(null, "Reward Quest", 9), { name: "Reward Quest", url: WOWHEAD + "quest=9", level: "" });
-  assert.deepEqual(alsoAvailableSteps([chainStep(9, "Reward Quest", 40)]), []);
-  assert.equal(moreStepsText([]), "");
+  const { snapshot } = resetPlanner();
+  const details = questDatabase([questLine(9, { 1: "Reward Quest", 5: 40, 17: 17 })]);
+  const lone = questStepsView(details, 9, "Reward Quest", snapshot);
+  assert.equal(lone.progress, "");
+  assert.deepEqual(lone.title, { name: "Reward Quest", url: WOWHEAD + "quest=9", level: " (level 40)" });
+  assert.deepEqual(lone.otherSteps, []);
+  assert.equal(lone.moreText, "");
+  const finished = questStepsView(details, 9, "Reward Quest", withCompletedQuests(snapshot, [9]));
+  assert.equal(finished.nextStep, null);
+  assert.deepEqual(finished.title, { name: "Reward Quest", url: WOWHEAD + "quest=9", level: "" });
+  assert.equal(finished.isChainDone, true);
+  assert.equal(finished.progress, "");
+  assert.deepEqual(finished.otherSteps, []);
+  assert.equal(finished.moreText, "");
 });
 
 test("a leg shows its zone's tier, marks the leg you are on or past, and a zone outside the guide reads as tier C without a map", function showsLegState() {
   useTestGuide();
   const sunfield = leg("Sunfield", 42, 46);
-  assert.equal(routeLegTier(SUNFIELD), "S");
-  assert.equal(routeLegTier(null), "C");
-  assert.equal(routeLegClasses(sunfield, "S", 40), "route-leg tier-orange");
-  assert.equal(routeLegClasses(sunfield, "S", 43), "route-leg tier-orange route-leg-current");
-  assert.equal(routeLegClasses(sunfield, "S", 46), "route-leg tier-orange route-leg-done");
-  const attributes = routeLegMapAttributes(SUNFIELD);
-  assert.deepEqual(attributes, { "data-map-zone": "Sunfield", "data-map-caption": "Sunfield" });
-  assert.equal(routeZoneLabelClasses(attributes), "route-leg-zone has-map");
-  assert.equal(routeZoneTabIndex(SUNFIELD), 0);
-  assert.deepEqual(routeLegMapAttributes(null), {});
-  assert.equal(routeZoneLabelClasses({}), "route-leg-zone");
-  assert.equal(routeZoneTabIndex(null), undefined);
+  const ahead = routeLegView(sunfield, 0, 40);
+  assert.equal(ahead.tier, "S");
+  assert.equal(ahead.classes, "route-leg tier-orange");
+  assert.equal(routeLegView(sunfield, 0, 43).classes, "route-leg tier-orange route-leg-current");
+  assert.equal(routeLegView(sunfield, 0, 46).classes, "route-leg tier-orange route-leg-done");
+  assert.deepEqual(ahead.mapAttributes, { "data-map-zone": "Sunfield", "data-map-caption": "Sunfield" });
+  assert.equal(ahead.zoneClasses, "route-leg-zone has-map");
+  assert.equal(ahead.tabIndex, 0);
+  const unmapped = routeLegView(leg("Ashvale", 42, 46), 0, 40);
+  assert.equal(unmapped.zoneClasses, "route-leg-zone");
+  assert.equal(unmapped.tabIndex, 0);
+  const outside = routeLegView(leg("Nowhere", 42, 46), 0, 40);
+  assert.equal(outside.tier, "C");
+  assert.deepEqual(outside.mapAttributes, {});
+  assert.equal(outside.zoneClasses, "route-leg-zone");
+  assert.equal(outside.tabIndex, undefined);
+});
+
+test("a leg's level box starts one level above the leg's start and names the zone you leave", function labelsLegEnd() {
+  useTestGuide();
+  const view = routeLegView(leg("Sunfield", 42, 46), 2, 40);
+  assert.equal(view.lowestEnd, 43);
+  assert.equal(view.inputId, "route-end-2");
+  assert.equal(view.endLabel, "Leave Sunfield at level");
 });
 
 test("a leg warns when it runs past its zone's range or starts below the zone's level", function warnsAboutLegs() {
-  assert.deepEqual(routeLegWarnings(leg("Sunfield", 38, 52), SUNFIELD), [" past the zone's range, quests turn green", " · starts before the zone's level 40, quests will be harder"]);
-  assert.deepEqual(routeLegWarnings(leg("Sunfield", 39, 51), SUNFIELD), []);
-  assert.deepEqual(routeLegWarnings(leg("Nowhere", 38, 52), null), []);
+  useTestGuide();
+  assert.deepEqual(routeLegView(leg("Sunfield", 38, 52), 0, 40).warnings, [" past the zone's range, quests turn green", " · starts before the zone's level 40, quests will be harder"]);
+  assert.deepEqual(routeLegView(leg("Sunfield", 39, 51), 0, 40).warnings, []);
+  assert.deepEqual(routeLegView(leg("Nowhere", 38, 52), 0, 40).warnings, []);
 });
 
 test("the route panel follows the selected character and its path, and is empty without a snapshot", function followsSelectedCharacter() {
   const { character, snapshot, state } = useTestGuide();
   chooseZone(character, snapshot, "Sunfield");
-  const panel = currentRoutePanel();
-  assert.ok(panel !== null);
-  assert.equal(panel.character.slug, character.slug);
-  assert.equal(panel.snapshot.level, snapshot.level);
-  assert.deepEqual(routePanelLegs(panel), [leg("Sunfield", 43, 50)]);
-  assert.equal(routePanelEnd(panel), 50);
+  const view = routePanelView();
+  assert.ok(view !== null);
+  assert.equal(view.snapshot.level, snapshot.level);
+  assert.deepEqual(view.legs, [leg("Sunfield", 43, 50)]);
+  assert.equal(view.question, "From level 50, where next?");
+  const other: Character = { slug: "other-hero", displayName: "Other Hero", hiddenItemIds: [] };
+  const otherSnapshot = Object.assign({}, snapshot, { level: 30 });
+  state.settings.characters.push(other);
+  state.snapshots[other.slug] = otherSnapshot;
+  state.settings.selectedCharacterSlug = other.slug;
+  const otherView = routePanelView();
+  assert.ok(otherView !== null);
+  assert.equal(otherView.snapshot.level, 30);
+  assert.deepEqual(otherView.legs, []);
+  state.settings.selectedCharacterSlug = character.slug;
   Reflect.deleteProperty(state.snapshots, character.slug);
-  assert.equal(currentRoutePanel(), null);
-  assert.deepEqual(routePanelLegs(null), []);
-  assert.equal(routePanelEnd(null), 0);
+  assert.equal(routePanelView(), null);
+  const choices = zoneChoicesView(null, false);
+  assert.deepEqual(choices.ready, []);
+  assert.deepEqual(choices.later, []);
+  assert.equal(choices.showsToggle, false);
 });
 
 test("each leg row knows the zone after it and whether its levels are empty", function buildsLegRows() {
+  const view = panelWithRoute(42, [savedLeg("Sunfield", 46), savedLeg(null, 50, ["Ashvale"]), savedLeg("Frostcliff", 58)]);
   const legs = [leg("Sunfield", 42, 46), leg(null, 46, 50, ["Ashvale"]), leg("Frostcliff", 50, 58)];
-  assert.deepEqual(routeLegRows(legs), [
+  assert.deepEqual(view.legs, legs);
+  assert.deepEqual(view.rows, [
     { key: "0-Sunfield", leg: legs[0], index: 0, isEmpty: false, nextZone: "" },
     { key: "1-null", leg: legs[1], index: 1, isEmpty: true, nextZone: "Frostcliff" },
     { key: "2-Frostcliff", leg: legs[2], index: 2, isEmpty: false, nextZone: "" }
@@ -217,38 +310,64 @@ test("each leg row knows the zone after it and whether its levels are empty", fu
 });
 
 test("a path is open below level 60, has empty levels while a removed zone leaves a hole, and is done otherwise", function tellsPathStatus() {
-  assert.equal(routePathStatus(46, [leg("Sunfield", 42, 46)]), "open");
-  assert.equal(routePathStatus(60, [leg("Sunfield", 42, 50), leg(null, 50, 55, ["Frostcliff"]), leg("Highpeak", 55, 60)]), "empty-levels");
-  assert.equal(routePathStatus(60, [leg("Sunfield", 42, 55), leg("Highpeak", 55, 60)]), "done");
+  const open = panelWithRoute(42, [savedLeg("Sunfield", 46)]);
+  assert.equal(open.hasEmptyLevels, false);
+  assert.equal(open.isDone, false);
+  const withHole = panelWithRoute(42, [savedLeg("Sunfield", 50), savedLeg(null, 55, ["Frostcliff"]), savedLeg("Highpeak", 60)]);
+  assert.equal(withHole.hasEmptyLevels, true);
+  assert.equal(withHole.isDone, false);
+  const done = panelWithRoute(42, [savedLeg("Sunfield", 55), savedLeg("Highpeak", 60)]);
+  assert.equal(done.hasEmptyLevels, false);
+  assert.equal(done.isDone, true);
 });
 
 test("the panel asks where you level now, then where next from the path's end", function asksWhereNext() {
-  assert.equal(nextZoneQuestion([], 43), "Where are you leveling now?");
-  assert.equal(nextZoneQuestion([leg("Sunfield", 42, 46)], 46), "From level 46, where next?");
+  assert.equal(panelWithRoute(null, []).question, "Where are you leveling now?");
+  assert.equal(panelWithRoute(42, [savedLeg("Sunfield", 46)]).question, "From level 46, where next?");
 });
 
 test("zone suggestions start at the path's end for the character's faction and leave out the zone you are in", function suggestsFromPathEnd() {
-  const { character, snapshot } = useTestGuide();
-  const panel = { character: character, snapshot: snapshot };
-  const suggestions = routeZoneSuggestions(panel, [leg("Sunfield", 42, 46)], 46);
-  assert.deepEqual(suggestions.ready.map(function nameOf(zone) {
+  const view = panelWithRoute(42, [savedLeg("Sunfield", 46)]);
+  assert.deepEqual(view.suggestions.ready.map(function nameOf(zone) {
     return zone.name;
   }), ["Emberpeak", "Greywood", "Mirelands"]);
-  assert.deepEqual(suggestions.later, [FROSTCLIFF]);
-  assert.deepEqual(routeZoneSuggestions(null, [], 46), { ready: [], later: [] });
+  assert.deepEqual(view.suggestions.later, [FROSTCLIFF]);
+});
+
+test("the panel suggests zones only while it asks where next, not with a gap to close or a finished path", function suggestsOnlyWhenAsking() {
+  const { character } = useTestGuide();
+  character.route = { startLevel: 42, legs: [savedLeg("Sunfield", 46)] };
+  const gap: PendingGap = { zone: "Frostcliff", fromLevel: 46, startLevel: 50 };
+  routeEditor.pendingGap = gap;
+  const closingGap = routePanelView();
+  assert.ok(closingGap !== null);
+  assert.deepEqual(closingGap.pendingGap, gap);
+  assert.deepEqual(closingGap.suggestions, { ready: [], later: [] });
+  routeEditor.pendingGap = null;
+  const done = panelWithRoute(42, [savedLeg("Sunfield", 55), savedLeg("Highpeak", 60)]);
+  assert.equal(done.pendingGap, null);
+  assert.deepEqual(done.suggestions, { ready: [], later: [] });
 });
 
 test("ready zones are labelled with their level range and later zones with the level they start at", function labelsZoneChoices() {
-  assert.deepEqual(readyZoneChoices([SUNFIELD]), [{ zone: SUNFIELD, label: "40–50" }]);
-  assert.deepEqual(laterZoneChoices([FROSTCLIFF]), [{ zone: FROSTCLIFF, label: "starts at 50" }]);
+  const choices = zoneChoicesView(panelWithRoute(42, [savedLeg("Sunfield", 46)]), true);
+  assert.deepEqual(choices.ready, [{ zone: EMBERPEAK, label: "39–47" }, { zone: GREYWOOD, label: "40–48" }, { zone: MIRELANDS, label: "40–50" }]);
+  assert.deepEqual(choices.later, [{ zone: FROSTCLIFF, label: "starts at 50" }]);
 });
 
 test("the zone toggle counts the hidden zones, offers fewer once all show, and hides when nothing is hidden", function togglesZones() {
-  assert.equal(zoneToggleText(false, 4), "Show all zones (4 more)");
-  assert.equal(zoneToggleText(true, 0), "Show fewer zones");
-  assert.equal(showsZoneToggle(false, 4), true);
-  assert.equal(showsZoneToggle(true, 0), true);
-  assert.equal(showsZoneToggle(false, 0), false);
+  const leveling = panelWithRoute(null, []);
+  const fewer = zoneChoicesView(leveling, false);
+  assert.deepEqual(zoneNames(fewer.ready), ["Sunfield", "Ashvale", "Emberpeak"]);
+  assert.equal(fewer.toggleText, "Show all zones (2 more)");
+  assert.equal(fewer.showsToggle, true);
+  const all = zoneChoicesView(leveling, true);
+  assert.equal(all.ready.length, 5);
+  assert.equal(all.toggleText, "Show fewer zones");
+  assert.equal(all.showsToggle, true);
+  const lastZones = zoneChoicesView(panelWithRoute(50, [savedLeg("Frostcliff", 54)]), false);
+  assert.deepEqual(zoneNames(lastZones.ready), ["Highpeak"]);
+  assert.equal(lastZones.showsToggle, false);
 });
 
 test("a zone choice carries its tier colour and is marked when it has a map", function colorsZoneChoices() {
@@ -258,9 +377,9 @@ test("a zone choice carries its tier colour and is marked when it has a map", fu
 
 test("empty levels name the removed zones and offer up to three other zones that fit them", function fillsEmptyLevels() {
   useTestGuide();
-  const empty = leg(null, 42, 46, ["Ashvale", "Dunmoor"]);
-  assert.equal(emptyLevelsQuestion(empty), "Levels 42–46 are empty (you removed Ashvale and Dunmoor). Where do you want to level instead?");
-  assert.deepEqual(emptyLevelsFillers(empty, "Frostcliff", "HORDE"), [
+  const view = emptyLevelsView(leg(null, 42, 46, ["Ashvale", "Dunmoor"]), "Frostcliff", "HORDE");
+  assert.equal(view.question, "Levels 42–46 are empty (you removed Ashvale and Dunmoor). Where do you want to level instead?");
+  assert.deepEqual(view.fillers, [
     { zone: SUNFIELD, classes: "route-gap-option tier-orange", text: " Sunfield from 42 to 46" },
     { zone: EMBERPEAK, classes: "route-gap-option tier-green", text: " Emberpeak from 42 to 46" },
     { zone: GREYWOOD, classes: "route-gap-option tier-grey", text: " Greywood from 42 to 46" }
@@ -269,20 +388,20 @@ test("empty levels name the removed zones and offer up to three other zones that
 
 test("starting the next zone earlier warns only when it starts above the empty levels", function startsNextZoneEarlier() {
   useTestGuide();
-  assert.equal(emptyLevelsEarlyText(leg(null, 46, 50), "Frostcliff"), "Start Frostcliff at 46 (quests will be harder)");
-  assert.equal(emptyLevelsEarlyText(leg(null, 49, 50), "Frostcliff"), "Start Frostcliff at 49");
+  assert.equal(emptyLevelsView(leg(null, 46, 50), "Frostcliff", "HORDE").startEarlyText, "Start Frostcliff at 46 (quests will be harder)");
+  assert.equal(emptyLevelsView(leg(null, 49, 50), "Frostcliff", "HORDE").startEarlyText, "Start Frostcliff at 49");
 });
 
 test("a level gap offers to stay in the last zone, fill it in one of three zones, or start early", function closesGaps() {
   useTestGuide();
   const gap: PendingGap = { zone: "Frostcliff", fromLevel: 46, startLevel: 50 };
-  assert.equal(gapQuestionText(gap), "Frostcliff starts at level 50, but your path reaches 46. How do you want to close the gap?");
-  assert.equal(stayInZoneText(gap, [leg("Sunfield", 42, 46)]), "Stay in Sunfield until 50");
-  assert.equal(stayInZoneText(gap, []), "");
-  const fillers = gapFillerChoices(gap, "HORDE");
-  assert.deepEqual(zoneNames(fillers), ["Sunfield", "Emberpeak", "Greywood"]);
-  assert.deepEqual(fillers[0], { zone: SUNFIELD, classes: "route-gap-option tier-orange", text: " Fill 46–50 in Sunfield" });
-  assert.equal(gapEarlyStartText(gap), "Start Frostcliff early at 46 (quests will be harder)");
+  const view = gapResolverView(gap, [leg("Sunfield", 42, 46)], "HORDE");
+  assert.equal(view.question, "Frostcliff starts at level 50, but your path reaches 46. How do you want to close the gap?");
+  assert.equal(view.stayText, "Stay in Sunfield until 50");
+  assert.equal(gapResolverView(gap, [], "HORDE").stayText, "");
+  assert.deepEqual(zoneNames(view.fillers), ["Sunfield", "Emberpeak", "Greywood"]);
+  assert.deepEqual(view.fillers[0], { zone: SUNFIELD, classes: "route-gap-option tier-orange", text: " Fill 46–50 in Sunfield" });
+  assert.equal(view.earlyText, "Start Frostcliff early at 46 (quests will be harder)");
 });
 
 test("a paired slot lists each part with what it replaces or a line to fill the empty slot", function showsPairedSlots() {

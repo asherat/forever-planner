@@ -59,7 +59,7 @@ All code is in `web/src/`; the page entries are `main.ts` (gear), `crafting.ts` 
 | `route.ts` | Leveling path: zone suggestions, legs, gaps, empty levels, dungeons by area |
 | `questie.ts` | CBOR decoder and Questie lookups. A record whose keys are exactly 1..n is packed as a list; `asKeyedTable` reads it as fields 1..n. A creature or object is pinned at its most central spawn (`centralSpawn`), since spawn lists are sorted by x |
 | `tsm.ts`, `lua.ts`, `wow-folder.ts`, `folder-data.ts` | TSM parsers; Lua table reader; folder handle, permission, `Interface/AddOns` and saved variables; reading the folder into the store |
-| `prices.ts`, `map-popover.ts` | Item links, icons, prices, vendor offers, money text; hover maps and where a source is on them |
+| `prices.ts` | Item links, icons, prices, vendor offers, money text |
 | `crafting-plan.ts` | Crafting planner: offers, cheapest recipe (depth and cycle guard), stock from your characters (crafter first), plan trees, totals. Prices, vendors, faction, Bartering and the characters whose bags count come in as a `Supply` (`currentSupply()` in `ui/price-scope.ts`) |
 | `profession-recipes.ts`, `profession-tools.ts` | Recipe facts: levels and colours, skill ranks, skill-up chance, Working Overtime, trainer fees and how a recipe is learned (`learnCost`); tool categories, which a recipe still needs and their cost |
 | `profession-candidates.ts`, `profession-bundles.ts` | What each learnable recipe costs at a skill (material prices through own crafts); what one skill point costs with it (`bundleAt`: worked out once per recipe and skill, and redone only when an item it uses or makes changes, `useBundle`), the best recipe per point and the leftover-point crafts |
@@ -70,7 +70,7 @@ All code is in `web/src/`; the page entries are `main.ts` (gear), `crafting.ts` 
 | `money-back.ts` | What a craft is worth back (`moneyBackOf`, `moneyBackForCount`) |
 | `state.ts`, `types.ts`, `legacy.ts`, `keyed-cache.ts` | The store and storage; shared types; types of the `window` data globals and `exposeForDebugging` (devtools and Playwright only); self-clearing caches |
 | `tool-page.ts`, `crafting.ts`, `professions.ts` | The two tool pages and their shared start; page logic in `ui/crafting-page.ts`, `ui/profession-page.ts` and the other `ui/profession-*.ts` |
-| `components/*.vue`, `ui/*.ts` | Components, and the UI logic and rows behind them. The gear page roots are `GearPage`, `SettingsDialog` and `TopBarControls` |
+| `components/*.vue`, `ui/*.ts` | Components, and the views, rows and page actions behind them; hover maps and where a source is on them (`ui/map-popover.ts`). The gear page roots are `GearPage`, `SettingsDialog` and `TopBarControls` |
 | `web/public/zone-guide.js`, `game-rules.js` | Hand-maintained: zone tiers, notes, level ranges and dungeons; slots, proficiencies, spec presets |
 | `web/public/data/*.js`, `maps/*.jpg` | Generated. Don't edit by hand |
 | `data/build.py` | Crawls the Battle.net API, wago.tools and the wowsims database and writes `web/public/data/*.js` |
@@ -198,7 +198,7 @@ DataStore (Altoholic) is not a source: its saved file rounds the numbers it pack
 
 SOLID, translated to functional TypeScript + Vue (no classes, no DI container):
 
-- **One job per module and per function.** Logic modules (`scoring`, `sources`, `upgrades`, `route`, `crafting-plan`, the `profession-*` modules) are typed and DOM-free. `ui/*.ts` turns their results into view rows and holds page actions. Components bind rows to markup; each computed calls one `ui/` function. A function doing several jobs is split into named steps.
+- **One job per module and per function.** Logic modules (`scoring`, `sources`, `upgrades`, `route`, `crafting-plan`, the `profession-*` modules) are typed and DOM-free. `ui/*.ts` turns their results into view rows and holds page actions. Components bind a view to markup: one `view` computed calling one `…View` function in `ui/`, plus a second only for a part a click changes, so the costly part isn't redone (the two tool pages: one per page area, at most four). A function doing several jobs is split into named steps.
 - **Dependencies point down.** Logic never imports `ui/` or a page; a page never imports another page's module (shared pieces get their own module); lower code triggers higher code through callbacks. No import cycles.
 - **Logic reads no `state`**: it takes what it needs as arguments (`FolderData`, `Supply`, `CrafterContext`, the character, the snapshot). Only `addon` and `folder-data` fill the store. Generated data is still read from `window` globals (`FOREVER_RECIPES`, `GAME_RULES`, …), and tests set them (`resetPlanner`): kept on purpose, since importing them would change `build.py`, the builders and the refresh workflow, and tests couldn't swap the item list. Questie and TSM readers are imported, never read from `window`.
 - **One answer to each question**: `snapshotOf`, `professionOf`, `knowsRecipe` in `state.ts`.

@@ -10,14 +10,26 @@ interface SlotUpgradeTooltip {
   tooltip: Tooltip;
 }
 
-export function equippedSlotTooltip(slotDefinition: SlotDefinition, snapshot: Snapshot, equipped: Item | null): Tooltip {
+interface PaperDollSlotView {
+  classes: string;
+  href: string | undefined;
+  label: string;
+  equipped: Item | null;
+  ghost: Item | null;
+  isPicked: boolean;
+  badge: string;
+  equippedTooltip: Tooltip;
+  upgrade: SlotUpgradeTooltip | null;
+}
+
+function equippedSlotTooltip(slotDefinition: SlotDefinition, snapshot: Snapshot, equipped: Item | null): Tooltip {
   if (equipped === null) {
     return { title: slotDefinition.label, titleClass: "", subtitle: "Empty", lines: [] };
   }
   return itemTooltip(equipped, slotDefinition.label, mainHandSwing(snapshot));
 }
 
-export function firstPickedItem(character: Character, slotKey: string): Item | null {
+function firstPickedItem(character: Character, slotKey: string): Item | null {
   const picks = slotPicks(characterPlan(character), slotKey);
   if (picks.length === 0) {
     return null;
@@ -25,7 +37,7 @@ export function firstPickedItem(character: Character, slotKey: string): Item | n
   return pickedItem(picks[0]);
 }
 
-export function slotUpgradeTooltip(slotDefinition: SlotDefinition, snapshot: Snapshot, character: Character, picked: Item | null, options: UpgradeOptions | null): SlotUpgradeTooltip | null {
+function slotUpgradeTooltip(slotDefinition: SlotDefinition, snapshot: Snapshot, character: Character, picked: Item | null, options: UpgradeOptions | null): SlotUpgradeTooltip | null {
   if (picked !== null) {
     return { label: "In your plan", tooltip: comparisonTooltip(slotDefinition, snapshot, character, { item: picked, availableLevel: 0, routeLeg: null, gain: 0 }) };
   }
@@ -35,7 +47,7 @@ export function slotUpgradeTooltip(slotDefinition: SlotDefinition, snapshot: Sna
   return null;
 }
 
-export function slotGhostItem(equipped: Item | null, picked: Item | null, options: UpgradeOptions | null): Item | null {
+function slotGhostItem(equipped: Item | null, picked: Item | null, options: UpgradeOptions | null): Item | null {
   if (equipped !== null) {
     return null;
   }
@@ -48,21 +60,21 @@ export function slotGhostItem(equipped: Item | null, picked: Item | null, option
   return null;
 }
 
-export function slotBadgeText(options: UpgradeOptions | null, character: Character): string {
+function slotBadgeText(options: UpgradeOptions | null, character: Character): string {
   if (options === null) {
     return "";
   }
   return slotGainBadge(options.best, character);
 }
 
-export function slotHref(slotKey: string, options: UpgradeOptions | null, picked: Item | null): string | undefined {
+function slotHref(slotKey: string, options: UpgradeOptions | null, picked: Item | null): string | undefined {
   if (options === null && picked === null) {
     return undefined;
   }
   return "#upgrade-" + slotKey;
 }
 
-export function slotAriaLabel(slotLabel: string, equipped: Item | null, badge: string, picked: Item | null): string {
+function slotAriaLabel(slotLabel: string, equipped: Item | null, badge: string, picked: Item | null): string {
   let text = slotLabel + ": ";
   if (equipped === null) {
     text += "empty";
@@ -76,4 +88,21 @@ export function slotAriaLabel(slotLabel: string, equipped: Item | null, badge: s
     text += ". In your plan: " + picked.name;
   }
   return text;
+}
+
+export function paperDollSlotView(slotDefinition: SlotDefinition, snapshot: Snapshot, character: Character, options: UpgradeOptions | null): PaperDollSlotView {
+  const equipped = snapshot.equipment[slotDefinition.key] || null;
+  const picked = firstPickedItem(character, slotDefinition.key);
+  const badge = slotBadgeText(options, character);
+  return {
+    classes: "slot slot-" + slotDefinition.column,
+    href: slotHref(slotDefinition.key, options, picked),
+    label: slotAriaLabel(slotDefinition.label, equipped, badge, picked),
+    equipped: equipped,
+    ghost: slotGhostItem(equipped, picked, options),
+    isPicked: picked !== null,
+    badge: badge,
+    equippedTooltip: equippedSlotTooltip(slotDefinition, snapshot, equipped),
+    upgrade: slotUpgradeTooltip(slotDefinition, snapshot, character, picked, options)
+  };
 }

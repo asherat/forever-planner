@@ -1,9 +1,9 @@
 import "../legacy.ts";
-import { collectNodes, craftingItem, isBindOnPickup, planList, recipesByItem } from "../crafting-plan.ts";
+import { aggregatePlans, collectNodes, craftingItem, isBindOnPickup, planList, recipesByItem } from "../crafting-plan.ts";
 import { crafting, saveCraftingList } from "./crafting-settings.ts";
 import { isInScope } from "./price-scope.ts";
 import { qualityClass } from "../prices.ts";
-import type { CraftingEntry, Inventory, Plan, PlanMode, PlanNode, Recipe, ShoppingLine, TakingLine } from "../crafting-plan.ts";
+import type { CraftingEntry, Inventory, Plan, PlanMode, PlanNode, PlanTotals, Recipe, ShoppingLine, TakingLine } from "../crafting-plan.ts";
 import { takingPlaces } from "./inventory-text.ts";
 import type { ExportLine } from "./shopping-export.ts";
 import { isRemovedName, knowsRecipe, professionOf, selectedCharacter, setStatus, state } from "../state.ts";
@@ -132,7 +132,7 @@ function planVerdict(plan: Plan): Verdict {
   return verdict;
 }
 
-export interface EntryVerdict {
+interface EntryVerdict {
   isForSale: boolean;
   readyMade: number;
   hasSaving: boolean;
@@ -141,7 +141,7 @@ export interface EntryVerdict {
   loss: number;
 }
 
-export function entryVerdict(plan: Plan): EntryVerdict {
+function entryVerdict(plan: Plan): EntryVerdict {
   const verdict = planVerdict(plan);
   return {
     isForSale: verdict.readyMade !== null,
@@ -153,13 +153,13 @@ export function entryVerdict(plan: Plan): EntryVerdict {
   };
 }
 
-export interface EntryMoves {
+interface EntryMoves {
   upDisabled: boolean;
   downDisabled: boolean;
   showsMoves: boolean;
 }
 
-export function entryMoves(moveUp: number | null, moveDown: number | null): EntryMoves {
+function entryMoves(moveUp: number | null, moveDown: number | null): EntryMoves {
   return { upDisabled: moveUp === null, downDisabled: moveDown === null, showsMoves: moveUp !== null || moveDown !== null };
 }
 
@@ -270,7 +270,7 @@ function shoppingText(line: ShoppingLine): string {
   return " ×" + line.quantity;
 }
 
-export interface ShoppingListRow {
+interface ShoppingListRow {
   key: number;
   itemId: number;
   quantity: string;
@@ -279,7 +279,7 @@ export interface ShoppingListRow {
   where: string;
 }
 
-export function shoppingListRows(lines: ShoppingLine[]): ShoppingListRow[] {
+function shoppingListRows(lines: ShoppingLine[]): ShoppingListRow[] {
   return lines.map(function rowOf(line) {
     let where = "";
     if (line.offer !== null) {
@@ -289,20 +289,20 @@ export function shoppingListRows(lines: ShoppingLine[]): ShoppingListRow[] {
   });
 }
 
-export interface TakingListRow {
+interface TakingListRow {
   key: string;
   itemId: number;
   count: string;
   places: string;
 }
 
-export function takingListRows(lines: TakingLine[]): TakingListRow[] {
+function takingListRows(lines: TakingLine[]): TakingListRow[] {
   return lines.map(function rowOf(line) {
     return { key: line.character + "|" + line.itemId, itemId: line.itemId, count: " ×" + line.count, places: takingPlaces(line) };
   });
 }
 
-export function shoppingExportLines(lines: ShoppingLine[]): ExportLine[] {
+function shoppingExportLines(lines: ShoppingLine[]): ExportLine[] {
   return lines.map(function lineOf(line) {
     return { itemId: line.itemId, quantity: line.quantity, fromVendor: line.offer !== null && line.offer.where === "vendor" };
   });
@@ -410,13 +410,41 @@ export function inventoryRows(): InventoryRow[] | null {
   return rows;
 }
 
-export interface InventorySettings {
+interface CraftingSummaryView {
+  hasLearning: boolean;
+  shopping: ShoppingListRow[];
+  hasNoShopping: boolean;
+  hasShopping: boolean;
+  shoppingExport: ExportLine[];
+  taking: TakingListRow[];
+  hasTaking: boolean;
+  crafters: CrafterRow[];
+  hasCrafters: boolean;
   useInventory: boolean;
   isLocked: boolean;
+  missingInventoryText: string;
+  inventoryCharacters: InventoryRow[];
 }
 
-export function inventorySettings(): InventorySettings {
-  return { useInventory: crafting.list.useInventory, isLocked: !crafting.list.useInventory };
+export function craftingSummaryView(totals: PlanTotals, learning: number): CraftingSummaryView {
+  const shopping = shoppingListRows(totals.shopping);
+  const taking = takingListRows(totals.taking);
+  const crafters = totals.professions.map(crafterRow);
+  return {
+    hasLearning: learning > 0,
+    shopping: shopping,
+    hasNoShopping: shopping.length === 0,
+    hasShopping: totals.shopping.length > 0,
+    shoppingExport: shoppingExportLines(totals.shopping),
+    taking: taking,
+    hasTaking: taking.length > 0,
+    crafters: crafters,
+    hasCrafters: crafters.length > 0,
+    useInventory: crafting.list.useInventory,
+    isLocked: !crafting.list.useInventory,
+    missingInventoryText: inventoryHint(),
+    inventoryCharacters: inventoryRows() || []
+  };
 }
 
 const MIN_SEARCH_LETTERS = 2;
@@ -662,4 +690,77 @@ function withMoves(crafted: CraftingRow[]): CraftingRow[] {
 export function craftingGroups(plans: Plan[]): CraftingGroups {
   const rows = plans.map(craftingRowOf);
   return { readyMade: rows.filter(isReadyMade), toCraft: withMoves(rows.filter(needsCrafting)) };
+}
+
+interface CraftingPageView {
+  hasPlans: boolean;
+  hasBought: boolean;
+  boughtRows: CraftingRow[];
+  hasCrafted: boolean;
+  craftedRows: CraftingRow[];
+  isShared: boolean;
+  isLocked: boolean;
+  totals: PlanTotals;
+  learning: number;
+}
+
+export function craftingPageView(): CraftingPageView {
+  const plans = plannedList();
+  const groups = craftingGroups(plans);
+  return {
+    hasPlans: plans.length > 0,
+    hasBought: groups.readyMade.length > 0,
+    boughtRows: groups.readyMade,
+    hasCrafted: groups.toCraft.length > 0,
+    craftedRows: groups.toCraft,
+    isShared: crafting.list.sharesMaterials,
+    isLocked: !crafting.list.useInventory,
+    totals: aggregatePlans(plans),
+    learning: recipesToLearnCost(plans)
+  };
+}
+
+interface CraftingEntryView {
+  quantityId: string;
+  quantity: string;
+  moves: EntryMoves;
+  isCrafted: boolean;
+  verdict: EntryVerdict;
+  requirements: Requirements;
+}
+
+export function craftingEntryView(plan: Plan, index: number, moveUp: number | null, moveDown: number | null): CraftingEntryView {
+  return {
+    quantityId: "crafting-quantity-" + index,
+    quantity: String(plan.entry.quantity),
+    moves: entryMoves(moveUp, moveDown),
+    isCrafted: plan.root.recipe !== null,
+    verdict: entryVerdict(plan),
+    requirements: planRequirements(plan)
+  };
+}
+
+interface PlanTreeChild {
+  key: string;
+  node: PlanNode;
+}
+
+interface PlanTreeNodeView {
+  quantity: string;
+  choices: ModeChoice[];
+  explanation: string;
+  hasChildren: boolean;
+  children: PlanTreeChild[];
+}
+
+export function planTreeNodeView(node: PlanNode): PlanTreeNodeView {
+  return {
+    quantity: "×" + node.quantity,
+    choices: modeChoices(node),
+    explanation: nodeExplanation(node),
+    hasChildren: node.children.length > 0,
+    children: node.children.map(function rowOf(child, index) {
+      return { key: index + ":" + child.itemId, node: child };
+    })
+  };
 }

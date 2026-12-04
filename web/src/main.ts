@@ -7,7 +7,7 @@ import * as gear from "./gear.ts";
 import { exposeForDebugging } from "./legacy.ts";
 import { QUESTIE } from "./questie.ts";
 import * as folderData from "./folder-data.ts";
-import * as mapPopover from "./map-popover.ts";
+import * as mapPopover from "./ui/map-popover.ts";
 import * as prices from "./prices.ts";
 import * as route from "./route.ts";
 import * as scoring from "./scoring.ts";
