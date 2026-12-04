@@ -59,7 +59,6 @@ test("an empty gear plan says so and offers the best upgrades only when there ar
   state.upgradeOptions = [];
   const view = gearPlanView();
   assert.ok(view);
-  assert.equal(view.isEmpty, true);
   assert.equal(view.hasPicks, false);
   assert.equal(view.hasUpgrades, false);
   assert.equal(view.cost, null);
@@ -79,7 +78,6 @@ test("the gear plan puts Craft all only under the craft group, adds up the cost 
   const view = gearPlanView();
   assert.ok(view);
   assert.equal(view.snapshot, state.snapshots[character.slug]);
-  assert.equal(view.isEmpty, false);
   assert.equal(view.hasPicks, true);
   assert.deepEqual(view.groups.map(function brief(group) { return [group.title, group.showsCraftAll, group.craftAll, group.entries.length]; }), [["Craft", true, "crafting.html#items=14:1", 1], ["Tanaris", false, "crafting.html#items=14:1", 1]]);
   assert.deepEqual(view.cost, { total: 5000, money: 3000, isShort: true, moneyClass: "verdict-bad" });

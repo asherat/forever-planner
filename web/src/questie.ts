@@ -518,11 +518,7 @@ function questStarter(reader: QuestieReader, zones: Zones, questId: number): Pla
 
 function questPrerequisites(reader: QuestieReader, questId: number): number[] {
   const prerequisites = asNumbers(entityTable(reader, "Quest", questId, QUEST_FIELDS.preQuestGroup));
-  const singles = asNumbers(entityTable(reader, "Quest", questId, QUEST_FIELDS.preQuestSingle));
-  if (singles.length > 0) {
-    prerequisites.push(singles[0]);
-  }
-  return prerequisites;
+  return prerequisites.concat(asNumbers(entityTable(reader, "Quest", questId, QUEST_FIELDS.preQuestSingle)));
 }
 
 function collectChain(reader: QuestieReader, questId: number, ordered: number[], visiting: Set<number>): void {
@@ -607,7 +603,7 @@ function questChain(details: QuestieDetails, questId: number): ChainStep[] {
   const steps: ChainStep[] = [];
   for (const chainQuestId of ordered) {
     steps.push(Object.assign(questInfo(details.reader, details.zones, chainQuestId), {
-      starter: questStarter(details.reader, details.zones, chainQuestId),
+      starter: questStarterFor(details, chainQuestId),
       requiresAll: asNumbers(entityTable(details.reader, "Quest", chainQuestId, QUEST_FIELDS.preQuestGroup)),
       requiresAny: asNumbers(entityTable(details.reader, "Quest", chainQuestId, QUEST_FIELDS.preQuestSingle))
     }));
@@ -647,12 +643,14 @@ function isStepUnlocked(step: ChainStep, completed: Set<number>, stepIds: Set<nu
   if (step.requiresAny.length === 0) {
     return true;
   }
+  let anyInChain = false;
   for (const questId of step.requiresAny) {
-    if (isPrerequisiteMet(questId, completed, stepIds)) {
+    if (completed.has(questId)) {
       return true;
     }
+    anyInChain = anyInChain || stepIds.has(questId);
   }
-  return false;
+  return !anyInChain;
 }
 
 function availableSteps(steps: ChainStep[], completed: Set<number>): ChainStep[] {

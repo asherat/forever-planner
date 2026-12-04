@@ -879,7 +879,7 @@ test("lets another of your characters craft a material it knows, and says who", 
     [2, "Test Hero · bank and mailbox", "", [["Collect the mail from Alt Smith", "", [["4×", BOLT]]]], []]
   ]);
   assert.equal(stages[0].craftNumber, 3);
-  assert.equal(stages[0].craftTitle, "Test Hero · craft");
+  assert.equal(stages[0].craftName, "Test Hero");
   assert.equal(stages[0].groups[0].look.icon.replace(/forever-[a-z]+/, "forever-xx"), "https://render.worldofwarcraft.com/forever-xx/icons/56/classicon_paladin.jpg");
   assert.equal(stages[0].groups[0].look.nameClass, "class-name class-name-paladin");
   assert.deepEqual([stages[0].groups[1].name, stages[0].groups[1].place], ["Test Hero", "· bank and mailbox"]);
@@ -928,7 +928,7 @@ test("an alt crafting bars says how many crafts and how many bars they make, mak
   const guide = buildGuide("Tailoring", 1, 5, { knownRecipeIds: [], canCraft: ANYONE, ownedTools: [] }, currentSupply());
   const stages = stageRows(savedPlan(guide), null, character);
   const alt = stages[0].groups[0];
-  assert.equal(alt.title, "Alt Smith");
+  assert.deepEqual([alt.name, alt.place], ["Alt Smith", ""]);
   assert.deepEqual(alt.lines.filter(function isCraft(line) { return line.label === "Craft"; }).map(function lineOf(line) { return [line.items[0].quantity, line.items[0].itemId, line.note]; }), [["2×", DUST, "for the Bolt of Linen Cloth"], ["2×", BOLT, "makes 4, 2 per craft"]]);
   const mail = alt.lines.find(function isMail(line) { return line.label.startsWith("Mail to"); });
   assert.ok(mail);
@@ -947,7 +947,7 @@ function linesOf(lines: ChecklistItem[]): (string | number)[][] {
 
 function describeGroups(groups: ChecklistGroup[]): unknown[][] {
   return groups.map(function groupOf(group) {
-    return [group.number, group.title, group.subtitle, group.lines.map(function lineOf(line) { return [line.label, line.note, linesOf(line.items)]; }), linesOf(group.bags)];
+    return [group.number, [group.name, group.place].filter(Boolean).join(" "), group.subtitle, group.lines.map(function lineOf(line) { return [line.label, line.note, linesOf(line.items)]; }), linesOf(group.bags)];
   });
 }
 
@@ -1058,7 +1058,7 @@ test("says which trainer teaches a recipe and shows its recipe for one craft", f
   const guide = buildGuide("Tailoring", 160, 170, { knownRecipeIds: [], canCraft: ANYONE, ownedTools: [] }, currentSupply());
   const stages = stageRows(savedPlan(guide), null, character);
   assert.deepEqual(stages[0].steps[0].learn.map(function learnOf(row) { return [row.range, row.names, row.source?.text]; }), [["at 160", "Recipe 1", "An Expert Tailor"]]);
-  assert.equal(stages[0].lessons.length, 0);
+  assert.equal(stages[0].groups.flatMap(function linesOf(group) { return group.lines; }).filter(function isPattern(line) { return line.pattern !== null; }).length, 0);
   assert.deepEqual(stages[0].steps[0].recipe.lines, [{ className: "", text: "3× Linen Cloth" }]);
   assert.equal(stages[0].steps[0].recipe.subtitle, "One craft makes 2 and takes:");
 });

@@ -2,6 +2,7 @@ import "../legacy.ts";
 import { craftingItem, isBindOnPickup, recipesByItem } from "../crafting-plan.ts";
 import { formatMoney, qualityClass } from "../prices.ts";
 import { recipeLevels } from "../profession-recipes.ts";
+import { itemById } from "../sources.ts";
 import type { Item } from "../types.ts";
 import { hasItemData, itemData } from "./item-data.ts";
 import { statLabel } from "./upgrade-card.ts";
@@ -11,20 +12,11 @@ const HAND_LABELS: Record<string, string> = { TWOHWEAPON: "Two-hand", WEAPON: "O
 const BINDING_TEXTS: Record<string, string> = { ON_EQUIP: "Binds when equipped", ON_ACQUIRE: "Binds when picked up" };
 const VENDOR_SELL_PRICE = 0;
 
-let gearIndex: { items: Item[] | null; byId: Map<number, Item> } = { items: null, byId: new Map() };
-
 function gearItem(itemId: number): Item | null {
   if (!hasItemData()) {
     return null;
   }
-  if (gearIndex.items !== window.FOREVER_ITEMS) {
-    const byId = new Map<number, Item>();
-    for (const item of window.FOREVER_ITEMS) {
-      byId.set(item.id, item);
-    }
-    gearIndex = { items: window.FOREVER_ITEMS, byId: byId };
-  }
-  return gearIndex.byId.get(itemId) || null;
+  return itemById(itemId);
 }
 
 function slotLabel(item: Item): string {

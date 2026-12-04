@@ -74,7 +74,6 @@ export interface ChecklistGroup {
   look: CharacterLook;
   name: string;
   place: string;
-  title: string;
   subtitle: string;
   lines: ChecklistLine[];
   bags: ChecklistItem[];
@@ -196,11 +195,11 @@ function isBoughtByCharacter(buyer: string): (row: MaterialRow) => boolean {
   };
 }
 
-function isAuctionRow(row: { fromVendor: boolean }): boolean {
+export function isAuctionRow(row: { fromVendor: boolean }): boolean {
   return !row.fromVendor;
 }
 
-function isVendorRow(row: { fromVendor: boolean }): boolean {
+export function isVendorRow(row: { fromVendor: boolean }): boolean {
   return row.fromVendor;
 }
 
@@ -335,7 +334,6 @@ function altGroup(saved: SavedGuide, checklist: StageChecklist, tally: Character
     look: checklist.lookOf(tally.name),
     name: tally.name,
     place: "",
-    title: tally.name,
     subtitle: altSubtitle(collect.length > 0, buys.length > 0, crafts.length > 0, mail.length > 0),
     lines: collect.concat(buys, crafts, mail),
     bags: [],
@@ -356,7 +354,7 @@ function groupOrder(tally: CharacterTally, ownName: string): number {
   return 2;
 }
 
-function crafterTitle(ownName: string): string {
+export function crafterTitle(ownName: string): string {
   if (ownName === "") {
     return "You";
   }
@@ -376,7 +374,7 @@ function shopPlace(rows: MaterialRow[], patterns: LessonRow[]): string {
 
 function crafterGroup(checklist: StageChecklist, key: string, place: string): ChecklistGroup {
   const name = crafterTitle(checklist.ownName);
-  return { key: key, number: 0, look: checklist.lookOf(checklist.ownName), name: name, place: place, title: name + " " + place, subtitle: "", lines: [], bags: [], isShop: false, folds: false };
+  return { key: key, number: 0, look: checklist.lookOf(checklist.ownName), name: name, place: place, subtitle: "", lines: [], bags: [], isShop: false, folds: false };
 }
 
 function shopGroup(saved: SavedGuide, checklist: StageChecklist): ChecklistGroup {

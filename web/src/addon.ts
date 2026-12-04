@@ -545,7 +545,9 @@ export function addonInventory(characters: AddonCharacter[] | null): Inventory |
   const byName: Record<string, InventoryCharacter> = {};
   let newest = 0;
   for (const character of holders) {
-    byName[character.displayName] = inventoryCharacterOf(character);
+    if (!isRemovedSave(character)) {
+      byName[character.displayName] = inventoryCharacterOf(character);
+    }
     newest = Math.max(newest, character.savedAt);
   }
   addMailOnItsWay(byName, characters || []);
@@ -603,17 +605,21 @@ function selectListedCharacter(snapshots: Record<string, Snapshot>): void {
   }
 }
 
-function isStillRemoved(character: AddonCharacter): boolean {
+function isRemovedSave(character: AddonCharacter): boolean {
   const removed = state.settings.removedCharacters;
-  if (!removed || removed[character.slug] === undefined) {
-    return false;
+  return removed !== undefined && removed[character.slug] !== undefined && character.savedAt <= removed[character.slug];
+}
+
+function isStillRemoved(character: AddonCharacter): boolean {
+  if (isRemovedSave(character)) {
+    return true;
   }
-  if (character.savedAt > removed[character.slug]) {
+  const removed = state.settings.removedCharacters;
+  if (removed && removed[character.slug] !== undefined) {
     delete removed[character.slug];
     saveSettings();
-    return false;
   }
-  return true;
+  return false;
 }
 
 export function applyAddonCharacters(): void {

@@ -1,12 +1,13 @@
 import { ref } from "vue";
 import "../legacy.ts";
 import { dungeonForArea, isRouteActive, routeLegs } from "../route.ts";
-import { activeSpec, comparisonBaseline, itemScore, itemWithSuffix, slotDefinitionByKey, weightsForSpec } from "../scoring.ts";
-import { averageMaterialCost, equippedItemIds, firstCraftSource, isBuyableOnAuctionHouse, isReputationWithinReach, itemById, obtainableSources, onlySkippedDungeons, reputationRequirementText } from "../sources.ts";
+import { activeSpec, exactSlotGain, itemWithSuffix, slotDefinitionByKey, weightsForSpec } from "../scoring.ts";
+import { equippedItemIds, firstCraftSource, isBuyableOnAuctionHouse, itemById, obtainableSources, questsThenDrops, sourceCost } from "../sources.ts";
 import { unitCost } from "../prices.ts";
-import { saveSettings, selectedCharacter, state } from "../state.ts";
-import type { Character, CraftSource, Item, ItemSource, PairedUpgradeOptions, RouteLeg, Snapshot, UpgradeOptions, Weights } from "../types.ts";
-import { isOffPath, routeAvailability } from "../upgrades.ts";
+import { saveSettings, selectedCharacter, selectedPlayer, state } from "../state.ts";
+import type { Character, Item, ItemSource, PairedUpgradeOptions, RouteLeg, Snapshot, UpgradeOptions, Weights } from "../types.ts";
+import { reachProblem, routeAvailability } from "../upgrades.ts";
+import { reachNote } from "./upgrade-card.ts";
 
 export interface PlanPick {
   itemId: number;
@@ -277,17 +278,7 @@ export function plannedItemsBySlot(character: Character): Record<string, Item[]>
 }
 
 function offPathPlanNote(item: Item, snapshot: Snapshot, character: Character): string {
-  if (!isReputationWithinReach(item, snapshot, state)) {
-    return reputationRequirementText(item, snapshot, state);
-  }
-  const skipped = onlySkippedDungeons(item, snapshot, character, state);
-  if (skipped.length > 0) {
-    return "Only from " + skipped.join(" and ") + ", which you skipped";
-  }
-  if (isOffPath(item, snapshot, character, state)) {
-    return "Not on your path";
-  }
-  return "";
+  return reachNote(reachProblem(item, snapshot, character, state), item, snapshot);
 }
 
 function routeLegIndex(character: Character, snapshot: Snapshot, leg: RouteLeg): number {
@@ -301,11 +292,9 @@ function routeLegIndex(character: Character, snapshot: Snapshot, leg: RouteLeg):
 }
 
 function sourceInZone(sources: ItemSource[], zone: string): ItemSource | null {
-  for (const type of ["quest", "drop"]) {
-    for (const source of sources) {
-      if (source.type === type && source.zone === zone) {
-        return source;
-      }
+  for (const source of questsThenDrops(sources)) {
+    if (source.zone === zone) {
+      return source;
     }
   }
   return null;
@@ -400,8 +389,8 @@ function dungeonPlacement(dungeonName: string, source: ItemSource, snapshot: Sna
 }
 
 function freePlacement(sources: ItemSource[], snapshot: Snapshot, character: Character): Placement | null {
-  const source = firstOfType(sources, "quest") || firstOfType(sources, "drop");
-  if (source === null || !source.zone) {
+  const source = questsThenDrops(sources)[0];
+  if (source === undefined || !source.zone) {
     return null;
   }
   const dungeon = dungeonForArea(source.zone);
@@ -443,14 +432,8 @@ function entryPrice(kind: PlanKind, item: Item, source: ItemSource | null, snaps
   if (kind === "auction") {
     return unitCost(state.tsm, item.id);
   }
-  if (kind === "vendor" && source !== null && source.price !== undefined) {
-    return source.price as number;
-  }
-  if (kind === "craft" && source !== null) {
-    const cost = averageMaterialCost(source as CraftSource, snapshot, state);
-    if (cost.missing === 0) {
-      return cost.total;
-    }
+  if ((kind === "vendor" || kind === "craft") && source !== null) {
+    return sourceCost(source, snapshot, state);
   }
   return null;
 }
@@ -486,9 +469,9 @@ export function planGroups(character: Character, snapshot: Snapshot): PlanGroup[
   return Array.from(groups.values()).sort(compareGroups);
 }
 
-export function craftedPlanItemIds(character: Character, snapshot: Snapshot): number[] {
+function craftedItemIds(groups: PlanGroup[]): number[] {
   const itemIds: number[] = [];
-  for (const group of planGroups(character, snapshot)) {
+  for (const group of groups) {
     for (const entry of group.entries) {
       if (entry.kind === "craft") {
         itemIds.push(entry.item.id);
@@ -514,7 +497,6 @@ interface PlanGroupView {
 
 interface GearPlanView {
   snapshot: Snapshot;
-  isEmpty: boolean;
   hasPicks: boolean;
   hasUpgrades: boolean;
   cost: PlanCost | null;
@@ -522,16 +504,15 @@ interface GearPlanView {
 }
 
 export function gearPlanView(): GearPlanView | null {
-  const character = selectedCharacter();
-  if (character === null || !state.snapshots[character.slug]) {
+  const player = selectedPlayer();
+  if (player === null) {
     return null;
   }
-  const snapshot = state.snapshots[character.slug];
-  const groups = planGroups(character, snapshot);
-  const craftAll = craftAllHref(craftedPlanItemIds(character, snapshot));
+  const snapshot = player.snapshot;
+  const groups = planGroups(player.character, snapshot);
+  const craftAll = craftAllHref(craftedItemIds(groups));
   return {
     snapshot: snapshot,
-    isEmpty: groups.length === 0,
     hasPicks: groups.length > 0,
     hasUpgrades: state.upgradeOptions.length > 0,
     cost: planCost(groups, snapshot),
@@ -546,7 +527,7 @@ function isStillAnUpgrade(slotKey: string, item: Item, weights: Weights, snapsho
   if (slotDefinition === null) {
     return false;
   }
-  return itemScore(item, weights, slotKey) > comparisonBaseline(slotDefinition, snapshot, item, weights);
+  return exactSlotGain(slotDefinition, snapshot, item, weights) > 0;
 }
 
 export function pruneGearPlan(character: Character, snapshot: Snapshot): string[] {

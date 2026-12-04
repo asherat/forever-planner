@@ -98,11 +98,11 @@ function craftedPrice(pricing: Pricing, recipe: Recipe, skill: number, path: num
 }
 
 export function priceAt(pricing: Pricing, itemId: number, skill: number, path: number[], supply: Supply): Priced | null {
-  const key = itemId + ":" + skill;
-  const isOnPath = path.indexOf(itemId) !== -1;
-  if (!isOnPath && pricing.cache.has(key)) {
+  const key = itemId + ":" + skill + ":" + path.join(",");
+  if (pricing.cache.has(key)) {
     return pricing.cache.get(key) || null;
   }
+  const isOnPath = path.indexOf(itemId) !== -1;
   const offer = buyOffer(itemId, supply);
   let best: Priced | null = null;
   if (offer !== null) {
@@ -115,9 +115,7 @@ export function priceAt(pricing: Pricing, itemId: number, skill: number, path: n
       best = { cost: crafted, recipe: recipe };
     }
   }
-  if (path.length === 0) {
-    pricing.cache.set(key, best);
-  }
+  pricing.cache.set(key, best);
   return best;
 }
 

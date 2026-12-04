@@ -1,9 +1,11 @@
 import { reactive } from "vue";
 import "./legacy.ts";
 import type { Character, GuideDungeon, GuideZone, ItemSource, RouteLeg, SavedLeg, SavedRoute, Snapshot } from "./types.ts";
+import { entriesFor, keyedCache } from "./keyed-cache.ts";
 
 export const MAX_CHARACTER_LEVEL = 60;
 const LATER_ZONE_WINDOW = 5;
+const dungeonAreaIndex = keyedCache<GuideDungeon, string>();
 
 export interface PendingGap {
   zone: string;
@@ -49,16 +51,25 @@ export function dungeonByName(dungeonName: string): GuideDungeon | null {
   return null;
 }
 
+function dungeonsByArea(): Map<string, GuideDungeon> {
+  const dungeons = entriesFor(dungeonAreaIndex, [window.FOREVER_DUNGEONS]);
+  if (dungeons.size === 0) {
+    for (const dungeon of window.FOREVER_DUNGEONS) {
+      for (const areaName of dungeon.areas) {
+        if (!dungeons.has(areaName)) {
+          dungeons.set(areaName, dungeon);
+        }
+      }
+    }
+  }
+  return dungeons;
+}
+
 export function dungeonForArea(areaName: string | undefined): GuideDungeon | null {
   if (areaName === undefined) {
     return null;
   }
-  for (const dungeon of window.FOREVER_DUNGEONS) {
-    if (dungeon.areas.indexOf(areaName) !== -1) {
-      return dungeon;
-    }
-  }
-  return null;
+  return dungeonsByArea().get(areaName) || null;
 }
 
 function dungeonStartLevel(dungeon: GuideDungeon): number {
@@ -147,9 +158,16 @@ function dungeonLeg(dungeon: GuideDungeon): RouteLeg {
   return { zone: dungeon.name, fromLevel: dungeonStartLevel(dungeon), toLevel: MAX_CHARACTER_LEVEL, dungeon: true };
 }
 
-export function legsForSource(character: Character, snapshot: Snapshot, source: ItemSource): RouteLeg[] {
+export function activeRouteLegs(character: Character, snapshot: Snapshot): RouteLeg[] {
+  if (!isRouteActive(character)) {
+    return [];
+  }
+  return routeLegs(character, snapshot);
+}
+
+export function legsForSource(pathLegs: RouteLeg[], source: ItemSource): RouteLeg[] {
   const legs: RouteLeg[] = [];
-  for (const leg of routeLegs(character, snapshot)) {
+  for (const leg of pathLegs) {
     if (leg.zone === source.zone) {
       legs.push(leg);
     }
@@ -162,7 +180,7 @@ export function legsForSource(character: Character, snapshot: Snapshot, source: 
 }
 
 export function legForSource(character: Character, snapshot: Snapshot, source: ItemSource): RouteLeg | null {
-  const legs = legsForSource(character, snapshot, source);
+  const legs = legsForSource(routeLegs(character, snapshot), source);
   if (legs.length === 0) {
     return null;
   }

@@ -12,7 +12,8 @@ import { readWowFolder, useFolderScope } from "./folder-data.ts";
 import { enableMapPopovers } from "./ui/map-popover.ts";
 import * as plannerState from "./state.ts";
 import { restoreAddonCharacters } from "./addon.ts";
-import { loadState, setStatus } from "./state.ts";
+import { loadState } from "./state.ts";
+import { reportFolderError } from "./ui/folder-error.ts";
 import { WOW_FOLDER } from "./wow-folder.ts";
 import { useAfterFolderRead } from "./ui/folder-controls.ts";
 
@@ -22,10 +23,6 @@ function questieItemIds(): number[] {
 
 function questieQuestIds(): number[] {
   return [];
-}
-
-function handleStartupError(error: Error): void {
-  setStatus("Could not read your WoW folder: " + error.message, "error");
 }
 
 export function startToolPage(page: Component, mountSelector: string, startPage: () => void, afterFolderRead?: () => void): void {
@@ -49,5 +46,5 @@ export function startToolPage(page: Component, mountSelector: string, startPage:
   createApp(page).mount(mountSelector);
   createApp(FolderTopControls).mount("#crafting-top-controls");
   createApp(AddonNotice).mount("#addon-notice");
-  readWowFolder(false).then(folderRead).catch(handleStartupError);
+  readWowFolder(false).then(folderRead).catch(reportFolderError);
 }

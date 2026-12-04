@@ -8,7 +8,7 @@ function line(key: string, done: boolean): ChecklistLine {
 }
 
 function group(key: string, folds: boolean, lines: ChecklistLine[]): ChecklistGroup {
-  return { key: key, number: 2, look: { icon: "", nameClass: "" }, name: "Test Hero", place: "· auction house and vendor", title: "", subtitle: "", lines: lines, bags: [], isShop: key === "shop", folds: folds };
+  return { key: key, number: 2, look: { icon: "", nameClass: "" }, name: "Test Hero", place: "· auction house and vendor", subtitle: "", lines: lines, bags: [], isShop: key === "shop", folds: folds };
 }
 
 function mounted(entry: ChecklistGroup) {

@@ -112,11 +112,17 @@ export function selectedCharacter(): Character | null {
   return findCharacter(state.settings.selectedCharacterSlug);
 }
 
-export function isRemovedName(name: string): boolean {
-  const removed = state.settings.removedCharacters || {};
-  return state.settings.characters.some(function removedWithName(character) {
-    return character.displayName === name && removed[character.slug] !== undefined;
-  });
+export interface Player {
+  character: Character;
+  snapshot: Snapshot;
+}
+
+export function selectedPlayer(): Player | null {
+  const character = selectedCharacter();
+  if (character === null || !state.snapshots[character.slug]) {
+    return null;
+  }
+  return { character: character, snapshot: state.snapshots[character.slug] };
 }
 
 export function listedCharacters(): Character[] {

@@ -14,12 +14,17 @@ import { skippedRecipesOf, toggledPrepTicks } from "../profession-plan.ts";
 import { remainingNetCost } from "../profession-stages.ts";
 import type { CrafterContext } from "../profession-plan.ts";
 import { readWowFolder } from "../folder-data.ts";
-import { barteringRankOf, classKeyOf, knowsRecipe, listedCharacters, professionOf, saveSettings, selectedCharacter, setStatus, snapshotOf, state, workingOvertimeRankOf } from "../state.ts";
+import { barteringRankOf, classKeyOf, knowsRecipe, professionOf, saveSettings, selectedCharacter, snapshotOf, state, workingOvertimeRankOf } from "../state.ts";
 import type { Character, MaterialSource, PlanPath, PrepTick, SavedGuide } from "../types.ts";
-import { classIconUrl, formatMoney } from "../prices.ts";
+import { classIconUrl, COPPER_PER_SILVER, formatMoney } from "../prices.ts";
 import type { CharacterLook } from "./profession-checklist.ts";
 import { currentSupply } from "./price-scope.ts";
 import { planning, planningLabel } from "./planning.ts";
+import { characterOptions, nameOf } from "./character-choice.ts";
+import type { CharacterOption } from "./character-choice.ts";
+import { reportFolderError } from "./folder-error.ts";
+
+export { nameOf };
 
 export const PROFESSIONS = ["Alchemy", "Blacksmithing", "Cooking", "Enchanting", "Engineering", "First Aid", "Leatherworking", "Tailoring"];
 const MAX_SKILL = 300;
@@ -153,10 +158,6 @@ export function boughtKey(rank: SkillRank, itemId: number): string {
   return rank.name + ":" + itemId;
 }
 
-function reportFolderError(error: Error): void {
-  setStatus("Could not read your WoW folder: " + error.message, "error");
-}
-
 export function chooseCharacter(slug: string): void {
   state.settings.selectedCharacterSlug = slug;
   saveSettings();
@@ -251,13 +252,11 @@ function remakeWithSkipped(saved: SavedGuide, skippedRecipeIds: number[]): void 
   if (character === null) {
     return;
   }
-  const guide = saved.guide;
-  saveNewGuide(character, { profession: guide.profession, from: guide.from, to: guide.to, usesCooldowns: Boolean(guide.usesCooldowns), countsAuctionSales: Boolean(guide.countsAuctionSales), workingOvertimeRank: guide.workingOvertimeRank || 0, skippedRecipeIds: skippedRecipeIds });
+  saveNewGuide(character, requestFromSkill(saved, saved.guide.from, skippedRecipeIds));
 }
 
 const NEW_PLAN_MIN_SAVING = 10000;
 const NEW_PLAN_MIN_SHARE = 0.1;
-const COPPER_PER_SILVER = 100;
 
 export interface NewPlanHint {
   from: number;
@@ -266,9 +265,9 @@ export interface NewPlanHint {
 
 const newPlanHints = keyedCache<NewPlanHint | null>();
 
-function requestFromSkill(saved: SavedGuide, from: number): GuideRequest {
+function requestFromSkill(saved: SavedGuide, from: number, skippedRecipeIds: number[]): GuideRequest {
   const guide = saved.guide;
-  return { profession: guide.profession, from: from, to: guide.to, usesCooldowns: Boolean(guide.usesCooldowns), countsAuctionSales: Boolean(guide.countsAuctionSales), workingOvertimeRank: guide.workingOvertimeRank || 0, skippedRecipeIds: skippedRecipesOf(saved) };
+  return { profession: guide.profession, from: from, to: guide.to, usesCooldowns: Boolean(guide.usesCooldowns), countsAuctionSales: Boolean(guide.countsAuctionSales), workingOvertimeRank: guide.workingOvertimeRank || 0, skippedRecipeIds: skippedRecipeIds };
 }
 
 function comparedNewPlan(saved: SavedGuide, character: Character, skill: number): NewPlanHint | null {
@@ -279,7 +278,7 @@ function comparedNewPlan(saved: SavedGuide, character: Character, skill: number)
   const ignored = ignoredCharactersOf(saved);
   const supply = currentSupply();
   const context = crafterContext(character, saved.guide.profession, skill, ignored);
-  const fresh = plannedGuide(character, requestFromSkill(saved, from), ignored);
+  const fresh = plannedGuide(character, requestFromSkill(saved, from, skippedRecipesOf(saved)), ignored);
   const current = remainingNetCost(saved, context, supply, from);
   const renewed = remainingNetCost(Object.assign({}, saved, { guide: fresh }), context, supply, from);
   const saving = current - renewed;
@@ -305,7 +304,7 @@ export function remakeFromSkill(saved: SavedGuide, from: number): void {
   if (character === null) {
     return;
   }
-  saveNewGuide(character, requestFromSkill(saved, from));
+  saveNewGuide(character, requestFromSkill(saved, from, skippedRecipesOf(saved)));
 }
 
 export function skipPattern(saved: SavedGuide, recipeId: number): void {
@@ -530,29 +529,11 @@ export function toggleTask(saved: SavedGuide, key: string): void {
   saveSettings();
 }
 
-export function nameOf(character: Character | null): string {
-  if (character === null) {
-    return "";
-  }
-  return character.displayName;
-}
-
 function makePlansLabel(saved: SavedGuide | null, otherSaved: SavedGuide | null): string {
   if (saved !== null || otherSaved !== null) {
     return planningLabel("form", "Make new plans");
   }
   return planningLabel("form", "Make a plan");
-}
-
-interface CharacterOption {
-  slug: string;
-  name: string;
-}
-
-function characterOptions(): CharacterOption[] {
-  return listedCharacters().map(function optionOf(character) {
-    return { slug: character.slug, name: character.displayName };
-  });
 }
 
 function perksLine(character: Character | null): string {

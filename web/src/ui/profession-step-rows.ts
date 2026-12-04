@@ -152,6 +152,7 @@ function skillBar(levels: RecipeLevels | null, from: number, to: number, fallbac
 
 export interface LearnRow {
   key: string;
+  at: number;
   tickKey: string;
   range: string;
   learnable: string;
@@ -164,7 +165,6 @@ export interface LearnRow {
 
 export interface StepRow {
   key: string;
-  index: number;
   indexes: number[];
   step: GuideStep;
   from: number;
@@ -562,15 +562,15 @@ function isSure(saved: SavedGuide, planned: PlannedStep): boolean {
   return true;
 }
 
-function craftsText(saved: SavedGuide, planned: PlannedStep): string {
-  if (isSure(saved, planned)) {
+function craftsText(sure: boolean, planned: PlannedStep): string {
+  if (sure) {
     return planned.step.crafts + "×";
   }
   return "about " + planned.step.crafts + "×";
 }
 
-function craftsHint(saved: SavedGuide, planned: PlannedStep): string {
-  if (isSure(saved, planned)) {
+function craftsHint(sure: boolean, planned: PlannedStep): string {
+  if (sure) {
     return "Every craft gives a point";
   }
   return "Yellow and green crafts don't always give a point: this is the average, craft until you reach " + planned.step.to;
@@ -580,14 +580,15 @@ export function stepRow(saved: SavedGuide, rankName: string, planned: PlannedSte
   const profession = saved.guide.profession;
   const step = planned.step;
   const chanceBonus = workingOvertimeBonus(saved.guide.workingOvertimeRank);
+  const sure = isSure(saved, planned);
+  const part = combinedPart(planned.parts);
   return {
     key: planned.index + ":" + step.recipeId,
-    index: planned.index,
     indexes: planned.indexes,
     step: step,
     from: planned.from,
-    craftsText: craftsText(saved, planned),
-    craftsHint: craftsHint(saved, planned),
+    craftsText: craftsText(sure, planned),
+    craftsHint: craftsHint(sure, planned),
     learn: [],
     prep: planned.prep.map(function rowOf(part) {
       return prepRow(part, planned, context, profession, chanceBonus);
@@ -595,10 +596,10 @@ export function stepRow(saved: SavedGuide, rankName: string, planned: PlannedSte
     bar: skillBar(recipeLevels(step.recipeId), planned.from, step.to, step.color, stepName(step.recipeId, step.itemId), chanceBonus),
     done: planned.done,
     firstCrafts: firstCraftLines(saved, rankName, planned),
-    keep: keptText(combinedPart(planned.parts)),
-    uses: usedText(combinedPart(planned.parts)),
+    keep: keptText(part),
+    uses: usedText(part),
     moneyBack: moneyBackView(planned.moneyBack, step.cost),
-    cooldown: partCooldownText(combinedPart(planned.parts)),
+    cooldown: partCooldownText(part),
     recipe: recipeTooltip(profession, step),
     materialTree: materialTreeRows(stepMaterials(planned), context, profession, "step:")
   };
@@ -633,6 +634,7 @@ function learnRow(saved: SavedGuide, rank: SkillRank, at: number, lessons: Guide
   });
   return {
     key: "learn:" + at,
+    at: at,
     tickKey: tickKey,
     range: "at " + at,
     learnable: learnableText(lessons, at),
@@ -667,9 +669,8 @@ export function attachLearnRows(steps: StepRow[], rows: LearnRow[]): void {
     return;
   }
   for (const row of rows) {
-    const at = Number(row.key.slice("learn:".length));
     const step = steps.find(function reaches(entry) {
-      return entry.step.to > at;
+      return entry.step.to > row.at;
     }) || steps[steps.length - 1];
     step.learn.push(row);
   }

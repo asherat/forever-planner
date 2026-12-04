@@ -5,7 +5,7 @@ import { candidateOf, inventoryCharacter, inventoryOf, questieDetails, questieIt
 import { bestArmorType, bestSuffixVariant, canUseItem, characterWeights, gearScore, isWorthwhileGain, itemScore, itemWithSuffix, suitsSpec, weightsForSpec } from "../web/src/scoring.ts";
 import { averageMaterialCost, cheapestCost, earliestSourceLevel, hasKnownSource, isBuyableOnAuctionHouse, isEasySource, isLevelEstimated, isReputationWithinReach, isWithinGoldLimit, itemDungeons, itemFaction, itemsInGame, itemUsableLevel, meetsReputation, obtainableSources, reputationRequirementText, resetSourceCaches, skippableDungeons, sourcesForCharacter, unskippedSources } from "../web/src/sources.ts";
 import { dropFinishedZones, isRouteActive } from "../web/src/route.ts";
-import { compareUpgradeOptions, emptyBlockList, isOffPath, isUpgradeForAnySpec, offPathCandidates, pairedUpgradeOptions, quickerOption, rankedCandidatesForSlot, routeAvailability, upgradeOptions } from "../web/src/upgrades.ts";
+import { compareUpgradeOptions, emptyBlockList, isOffPath, isUpgradeForAnySpec, offPathCandidates, pairedUpgradeOptions, quickerOption, rankedCandidatesForSlot, reachProblem, routeAvailability, upgradeOptions } from "../web/src/upgrades.ts";
 import { clampedLookahead, validatedSettings } from "../web/src/settings.ts";
 import { STORAGE_KEYS, selectedCharacter } from "../web/src/state.ts";
 import { changeLookahead } from "../web/src/ui/play-controls.ts";
@@ -228,8 +228,8 @@ test("a battleground reward needs the standing the game asks for, with the facti
   const wrist = slotOf("WRIST");
   assert.equal(offPathCandidates(wrist, snapshot, character, [item], state)[0].item.name, "Forest Stalker's Bracers");
   assert.equal(offPathText(item, snapshot, character), "Requires Warsong Outriders - Exalted (you're Neutral)");
-  assert.equal(missingReputationText(item, snapshot, offPathText(item, snapshot, character)), "");
-  assert.equal(missingReputationText(item, snapshot, ""), "Requires Warsong Outriders - Exalted (you're Neutral)");
+  assert.equal(missingReputationText(item, snapshot, reachProblem(item, snapshot, character, state)), "");
+  assert.equal(missingReputationText(item, snapshot, null), "Requires Warsong Outriders - Exalted (you're Neutral)");
   snapshot.reputations = { 889: 6 };
   assert.equal(isReputationWithinReach(item, snapshot, state), true);
   assert.equal(meetsReputation(item, snapshot, state), false);
@@ -406,8 +406,8 @@ test("upgrades under 2% of the whole gear's worth are not suggested", function h
   const weights = characterWeights(character, snapshot);
   const whole = gearScore(snapshot, weights);
   assert.equal(whole, itemScore(mainHand, weights, "MAIN_HAND") + itemScore(legs, weights, "LEGS"));
-  assert.equal(isWorthwhileGain(whole * 0.019, snapshot, weights), false);
-  assert.equal(isWorthwhileGain(whole * 0.021, snapshot, weights), true);
+  assert.equal(isWorthwhileGain(whole * 0.019, whole), false);
+  assert.equal(isWorthwhileGain(whole * 0.021, whole), true);
   const names = rankedCandidatesForSlot(slotOf("LEGS"), snapshot, character, LOOKAHEAD_LEVELS, state).map(candidateName);
   assert.deepEqual(names, ["Real Legs"]);
   assert.equal(isUpgradeForAnySpec(tinyLegs, character, snapshot, state), false);
@@ -499,6 +499,17 @@ test("a craft's cost counts every material at market price, even ones you have",
   const craft: CraftSource = { type: "craft", profession: "Leatherworking", recipeId: 1, reagents: [{ id: 2318, name: "Light Leather", quantity: 6 }, { id: 2320, name: "Coarse Thread", quantity: 2 }] };
   state.inventory = inventoryOf([inventoryCharacter("Test Hero", { bags: { 2318: 4 }, bank: { 2320: 5 } })]);
   assert.deepEqual(averageMaterialCost(craft, snapshot, state), { total: 640, missing: 0 });
+});
+
+test("a craft's materials are priced like the crafting tool: vendor thread always, no auction price for bound ones", function craftCostPricesLikeCraftingTool() {
+  const { snapshot, state } = resetPlanner([]);
+  window.FOREVER_CRAFTING_ITEMS = { 2320: { name: "Coarse Thread", vendorPrice: 10 }, 4000: { name: "Bound Shard", bindOnPickup: true } } as unknown as typeof window.FOREVER_CRAFTING_ITEMS;
+  state.questie = questieDetails({ items: { 2320: questieItem([{ type: "vendor", npc: "Trader", friendlyTo: "AH" }]) } });
+  state.tsm = tsmPrices({ prices: { 2320: tsmPrice(5, 5, 9), 4000: tsmPrice(300, 300, 2) } });
+  const thread: CraftSource = { type: "craft", profession: "Tailoring", recipeId: 1, reagents: [{ id: 2320, name: "Coarse Thread", quantity: 2 }] };
+  const bound: CraftSource = { type: "craft", profession: "Tailoring", recipeId: 2, reagents: [{ id: 4000, name: "Bound Shard", quantity: 1 }] };
+  assert.deepEqual(averageMaterialCost(thread, snapshot, state), { total: 20, missing: 0 });
+  assert.deepEqual(averageMaterialCost(bound, snapshot, state), { total: 0, missing: 1 });
 });
 
 test("a pick is off your path when no zone on it has it, but a dungeon or the auction house still counts", function picksOffPathNeedNoZone() {
@@ -641,4 +652,23 @@ test("at level 60 the finished path drops away, so quest rewards in every zone c
   dropFinishedZones(character, snapshot);
   assert.equal(isRouteActive(character), false);
   assert.equal(isOffPath(ring, snapshot, character, state), false);
+});
+
+test("a quest counts as elite as soon as the elite list changes, without resetting the caches", function eliteListFollowed() {
+  const chest = sampleItem({ id: 43, slot: "CHEST", usableLevel: 40, sources: [questSource(794, "Elite Errand", "Badlands")] });
+  const { character, snapshot, state } = resetPlanner([chest]);
+  assert.equal(obtainableSources(chest, snapshot, character, state)[0].elite, undefined);
+  window.FOREVER_ELITE_QUEST_IDS = [794];
+  assert.equal(obtainableSources(chest, snapshot, character, state)[0].elite, true);
+});
+
+test("a skipped dungeon's drops count again once a new dungeon list no longer has the dungeon", function obtainableFollowsDungeonList() {
+  const ring = sampleItem({ id: 171, name: "Vault Ring", slot: "FINGER", itemSubclass: "Miscellaneous", sources: [{ type: "drop", npcId: 9, npc: "Vault Keeper", zone: "Vault Halls" }] });
+  const { character, snapshot, state } = resetPlanner([ring], { skippedDungeons: ["Old Vault"] });
+  const realDungeons = window.FOREVER_DUNGEONS;
+  window.FOREVER_DUNGEONS = [{ name: "Old Vault", minLevel: 20, areas: ["Vault Halls"], questIds: [] }];
+  assert.deepEqual(obtainableSources(ring, snapshot, character, state), []);
+  window.FOREVER_DUNGEONS = [];
+  assert.equal(obtainableSources(ring, snapshot, character, state).length, 1);
+  window.FOREVER_DUNGEONS = realDungeons;
 });

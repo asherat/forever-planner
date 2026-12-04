@@ -99,3 +99,10 @@ test("skips item-level variants and short rows instead of inventing prices", fun
   const result = tsm.readPrices(shortRow, "PvP", "Horde");
   assert.deepEqual(Object.keys(result.prices[4304]), ["minBuyout"]);
 });
+
+test("leaves an empty field out instead of reading it as a price", function leavesEmptyFieldOut() {
+  const withGap = appData + "\r\n" + 'select(2, ...).LoadData("AUCTIONDB_REGION_SALE","Forever-EU",[[return {downloadTime=1795652983,fields={"itemString","regionSale","regionSoldPerDay","regionSalePercent"},data={{4304,,' + toBase32(24765) + ',' + toBase32(381) + '}}}]]) --<x>';
+  const result = tsm.readPrices(withGap, "PvP", "Horde");
+  assert.equal(result.salePrices?.[4304], undefined);
+  assert.equal(result.soldPerDay?.[4304], 24.765);
+});
