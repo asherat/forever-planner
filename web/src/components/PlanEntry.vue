@@ -3,6 +3,7 @@ import { computed } from "vue";
 import type { Snapshot } from "../types.ts";
 import { removePick } from "../ui/gear-plan.ts";
 import type { PlanEntry } from "../ui/gear-plan.ts";
+import { entryPriceLabel, entryQuest, entrySourceLine, entryUnknownText, planEntryClassName } from "../ui/plan-entry.ts";
 import ItemIcon from "./ItemIcon.vue";
 import MoneyAmount from "./MoneyAmount.vue";
 import QuestSteps from "./QuestSteps.vue";
@@ -12,31 +13,15 @@ import WowheadLink from "./WowheadLink.vue";
 const props = defineProps<{ entry: PlanEntry; snapshot: Snapshot }>();
 
 const quest = computed(function questView() {
-  const source = props.entry.source;
-  if (props.entry.kind !== "quest" || source === null || source.questId === undefined) {
-    return null;
-  }
-  return { questId: source.questId as number, name: String(source.quest) };
+  return entryQuest(props.entry);
 });
 
 const sourceLine = computed(function placedSource() {
-  if (props.entry.kind === "owned" || props.entry.kind === "drop" || props.entry.kind === "vendor") {
-    return props.entry.source;
-  }
-  return null;
+  return entrySourceLine(props.entry);
 });
 
 const priceLabel = computed(function priceText() {
-  if (props.entry.kind === "auction") {
-    return "Auction house: ";
-  }
-  if (props.entry.kind === "craft") {
-    return "Craft it, materials about ";
-  }
-  if (props.entry.kind === "vendor") {
-    return "Price: ";
-  }
-  return "";
+  return entryPriceLabel(props.entry);
 });
 
 const hasPrice = computed(function priceKnown() {
@@ -52,20 +37,11 @@ const slotText = computed(function slotLabel() {
 });
 
 const unknownText = computed(function noSourceText() {
-  if (props.entry.kind === "craft" && props.entry.price === null) {
-    return "Craft it (material prices unknown)";
-  }
-  if (props.entry.kind === "unknown") {
-    return "No known way to get it right now";
-  }
-  return "";
+  return entryUnknownText(props.entry);
 });
 
 const entryClasses = computed(function planEntryClasses() {
-  if (props.entry.offPathNote) {
-    return "plan-entry plan-entry-off-path";
-  }
-  return "plan-entry";
+  return planEntryClassName(props.entry);
 });
 
 const removeLabel = computed(function removeText() {

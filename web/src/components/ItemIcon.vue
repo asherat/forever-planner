@@ -2,7 +2,8 @@
 import { computed, ref } from "vue";
 import "../legacy.ts";
 import type { Item } from "../types.ts";
-import { iconUrlForItem, qualityClass, unknownIconUrl } from "../prices.ts";
+import { iconUrlForItem, qualityClass } from "../prices.ts";
+import { itemIconUrl } from "../ui/item-icon.ts";
 
 const props = defineProps<{ item: Item; size: string }>();
 
@@ -13,11 +14,7 @@ const classes = computed(function iconClasses() {
 });
 
 const source = computed(function iconSource() {
-  const url = iconUrlForItem(props.item);
-  if (url === failedUrl.value) {
-    return unknownIconUrl();
-  }
-  return url;
+  return itemIconUrl(props.item, failedUrl.value);
 });
 
 function iconFailed() {

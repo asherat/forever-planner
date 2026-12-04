@@ -504,6 +504,43 @@ export function craftAllHref(itemIds: number[]): string {
   }).join(",");
 }
 
+interface PlanGroupView {
+  key: string;
+  title: string;
+  entries: PlanEntry[];
+  showsCraftAll: boolean;
+  craftAll: string;
+}
+
+interface GearPlanView {
+  snapshot: Snapshot;
+  isEmpty: boolean;
+  hasPicks: boolean;
+  hasUpgrades: boolean;
+  cost: PlanCost | null;
+  groups: PlanGroupView[];
+}
+
+export function gearPlanView(): GearPlanView | null {
+  const character = selectedCharacter();
+  if (character === null || !state.snapshots[character.slug]) {
+    return null;
+  }
+  const snapshot = state.snapshots[character.slug];
+  const groups = planGroups(character, snapshot);
+  const craftAll = craftAllHref(craftedPlanItemIds(character, snapshot));
+  return {
+    snapshot: snapshot,
+    isEmpty: groups.length === 0,
+    hasPicks: groups.length > 0,
+    hasUpgrades: state.upgradeOptions.length > 0,
+    cost: planCost(groups, snapshot),
+    groups: groups.map(function withCraftLink(group): PlanGroupView {
+      return { key: group.key, title: group.title, entries: group.entries, showsCraftAll: group.key === "craft", craftAll: craftAll };
+    })
+  };
+}
+
 function isStillAnUpgrade(slotKey: string, item: Item, weights: Weights, snapshot: Snapshot): boolean {
   const slotDefinition = slotDefinitionByKey(slotKey);
   if (slotDefinition === null) {

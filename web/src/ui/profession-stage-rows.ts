@@ -18,7 +18,7 @@ import type { RecipeSourceView } from "./recipe-sources.ts";
 import type { ExportLine } from "./shopping-export.ts";
 import { checklistDone, checklistGroups, craftsNote, requirementRows, unboughtPatterns, unpaidPostage } from "./profession-checklist.ts";
 import type { CharacterLook, ChecklistGroup, ChecklistLine, LessonRow, MaterialRow, RequirementRow, SkipNote } from "./profession-checklist.ts";
-import { PLAN_PATHS, boughtKey, characterLook, crafterContext, ignoredCharactersOf, nameOf } from "./profession-page.ts";
+import { PLAN_PATHS, boughtKey, characterLook, crafterContext, ignoredCharactersOf, madeLine, nameOf } from "./profession-page.ts";
 import type { LearnRow, StepRow } from "./profession-step-rows.ts";
 import { attachLearnRows, learnRows, stepRow } from "./profession-step-rows.ts";
 import { currentSupply } from "./price-scope.ts";
@@ -264,45 +264,53 @@ function tickAllLabel(allBought: boolean): string {
   return "Tick all";
 }
 
-function stageRow(saved: SavedGuide, planned: PlannedStage, context: CrafterContext, firstNumber: number): StageRow {
-  const guide = saved.guide;
-  const rank = planned.rank;
-  const fromTrainer = planned.lessons.filter(isFromTrainer);
-  const trainers = trainersFor(rank, guide);
-  const materials = planned.shopping.map(function rowOf(line) {
-    return materialRow(saved, rank, line);
+type StageHeading = Pick<StageRow, "key" | "title" | "training" | "trainers" | "cost" | "moneyBack" | "salesBack" | "runningTotal">;
+
+type CrafterFields = Pick<StageRow, "craftNumber" | "craftLook" | "craftName" | "craftTitle" | "progress">;
+
+type StageShopping = Pick<StageRow, "materials" | "hasMaterials" | "taking" | "altCrafts" | "allBought" | "tickAllLabel" | "stillToBuy" | "exportName" | "toBuy" | "hasToBuy">;
+
+function stageFrom(rank: SkillRank, guide: Guide): number {
+  return Math.max(rank.from, guide.from);
+}
+
+function stageMaterialRows(saved: SavedGuide, planned: PlannedStage): MaterialRow[] {
+  return planned.shopping.map(function rowOf(line) {
+    return materialRow(saved, planned.rank, line);
   }).sort(compareByCost);
-  const allBought = materials.length > 0 && materials.every(isBoughtRow);
-  const from = Math.max(rank.from, guide.from);
-  const training = trainingLine(rank, guide.from);
-  const lessons = planned.lessons.filter(isFromPattern).map(function rowOf(lesson) {
+}
+
+function patternLessonRows(guide: Guide, planned: PlannedStage): LessonRow[] {
+  return planned.lessons.filter(isFromPattern).map(function rowOf(lesson) {
     return lessonRow(guide, lesson);
   });
+}
+
+function stageStepRows(saved: SavedGuide, planned: PlannedStage, context: CrafterContext): StepRow[] {
   const steps = planned.steps.map(function rowOf(step) {
-    return stepRow(saved, rank.name, step, context);
+    return stepRow(saved, planned.rank.name, step, context);
   });
-  attachLearnRows(steps, learnRows(saved, rank, fromTrainer, context.knownRecipeIds));
-  const groups = checklistGroups(saved, { rankName: rank.name, ownName: context.name, tallies: planned.tallies, materials: materials, patterns: lessons, knownRecipeIds: context.knownRecipeIds, lookOf: characterLook, firstNumber: firstNumber });
-  const requirements = requirementRows({ from: from, skill: context.skill, training: training, trainingCost: trainingFee(rank, guide), trainers: trainers, tools: stageTools(guide.profession, planned.steps) });
+  attachLearnRows(steps, learnRows(saved, planned.rank, planned.lessons.filter(isFromTrainer), context.knownRecipeIds));
+  return steps;
+}
+
+function stageRequirements(guide: Guide, planned: PlannedStage, skill: number | null, training: string, trainers: RecipeSourceView | null): RequirementRow[] {
+  const rank = planned.rank;
+  return requirementRows({ from: stageFrom(rank, guide), skill: skill, training: training, trainingCost: trainingFee(rank, guide), trainers: trainers, tools: stageTools(guide.profession, planned.steps) });
+}
+
+function stageHeading(guide: Guide, planned: PlannedStage, training: string, trainers: RecipeSourceView | null): StageHeading {
+  const rank = planned.rank;
+  return { key: rank.name, title: rank.name + " " + stageFrom(rank, guide) + " → " + Math.min(rank.to, guide.to), training: training, trainers: trainers, cost: planned.cost, moneyBack: planned.moneyBack, salesBack: planned.salesBack, runningTotal: planned.runningTotal };
+}
+
+function crafterFields(name: string, groups: ChecklistGroup[], steps: StepRow[], firstNumber: number): CrafterFields {
+  return { craftNumber: firstNumber + groups.length, craftLook: characterLook(name), craftName: crafterLabel(name), craftTitle: crafterLabel(name) + " · craft", progress: progressText(groups, steps) };
+}
+
+function stageShopping(guide: Guide, planned: PlannedStage, materials: MaterialRow[], groups: ChecklistGroup[]): StageShopping {
+  const allBought = materials.length > 0 && materials.every(isBoughtRow);
   return {
-    key: rank.name,
-    title: rank.name + " " + from + " → " + Math.min(rank.to, guide.to),
-    training: training,
-    trainers: trainers,
-    cost: planned.cost,
-    moneyBack: planned.moneyBack,
-    salesBack: planned.salesBack,
-    runningTotal: planned.runningTotal,
-    steps: steps,
-    lessons: lessons,
-    requirements: requirements,
-    hasRequirements: requirements.length > 0,
-    groups: groups,
-    craftNumber: firstNumber + groups.length,
-    craftLook: characterLook(context.name),
-    craftName: crafterLabel(context.name),
-    craftTitle: crafterLabel(context.name) + " · craft",
-    progress: progressText(groups, steps),
     materials: materials,
     hasMaterials: materials.length > 0,
     taking: planned.taking,
@@ -310,10 +318,27 @@ function stageRow(saved: SavedGuide, planned: PlannedStage, context: CrafterCont
     allBought: allBought,
     tickAllLabel: tickAllLabel(allBought),
     stillToBuy: materials.reduce(addUnboughtCost, 0) + unpaidPostage(groups) + unboughtPatterns(groups),
-    exportName: guide.profession + " " + rank.name,
+    exportName: guide.profession + " " + planned.rank.name,
     toBuy: materials.filter(isNotBoughtRow).map(exportLine),
     hasToBuy: !allBought && materials.length > 0
   };
+}
+
+function stageRow(saved: SavedGuide, planned: PlannedStage, context: CrafterContext, firstNumber: number): StageRow {
+  const guide = saved.guide;
+  const trainers = trainersFor(planned.rank, guide);
+  const training = trainingLine(planned.rank, guide.from);
+  const materials = stageMaterialRows(saved, planned);
+  const lessons = patternLessonRows(guide, planned);
+  const steps = stageStepRows(saved, planned, context);
+  const groups = checklistGroups(saved, { rankName: planned.rank.name, ownName: context.name, tallies: planned.tallies, materials: materials, patterns: lessons, knownRecipeIds: context.knownRecipeIds, lookOf: characterLook, firstNumber: firstNumber });
+  const requirements = stageRequirements(guide, planned, context.skill, training, trainers);
+  return Object.assign(
+    stageHeading(guide, planned, training, trainers),
+    { steps: steps, lessons: lessons, requirements: requirements, hasRequirements: requirements.length > 0, groups: groups },
+    crafterFields(context.name, groups, steps, firstNumber),
+    stageShopping(guide, planned, materials, groups)
+  );
 }
 
 export function stageRows(saved: SavedGuide, skill: number | null, character: Character | null): StageRow[] {
@@ -624,4 +649,32 @@ export function guideSummary(saved: SavedGuide, stages: StageRow[]): GuideSummar
     salesBack: totals.salesBack,
     stuck: stuck
   };
+}
+
+export function otherPlanTotalsOf(otherSaved: SavedGuide | null, skill: number | null, character: Character | null): PlanTotals | null {
+  if (otherSaved === null) {
+    return null;
+  }
+  return planTotals(otherSaved, skill, character);
+}
+
+export function stagesOf(saved: SavedGuide | null, skill: number | null, character: Character | null): StageRow[] {
+  if (saved === null) {
+    return [];
+  }
+  return stageRows(saved, skill, character);
+}
+
+export function summaryOf(saved: SavedGuide | null, stages: StageRow[]): GuideSummary | null {
+  if (saved === null) {
+    return null;
+  }
+  return guideSummary(saved, stages);
+}
+
+export function madeText(summary: GuideSummary | null, skill: number | null): string {
+  if (summary === null) {
+    return "";
+  }
+  return madeLine(summary.made, skill);
 }

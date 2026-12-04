@@ -1,7 +1,7 @@
 import { ref } from "vue";
 import "../legacy.ts";
 import { itemById, itemName } from "../sources.ts";
-import type { Character, Snapshot } from "../types.ts";
+import type { Character, Item, Snapshot } from "../types.ts";
 import { dungeonHasUpgrades, isUpgradeForAnySpec } from "../upgrades.ts";
 import { saveSettings, selectedCharacter, state } from "../state.ts";
 import { render } from "../gear.ts";
@@ -14,6 +14,13 @@ export interface UndoAction {
 }
 
 export const lastHidden = ref<UndoAction | null>(null);
+
+export function undoNoticeText(undo: UndoAction | null): string {
+  if (undo === null) {
+    return "";
+  }
+  return undo.text;
+}
 
 function rememberUndo(action: UndoAction): void {
   lastHidden.value = action;
@@ -111,4 +118,41 @@ export function pruneNotInterested(character: Character, snapshot: Snapshot): st
   character.skippedDungeons = keptDungeons;
   saveSettings();
   return removedNames;
+}
+
+interface HiddenEntry {
+  key: string;
+  label: string;
+  item: Item | null;
+  restore: () => void;
+}
+
+function dungeonEntry(dungeonName: string): HiddenEntry {
+  return {
+    key: "dungeon-" + dungeonName,
+    label: dungeonName + " (dungeon)",
+    item: null,
+    restore: function bringBackDungeon() {
+      restoreDungeon(dungeonName);
+    }
+  };
+}
+
+function itemEntry(itemId: number): HiddenEntry {
+  return {
+    key: "item-" + itemId,
+    label: "Item " + itemId,
+    item: itemById(itemId),
+    restore: function bringBackItem() {
+      restoreItem(itemId);
+    }
+  };
+}
+
+export function notInterestedEntries(): HiddenEntry[] {
+  const character = selectedCharacter();
+  if (character === null) {
+    return [];
+  }
+  return (character.skippedDungeons || []).map(dungeonEntry).concat((character.hiddenItemIds || []).map(itemEntry));
 }

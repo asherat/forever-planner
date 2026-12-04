@@ -5,7 +5,7 @@ import { moneyBackOf } from "./money-back.ts";
 import type { MoneyBack } from "./money-back.ts";
 import { SKILL_RANKS, needsRankTraining, rankTrainingCost, skillRankAt } from "./profession-recipes.ts";
 import type { SkillRank } from "./profession-recipes.ts";
-import type { GuideLesson, GuideStep } from "./profession-guide.ts";
+import type { Guide, GuideLesson, GuideStep } from "./profession-guide.ts";
 import { MADE_EARLIER, planStepMaterials, stepCraftCheck } from "./profession-step-materials.ts";
 import { mergeSameCraftSteps, planSteps, unlearnedRecipesOf } from "./profession-plan.ts";
 import type { CrafterContext, PlannedStep, StepMoneyBack } from "./profession-plan.ts";
@@ -208,47 +208,75 @@ function pricedLesson(lesson: GuideLesson, supply: Supply): PlannedLesson {
   return Object.assign({}, lesson, { cost: offer.price, fromVendor: offer.where === "vendor" });
 }
 
+interface StageMoney {
+  cost: number;
+  moneyBack: number;
+  runningTotal: number;
+}
+
+function stepsInRank(steps: PlannedStep[], rank: SkillRank): PlannedStep[] {
+  return steps.filter(function isInRank(planned) {
+    return skillRankAt(planned.step.from) === rank;
+  });
+}
+
+function lessonsInRank(lessons: GuideLesson[], rank: SkillRank, supply: Supply): PlannedLesson[] {
+  return lessons.filter(function isInRank(lesson) {
+    return skillRankAt(lesson.learnAt) === rank;
+  }).map(function pricedToday(lesson) {
+    return pricedLesson(lesson, supply);
+  });
+}
+
+function stageCost(guide: Guide, rank: SkillRank, stageSteps: PlannedStep[], lessons: PlannedLesson[]): number {
+  let cost = stageSteps.reduce(addStepCost, 0) + lessons.reduce(addLessonCost, 0);
+  if (needsRankTraining(rank, guide.from)) {
+    cost += rankTrainingCost(guide.profession, rank.name);
+  }
+  return cost;
+}
+
+function stagePlans(stageSteps: PlannedStep[]): Plan[] {
+  const plans: Plan[] = [];
+  for (const planned of stageSteps) {
+    plans.push(...planned.plans);
+  }
+  return plans;
+}
+
+function plannedStage(rank: SkillRank, stageSteps: PlannedStep[], lessons: PlannedLesson[], money: StageMoney, crafterName: string): PlannedStage {
+  const plans = stagePlans(stageSteps);
+  const totals = aggregatePlans(plans);
+  return {
+    rank: rank,
+    steps: mergeSameCraftSteps(stageSteps),
+    lessons: lessons,
+    cost: money.cost,
+    moneyBack: money.moneyBack,
+    salesBack: stageSteps.reduce(addStepSalesBack, 0),
+    runningTotal: money.runningTotal,
+    shopping: totals.shopping,
+    taking: totals.taking.filter(isFromACharacter),
+    altCrafts: altCraftsOf(plans, crafterName),
+    tallies: characterTallies(plans, crafterName, totals.shopping)
+  };
+}
+
 export function planStages(saved: SavedGuide, context: CrafterContext, supply: Supply): PlannedStage[] {
   const guide = saved.guide;
   const steps = pricedToday(planSteps(saved, context, supply), stepsToday(saved, context, supply));
   const stages: PlannedStage[] = [];
   let runningTotal = 0;
   for (const rank of SKILL_RANKS) {
-    const stageSteps = steps.filter(function isInRank(planned) {
-      return skillRankAt(planned.step.from) === rank;
-    });
-    const lessons = guide.lessons.filter(function isInRank(lesson) {
-      return skillRankAt(lesson.learnAt) === rank;
-    }).map(function pricedToday(lesson) {
-      return pricedLesson(lesson, supply);
-    });
+    const stageSteps = stepsInRank(steps, rank);
+    const lessons = lessonsInRank(guide.lessons, rank, supply);
     if (stageSteps.length === 0 && lessons.length === 0) {
       continue;
     }
-    let cost = stageSteps.reduce(addStepCost, 0) + lessons.reduce(addLessonCost, 0);
-    if (needsRankTraining(rank, guide.from)) {
-      cost += rankTrainingCost(guide.profession, rank.name);
-    }
+    const cost = stageCost(guide, rank, stageSteps, lessons);
     const moneyBack = stageSteps.reduce(addStepMoneyBack, 0);
     runningTotal += cost - moneyBack;
-    const plans: Plan[] = [];
-    for (const planned of stageSteps) {
-      plans.push(...planned.plans);
-    }
-    const totals = aggregatePlans(plans);
-    stages.push({
-      rank: rank,
-      steps: mergeSameCraftSteps(stageSteps),
-      lessons: lessons,
-      cost: cost,
-      moneyBack: moneyBack,
-      salesBack: stageSteps.reduce(addStepSalesBack, 0),
-      runningTotal: runningTotal,
-      shopping: totals.shopping,
-      taking: totals.taking.filter(isFromACharacter),
-      altCrafts: altCraftsOf(plans, context.name),
-      tallies: characterTallies(plans, context.name, totals.shopping)
-    });
+    stages.push(plannedStage(rank, stageSteps, lessons, { cost: cost, moneyBack: moneyBack, runningTotal: runningTotal }, context.name));
   }
   return stages;
 }

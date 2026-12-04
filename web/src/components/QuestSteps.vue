@@ -5,32 +5,22 @@ import { completedQuests } from "../sources.ts";
 import { QUESTIE } from "../questie.ts";
 import type { ChainStep } from "../questie.ts";
 import type { Snapshot } from "../types.ts";
-import { completedStepCount, isChainStepForCharacter } from "../ui/quest-steps.ts";
+import { alsoAvailableSteps, chainProgressText, chainQuestTitle, chainStepsFor, firstAvailableStep, isQuestieConnected, moreStepsText } from "../ui/quest-steps.ts";
 import QuestPlace from "./QuestPlace.vue";
-import { WOWHEAD_URL } from "../prices.ts";
 import { state } from "../state.ts";
-
-const AVAILABLE_STEPS_SHOWN = 2;
 
 const props = defineProps<{ questId: number; questName: string; snapshot: Snapshot }>();
 
 const hasQuestie = computed(function questieConnected() {
-  return state.questie !== null && Boolean((state.questie as { reader?: unknown }).reader);
+  return isQuestieConnected(state.questie);
 });
 
 const needsQuestie = computed(function questieMissing() {
   return !hasQuestie.value;
 });
 
-function isForCharacter(step: ChainStep): boolean {
-  return isChainStepForCharacter(step, props.snapshot);
-}
-
 const steps = computed(function chainSteps(): ChainStep[] {
-  if (!hasQuestie.value) {
-    return [];
-  }
-  return QUESTIE.questChain(state.questie as Parameters<typeof QUESTIE.questChain>[0], props.questId).filter(isForCharacter);
+  return chainStepsFor(state.questie, props.questId, props.snapshot);
 });
 
 const completed = computed(function completedIds() {
@@ -46,39 +36,23 @@ const isChainDone = computed(function chainDone() {
 });
 
 const progress = computed(function chainProgress() {
-  if (steps.value.length <= 1) {
-    return "";
-  }
-  return completedStepCount(steps.value, completed.value) + " of " + steps.value.length + " quests in this chain done";
+  return chainProgressText(steps.value, completed.value);
 });
 
-function stepView(step: ChainStep) {
-  return { step: step, url: WOWHEAD_URL + "quest=" + step.id, level: " (level " + step.questLevel + ")" };
-}
-
 const nextStep = computed(function firstAvailable() {
-  if (available.value.length === 0) {
-    return null;
-  }
-  return stepView(available.value[0]);
+  return firstAvailableStep(available.value);
 });
 
 const title = computed(function questTitle() {
-  if (nextStep.value !== null) {
-    return { name: nextStep.value.step.name, url: nextStep.value.url, level: nextStep.value.level };
-  }
-  return { name: props.questName, url: WOWHEAD_URL + "quest=" + props.questId, level: "" };
+  return chainQuestTitle(nextStep.value, props.questName, props.questId);
 });
 
 const otherSteps = computed(function alsoAvailable() {
-  return available.value.slice(1, AVAILABLE_STEPS_SHOWN).map(stepView);
+  return alsoAvailableSteps(available.value);
 });
 
 const moreText = computed(function moreSteps() {
-  if (available.value.length <= AVAILABLE_STEPS_SHOWN) {
-    return "";
-  }
-  return "+" + (available.value.length - AVAILABLE_STEPS_SHOWN) + " more you can pick up now";
+  return moreStepsText(available.value);
 });
 </script>
 

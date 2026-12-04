@@ -2,11 +2,11 @@
 import { computed } from "vue";
 import "../legacy.ts";
 import DataStatusChip from "./DataStatusChip.vue";
-import { listedCharacters, selectedCharacter, state } from "../state.ts";
-import { MAX_SKILL, perksText, characterSkill, chooseCharacter, choosePlanPath, chooseProfession, discardGuide, guideForm, madeLine, makeGuide, newPlanHint, openPlanPath, otherPlanPath, remakeFromSkill, professionChoices, savedGuide, ignoredCharactersOf, skipPattern, skippedPatternRows, toggleBought, toggleIgnoredCharacter, togglePrep, toggleSteps, toggleTask, unskipPattern } from "../ui/profession-page.ts";
+import { selectedCharacter, state } from "../state.ts";
+import { MAX_SKILL, perksText, characterOptions, characterSkill, chooseCharacter, choosePlanPath, chooseProfession, discardGuide, guideForm, makeGuide, makePlansLabel, newPlanHint, openPlanPath, otherPlanPath, remakeFromSkill, professionChoices, savedGuide, ignoredCharactersOf, skipPattern, skippedPatternsOf, toggleBought, toggleIgnoredCharacter, togglePrep, toggleSteps, toggleTask, unskipPattern } from "../ui/profession-page.ts";
 import { compareProfessions, comparison, comparisonNote, comparisonRows, hideComparison, refreshComparison } from "../ui/profession-comparison.ts";
 import { planning, planningLabel, whilePlanning } from "../ui/planning.ts";
-import { bankTaking, costStillToBuy, guideSummary, otherCharacterTaking, planTabTitle, planTabs, planTotals, shoppingRows, stageRows, toggleStageBought } from "../ui/profession-stage-rows.ts";
+import { bankTaking, costStillToBuy, madeText, otherCharacterTaking, otherPlanTotalsOf, planTabTitle, planTabs, shoppingRows, stagesOf, summaryOf, toggleStageBought } from "../ui/profession-stage-rows.ts";
 import type { StageRow } from "../ui/profession-stage-rows.ts";
 import type { PlanPath, PrepTick } from "../types.ts";
 import ProfessionComparison from "./ProfessionComparison.vue";
@@ -23,9 +23,7 @@ const showsStageTotals = computed(function severalStages() {
 });
 
 const characters = computed(function characterChoices() {
-  return listedCharacters().map(function optionOf(character) {
-    return { slug: character.slug, name: character.displayName };
-  });
+  return characterOptions();
 });
 
 const selectedSlug = computed(function selectedSlugView() {
@@ -53,10 +51,7 @@ const otherSaved = computed(function otherSavedPlan() {
 });
 
 const otherTotals = computed(function otherPlanTotals() {
-  if (otherSaved.value === null) {
-    return null;
-  }
-  return planTotals(otherSaved.value, skill.value, selectedCharacter());
+  return otherPlanTotalsOf(otherSaved.value, skill.value, selectedCharacter());
 });
 
 function characterToggled(name: string): void {
@@ -70,10 +65,7 @@ const hasNoPrices = computed(function pricesMissing() {
 });
 
 const makeLabel = computed(function makeButtonLabel() {
-  if (saved.value !== null || otherSaved.value !== null) {
-    return planningLabel("form", "Make new plans");
-  }
-  return planningLabel("form", "Make a plan");
+  return makePlansLabel(saved.value, otherSaved.value);
 });
 
 const freshPlanLabel = computed(function freshPlanButtonLabel() {
@@ -124,10 +116,7 @@ const comparedNote = computed(function comparedNoteView() {
 });
 
 const stages = computed(function stagesView() {
-  if (saved.value === null) {
-    return [];
-  }
-  return stageRows(saved.value, skill.value, selectedCharacter());
+  return stagesOf(saved.value, skill.value, selectedCharacter());
 });
 
 const newPlan = computed(function newPlanView() {
@@ -145,17 +134,11 @@ function freshPlanMade(): void {
 }
 
 const summary = computed(function summaryView() {
-  if (saved.value === null) {
-    return null;
-  }
-  return guideSummary(saved.value, stages.value);
+  return summaryOf(saved.value, stages.value);
 });
 
 const made = computed(function madeView() {
-  if (summary.value === null) {
-    return "";
-  }
-  return madeLine(summary.value.made, skill.value);
+  return madeText(summary.value, skill.value);
 });
 
 const tabs = computed(function tabsView() {
@@ -251,10 +234,7 @@ function undoLabel(recipeId: number): string {
 }
 
 const skippedPatterns = computed(function skippedPatternsView() {
-  if (saved.value === null) {
-    return [];
-  }
-  return skippedPatternRows(saved.value);
+  return skippedPatternsOf(saved.value);
 });
 
 const hasSkippedPatterns = computed(function anySkippedPatterns() {

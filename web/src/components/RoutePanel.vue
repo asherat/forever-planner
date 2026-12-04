@@ -1,53 +1,26 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import "../legacy.ts";
-import { isEmptyLeg, MAX_CHARACTER_LEVEL, nextZoneSuggestions, routeEditor, routeEndLevel, routeLegs, shownZoneSuggestions } from "../route.ts";
-import type { Character, GuideZone, RouteLeg, Snapshot } from "../types.ts";
+import { routeEditor, shownZoneSuggestions } from "../route.ts";
+import type { RouteLeg } from "../types.ts";
 import { toggleAllZones } from "../ui/route-actions.ts";
+import { currentRoutePanel, laterZoneChoices, nextZoneQuestion, readyZoneChoices, routeLegRows, routePanelEnd, routePanelLegs, routePathStatus, routeZoneSuggestions, showsZoneToggle, zoneToggleText } from "../ui/route-views.ts";
+import type { RoutePanelState, ZoneSuggestions } from "../ui/route-views.ts";
 import EmptyLevels from "./EmptyLevels.vue";
 import GapResolver from "./GapResolver.vue";
 import RouteLegView from "./RouteLeg.vue";
 import ZoneChoice from "./ZoneChoice.vue";
-import { selectedCharacter, state } from "../state.ts";
 
-interface PanelState {
-  character: Character;
-  snapshot: Snapshot;
-}
-
-interface LegRow {
-  key: string;
-  leg: RouteLeg;
-  index: number;
-  isEmpty: boolean;
-  nextZone: string;
-}
-
-const panel = computed(function currentCharacter(): PanelState | null {
-  const character = selectedCharacter();
-  if (character === null || !state.snapshots[character.slug]) {
-    return null;
-  }
-  return { character: character, snapshot: state.snapshots[character.slug] };
+const panel = computed(function currentCharacter(): RoutePanelState | null {
+  return currentRoutePanel();
 });
 
 const legs = computed(function panelLegs(): RouteLeg[] {
-  if (panel.value === null) {
-    return [];
-  }
-  return routeLegs(panel.value.character, panel.value.snapshot);
+  return routePanelLegs(panel.value);
 });
 
-function legRow(leg: RouteLeg, index: number, all: RouteLeg[]): LegRow {
-  let nextZone = "";
-  if (index + 1 < all.length && all[index + 1].zone !== null) {
-    nextZone = String(all[index + 1].zone);
-  }
-  return { key: index + "-" + leg.zone, leg: leg, index: index, isEmpty: isEmptyLeg(leg), nextZone: nextZone };
-}
-
 const rows = computed(function legRows() {
-  return legs.value.map(legRow);
+  return routeLegRows(legs.value);
 });
 
 const pendingGap = computed(function gap() {
@@ -55,20 +28,11 @@ const pendingGap = computed(function gap() {
 });
 
 const endLevel = computed(function pathEnd() {
-  if (panel.value === null) {
-    return 0;
-  }
-  return routeEndLevel(panel.value.character, panel.value.snapshot);
+  return routePanelEnd(panel.value);
 });
 
 const pathStatus = computed(function statusOfPath() {
-  if (endLevel.value < MAX_CHARACTER_LEVEL) {
-    return "open";
-  }
-  if (legs.value.some(isEmptyLeg)) {
-    return "empty-levels";
-  }
-  return "done";
+  return routePathStatus(endLevel.value, legs.value);
 });
 
 const hasEmptyLevels = computed(function emptyLevelsLeft() {
@@ -80,21 +44,11 @@ const isDone = computed(function pathDone() {
 });
 
 const question = computed(function nextQuestion() {
-  if (legs.value.length === 0) {
-    return "Where are you leveling now?";
-  }
-  return "From level " + endLevel.value + ", where next?";
+  return nextZoneQuestion(legs.value, endLevel.value);
 });
 
-const suggestions = computed(function zoneSuggestions(): { ready: GuideZone[]; later: GuideZone[] } {
-  if (panel.value === null) {
-    return { ready: [], later: [] };
-  }
-  let previousZone: string | null = null;
-  if (legs.value.length > 0) {
-    previousZone = legs.value[legs.value.length - 1].zone;
-  }
-  return nextZoneSuggestions(endLevel.value, panel.value.snapshot.factionType, previousZone);
+const suggestions = computed(function zoneSuggestions(): ZoneSuggestions {
+  return routeZoneSuggestions(panel.value, legs.value, endLevel.value);
 });
 
 const showAll = computed(function allZonesShown() {
@@ -105,35 +59,20 @@ const shown = computed(function shownSuggestions() {
   return shownZoneSuggestions(suggestions.value, showAll.value);
 });
 
-function readyLabel(zone: GuideZone): string {
-  return zone.minLevel + "–" + zone.maxLevel;
-}
-
-function laterLabel(zone: GuideZone): string {
-  return "starts at " + zone.minLevel;
-}
-
 const readyChoices = computed(function readyWithLabels() {
-  return shown.value.ready.map(function withReadyLabel(zone) {
-    return { zone: zone, label: readyLabel(zone) };
-  });
+  return readyZoneChoices(shown.value.ready);
 });
 
 const laterChoices = computed(function laterWithLabels() {
-  return shown.value.later.map(function withLaterLabel(zone) {
-    return { zone: zone, label: laterLabel(zone) };
-  });
+  return laterZoneChoices(shown.value.later);
 });
 
 const toggleText = computed(function toggleLabel() {
-  if (showAll.value) {
-    return "Show fewer zones";
-  }
-  return "Show all zones (" + shown.value.hiddenCount + " more)";
+  return zoneToggleText(showAll.value, shown.value.hiddenCount);
 });
 
 const showToggle = computed(function toggleShown() {
-  return shown.value.hiddenCount > 0 || showAll.value;
+  return showsZoneToggle(showAll.value, shown.value.hiddenCount);
 });
 </script>
 

@@ -1,10 +1,8 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import "../legacy.ts";
-import { crafting } from "../ui/crafting-settings.ts";
 import type { PlanTotals } from "../crafting-plan.ts";
-import { crafterRow, includeCharacter, inventoryHint, inventoryRows, shoppingText, useInventory } from "../ui/crafting-page.ts";
-import { takingPlaces } from "../ui/inventory-text.ts";
+import { crafterRow, includeCharacter, inventoryHint, inventoryRows, inventorySettings, shoppingExportLines, shoppingListRows, takingListRows, useInventory } from "../ui/crafting-page.ts";
 import CraftingItemLabel from "./CraftingItemLabel.vue";
 import MoneyAmount from "./MoneyAmount.vue";
 import MoneyOrUnknown from "./MoneyOrUnknown.vue";
@@ -13,19 +11,11 @@ import ShoppingCopyButtons from "./ShoppingCopyButtons.vue";
 const props = defineProps<{ totals: PlanTotals; learning: number }>();
 
 const shopping = computed(function shoppingView() {
-  return props.totals.shopping.map(function rowOf(line) {
-    let where = "";
-    if (line.offer !== null) {
-      where = " " + line.offer.where;
-    }
-    return { key: line.itemId, itemId: line.itemId, quantity: shoppingText(line), hasPrice: line.offer !== null, cost: line.cost, where: where };
-  });
+  return shoppingListRows(props.totals.shopping);
 });
 
 const taking = computed(function takingView() {
-  return props.totals.taking.map(function rowOf(line) {
-    return { key: line.character + "|" + line.itemId, itemId: line.itemId, count: " ×" + line.count, places: takingPlaces(line) };
-  });
+  return takingListRows(props.totals.taking);
 });
 
 const crafters = computed(function craftersView() {
@@ -33,9 +23,7 @@ const crafters = computed(function craftersView() {
 });
 
 const shoppingExport = computed(function linesToCopy() {
-  return props.totals.shopping.map(function lineOf(line) {
-    return { itemId: line.itemId, quantity: line.quantity, fromVendor: line.offer !== null && line.offer.where === "vendor" };
-  });
+  return shoppingExportLines(props.totals.shopping);
 });
 
 const hasShopping = computed(function somethingToBuy() {
@@ -55,7 +43,7 @@ const hasCrafters = computed(function somethingToCraft() {
 });
 
 const settings = computed(function listSettings() {
-  return { useInventory: crafting.list.useInventory, isLocked: !crafting.list.useInventory };
+  return inventorySettings();
 });
 
 const inventory = computed(function inventoryView() {
