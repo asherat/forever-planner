@@ -7,7 +7,7 @@ import type { CraftingEntry, Inventory, PlanMode, Recipe } from "../web/src/craf
 import type { PlannerState } from "../web/src/state.ts";
 import { crafting } from "../web/src/ui/crafting-settings.ts";
 import { currentSupply } from "../web/src/ui/price-scope.ts";
-import { addFromLocationHash, knownByText, loadedItemsText, planRequirements, recipesToLearnCost, searchSuggestions } from "../web/src/ui/crafting-page.ts";
+import { addFromLocationHash, inventoryHint, knownByText, loadedItemsText, planRequirements, recipesToLearnCost, searchSuggestions } from "../web/src/ui/crafting-page.ts";
 import { characterPlan, togglePick } from "../web/src/ui/gear-plan.ts";
 import { chooseBarteringRank, selectedBarteringRank } from "../web/src/ui/bartering.ts";
 import { craftedItemTooltip } from "../web/src/ui/item-tooltip.ts";
@@ -305,4 +305,15 @@ test("a recipe says which of your characters knows it, or what learning it costs
   assert.equal(knownByText(["One", "Two", "Three"]), "One, Two and Three know this recipe");
   window.FOREVER_RECIPE_LEVELS = {};
   window.FOREVER_TRAINING_COSTS = undefined;
+});
+
+test("the crafting page asks for the WoW folder, or for a login with the addon when the folder has no saved bags", function inventoryHintText() {
+  const { state } = resetPlanner();
+  state.wowFolderConnected = false;
+  assert.equal(inventoryHint(), "Connect your WoW folder to use what your characters have.");
+  state.wowFolderConnected = true;
+  assert.equal(inventoryHint(), "No character has saved their bags yet. Log in with the Upgradinator addon, then /reload in game and press Refresh.");
+  state.inventory = inventoryOf([inventoryCharacter("Alt", { bags: { [LEATHER]: 1 } })]);
+  assert.equal(inventoryHint(), "");
+  state.wowFolderConnected = false;
 });

@@ -19,10 +19,10 @@ import SourceLine from "./SourceLine.vue";
 import WowheadLink from "./WowheadLink.vue";
 
 const MAX_SOURCES_SHOWN = 2;
-const KIND_PILLS: Record<OptionKind, { icon: IconName; text: string } | null> = {
+const KIND_PILLS: Record<OptionKind, { icon: IconName; text: string; title: string } | null> = {
   best: null,
-  quicker: { icon: "quicker", text: "Quicker" },
-  onTheWay: { icon: "onTheWay", text: "On your way" },
+  quicker: { icon: "quicker", text: "Quicker", title: "A smaller gain, but you can get it now" },
+  onTheWay: { icon: "onTheWay", text: "On your way", title: "Free, from a quest or drop on your leveling path" },
   offPath: null
 };
 
@@ -172,7 +172,7 @@ const hasNotes = computed(function anyNotes() {
     <div class="upgrade-item" tabindex="0">
       <ItemIcon :item="item" size="icon-medium" />
       <div class="upgrade-name">
-        <span class="upgrade-title"><WowheadLink :item="item" /><span v-if="pill" class="upgrade-pill"><AppIcon :name="pill.icon" />{{ pill.text }}</span></span>
+        <span class="upgrade-title"><WowheadLink :item="item" /><span v-if="pill" class="upgrade-pill" :title="pill.title"><AppIcon :name="pill.icon" />{{ pill.text }}</span></span>
         <span class="upgrade-meta">{{ subtitle }}<template v-if="suffixName"> · {{ suffixName }}</template></span>
       </div>
       <ComparisonTooltip :tooltip="tooltip" extra-class="tooltip-comparison" />

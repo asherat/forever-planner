@@ -3,7 +3,7 @@ import { computed } from "vue";
 import "../legacy.ts";
 import { crafting } from "../ui/crafting-settings.ts";
 import type { PlanTotals } from "../crafting-plan.ts";
-import { crafterRow, includeCharacter, inventoryRows, shoppingText, useInventory } from "../ui/crafting-page.ts";
+import { crafterRow, includeCharacter, inventoryHint, inventoryRows, shoppingText, useInventory } from "../ui/crafting-page.ts";
 import { BARTERING_CHOICES, chooseBarteringRank, selectedBarteringRank } from "../ui/bartering.ts";
 import { takingPlaces } from "../ui/inventory-text.ts";
 import CraftingItemLabel from "./CraftingItemLabel.vue";
@@ -67,8 +67,8 @@ const inventory = computed(function inventoryView() {
   return inventoryRows();
 });
 
-const hasNoInventory = computed(function inventoryMissing() {
-  return inventory.value === null;
+const missingInventoryText = computed(function inventoryMissingText() {
+  return inventoryHint();
 });
 
 const inventoryCharacters = computed(function inventoryCharacterRows() {
@@ -120,7 +120,7 @@ function characterToggled(name: string, event: Event): void {
       </label>
       <label class="checkbox-line"><input id="use-inventory" type="checkbox" :checked="settings.useInventory" @change="inventoryToggled"> Use materials my characters have</label>
       <div id="inventory-characters">
-        <p v-if="hasNoInventory" class="muted">Connect your WoW folder to use what your characters have. TSM saves bags and banks when a character logs out.</p>
+        <p v-if="missingInventoryText" class="muted">{{ missingInventoryText }}</p>
         <template v-for="row in inventoryCharacters" :key="row.key"><p v-if="row.account" class="inventory-account">{{ row.account }}</p><label class="checkbox-line"><input type="checkbox" :checked="row.included" :disabled="settings.isLocked" @change="characterToggled(row.name, $event)">{{ row.label }}<MoneyAmount :copper="row.money" /></label></template>
       </div>
     </section>
