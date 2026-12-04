@@ -54,7 +54,7 @@ function recipeSourceText(label: string, source: ItemSource): string {
   if (source.type === "world-drop") {
     return labelled(label, "world drop");
   }
-  return labelled(label, source.type + " in " + source.zone);
+  return labelled(label, "found in " + String(source.name) + " in " + source.zone);
 }
 
 function hasKnownPlace(source: ItemSource): boolean {
