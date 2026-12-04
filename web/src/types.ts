@@ -10,6 +10,11 @@ export interface PriceScope {
   faction: string;
 }
 
+export interface FolderCheck {
+  isGameFolder: boolean;
+  addons: string[];
+}
+
 export interface FolderData {
   questie: QuestieDetails | null;
   tsm: TsmPrices | null;

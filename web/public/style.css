@@ -451,8 +451,67 @@ button:disabled {
 
 .setup-steps {
   display: grid;
-  gap: 8px;
-  padding-left: 22px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.setup-step {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr);
+  gap: 10px;
+  padding: 10px 0;
+  border-top: 1px solid var(--border);
+}
+
+.setup-step:first-child {
+  border-top: 0;
+}
+
+.setup-mark {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+.setup-step-now .setup-mark {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.setup-step-done .setup-mark,
+.setup-step-done .setup-note {
+  border-color: var(--success);
+  color: var(--success);
+}
+
+.setup-step-later .setup-title {
+  color: var(--muted);
+}
+
+.setup-title,
+.setup-note {
+  margin: 0;
+}
+
+.setup-title a {
+  color: var(--accent);
+  text-decoration: underline;
+}
+
+.setup-note {
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+.setup-body button {
+  margin-top: 8px;
 }
 
 .program-files-hint {

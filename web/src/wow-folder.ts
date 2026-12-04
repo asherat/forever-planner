@@ -195,6 +195,30 @@ export async function readAddonFile(addons: FileSystemDirectoryHandle | null, ad
   return contentsOf(await openAddonFile(addons, addonName, fileName));
 }
 
+const GAME_FOLDER_PARTS = [FOREVER_FOLDER_NAME, "Interface", "WTF"];
+
+async function isGameFolder(rootHandle: FileSystemDirectoryHandle): Promise<boolean> {
+  if (rootHandle.name === FOREVER_FOLDER_NAME) {
+    return true;
+  }
+  for (const part of GAME_FOLDER_PARTS) {
+    if ((await childDirectory(rootHandle, part)) !== null) {
+      return true;
+    }
+  }
+  return false;
+}
+
+async function installedAddons(addons: FileSystemDirectoryHandle | null, addonNames: string[]): Promise<string[]> {
+  const found: string[] = [];
+  for (const addonName of addonNames) {
+    if ((await childDirectory(addons, addonName)) !== null) {
+      found.push(addonName);
+    }
+  }
+  return found;
+}
+
 export const WOW_FOLDER = {
   folderKey: WOW_FOLDER_KEY,
   storeHandle: storeHandle,
@@ -205,5 +229,7 @@ export const WOW_FOLDER = {
   openAddonFile: openAddonFile,
   textOf: textOf,
   readAddonFile: readAddonFile,
-  readSavedVariablesFiles: readSavedVariablesFiles
+  readSavedVariablesFiles: readSavedVariablesFiles,
+  isGameFolder: isGameFolder,
+  installedAddons: installedAddons
 };

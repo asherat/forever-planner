@@ -6,16 +6,14 @@ import MissingDataNotices from "./MissingDataNotices.vue";
 import NotInterested from "./NotInterested.vue";
 import PlayControls from "./PlayControls.vue";
 import PriorityList from "./PriorityList.vue";
-import ProgramFilesHint from "./ProgramFilesHint.vue";
 import RoutePanel from "./RoutePanel.vue";
+import SetupSteps from "./SetupSteps.vue";
 import SlotColumn from "./SlotColumn.vue";
 import UndoNotice from "./UndoNotice.vue";
 import { MAX_LOOKAHEAD_LEVELS } from "../state.ts";
 import { changeLookahead } from "../ui/play-controls.ts";
-import { ADDON_DOWNLOAD_URL, portraitFailed } from "../ui/portrait.ts";
+import { portraitFailed } from "../ui/portrait.ts";
 import { gearPageView } from "../ui/character-header.ts";
-import { connectWowFolder } from "../ui/settings.ts";
-import { canReadFolders } from "../ui/folder-picker.ts";
 
 const view = computed(function pageView() {
   return gearPageView();
@@ -33,20 +31,12 @@ function lookaheadChanged(event: Event): void {
 }
 
 const routeCredit = window.ZONE_GUIDE.credit;
-const addonUrl = ADDON_DOWNLOAD_URL;
-const readsFolders = canReadFolders();
 </script>
 
 <template>
   <section id="welcome" class="panel" :hidden="view.isLoaded">
     <h1>Set up</h1>
-    <ol class="setup-steps">
-      <li>Install the <a :href="addonUrl" target="_blank" rel="noopener">Upgradinator addon from CurseForge</a>. The CurseForge app installs QuestieDB with it.</li>
-      <li>Log in with each character you want to plan. The addon saves it a few seconds after the loading screen. Open each profession window once so it saves your recipes, and visit your bank and mailbox so it sees what's in them.</li>
-      <li v-if="readsFolders"><button type="button" @click="connectWowFolder">Connect WoW folder</button> and pick your World of Warcraft folder.<ProgramFilesHint /></li>
-      <li v-else>This browser can't read folders. Use Chrome or Edge.</li>
-    </ol>
-    <p class="muted">Later, after playing: /reload or log out, then press Refresh.</p>
+    <SetupSteps />
   </section>
 
   <div class="planner-layout">
