@@ -10,34 +10,23 @@ import ProgramFilesHint from "./ProgramFilesHint.vue";
 import RoutePanel from "./RoutePanel.vue";
 import SlotColumn from "./SlotColumn.vue";
 import UndoNotice from "./UndoNotice.vue";
-import { MAX_LOOKAHEAD_LEVELS, state } from "../state.ts";
+import { MAX_LOOKAHEAD_LEVELS } from "../state.ts";
 import { changeLookahead } from "../ui/play-controls.ts";
 import { ADDON_DOWNLOAD_URL, portraitFailed } from "../ui/portrait.ts";
-import { selectedCharacterHeader } from "../ui/character-header.ts";
+import { gearPageView } from "../ui/character-header.ts";
 import { connectWowFolder } from "../ui/settings.ts";
 import { canReadFolders } from "../ui/folder-picker.ts";
 
-const header = computed(function headerView() {
-  return selectedCharacterHeader();
+const view = computed(function pageView() {
+  return gearPageView();
 });
 
 function portraitMissing(): void {
-  if (header.value !== null && header.value.portrait.checkUrl !== null) {
-    portraitFailed(header.value.portrait.checkUrl);
+  const header = view.value.header;
+  if (header !== null && header.portrait.checkUrl !== null) {
+    portraitFailed(header.portrait.checkUrl);
   }
 }
-
-const isLoaded = computed(function characterLoaded() {
-  return header.value !== null;
-});
-
-const isWaiting = computed(function nothingLoaded() {
-  return header.value === null;
-});
-
-const lookahead = computed(function lookaheadLevels() {
-  return String(state.settings.lookaheadLevels);
-});
 
 function lookaheadChanged(event: Event): void {
   changeLookahead((event.target as HTMLInputElement).value);
@@ -49,7 +38,7 @@ const readsFolders = canReadFolders();
 </script>
 
 <template>
-  <section id="welcome" class="panel" :hidden="isLoaded">
+  <section id="welcome" class="panel" :hidden="view.isLoaded">
     <h1>Set up</h1>
     <ol class="setup-steps">
       <li>Install the <a :href="addonUrl" target="_blank" rel="noopener">Upgradinator addon from CurseForge</a>. The CurseForge app installs QuestieDB with it.</li>
@@ -62,21 +51,21 @@ const readsFolders = canReadFolders();
 
   <div class="planner-layout">
     <div class="planner-main">
-      <section id="armory" class="armory character-pane" :hidden="isWaiting">
-        <template v-if="header">
+      <section id="armory" class="armory character-pane" :hidden="view.isWaiting">
+        <template v-if="view.header">
           <header class="pane-title">
-            <img v-if="header.classIcon" class="pane-portrait" :style="header.classRingStyle" :src="header.classIcon" alt="">
+            <img v-if="view.header.classIcon" class="pane-portrait" :style="view.header.classRingStyle" :src="view.header.classIcon" alt="">
             <div class="pane-name">
-              <h1 id="character-name">{{ header.name }}</h1>
-              <p id="character-meta">{{ header.meta }}</p>
+              <h1 id="character-name">{{ view.header.name }}</h1>
+              <p id="character-meta">{{ view.header.meta }}</p>
             </div>
-            <p v-if="header.saved" class="pane-saved">{{ header.saved }}</p>
+            <p v-if="view.header.saved" class="pane-saved">{{ view.header.saved }}</p>
           </header>
-          <div id="paperdoll" class="paperdoll" :data-faction="header.faction">
+          <div id="paperdoll" class="paperdoll" :data-faction="view.header.faction">
             <div id="slots-left" class="slot-column slot-column-left"><SlotColumn column="left" /></div>
-            <div id="character-render" :class="header.portrait.renderClass" :style="header.portrait.renderStyle" role="img" :aria-label="header.name">
-              <img v-if="header.portrait.checkUrl" class="render-check" :src="header.portrait.checkUrl" alt="" @error="portraitMissing">
-              <img v-if="header.portrait.classIcon" class="render-class-icon" :style="header.portrait.ringStyle" :src="header.portrait.classIcon" alt="">
+            <div id="character-render" :class="view.header.portrait.renderClass" :style="view.header.portrait.renderStyle" role="img" :aria-label="view.header.name">
+              <img v-if="view.header.portrait.checkUrl" class="render-check" :src="view.header.portrait.checkUrl" alt="" @error="portraitMissing">
+              <img v-if="view.header.portrait.classIcon" class="render-class-icon" :style="view.header.portrait.ringStyle" :src="view.header.portrait.classIcon" alt="">
             </div>
             <div id="slots-right" class="slot-column slot-column-right"><SlotColumn column="right" /></div>
             <div id="slots-bottom" class="slot-row"><SlotColumn column="bottom" /></div>
@@ -85,9 +74,9 @@ const readsFolders = canReadFolders();
         </template>
       </section>
 
-      <section id="priorities" :hidden="isWaiting">
+      <section id="priorities" :hidden="view.isWaiting">
         <h2>What to get next</h2>
-        <p class="muted">Biggest gain first, within <input id="lookahead-input" class="inline-number" type="number" min="0" :max="MAX_LOOKAHEAD_LEVELS" step="1" inputmode="numeric" aria-label="Levels above you" :value="lookahead" @change="lookaheadChanged"> levels of you. Click one to add it to your plan.</p>
+        <p class="muted">Biggest gain first, within <input id="lookahead-input" class="inline-number" type="number" min="0" :max="MAX_LOOKAHEAD_LEVELS" step="1" inputmode="numeric" aria-label="Levels above you" :value="view.lookahead" @change="lookaheadChanged"> levels of you. Click one to add it to your plan.</p>
         <MissingDataNotices />
         <div id="undo-notice"><UndoNotice /></div>
         <ol id="priority-list" class="priority-list"><PriorityList /></ol>
@@ -95,7 +84,7 @@ const readsFolders = canReadFolders();
       </section>
     </div>
 
-    <aside id="planner-sidebar" class="planner-sidebar" :hidden="isWaiting">
+    <aside id="planner-sidebar" class="planner-sidebar" :hidden="view.isWaiting">
       <section id="route-panel" class="route-panel panel" aria-labelledby="route-title">
         <h2 id="route-title">Leveling path</h2>
         <div id="route-content"><RoutePanel /></div>

@@ -12,16 +12,17 @@ import type { TsmPrices } from "../web/src/tsm.ts";
 import type { Character, SavedGuide } from "../web/src/types.ts";
 import { crafting } from "../web/src/ui/crafting-settings.ts";
 import { currentSupply } from "../web/src/ui/price-scope.ts";
-import { entryMoves, entryVerdict, inventorySettings, shoppingExportLines, shoppingListRows, takingListRows } from "../web/src/ui/crafting-page.ts";
+import { craftingEntryView, craftingSummaryView } from "../web/src/ui/crafting-page.ts";
 import type { SearchSuggestion } from "../web/src/ui/crafting-page.ts";
-import { activeOptionId, chosenSearchItem, pointedSuggestionTooltip, searchIconClasses, searchItemIcon, searchOptionClasses, searchOptionId } from "../web/src/ui/crafting-item-search.ts";
+import { craftingItemSearchView } from "../web/src/ui/crafting-item-search.ts";
 import { craftedItemTooltip } from "../web/src/ui/item-tooltip.ts";
 import { hiddenSettingsPanels, settingsTabRows, sourceStatusRows } from "../web/src/ui/settings.ts";
-import { checkLineClasses, checkTextClasses, groupHeadTag, groupPanelClasses, groupWrapperAttributes, groupWrapperTag, skipPlanningKey, visibleSkipNote } from "../web/src/ui/profession-checklist.ts";
-import type { ChecklistGroup, ChecklistItem, ChecklistLine, GroupSummary, LessonRow, SkipNote } from "../web/src/ui/profession-checklist.ts";
-import { guideStepClasses, knownCraftedItemId, learnStepClasses, materialChevronClasses, materialExpandLabel, stepNetClasses, stepReagentsText } from "../web/src/ui/profession-step-rows.ts";
-import { characterOptions, makePlansLabel, skippedPatternsOf } from "../web/src/ui/profession-page.ts";
-import { madeText, otherPlanTotalsOf, planTotals, stagesOf, summaryOf } from "../web/src/ui/profession-stage-rows.ts";
+import { professionGuideChecklistGroupView, professionGuideChecklistLineView } from "../web/src/ui/profession-checklist.ts";
+import type { ChecklistGroup, ChecklistItem, ChecklistLine, LessonRow, SkipNote } from "../web/src/ui/profession-checklist.ts";
+import { guideStepClasses, learnStepClasses, materialChevronClasses, materialExpandLabel, professionGuideStepView } from "../web/src/ui/profession-step-rows.ts";
+import type { MaterialTreeRow, StepMoneyBackView } from "../web/src/ui/profession-step-rows.ts";
+import { guideForm, professionFormView } from "../web/src/ui/profession-page.ts";
+import { otherPlanView, planControlsView, planTotals, professionPlanView } from "../web/src/ui/profession-stage-rows.ts";
 import { MAKING_PLAN_LABEL, planning } from "../web/src/ui/planning.ts";
 
 const LEATHER = 2318;
@@ -51,21 +52,28 @@ function setUpCrafting(options: CraftingSetUp): void {
   crafting.list = Object.assign(defaultCraftingList(), { entries: entries, overrides: options.overrides || {} });
 }
 
-function armorVerdict(options: CraftingSetUp) {
+function armorEntry(options: CraftingSetUp, moveUp: number | null, moveDown: number | null) {
   setUpCrafting(options);
-  return entryVerdict(planList(crafting.list, "Test Hero", currentSupply())[0]);
+  return craftingEntryView(planList(crafting.list, "Test Hero", currentSupply())[0], 0, moveUp, moveDown);
 }
 
 test("a craft's verdict says what crafting saves, what buying saves, or that it isn't for sale ready-made", function craftVerdicts() {
-  assert.deepEqual(armorVerdict({ prices: { [LEATHER]: auction(50), [ARMOR]: auction(1000) } }), { isForSale: true, readyMade: 1000, hasSaving: true, saving: 780, hasLoss: false, loss: 0 });
-  assert.deepEqual(armorVerdict({ prices: { [LEATHER]: auction(500), [ARMOR]: auction(1000) }, overrides: { [ARMOR]: "craft" } }), { isForSale: true, readyMade: 1000, hasSaving: false, saving: 0, hasLoss: true, loss: 1020 });
-  assert.deepEqual(armorVerdict({ prices: { [LEATHER]: auction(50) } }), { isForSale: false, readyMade: 0, hasSaving: false, saving: 0, hasLoss: false, loss: 0 });
+  assert.deepEqual(armorEntry({ prices: { [LEATHER]: auction(50), [ARMOR]: auction(1000) } }, null, null).verdict, { isForSale: true, readyMade: 1000, hasSaving: true, saving: 780, hasLoss: false, loss: 0 });
+  assert.deepEqual(armorEntry({ prices: { [LEATHER]: auction(500), [ARMOR]: auction(1000) }, overrides: { [ARMOR]: "craft" } }, null, null).verdict, { isForSale: true, readyMade: 1000, hasSaving: false, saving: 0, hasLoss: true, loss: 1020 });
+  assert.deepEqual(armorEntry({ prices: { [LEATHER]: auction(50) } }, null, null).verdict, { isForSale: false, readyMade: 0, hasSaving: false, saving: 0, hasLoss: false, loss: 0 });
 });
 
 test("a craft's move buttons show only when it can move, and each is off where it can't go", function moveButtons() {
-  assert.deepEqual(entryMoves(null, 2), { upDisabled: true, downDisabled: false, showsMoves: true });
-  assert.deepEqual(entryMoves(0, null), { upDisabled: false, downDisabled: true, showsMoves: true });
-  assert.deepEqual(entryMoves(null, null), { upDisabled: true, downDisabled: true, showsMoves: false });
+  assert.deepEqual(armorEntry({ prices: {} }, null, 2).moves, { upDisabled: true, downDisabled: false, showsMoves: true });
+  assert.deepEqual(armorEntry({ prices: {} }, 0, null).moves, { upDisabled: false, downDisabled: true, showsMoves: true });
+  assert.deepEqual(armorEntry({ prices: {} }, null, null).moves, { upDisabled: true, downDisabled: true, showsMoves: false });
+});
+
+test("a craft's quantity field has its own id and shows how many to make", function quantityField() {
+  const entry = armorEntry({ prices: {} }, null, null);
+  assert.equal(entry.quantityId, "crafting-quantity-0");
+  assert.equal(entry.quantity, "1");
+  assert.equal(entry.isCrafted, true);
 });
 
 function shoppingLine(itemId: number, quantity: number, cost: number, where: string | null): ShoppingLine {
@@ -76,63 +84,107 @@ function shoppingLine(itemId: number, quantity: number, cost: number, where: str
   return { itemId: itemId, quantity: quantity, cost: cost, offer: offer, buyer: "" };
 }
 
+function craftingSummary(shopping: ShoppingLine[], taking: TakingLine[]) {
+  return craftingSummaryView({ shopping: shopping, taking: taking, professions: [], total: 0, missing: false }, 0);
+}
+
 test("the shopping list shows each item's count, cost and where to buy it, or that it has no price", function shoppingList() {
-  const lines = [shoppingLine(LEATHER, 3, 150, "auction house"), shoppingLine(THREAD, 4, 40, "vendor"), shoppingLine(ARMOR, 1, 0, null)];
-  assert.deepEqual(shoppingListRows(lines), [
+  resetPlanner();
+  crafting.list = defaultCraftingList();
+  const summary = craftingSummary([shoppingLine(LEATHER, 3, 150, "auction house"), shoppingLine(THREAD, 4, 40, "vendor"), shoppingLine(ARMOR, 1, 0, null)], []);
+  assert.deepEqual(summary.shopping, [
     { key: LEATHER, itemId: LEATHER, quantity: " ×3", hasPrice: true, cost: 150, where: " auction house" },
     { key: THREAD, itemId: THREAD, quantity: " ×4", hasPrice: true, cost: 40, where: " vendor" },
     { key: ARMOR, itemId: ARMOR, quantity: " ×1", hasPrice: false, cost: 0, where: "" }
   ]);
-  assert.deepEqual(shoppingExportLines(lines), [
+  assert.deepEqual(summary.shoppingExport, [
     { itemId: LEATHER, quantity: 3, fromVendor: false },
     { itemId: THREAD, quantity: 4, fromVendor: true },
     { itemId: ARMOR, quantity: 1, fromVendor: false }
   ]);
+  assert.equal(summary.hasShopping, true);
+  assert.equal(summary.hasNoShopping, false);
+  assert.equal(craftingSummary([], []).hasNoShopping, true);
 });
 
 test("what to take from your characters says how many and where each one keeps them", function takingList() {
+  resetPlanner();
+  crafting.list = defaultCraftingList();
   const lines: TakingLine[] = [{ character: "Alt", itemId: LEATHER, places: { bags: 2, bank: 3 }, count: 5, recipient: "" }];
-  assert.deepEqual(takingListRows(lines), [{ key: "Alt|" + LEATHER, itemId: LEATHER, count: " ×5", places: "Alt: 2 in bags, 3 in bank" }]);
+  const summary = craftingSummary([], lines);
+  assert.deepEqual(summary.taking, [{ key: "Alt|" + LEATHER, itemId: LEATHER, count: " ×5", places: "Alt: 2 in bags, 3 in bank" }]);
+  assert.equal(summary.hasTaking, true);
+  assert.equal(craftingSummary([], []).hasTaking, false);
 });
 
 test("the character boxes lock while the crafting list doesn't use your characters' materials", function inventoryLock() {
+  resetPlanner();
   crafting.list = defaultCraftingList();
   crafting.list.useInventory = true;
-  assert.deepEqual(inventorySettings(), { useInventory: true, isLocked: false });
+  const used = craftingSummary([], []);
+  assert.equal(used.useInventory, true);
+  assert.equal(used.isLocked, false);
   crafting.list.useInventory = false;
-  assert.deepEqual(inventorySettings(), { useInventory: false, isLocked: true });
+  const unused = craftingSummary([], []);
+  assert.equal(unused.useInventory, false);
+  assert.equal(unused.isLocked, true);
 });
 
 function suggestion(itemId: number, name: string): SearchSuggestion {
   return { itemId: itemId, name: name, before: "", match: name, after: "", qualityClass: "quality-common", professions: "Leatherworking" };
 }
 
+type SearchState = Parameters<typeof craftingItemSearchView>[0];
+
+function itemSearch(fields: Partial<SearchState>, suggestions: SearchSuggestion[]) {
+  const search: SearchState = { chosen: null, highlighted: -1, isOpen: true, pointed: -1 };
+  return craftingItemSearchView(Object.assign(search, fields), suggestions);
+}
+
 test("the item search shows the chosen item's icon, or the search icon before anything is chosen", function searchIcon() {
   setUpCrafting({ prices: {} });
-  assert.equal(chosenSearchItem(null), null);
-  const chosen = chosenSearchItem(suggestion(ARMOR, "Leather Armor"));
-  assert.equal(chosen?.name, "Leather Armor");
-  assert.equal(searchItemIcon(LEATHER).name, "Light Leather");
-  assert.equal(searchIconClasses(chosen), "item-search-icon is-chosen");
-  assert.equal(searchIconClasses(null), "item-search-icon");
+  const idle = itemSearch({}, []);
+  assert.equal(idle.chosenItem, null);
+  assert.equal(idle.iconClasses, "item-search-icon");
+  const chosen = itemSearch({ chosen: suggestion(ARMOR, "Leather Armor") }, []);
+  assert.equal(chosen.chosenItem?.name, "Leather Armor");
+  assert.equal(chosen.iconClasses, "item-search-icon is-chosen");
+  assert.equal(itemSearch({}, [suggestion(LEATHER, "Light Leather")]).options[0].icon.name, "Light Leather");
+});
+
+test("the item search lists suggestions only while open, before anything is chosen", function suggestionList() {
+  setUpCrafting({ prices: {} });
+  const suggestions = [suggestion(LEATHER, "Light Leather")];
+  assert.equal(itemSearch({}, suggestions).showsList, true);
+  assert.equal(itemSearch({ isOpen: false }, suggestions).showsList, false);
+  assert.equal(itemSearch({ chosen: suggestions[0] }, suggestions).showsList, false);
+  assert.equal(itemSearch({}, []).showsList, false);
 });
 
 test("the item search shows the pointed suggestion's tooltip only while the list is open", function pointedTooltip() {
   setUpCrafting({ prices: {} });
   const suggestions = [suggestion(LEATHER, "Light Leather"), suggestion(ARMOR, "Leather Armor")];
-  assert.deepEqual(pointedSuggestionTooltip(true, 1, suggestions), craftedItemTooltip(ARMOR));
-  assert.equal(pointedSuggestionTooltip(false, 1, suggestions), null);
-  assert.equal(pointedSuggestionTooltip(true, -1, suggestions), null);
-  assert.equal(pointedSuggestionTooltip(true, 2, suggestions), null);
+  assert.deepEqual(itemSearch({ pointed: 1 }, suggestions).pointedTooltip, craftedItemTooltip(ARMOR));
+  assert.equal(itemSearch({ isOpen: false, pointed: 1 }, suggestions).pointedTooltip, null);
+  assert.equal(itemSearch({ pointed: -1 }, suggestions).pointedTooltip, null);
+  assert.equal(itemSearch({ pointed: 2 }, suggestions).pointedTooltip, null);
 });
 
+function isSelected(option: { selected: boolean }): boolean {
+  return option.selected;
+}
+
 test("the item search marks the highlighted option and points the field at it while the list is open", function highlightedOption() {
-  assert.equal(searchOptionId(3), "crafting-search-option-3");
-  assert.equal(activeOptionId(true, 2), "crafting-search-option-2");
-  assert.equal(activeOptionId(true, -1), undefined);
-  assert.equal(activeOptionId(false, 2), undefined);
-  assert.equal(searchOptionClasses(2, 2), "item-search-option is-highlighted");
-  assert.equal(searchOptionClasses(1, 2), "item-search-option");
+  setUpCrafting({ prices: {} });
+  const suggestions = [suggestion(LEATHER, "Light Leather"), suggestion(THREAD, "Coarse Thread"), suggestion(ARMOR, "Leather Armor"), suggestion(LINEN, "Linen Cloth")];
+  const highlighted = itemSearch({ highlighted: 2 }, suggestions);
+  assert.equal(highlighted.options[3].id, "crafting-search-option-3");
+  assert.equal(highlighted.activeOption, "crafting-search-option-2");
+  assert.equal(itemSearch({ highlighted: -1 }, suggestions).activeOption, undefined);
+  assert.equal(itemSearch({ highlighted: 2, isOpen: false }, suggestions).activeOption, undefined);
+  assert.equal(highlighted.options[2].classes, "item-search-option is-highlighted");
+  assert.equal(highlighted.options[1].classes, "item-search-option");
+  assert.deepEqual(highlighted.options.map(isSelected), [false, false, true, false]);
 });
 
 test("the settings tabs select the open tab, let only it take focus, and hide the other panels", function settingsTabs() {
@@ -159,40 +211,55 @@ function checklistLine(fields: Partial<ChecklistLine>): ChecklistLine {
   return Object.assign(line, fields);
 }
 
-function checklistGroup(folds: boolean): ChecklistGroup {
-  return { key: "shop", number: 2, look: { icon: "", nameClass: "" }, name: "Test Hero", place: "", title: "", subtitle: "", lines: [], bags: [], isShop: true, folds: folds };
+function checklistGroup(fields: Partial<ChecklistGroup>): ChecklistGroup {
+  const group: ChecklistGroup = { key: "shop", number: 2, look: { icon: "", nameClass: "" }, name: "Test Hero", place: "", title: "", subtitle: "", lines: [], bags: [], isShop: true, folds: false };
+  return Object.assign(group, fields);
 }
 
-function summary(done: boolean): GroupSummary {
-  return { progress: "", cost: 0, done: done };
+function ticked(done: boolean): ChecklistLine[] {
+  return [checklistLine({ done: done })];
 }
 
 test("a checklist group that folds is a details box, open until everything in it is ticked", function foldingGroup() {
-  const group = checklistGroup(true);
-  assert.equal(groupWrapperTag(group), "details");
-  assert.equal(groupHeadTag(group), "summary");
-  assert.deepEqual(groupWrapperAttributes(group, summary(false)), { open: true });
-  assert.deepEqual(groupWrapperAttributes(group, summary(true)), { open: false });
+  const open = professionGuideChecklistGroupView(checklistGroup({ folds: true, lines: ticked(false) }), true, false);
+  assert.equal(open.wrapperTag, "details");
+  assert.equal(open.headTag, "summary");
+  assert.deepEqual(open.wrapperAttributes, { open: true });
+  assert.deepEqual(professionGuideChecklistGroupView(checklistGroup({ folds: true, lines: ticked(true) }), true, false).wrapperAttributes, { open: false });
 });
 
 test("a checklist group that never folds is a plain section, and a finished group is marked done", function plainGroup() {
-  const group = checklistGroup(false);
-  assert.equal(groupWrapperTag(group), "section");
-  assert.equal(groupHeadTag(group), "div");
-  assert.deepEqual(groupWrapperAttributes(group, summary(true)), {});
-  assert.equal(groupPanelClasses(summary(true)), "panel guide-group guide-group-done");
-  assert.equal(groupPanelClasses(summary(false)), "panel guide-group");
+  const finished = professionGuideChecklistGroupView(checklistGroup({ folds: false, lines: ticked(true) }), true, false);
+  assert.equal(finished.wrapperTag, "section");
+  assert.equal(finished.headTag, "div");
+  assert.deepEqual(finished.wrapperAttributes, {});
+  assert.equal(finished.groupClasses, "panel guide-group guide-group-done");
+  assert.equal(professionGuideChecklistGroupView(checklistGroup({ folds: false, lines: ticked(false) }), true, false).groupClasses, "panel guide-group");
 });
 
 function checklistItem(key: string): ChecklistItem {
   return { key: key, itemId: LINEN, quantity: "2×", detail: "" };
 }
 
+test("only the auction house group offers Tick all and the copy buttons, and bags show only when they hold something", function groupActions() {
+  const shop = professionGuideChecklistGroupView(checklistGroup({ isShop: true }), true, true);
+  assert.equal(shop.showsTickAll, true);
+  assert.equal(shop.showsCopyButtons, true);
+  assert.equal(shop.hasBags, false);
+  const bought = professionGuideChecklistGroupView(checklistGroup({ isShop: true }), false, false);
+  assert.equal(bought.showsTickAll, false);
+  assert.equal(bought.showsCopyButtons, false);
+  const bank = professionGuideChecklistGroupView(checklistGroup({ isShop: false, bags: [checklistItem("a")] }), true, true);
+  assert.equal(bank.showsTickAll, false);
+  assert.equal(bank.showsCopyButtons, false);
+  assert.equal(bank.hasBags, true);
+});
+
 test("a checklist line stacks several items and is marked when ticked", function checklistLineLayout() {
-  assert.equal(checkTextClasses(checklistLine({ items: [checklistItem("a")] })), "guide-check-text");
-  assert.equal(checkTextClasses(checklistLine({ items: [checklistItem("a"), checklistItem("b")] })), "guide-check-text guide-check-stacked");
-  assert.equal(checkLineClasses(checklistLine({ done: true })), "guide-check-line guide-check-done");
-  assert.equal(checkLineClasses(checklistLine({ done: false })), "guide-check-line");
+  assert.equal(professionGuideChecklistLineView(checklistLine({ items: [checklistItem("a")] })).textClasses, "guide-check-text");
+  assert.equal(professionGuideChecklistLineView(checklistLine({ items: [checklistItem("a"), checklistItem("b")] })).textClasses, "guide-check-text guide-check-stacked");
+  assert.equal(professionGuideChecklistLineView(checklistLine({ done: true })).lineClasses, "guide-check-line guide-check-done");
+  assert.equal(professionGuideChecklistLineView(checklistLine({ done: false })).lineClasses, "guide-check-line");
 });
 
 function patternLine(skipNote: SkipNote | null): ChecklistLine {
@@ -203,25 +270,24 @@ function patternLine(skipNote: SkipNote | null): ChecklistLine {
 test("a pattern's skip note hides while skipping that pattern makes the plan again", function skipNoteWhilePlanning() {
   const note: SkipNote = { text: "the plan costs ", copper: 12000, after: " more" };
   const line = patternLine(note);
-  assert.equal(skipPlanningKey(line), "skip:7");
-  assert.equal(skipPlanningKey(checklistLine({})), "");
-  assert.equal(visibleSkipNote(line, ""), note);
-  assert.equal(visibleSkipNote(line, "skip:8"), note);
-  assert.equal(visibleSkipNote(line, "skip:7"), null);
-  assert.equal(visibleSkipNote(checklistLine({}), ""), null);
-});
-
-test("a step, a part to make first and a recipe to learn are marked once ticked", function stepClasses() {
-  assert.equal(guideStepClasses(true), "guide-step panel guide-step-done");
-  assert.equal(guideStepClasses(false), "guide-step panel");
-  assert.equal(learnStepClasses(true), "guide-step panel guide-learn-step guide-step-done");
-  assert.equal(learnStepClasses(false), "guide-step panel guide-learn-step");
-});
-
-test("a step's net shows in green only when the step earns money", function stepNet() {
-  assert.equal(stepNetClasses({ total: 112000, label: "Money back (vendor)", net: -21306, detail: "", hover: "" }), "guide-step-money-net gain-positive");
-  assert.equal(stepNetClasses({ total: 89516, label: "Money back (vendor)", net: 1859, detail: "", hover: "" }), "guide-step-money-net");
-  assert.equal(stepNetClasses(null), "guide-step-money-net");
+  const plain = professionGuideChecklistLineView(checklistLine({}));
+  assert.equal(plain.skipLabel, "");
+  assert.equal(plain.skipNote, null);
+  assert.equal(professionGuideChecklistLineView(line).skipLabel, "Skip this pattern");
+  assert.equal(professionGuideChecklistLineView(line).skipNote, note);
+  planning.busy = true;
+  try {
+    planning.key = "skip:8";
+    assert.equal(professionGuideChecklistLineView(line).skipLabel, "Skip this pattern");
+    assert.equal(professionGuideChecklistLineView(line).skipNote, note);
+    assert.equal(professionGuideChecklistLineView(line).busy, true);
+    planning.key = "skip:7";
+    assert.equal(professionGuideChecklistLineView(line).skipLabel, MAKING_PLAN_LABEL);
+    assert.equal(professionGuideChecklistLineView(line).skipNote, null);
+  } finally {
+    planning.busy = false;
+    planning.key = "";
+  }
 });
 
 function guideStep(fields: Partial<GuideStep>): GuideStep {
@@ -229,15 +295,47 @@ function guideStep(fields: Partial<GuideStep>): GuideStep {
   return Object.assign(step, fields);
 }
 
+interface ShownStep {
+  step: GuideStep;
+  from: number;
+  done: boolean;
+  moneyBack: StepMoneyBackView | null;
+  materialTree: MaterialTreeRow[];
+}
+
+function stepView(fields: Partial<ShownStep>) {
+  window.FOREVER_RECIPE_NAMES = window.FOREVER_RECIPE_NAMES || {};
+  const shown: ShownStep = Object.assign({ step: guideStep({}), from: 0, done: false, moneyBack: null, materialTree: [] }, fields);
+  return professionGuideStepView(shown.step, shown.from, shown.done, shown.moneyBack, shown.materialTree);
+}
+
+test("a step, a part to make first and a recipe to learn are marked once ticked", function stepClasses() {
+  assert.equal(stepView({ done: true }).rowClasses, "guide-step panel guide-step-done");
+  assert.equal(stepView({ done: false }).rowClasses, "guide-step panel");
+  assert.equal(guideStepClasses(true), "guide-step panel guide-step-done");
+  assert.equal(guideStepClasses(false), "guide-step panel");
+  assert.equal(learnStepClasses(true), "guide-step panel guide-learn-step guide-step-done");
+  assert.equal(learnStepClasses(false), "guide-step panel guide-learn-step");
+});
+
+test("a step's net shows in green only when the step earns money", function stepNet() {
+  assert.equal(stepView({ moneyBack: { total: 112000, label: "Money back (vendor)", net: -21306, detail: "", hover: "" } }).netClasses, "guide-step-money-net gain-positive");
+  assert.equal(stepView({ moneyBack: { total: 89516, label: "Money back (vendor)", net: 1859, detail: "", hover: "" } }).netClasses, "guide-step-money-net");
+  assert.equal(stepView({ moneyBack: null }).netClasses, "guide-step-money-net");
+});
+
 test("a step links its item only when the item data knows it, and lists the materials for all its crafts", function stepItemAndReagents() {
   window.FOREVER_CRAFTING_ITEMS = {
     [LINEN]: { name: "Linen Cloth", quality: "COMMON", icon: 1, vendorPrice: 0 },
     [WOOL]: { name: "Wool Cloth", quality: "COMMON", icon: 2, vendorPrice: 0 }
   };
-  assert.equal(knownCraftedItemId(LINEN), LINEN);
-  assert.equal(knownCraftedItemId(9999), null);
-  assert.equal(knownCraftedItemId(null), null);
-  assert.equal(stepReagentsText(guideStep({ crafts: 3, reagents: [[LINEN, 2], [WOOL, 1]] })), "6× Linen Cloth, 3× Wool Cloth");
+  window.FOREVER_RECIPE_NAMES = { 5: "Bolt of Woolen Cloth" };
+  assert.equal(stepView({ step: guideStep({ itemId: LINEN }) }).knownItemId, LINEN);
+  assert.equal(stepView({ step: guideStep({ itemId: 9999 }) }).knownItemId, null);
+  assert.equal(stepView({ step: guideStep({ itemId: null }) }).knownItemId, null);
+  assert.equal(stepView({ step: guideStep({ recipeId: 5, itemId: 9999 }) }).name, "Bolt of Woolen Cloth");
+  assert.equal(stepView({ step: guideStep({ crafts: 3, reagents: [[LINEN, 2], [WOOL, 1]] }) }).reagents, "6× Linen Cloth, 3× Wool Cloth");
+  assert.equal(stepView({ step: guideStep({ to: 180 }), from: 170 }).range, "170 → 180");
 });
 
 test("a material's expand button turns its chevron and says whether it shows or hides the parts", function materialExpand() {
@@ -257,33 +355,45 @@ function savedPlan(guide: Guide): SavedGuide {
 }
 
 test("the plan button offers new plans once the profession has one, and says so while it makes them", function makePlansButton() {
+  const { character } = resetPlanner();
+  guideForm.profession = "Tailoring";
   const saved = savedPlan(guideOf({}));
-  assert.equal(makePlansLabel(null, null), "Make a plan");
-  assert.equal(makePlansLabel(saved, null), "Make new plans");
-  assert.equal(makePlansLabel(null, saved), "Make new plans");
+  assert.equal(professionFormView().makeLabel, "Make a plan");
+  character.professionGuides = { Tailoring: saved };
+  assert.equal(professionFormView().makeLabel, "Make new plans");
+  character.professionGuides = {};
+  character.profitGuides = { Tailoring: saved };
+  assert.equal(professionFormView().makeLabel, "Make new plans");
+  character.profitGuides = {};
   planning.key = "form";
   try {
-    assert.equal(makePlansLabel(null, null), MAKING_PLAN_LABEL);
+    assert.equal(professionFormView().makeLabel, MAKING_PLAN_LABEL);
   } finally {
     planning.key = "";
   }
 });
 
-test("skipped patterns are listed only for a saved plan", function skippedPatterns() {
+test("making a plan waits for auction house prices and for the plan being made", function makePlansDisabled() {
   resetPlanner();
-  window.FOREVER_RECIPES = [{ id: 1, profession: "Tailoring", itemId: 100, quantity: 1, reagents: [[LINEN, 1]] }];
-  window.FOREVER_RECIPE_LEVELS = { 1: [1, 100, 120, 140] };
-  window.FOREVER_RECIPE_NAMES = {};
-  window.FOREVER_CRAFTING_ITEMS = { 100: { name: "Linen Shirt", quality: "COMMON", icon: 1, vendorPrice: 0 } };
-  assert.deepEqual(skippedPatternsOf(null), []);
-  assert.deepEqual(skippedPatternsOf(savedPlan(guideOf({ skippedRecipeIds: [1] }))), [{ recipeId: 1, name: "Linen Shirt", separator: "" }]);
+  assert.equal(professionFormView().hasNoPrices, true);
+  assert.equal(professionFormView().makeDisabled, true);
+  state.tsm = tsmPrices({ scope: "Normal-Horde" });
+  assert.equal(professionFormView().hasNoPrices, false);
+  assert.equal(professionFormView().makeDisabled, false);
+  planning.busy = true;
+  try {
+    assert.equal(professionFormView().makeDisabled, true);
+  } finally {
+    planning.busy = false;
+  }
 });
 
 test("the character choice lists only characters the addon has saved", function characterChoice() {
   resetPlanner();
   const bankAlt: Character = { slug: "bank-alt", displayName: "Bank Alt", hiddenItemIds: [] };
   state.settings.characters.push(bankAlt);
-  assert.deepEqual(characterOptions(), [{ slug: "test-hero", name: "Test Hero" }]);
+  assert.deepEqual(professionFormView().characters, [{ slug: "test-hero", name: "Test Hero" }]);
+  assert.equal(professionFormView().selectedSlug, "test-hero");
 });
 
 function ANYONE(): boolean {
@@ -293,6 +403,7 @@ function ANYONE(): boolean {
 function linenPlan(): Character {
   const { character, snapshot } = resetPlanner();
   snapshot.faction = "Horde";
+  snapshot.professions = [{ name: "Tailoring", skillPoints: 70, recipeIds: [] }];
   window.FOREVER_CRAFTING_ITEMS = { [LINEN]: { name: "Linen Cloth", quality: "COMMON", icon: 1, vendorPrice: 0 } };
   window.FOREVER_TOOLS = { categories: {}, items: {} };
   window.FOREVER_RECIPES = [{ id: 1, profession: "Tailoring", itemId: 100, quantity: 1, reagents: [[LINEN, 1]] }];
@@ -305,21 +416,60 @@ function linenPlan(): Character {
   state.tsm = tsmPrices({ prices: { [LINEN]: auction(10) }, scope: "Normal-Horde" });
   state.inventory = null;
   crafting.list = defaultCraftingList();
+  guideForm.profession = "Tailoring";
   return character;
+}
+
+function linenGuide(from: number, to: number): Guide {
+  return buildGuide("Tailoring", from, to, { knownRecipeIds: [], canCraft: ANYONE, ownedTools: [] }, currentSupply());
+}
+
+test("skipped patterns are listed only for a saved plan, each with its own Undo", function skippedPatterns() {
+  const character = linenPlan();
+  window.FOREVER_CRAFTING_ITEMS[100] = { name: "Linen Shirt", quality: "COMMON", icon: 1, vendorPrice: 0 };
+  assert.deepEqual(planControlsView(professionPlanView(), null).skippedPatterns, []);
+  character.professionGuides = { Tailoring: savedPlan(Object.assign(linenGuide(70, 80), { skippedRecipeIds: [1] })) };
+  const controls = planControlsView(professionPlanView(), null);
+  assert.equal(controls.hasSkippedPatterns, true);
+  assert.deepEqual(controls.skippedPatterns, [{ recipeId: 1, name: "Linen Shirt", separator: "", undoLabel: "Undo" }]);
+  planning.key = "undo:1";
+  try {
+    assert.equal(planControlsView(professionPlanView(), null).skippedPatterns[0].undoLabel, MAKING_PLAN_LABEL);
+  } finally {
+    planning.key = "";
+  }
+});
+
+function titleOf(stage: { title: string }): string {
+  return stage.title;
 }
 
 test("without a saved plan the page has no stages, summary or totals, and with one it shows them", function planViews() {
   const character = linenPlan();
-  const saved = savedPlan(buildGuide("Tailoring", 70, 80, { knownRecipeIds: [], canCraft: ANYONE, ownedTools: [] }, currentSupply()));
-  assert.deepEqual(stagesOf(null, 70, character), []);
-  assert.equal(summaryOf(null, []), null);
-  assert.equal(otherPlanTotalsOf(null, 70, character), null);
-  assert.equal(madeText(null, 70), "");
-  const stages = stagesOf(saved, 70, character);
-  assert.deepEqual(stages.map(function titleOf(stage) { return stage.title; }), ["Apprentice 70 → 75", "Journeyman 75 → 80"]);
-  const shown = summaryOf(saved, stages);
-  assert.equal(shown?.title, "Tailoring 70 → 80");
-  assert.equal(shown?.total, 100);
-  assert.deepEqual(otherPlanTotalsOf(saved, 70, character), planTotals(saved, 70, character));
-  assert.match(madeText(shown, 70), / · your skill 70$/);
+  assert.equal(professionPlanView(), null);
+  assert.equal(otherPlanView(), null);
+  const saved = savedPlan(linenGuide(70, 80));
+  character.professionGuides = { Tailoring: saved };
+  character.profitGuides = { Tailoring: saved };
+  const plan = professionPlanView();
+  assert.ok(plan);
+  assert.deepEqual(plan.stages.map(titleOf), ["Apprentice 70 → 75", "Journeyman 75 → 80"]);
+  assert.equal(plan.showsStageTotals, true);
+  assert.equal(plan.summary.title, "Tailoring 70 → 80");
+  assert.equal(plan.summary.total, 100);
+  assert.deepEqual(otherPlanView(), planTotals(saved, 70, character));
+  assert.match(plan.made, / · your skill 70$/);
+});
+
+test("the tabs show once either plan exists, and a missing plan offers to be made", function planTabsShown() {
+  linenPlan();
+  const none = planControlsView(null, null);
+  assert.equal(none.showsTabs, false);
+  assert.equal(none.isMissingPlan, false);
+  const missing = planControlsView(null, { total: 100, moneyBack: 0, salesBack: 0 });
+  assert.equal(missing.showsTabs, true);
+  assert.equal(missing.isMissingPlan, true);
+  assert.equal(missing.missingPlanText, "There's no Easy leveling plan for these skills yet.");
+  assert.equal(missing.missingPlanLabel, "Make this plan");
+  assert.deepEqual(missing.tabs.map(function hasPlanOf(tab) { return [tab.path, tab.hasPlan]; }), [["easy", false], ["profit", true]]);
 });

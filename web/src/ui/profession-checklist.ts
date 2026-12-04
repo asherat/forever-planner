@@ -4,6 +4,7 @@ import type { CharacterTally, CountedItem, CraftedItem, Postage } from "../profe
 import type { SavedGuide } from "../types.ts";
 import { wherePlaced } from "./inventory-text.ts";
 import type { RecipeSourceView } from "./recipe-sources.ts";
+import { planning, planningLabel } from "./planning.ts";
 
 export interface MaterialRow {
   key: string;
@@ -492,62 +493,103 @@ export function groupSummary(group: ChecklistGroup): GroupSummary {
   return { progress: done + " of " + group.lines.length + " done", cost: group.lines.reduce(addUnpaid, 0), done: done === group.lines.length };
 }
 
-export function groupWrapperTag(group: ChecklistGroup): string {
+function groupWrapperTag(group: ChecklistGroup): string {
   if (group.folds) {
     return "details";
   }
   return "section";
 }
 
-export function groupHeadTag(group: ChecklistGroup): string {
+function groupHeadTag(group: ChecklistGroup): string {
   if (group.folds) {
     return "summary";
   }
   return "div";
 }
 
-export interface GroupWrapperAttributes {
+interface GroupWrapperAttributes {
   open?: boolean;
 }
 
-export function groupWrapperAttributes(group: ChecklistGroup, summary: GroupSummary): GroupWrapperAttributes {
+function groupWrapperAttributes(group: ChecklistGroup, summary: GroupSummary): GroupWrapperAttributes {
   if (group.folds) {
     return { open: !summary.done };
   }
   return {};
 }
 
-export function groupPanelClasses(summary: GroupSummary): string {
+function groupPanelClasses(summary: GroupSummary): string {
   if (summary.done) {
     return "panel guide-group guide-group-done";
   }
   return "panel guide-group";
 }
 
-export function checkTextClasses(line: ChecklistLine): string {
+interface ChecklistGroupView {
+  summary: GroupSummary;
+  wrapperTag: string;
+  headTag: string;
+  wrapperAttributes: GroupWrapperAttributes;
+  groupClasses: string;
+  showsTickAll: boolean;
+  showsCopyButtons: boolean;
+  hasBags: boolean;
+}
+
+export function professionGuideChecklistGroupView(group: ChecklistGroup, hasMaterials: boolean, hasToBuy: boolean): ChecklistGroupView {
+  const summary = groupSummary(group);
+  return {
+    summary: summary,
+    wrapperTag: groupWrapperTag(group),
+    headTag: groupHeadTag(group),
+    wrapperAttributes: groupWrapperAttributes(group, summary),
+    groupClasses: groupPanelClasses(summary),
+    showsTickAll: group.isShop && hasMaterials,
+    showsCopyButtons: group.isShop && hasToBuy,
+    hasBags: group.bags.length > 0
+  };
+}
+
+function checkTextClasses(line: ChecklistLine): string {
   if (line.items.length > 1) {
     return "guide-check-text guide-check-stacked";
   }
   return "guide-check-text";
 }
 
-export function checkLineClasses(line: ChecklistLine): string {
+function checkLineClasses(line: ChecklistLine): string {
   if (line.done) {
     return "guide-check-line guide-check-done";
   }
   return "guide-check-line";
 }
 
-export function skipPlanningKey(line: ChecklistLine): string {
+function skipPlanningKey(pattern: LessonRow): string {
+  return "skip:" + pattern.key;
+}
+
+function skipLabel(line: ChecklistLine): string {
   if (line.pattern === null) {
     return "";
   }
-  return "skip:" + line.pattern.key;
+  return planningLabel(skipPlanningKey(line.pattern), "Skip this pattern");
 }
 
-export function visibleSkipNote(line: ChecklistLine, planningKey: string): SkipNote | null {
-  if (line.pattern === null || planningKey === skipPlanningKey(line)) {
+function visibleSkipNote(line: ChecklistLine): SkipNote | null {
+  if (line.pattern === null || planning.key === skipPlanningKey(line.pattern)) {
     return null;
   }
   return line.pattern.skipNote;
+}
+
+interface ChecklistLineView {
+  lineClasses: string;
+  textClasses: string;
+  busy: boolean;
+  skipLabel: string;
+  skipNote: SkipNote | null;
+}
+
+export function professionGuideChecklistLineView(line: ChecklistLine): ChecklistLineView {
+  return { lineClasses: checkLineClasses(line), textClasses: checkTextClasses(line), busy: planning.busy, skipLabel: skipLabel(line), skipNote: visibleSkipNote(line) };
 }

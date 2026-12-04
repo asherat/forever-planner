@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from "vue";
-import { buyGroups } from "../ui/profession-stage-rows.ts";
+import { professionGuideSidebarView } from "../ui/profession-stage-rows.ts";
 import type { CharacterTaking, ShoppingRow, TakingRow } from "../ui/profession-stage-rows.ts";
 import ClassIcon from "./ClassIcon.vue";
 import CraftingItemLabel from "./CraftingItemLabel.vue";
@@ -11,50 +11,13 @@ const props = defineProps<{ title: string; total: number; moneyBack: number; sti
 
 const emit = defineEmits<{ toggleCharacter: [name: string] }>();
 
+const view = computed(function sidebarView() {
+  return professionGuideSidebarView(props);
+});
+
 function characterToggled(name: string): void {
   emit("toggleCharacter", name);
 }
-
-function toggleClasses(group: CharacterTaking): string {
-  if (group.included) {
-    return "guide-buy-place guide-character-name guide-character-toggle";
-  }
-  return "guide-buy-place guide-character-name guide-character-toggle guide-character-ignored";
-}
-
-const bankLabel = computed(function bankSummary() {
-  return "In your bank (" + props.bank.length + ")";
-});
-
-const hasBank = computed(function anyInBank() {
-  return props.bank.length > 0;
-});
-
-const shoppingGroups = computed(function shoppingByPlace() {
-  return buyGroups(props.shopping);
-});
-
-const shoppingExport = computed(function linesToCopy() {
-  return props.shopping.map(function lineOf(row) {
-    return { itemId: row.itemId, quantity: row.count, fromVendor: row.fromVendor };
-  });
-});
-
-const shoppingLabel = computed(function shoppingSummary() {
-  return "Everything still to buy (" + props.shopping.length + ")";
-});
-
-const hasShopping = computed(function anyShopping() {
-  return props.shopping.length > 0;
-});
-
-const otherCharactersLabel = computed(function otherCharactersSummary() {
-  return "From your other characters (" + props.otherCharacters.length + ")";
-});
-
-const hasOtherCharacters = computed(function anyOtherCharacters() {
-  return props.otherCharacters.length > 0;
-});
 </script>
 
 <template>
@@ -62,11 +25,11 @@ const hasOtherCharacters = computed(function anyOtherCharacters() {
     <section class="panel">
       <div class="muted summary-label">Still to buy</div>
       <div class="summary-headline summary-big"><MoneyAmount :copper="stillToBuy" /></div>
-      <div class="muted">{{ "net for the plan " }}<MoneyAmount :copper="total - moneyBack" /></div>
+      <div class="muted">{{ "net for the plan " }}<MoneyAmount :copper="view.net" /></div>
     </section>
-    <details v-if="hasShopping" class="panel summary-details">
-      <summary>{{ shoppingLabel }}</summary>
-      <template v-for="group in shoppingGroups" :key="group.key">
+    <details v-if="view.hasShopping" class="panel summary-details">
+      <summary>{{ view.shoppingLabel }}</summary>
+      <template v-for="group in view.shoppingGroups" :key="group.key">
         <p class="muted guide-buy-place">{{ group.label }}</p>
         <ul class="summary-list">
           <li v-for="row in group.rows" :key="row.key" class="guide-shopping">
@@ -76,13 +39,13 @@ const hasOtherCharacters = computed(function anyOtherCharacters() {
           </li>
         </ul>
       </template>
-      <ShoppingCopyButtons :list-name="title" :lines="shoppingExport" />
+      <ShoppingCopyButtons :list-name="title" :lines="view.shoppingExport" />
     </details>
-    <details v-if="hasOtherCharacters" class="panel summary-details">
-      <summary>{{ otherCharactersLabel }}</summary>
+    <details v-if="view.hasOtherCharacters" class="panel summary-details">
+      <summary>{{ view.otherCharactersLabel }}</summary>
       <p class="muted guide-character-hint">Untick a character to leave it out of this plan: its materials aren't used and it crafts nothing for you, so the plan buys instead.</p>
-      <template v-for="group in otherCharacters" :key="group.key">
-        <label :class="toggleClasses(group)"><input type="checkbox" :checked="group.included" @change="characterToggled(group.character)"><ClassIcon :url="group.look.icon" /><strong :class="group.look.nameClass">{{ group.character }}</strong><span v-if="!group.included" class="muted">· ignored for this plan</span></label>
+      <template v-for="group in view.otherCharacters" :key="group.key">
+        <label :class="group.toggleClasses"><input type="checkbox" :checked="group.included" @change="characterToggled(group.character)"><ClassIcon :url="group.look.icon" /><strong :class="group.look.nameClass">{{ group.character }}</strong><span v-if="!group.included" class="muted">· ignored for this plan</span></label>
         <ul v-if="group.included" class="summary-list">
           <li v-for="row in group.rows" :key="row.key" class="guide-collect">
             <span class="guide-material-name">{{ row.quantity }} <CraftingItemLabel :item-id="row.itemId" /></span>
@@ -92,8 +55,8 @@ const hasOtherCharacters = computed(function anyOtherCharacters() {
         </ul>
       </template>
     </details>
-    <details v-if="hasBank" class="panel summary-details">
-      <summary>{{ bankLabel }}</summary>
+    <details v-if="view.hasBank" class="panel summary-details">
+      <summary>{{ view.bankLabel }}</summary>
       <ul class="summary-list">
         <li v-for="row in bank" :key="row.key" class="guide-collect">
           <span class="guide-material-name">{{ row.quantity }} <CraftingItemLabel :item-id="row.itemId" /></span>

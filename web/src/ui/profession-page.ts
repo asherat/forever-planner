@@ -19,10 +19,10 @@ import type { Character, MaterialSource, PlanPath, PrepTick, SavedGuide } from "
 import { classIconUrl, formatMoney } from "../prices.ts";
 import type { CharacterLook } from "./profession-checklist.ts";
 import { currentSupply } from "./price-scope.ts";
-import { planningLabel } from "./planning.ts";
+import { planning, planningLabel } from "./planning.ts";
 
 export const PROFESSIONS = ["Alchemy", "Blacksmithing", "Cooking", "Enchanting", "Engineering", "First Aid", "Leatherworking", "Tailoring"];
-export const MAX_SKILL = 300;
+const MAX_SKILL = 300;
 const SECONDARY_PROFESSIONS = ["Cooking", "First Aid", "Fishing"];
 const PRIMARY_PROFESSION_LIMIT = 2;
 
@@ -342,13 +342,6 @@ export function skippedPatternRows(saved: SavedGuide): SkippedPatternRow[] {
   });
 }
 
-export function skippedPatternsOf(saved: SavedGuide | null): SkippedPatternRow[] {
-  if (saved === null) {
-    return [];
-  }
-  return skippedPatternRows(saved);
-}
-
 export function discardGuide(profession: string, path: PlanPath): void {
   const character = selectedCharacter();
   if (character === null) {
@@ -544,20 +537,57 @@ export function nameOf(character: Character | null): string {
   return character.displayName;
 }
 
-export function makePlansLabel(saved: SavedGuide | null, otherSaved: SavedGuide | null): string {
+function makePlansLabel(saved: SavedGuide | null, otherSaved: SavedGuide | null): string {
   if (saved !== null || otherSaved !== null) {
     return planningLabel("form", "Make new plans");
   }
   return planningLabel("form", "Make a plan");
 }
 
-export interface CharacterOption {
+interface CharacterOption {
   slug: string;
   name: string;
 }
 
-export function characterOptions(): CharacterOption[] {
+function characterOptions(): CharacterOption[] {
   return listedCharacters().map(function optionOf(character) {
     return { slug: character.slug, name: character.displayName };
   });
+}
+
+function perksLine(character: Character | null): string {
+  const perks = perksText(character);
+  if (perks === "") {
+    return "";
+  }
+  return " · " + perks;
+}
+
+interface ProfessionFormView {
+  characters: CharacterOption[];
+  selectedSlug: string;
+  professions: ProfessionChoice[];
+  maxFrom: number;
+  maxTo: number;
+  hasNoPrices: boolean;
+  makeLabel: string;
+  makeDisabled: boolean;
+  perksLine: string;
+}
+
+export function professionFormView(): ProfessionFormView {
+  const character = selectedCharacter();
+  const path = openPlanPath();
+  const hasNoPrices = state.tsm === null || state.tsm.scope === null;
+  return {
+    characters: characterOptions(),
+    selectedSlug: state.settings.selectedCharacterSlug || "",
+    professions: professionChoices(character),
+    maxFrom: MAX_SKILL - 1,
+    maxTo: MAX_SKILL,
+    hasNoPrices: hasNoPrices,
+    makeLabel: makePlansLabel(savedGuide(character, guideForm.profession, path), savedGuide(character, guideForm.profession, otherPlanPath(path))),
+    makeDisabled: hasNoPrices || planning.busy,
+    perksLine: perksLine(character)
+  };
 }

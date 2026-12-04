@@ -1,18 +1,7 @@
-import { expect, test, vi } from "vitest";
+import { expect, test } from "vitest";
 import { mount } from "@vue/test-utils";
 import type { ChecklistGroup, ChecklistLine } from "../../web/src/ui/profession-checklist.ts";
-
-vi.mock("../../web/src/ui/profession-checklist.ts", async function checklistMock(importOriginal) {
-  const actual = await importOriginal<typeof import("../../web/src/ui/profession-checklist.ts")>();
-  return Object.assign({}, actual, {
-    groupSummary: function summaryOf(group: ChecklistGroup) {
-      const done = group.lines.filter(function isDone(line: ChecklistLine) { return line.done; }).length;
-      return { progress: done + " of " + group.lines.length + " done", cost: 0, done: group.lines.length > 0 && done === group.lines.length };
-    }
-  });
-});
-
-const ProfessionGuideChecklistGroup = (await import("../../web/src/components/ProfessionGuideChecklistGroup.vue")).default;
+import ProfessionGuideChecklistGroup from "../../web/src/components/ProfessionGuideChecklistGroup.vue";
 
 function line(key: string, done: boolean): ChecklistLine {
   return { key: key, tick: "bought", done: done, label: "Buy", labelStart: "Buy", person: "", personClass: "", labelEnd: "", note: "", items: [], hasCost: true, hasPrice: true, cost: 100, postage: 0, pattern: null };

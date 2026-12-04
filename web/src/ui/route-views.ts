@@ -1,5 +1,5 @@
 import "../legacy.ts";
-import { guideZone, isEmptyLeg, MAX_CHARACTER_LEVEL, nextZoneSuggestions, routeEndLevel, routeLegs } from "../route.ts";
+import { guideZone, isEmptyLeg, MAX_CHARACTER_LEVEL, nextZoneSuggestions, routeEditor, routeEndLevel, routeLegs, shownZoneSuggestions } from "../route.ts";
 import type { PendingGap } from "../route.ts";
 import type { Character, GuideZone, RouteLeg, Snapshot } from "../types.ts";
 import { hasMap, zoneMapAttributes } from "./map-target.ts";
@@ -9,12 +9,12 @@ import { selectedCharacter, state } from "../state.ts";
 
 const FILLER_ZONES_SHOWN = 3;
 
-export interface RoutePanelState {
+interface RoutePanelState {
   character: Character;
   snapshot: Snapshot;
 }
 
-export interface RouteLegRow {
+interface RouteLegRow {
   key: string;
   leg: RouteLeg;
   index: number;
@@ -22,14 +22,14 @@ export interface RouteLegRow {
   nextZone: string;
 }
 
-export type PathStatus = "open" | "empty-levels" | "done";
+type PathStatus = "open" | "empty-levels" | "done";
 
-export interface ZoneSuggestions {
+interface ZoneSuggestions {
   ready: GuideZone[];
   later: GuideZone[];
 }
 
-export interface ZoneChoiceRow {
+interface ZoneChoiceRow {
   zone: GuideZone;
   label: string;
 }
@@ -40,14 +40,57 @@ export interface ZoneFiller {
   text: string;
 }
 
-export function routeLegTier(zone: GuideZone | null): string {
+interface RoutePanelView {
+  snapshot: Snapshot;
+  legs: RouteLeg[];
+  rows: RouteLegRow[];
+  pendingGap: PendingGap | null;
+  hasEmptyLevels: boolean;
+  isDone: boolean;
+  question: string;
+  suggestions: ZoneSuggestions;
+}
+
+interface ZoneChoicesView {
+  ready: ZoneChoiceRow[];
+  later: ZoneChoiceRow[];
+  toggleText: string;
+  showsToggle: boolean;
+}
+
+interface RouteLegView {
+  tier: string;
+  classes: string;
+  mapAttributes: MapAttributes;
+  zoneClasses: string;
+  tabIndex: number | undefined;
+  lowestEnd: number;
+  inputId: string;
+  endLabel: string;
+  warnings: string[];
+}
+
+interface EmptyLevelsView {
+  question: string;
+  fillers: ZoneFiller[];
+  startEarlyText: string;
+}
+
+interface GapResolverView {
+  question: string;
+  stayText: string;
+  fillers: ZoneFiller[];
+  earlyText: string;
+}
+
+function routeLegTier(zone: GuideZone | null): string {
   if (zone === null) {
     return "C";
   }
   return zone.tier;
 }
 
-export function routeLegClasses(leg: RouteLeg, tier: string, level: number): string {
+function routeLegClasses(leg: RouteLeg, tier: string, level: number): string {
   const classNames = ["route-leg", tierColor(tier)];
   if (level >= leg.fromLevel && level < leg.toLevel) {
     classNames.push("route-leg-current");
@@ -58,28 +101,28 @@ export function routeLegClasses(leg: RouteLeg, tier: string, level: number): str
   return classNames.join(" ");
 }
 
-export function routeLegMapAttributes(zone: GuideZone | null): MapAttributes {
+function routeLegMapAttributes(zone: GuideZone | null): MapAttributes {
   if (zone === null) {
     return {};
   }
   return zoneMapAttributes(zone);
 }
 
-export function routeZoneLabelClasses(attributes: MapAttributes): string {
+function routeZoneLabelClasses(attributes: MapAttributes): string {
   if (hasMap(attributes)) {
     return "route-leg-zone has-map";
   }
   return "route-leg-zone";
 }
 
-export function routeZoneTabIndex(zone: GuideZone | null): number | undefined {
+function routeZoneTabIndex(zone: GuideZone | null): number | undefined {
   if (zone === null) {
     return undefined;
   }
   return 0;
 }
 
-export function routeLegWarnings(leg: RouteLeg, zone: GuideZone | null): string[] {
+function routeLegWarnings(leg: RouteLeg, zone: GuideZone | null): string[] {
   const found: string[] = [];
   if (zone === null) {
     return found;
@@ -93,19 +136,29 @@ export function routeLegWarnings(leg: RouteLeg, zone: GuideZone | null): string[
   return found;
 }
 
-export function currentRoutePanel(): RoutePanelState | null {
+export function routeLegView(leg: RouteLeg, index: number, level: number): RouteLegView {
+  const zone = guideZone(leg.zone);
+  const tier = routeLegTier(zone);
+  const mapAttributes = routeLegMapAttributes(zone);
+  return {
+    tier: tier,
+    classes: routeLegClasses(leg, tier, level),
+    mapAttributes: mapAttributes,
+    zoneClasses: routeZoneLabelClasses(mapAttributes),
+    tabIndex: routeZoneTabIndex(zone),
+    lowestEnd: leg.fromLevel + 1,
+    inputId: "route-end-" + index,
+    endLabel: "Leave " + leg.zone + " at level",
+    warnings: routeLegWarnings(leg, zone)
+  };
+}
+
+function currentRoutePanel(): RoutePanelState | null {
   const character = selectedCharacter();
   if (character === null || !state.snapshots[character.slug]) {
     return null;
   }
   return { character: character, snapshot: state.snapshots[character.slug] };
-}
-
-export function routePanelLegs(panel: RoutePanelState | null): RouteLeg[] {
-  if (panel === null) {
-    return [];
-  }
-  return routeLegs(panel.character, panel.snapshot);
 }
 
 function legRow(leg: RouteLeg, index: number, all: RouteLeg[]): RouteLegRow {
@@ -116,18 +169,7 @@ function legRow(leg: RouteLeg, index: number, all: RouteLeg[]): RouteLegRow {
   return { key: index + "-" + leg.zone, leg: leg, index: index, isEmpty: isEmptyLeg(leg), nextZone: nextZone };
 }
 
-export function routeLegRows(legs: RouteLeg[]): RouteLegRow[] {
-  return legs.map(legRow);
-}
-
-export function routePanelEnd(panel: RoutePanelState | null): number {
-  if (panel === null) {
-    return 0;
-  }
-  return routeEndLevel(panel.character, panel.snapshot);
-}
-
-export function routePathStatus(endLevel: number, legs: RouteLeg[]): PathStatus {
+function routePathStatus(endLevel: number, legs: RouteLeg[]): PathStatus {
   if (endLevel < MAX_CHARACTER_LEVEL) {
     return "open";
   }
@@ -137,22 +179,48 @@ export function routePathStatus(endLevel: number, legs: RouteLeg[]): PathStatus 
   return "done";
 }
 
-export function nextZoneQuestion(legs: RouteLeg[], endLevel: number): string {
+function nextZoneQuestion(legs: RouteLeg[], endLevel: number): string {
   if (legs.length === 0) {
     return "Where are you leveling now?";
   }
   return "From level " + endLevel + ", where next?";
 }
 
-export function routeZoneSuggestions(panel: RoutePanelState | null, legs: RouteLeg[], endLevel: number): ZoneSuggestions {
-  if (panel === null) {
-    return { ready: [], later: [] };
-  }
+function routeZoneSuggestions(snapshot: Snapshot, legs: RouteLeg[], endLevel: number): ZoneSuggestions {
   let previousZone: string | null = null;
   if (legs.length > 0) {
     previousZone = legs[legs.length - 1].zone;
   }
-  return nextZoneSuggestions(endLevel, panel.snapshot.factionType, previousZone);
+  return nextZoneSuggestions(endLevel, snapshot.factionType, previousZone);
+}
+
+function asksWhereNext(pendingGap: PendingGap | null, status: PathStatus): boolean {
+  return pendingGap === null && status === "open";
+}
+
+export function routePanelView(): RoutePanelView | null {
+  const panel = currentRoutePanel();
+  if (panel === null) {
+    return null;
+  }
+  const legs = routeLegs(panel.character, panel.snapshot);
+  const endLevel = routeEndLevel(panel.character, panel.snapshot);
+  const status = routePathStatus(endLevel, legs);
+  const pendingGap = routeEditor.pendingGap;
+  let suggestions: ZoneSuggestions = { ready: [], later: [] };
+  if (asksWhereNext(pendingGap, status)) {
+    suggestions = routeZoneSuggestions(panel.snapshot, legs, endLevel);
+  }
+  return {
+    snapshot: panel.snapshot,
+    legs: legs,
+    rows: legs.map(legRow),
+    pendingGap: pendingGap,
+    hasEmptyLevels: status === "empty-levels",
+    isDone: status === "done",
+    question: nextZoneQuestion(legs, endLevel),
+    suggestions: suggestions
+  };
 }
 
 function readyChoice(zone: GuideZone): ZoneChoiceRow {
@@ -163,23 +231,25 @@ function laterChoice(zone: GuideZone): ZoneChoiceRow {
   return { zone: zone, label: "starts at " + zone.minLevel };
 }
 
-export function readyZoneChoices(zones: GuideZone[]): ZoneChoiceRow[] {
-  return zones.map(readyChoice);
-}
-
-export function laterZoneChoices(zones: GuideZone[]): ZoneChoiceRow[] {
-  return zones.map(laterChoice);
-}
-
-export function zoneToggleText(showsAll: boolean, hiddenCount: number): string {
+function zoneToggleText(showsAll: boolean, hiddenCount: number): string {
   if (showsAll) {
     return "Show fewer zones";
   }
   return "Show all zones (" + hiddenCount + " more)";
 }
 
-export function showsZoneToggle(showsAll: boolean, hiddenCount: number): boolean {
-  return hiddenCount > 0 || showsAll;
+export function zoneChoicesView(panel: RoutePanelView | null, showsAll: boolean): ZoneChoicesView {
+  let suggestions: ZoneSuggestions = { ready: [], later: [] };
+  if (panel !== null) {
+    suggestions = panel.suggestions;
+  }
+  const shown = shownZoneSuggestions(suggestions, showsAll);
+  return {
+    ready: shown.ready.map(readyChoice),
+    later: shown.later.map(laterChoice),
+    toggleText: zoneToggleText(showsAll, shown.hiddenCount),
+    showsToggle: shown.hiddenCount > 0 || showsAll
+  };
 }
 
 export function zoneChoiceClasses(zone: GuideZone, attributes: MapAttributes): string {
@@ -198,11 +268,11 @@ function removedZonesOf(leg: RouteLeg): string[] {
   return leg.removedZones || [];
 }
 
-export function emptyLevelsQuestion(leg: RouteLeg): string {
+function emptyLevelsQuestion(leg: RouteLeg): string {
   return "Levels " + leg.fromLevel + "–" + leg.toLevel + " are empty (you removed " + removedZonesOf(leg).join(" and ") + "). Where do you want to level instead?";
 }
 
-export function emptyLevelsFillers(leg: RouteLeg, nextZone: string, factionType: string): ZoneFiller[] {
+function emptyLevelsFillers(leg: RouteLeg, nextZone: string, factionType: string): ZoneFiller[] {
   const removedZones = removedZonesOf(leg);
   const fillers: ZoneFiller[] = [];
   for (const zone of nextZoneSuggestions(leg.fromLevel, factionType, nextZone).ready) {
@@ -213,7 +283,7 @@ export function emptyLevelsFillers(leg: RouteLeg, nextZone: string, factionType:
   return fillers;
 }
 
-export function emptyLevelsEarlyText(leg: RouteLeg, nextZone: string): string {
+function emptyLevelsEarlyText(leg: RouteLeg, nextZone: string): string {
   let text = "Start " + nextZone + " at " + leg.fromLevel;
   const next = guideZone(nextZone);
   if (next !== null && next.minLevel > leg.fromLevel + 1) {
@@ -222,18 +292,22 @@ export function emptyLevelsEarlyText(leg: RouteLeg, nextZone: string): string {
   return text;
 }
 
-export function gapQuestionText(gap: PendingGap): string {
-  return gap.zone + " starts at level " + gap.startLevel + ", but your path reaches " + gap.fromLevel + ". How do you want to close the gap?";
+export function emptyLevelsView(leg: RouteLeg, nextZone: string, factionType: string): EmptyLevelsView {
+  return {
+    question: emptyLevelsQuestion(leg),
+    fillers: emptyLevelsFillers(leg, nextZone, factionType),
+    startEarlyText: emptyLevelsEarlyText(leg, nextZone)
+  };
 }
 
-export function stayInZoneText(gap: PendingGap, legs: RouteLeg[]): string {
+function stayInZoneText(gap: PendingGap, legs: RouteLeg[]): string {
   if (legs.length === 0) {
     return "";
   }
   return "Stay in " + legs[legs.length - 1].zone + " until " + gap.startLevel;
 }
 
-export function gapFillerChoices(gap: PendingGap, factionType: string): ZoneFiller[] {
+function gapFillerChoices(gap: PendingGap, factionType: string): ZoneFiller[] {
   const fillers: ZoneFiller[] = [];
   for (const zone of nextZoneSuggestions(gap.fromLevel, factionType, gap.zone).ready.slice(0, FILLER_ZONES_SHOWN)) {
     fillers.push(zoneFiller(zone, " Fill " + gap.fromLevel + "–" + gap.startLevel + " in " + zone.name));
@@ -241,6 +315,11 @@ export function gapFillerChoices(gap: PendingGap, factionType: string): ZoneFill
   return fillers;
 }
 
-export function gapEarlyStartText(gap: PendingGap): string {
-  return "Start " + gap.zone + " early at " + gap.fromLevel + " (quests will be harder)";
+export function gapResolverView(gap: PendingGap, legs: RouteLeg[], factionType: string): GapResolverView {
+  return {
+    question: gap.zone + " starts at level " + gap.startLevel + ", but your path reaches " + gap.fromLevel + ". How do you want to close the gap?",
+    stayText: stayInZoneText(gap, legs),
+    fillers: gapFillerChoices(gap, factionType),
+    earlyText: "Start " + gap.zone + " early at " + gap.fromLevel + " (quests will be harder)"
+  };
 }

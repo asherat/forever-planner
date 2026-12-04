@@ -11,15 +11,33 @@ import { handleTsmStartupError, render } from "../gear.ts";
 
 export const isRefreshing = ref(false);
 
-export interface CharacterOption {
+interface CharacterOption {
   slug: string;
   name: string;
 }
 
-export function characterOptions(): CharacterOption[] {
+interface TopBarControlsView {
+  options: CharacterOption[];
+  selectedSlug: string | null;
+  hasNoCharacters: boolean;
+  needsFolder: boolean;
+}
+
+function characterOptions(): CharacterOption[] {
   return listedCharacters().map(function optionOf(character) {
     return { slug: character.slug, name: character.displayName };
   });
+}
+
+export function topBarControlsView(): TopBarControlsView {
+  const options = characterOptions();
+  const hasNoCharacters = options.length === 0;
+  return {
+    options: options,
+    selectedSlug: state.settings.selectedCharacterSlug,
+    hasNoCharacters: hasNoCharacters,
+    needsFolder: hasNoCharacters && !state.wowFolderConnected
+  };
 }
 
 export function selectCharacter(slug: string): void {

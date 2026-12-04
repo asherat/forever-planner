@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from "vue";
-import { groupHeadTag, groupPanelClasses, groupSummary, groupWrapperAttributes, groupWrapperTag } from "../ui/profession-checklist.ts";
+import { professionGuideChecklistGroupView } from "../ui/profession-checklist.ts";
 import type { ChecklistGroup, ChecklistLine } from "../ui/profession-checklist.ts";
 import type { ExportLine } from "../ui/shopping-export.ts";
 import ClassIcon from "./ClassIcon.vue";
@@ -12,36 +12,8 @@ import ShoppingCopyButtons from "./ShoppingCopyButtons.vue";
 const props = defineProps<{ group: ChecklistGroup; tickAllLabel: string; hasMaterials: boolean; exportName: string; toBuy: ExportLine[]; hasToBuy: boolean }>();
 const emit = defineEmits<{ toggleBought: [key: string]; toggleTask: [key: string]; toggleAll: []; skipPattern: [recipeId: number] }>();
 
-const showsTickAll = computed(function tickAllShown() {
-  return props.group.isShop && props.hasMaterials;
-});
-
-const showsCopyButtons = computed(function copyButtonsShown() {
-  return props.group.isShop && props.hasToBuy;
-});
-
-const summary = computed(function groupSummaryView() {
-  return groupSummary(props.group);
-});
-
-const wrapperTag = computed(function wrapperElement() {
-  return groupWrapperTag(props.group);
-});
-
-const headTag = computed(function headElement() {
-  return groupHeadTag(props.group);
-});
-
-const wrapperAttributes = computed(function foldState() {
-  return groupWrapperAttributes(props.group, summary.value);
-});
-
-const groupClasses = computed(function groupClassList() {
-  return groupPanelClasses(summary.value);
-});
-
-const hasBags = computed(function anyInBags() {
-  return props.group.bags.length > 0;
+const view = computed(function groupView() {
+  return professionGuideChecklistGroupView(props.group, props.hasMaterials, props.hasToBuy);
 });
 
 function lineToggled(line: ChecklistLine): void {
@@ -62,25 +34,25 @@ function patternSkipped(recipeId: number): void {
 </script>
 
 <template>
-  <component :is="wrapperTag" :class="groupClasses" v-bind="wrapperAttributes">
-    <component :is="headTag" class="guide-group-head">
+  <component :is="view.wrapperTag" :class="view.groupClasses" v-bind="view.wrapperAttributes">
+    <component :is="view.headTag" class="guide-group-head">
       <span class="guide-group-number">{{ group.number }}</span>
       <h3 class="guide-group-title"><ClassIcon :url="group.look.icon" /><span :class="group.look.nameClass">{{ group.name }}</span><span v-if="group.place">{{ group.place }}</span></h3>
       <span v-if="group.subtitle" class="muted guide-group-subtitle">{{ group.subtitle }}</span>
       <span class="guide-group-summary">
-        <span v-if="summary.progress" class="muted">{{ summary.progress }}</span>
-        <MoneyAmount v-if="summary.cost > 0" :copper="summary.cost" />
+        <span v-if="view.summary.progress" class="muted">{{ view.summary.progress }}</span>
+        <MoneyAmount v-if="view.summary.cost > 0" :copper="view.summary.cost" />
       </span>
       <span v-if="group.folds" class="guide-group-fold" aria-hidden="true"><span class="material-chevron guide-group-chevron">›</span></span>
     </component>
-    <button v-if="showsTickAll" type="button" class="link guide-group-action" @click="allToggled">{{ tickAllLabel }}</button>
+    <button v-if="view.showsTickAll" type="button" class="link guide-group-action" @click="allToggled">{{ tickAllLabel }}</button>
     <ul class="guide-check-list">
       <ProfessionGuideChecklistLine v-for="line in group.lines" :key="line.key" :line="line" @toggle="lineToggled(line)" @skip-pattern="patternSkipped" />
     </ul>
-    <p v-if="hasBags" class="muted guide-group-bags">
+    <p v-if="view.hasBags" class="muted guide-group-bags">
       <span>Already in your bags:</span>
       <span v-for="item in group.bags" :key="item.key" class="guide-check-item">{{ item.quantity }} <CraftingItemLabel :item-id="item.itemId" /></span>
     </p>
-    <ShoppingCopyButtons v-if="showsCopyButtons" :list-name="exportName" :lines="toBuy" />
+    <ShoppingCopyButtons v-if="view.showsCopyButtons" :list-name="exportName" :lines="toBuy" />
   </component>
 </template>
