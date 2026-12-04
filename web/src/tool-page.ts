@@ -9,7 +9,7 @@ import { exposeForDebugging } from "./legacy.ts";
 import { QUESTIE } from "./questie.ts";
 import { TSM } from "./tsm.ts";
 import { readWowFolder, useFolderScope } from "./folder-data.ts";
-import { enableMapPopovers } from "./map-popover.ts";
+import { enableMapPopovers } from "./ui/map-popover.ts";
 import * as plannerState from "./state.ts";
 import { restoreAddonCharacters } from "./addon.ts";
 import { loadState, setStatus } from "./state.ts";

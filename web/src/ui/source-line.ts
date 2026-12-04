@@ -2,14 +2,25 @@ import "../legacy.ts";
 import type { ItemSource } from "../types.ts";
 import { hasMap, mapTargetAttributes } from "./map-target.ts";
 import type { MapAttributes } from "./map-target.ts";
-import { creatureLevelText, creatureRankText, joinDetails, questLevelText, questPrefix, sourcePlace } from "./upgrade-card.ts";
+import { creatureLevelText, creatureRankText, describeSource, joinDetails, questLevelText, questPrefix, sourcePlace } from "./upgrade-card.ts";
+import { sourceIcon } from "./icons.ts";
+import type { IconName } from "./icons.ts";
 import { WOWHEAD_URL } from "../prices.ts";
 
-export interface LinkedSource {
+interface LinkedSource {
   prefix: string;
   url: string;
   name: string;
   suffix: string;
+}
+
+interface SourceLineView {
+  linked: LinkedSource | null;
+  icon: IconName;
+  plainText: string;
+  mapAttributes: MapAttributes;
+  classes: string | undefined;
+  tabIndex: number | undefined;
 }
 
 function vendorTitleText(source: ItemSource): string {
@@ -19,7 +30,7 @@ function vendorTitleText(source: ItemSource): string {
   return "";
 }
 
-export function linkedSourceOf(source: ItemSource): LinkedSource | null {
+function linkedSourceOf(source: ItemSource): LinkedSource | null {
   if (source.type === "quest") {
     return { prefix: questPrefix(source), url: WOWHEAD_URL + "quest=" + source.questId, name: String(source.quest), suffix: joinDetails([questLevelText(source), source.zone]) };
   }
@@ -32,7 +43,7 @@ export function linkedSourceOf(source: ItemSource): LinkedSource | null {
   return null;
 }
 
-export function sourceMapAttributes(source: ItemSource): MapAttributes {
+function sourceMapAttributes(source: ItemSource): MapAttributes {
   const place = sourcePlace(source);
   if (place === null) {
     return {};
@@ -40,16 +51,36 @@ export function sourceMapAttributes(source: ItemSource): MapAttributes {
   return mapTargetAttributes(place.zone, place.x, place.y, place.caption);
 }
 
-export function sourceLineClasses(attributes: MapAttributes): string | undefined {
+function sourceLineClasses(attributes: MapAttributes): string | undefined {
   if (hasMap(attributes)) {
     return "has-map";
   }
   return undefined;
 }
 
-export function sourceLineTabIndex(attributes: MapAttributes): number | undefined {
+function sourceLineTabIndex(attributes: MapAttributes): number | undefined {
   if (hasMap(attributes)) {
     return 0;
   }
   return undefined;
+}
+
+function plainSourceText(source: ItemSource, linked: LinkedSource | null): string {
+  if (linked !== null) {
+    return "";
+  }
+  return describeSource(source);
+}
+
+export function sourceLineView(source: ItemSource): SourceLineView {
+  const linked = linkedSourceOf(source);
+  const mapAttributes = sourceMapAttributes(source);
+  return {
+    linked: linked,
+    icon: sourceIcon(source.type),
+    plainText: plainSourceText(source, linked),
+    mapAttributes: mapAttributes,
+    classes: sourceLineClasses(mapAttributes),
+    tabIndex: sourceLineTabIndex(mapAttributes)
+  };
 }

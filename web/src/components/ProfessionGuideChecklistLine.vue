@@ -1,38 +1,21 @@
 <script setup lang="ts">
 import { computed } from "vue";
-import { checkLineClasses, checkTextClasses, skipPlanningKey, visibleSkipNote } from "../ui/profession-checklist.ts";
+import { professionGuideChecklistLineView } from "../ui/profession-checklist.ts";
 import type { ChecklistLine } from "../ui/profession-checklist.ts";
 import CraftingItemLabel from "./CraftingItemLabel.vue";
 import MoneyAmount from "./MoneyAmount.vue";
 import RecipeSourceLines from "./RecipeSourceLines.vue";
-import { planning, planningLabel } from "../ui/planning.ts";
 
 const props = defineProps<{ line: ChecklistLine }>();
 const emit = defineEmits<{ toggle: []; skipPattern: [recipeId: number] }>();
 
-const textClasses = computed(function textLayout() {
-  return checkTextClasses(props.line);
-});
-
-const lineClasses = computed(function lineState() {
-  return checkLineClasses(props.line);
+const view = computed(function lineView() {
+  return professionGuideChecklistLineView(props.line);
 });
 
 function toggled(): void {
   emit("toggle");
 }
-
-const skipKey = computed(function patternSkipKey() {
-  return skipPlanningKey(props.line);
-});
-
-const skipLabel = computed(function skipButtonLabel() {
-  return planningLabel(skipKey.value, "Skip this pattern");
-});
-
-const shownSkipNote = computed(function skipNoteWhileIdle() {
-  return visibleSkipNote(props.line, planning.key);
-});
 
 function patternSkipped(): void {
   if (props.line.pattern !== null) {
@@ -42,10 +25,10 @@ function patternSkipped(): void {
 </script>
 
 <template>
-  <li :class="lineClasses">
+  <li :class="view.lineClasses">
     <label class="guide-check-main">
       <input type="checkbox" :checked="line.done" @change="toggled">
-      <span :class="textClasses">
+      <span :class="view.textClasses">
         <span v-if="line.person" class="guide-check-label">{{ line.labelStart }}<span :class="line.personClass">{{ line.person }}</span>{{ line.labelEnd }}</span>
         <span v-else class="guide-check-label">{{ line.label }}</span>
         <template v-if="line.pattern"><strong>{{ line.pattern.name }}</strong><span class="muted guide-check-detail">{{ line.pattern.where }}</span></template>
@@ -56,7 +39,7 @@ function patternSkipped(): void {
     <span v-if="line.hasCost" class="guide-check-cost"><MoneyAmount v-if="line.hasPrice" :copper="line.cost" /><span v-else class="muted">no price</span></span>
     <div v-if="line.pattern" class="guide-check-pattern">
       <RecipeSourceLines :source="line.pattern.source" />
-      <span class="guide-check-skip"><button type="button" class="link" :disabled="planning.busy" @click="patternSkipped">{{ skipLabel }}</button><span v-if="shownSkipNote" class="muted">: {{ shownSkipNote.text }}<MoneyAmount v-if="shownSkipNote.copper !== null" :copper="shownSkipNote.copper" />{{ shownSkipNote.after }}</span></span>
+      <span class="guide-check-skip"><button type="button" class="link" :disabled="view.busy" @click="patternSkipped">{{ view.skipLabel }}</button><span v-if="view.skipNote" class="muted">: {{ view.skipNote.text }}<MoneyAmount v-if="view.skipNote.copper !== null" :copper="view.skipNote.copper" />{{ view.skipNote.after }}</span></span>
     </div>
   </li>
 </template>

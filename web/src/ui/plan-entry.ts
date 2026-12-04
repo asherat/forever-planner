@@ -6,7 +6,18 @@ interface EntryQuest {
   name: string;
 }
 
-export function entryQuest(entry: PlanEntry): EntryQuest | null {
+interface PlanEntryView {
+  classes: string;
+  slotText: string;
+  removeLabel: string;
+  quest: EntryQuest | null;
+  sourceLine: ItemSource | null;
+  priceLabel: string;
+  price: number | null;
+  unknownText: string;
+}
+
+function entryQuest(entry: PlanEntry): EntryQuest | null {
   const source = entry.source;
   if (entry.kind !== "quest" || source === null || source.questId === undefined) {
     return null;
@@ -14,14 +25,14 @@ export function entryQuest(entry: PlanEntry): EntryQuest | null {
   return { questId: source.questId as number, name: String(source.quest) };
 }
 
-export function entrySourceLine(entry: PlanEntry): ItemSource | null {
+function entrySourceLine(entry: PlanEntry): ItemSource | null {
   if (entry.kind === "owned" || entry.kind === "drop" || entry.kind === "vendor") {
     return entry.source;
   }
   return null;
 }
 
-export function entryPriceLabel(entry: PlanEntry): string {
+function entryPriceLabel(entry: PlanEntry): string {
   if (entry.kind === "auction") {
     return "Auction house: ";
   }
@@ -34,7 +45,7 @@ export function entryPriceLabel(entry: PlanEntry): string {
   return "";
 }
 
-export function entryUnknownText(entry: PlanEntry): string {
+function entryUnknownText(entry: PlanEntry): string {
   if (entry.kind === "craft" && entry.price === null) {
     return "Craft it (material prices unknown)";
   }
@@ -44,9 +55,22 @@ export function entryUnknownText(entry: PlanEntry): string {
   return "";
 }
 
-export function planEntryClassName(entry: PlanEntry): string {
+function planEntryClassName(entry: PlanEntry): string {
   if (entry.offPathNote) {
     return "plan-entry plan-entry-off-path";
   }
   return "plan-entry";
+}
+
+export function planEntryView(entry: PlanEntry): PlanEntryView {
+  return {
+    classes: planEntryClassName(entry),
+    slotText: " · " + entry.slotLabel,
+    removeLabel: "Remove " + entry.item.name + " from your plan",
+    quest: entryQuest(entry),
+    sourceLine: entrySourceLine(entry),
+    priceLabel: entryPriceLabel(entry),
+    price: entry.price,
+    unknownText: entryUnknownText(entry)
+  };
 }

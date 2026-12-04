@@ -43,20 +43,37 @@ export function dataStatusView(): DataStatusView {
   return { text: "Prices from " + shortDateTime(state.tsm.downloadedAt), title: full, isProblem: false };
 }
 
-export interface ScopeOption {
+interface ScopeOption {
   key: string;
   label: string;
 }
 
-export function scopeOptions(): ScopeOption[] {
+interface FolderTopControlsView {
+  options: ScopeOption[];
+  selected: string;
+  hasOneScope: boolean;
+  isConnected: boolean;
+}
+
+function scopeOptions(): ScopeOption[] {
   return availableScopes().map(function optionFor(scope) {
     return { key: scopeKey(scope.ruleset, scope.faction), label: scope.ruleset + " · " + scope.faction };
   });
 }
 
-export function currentScopeKey(): string {
+function currentScopeKey(): string {
   const current = currentPriceScope();
   return scopeKey(current.ruleset, current.faction);
+}
+
+export function folderTopControlsView(): FolderTopControlsView {
+  const options = scopeOptions();
+  return {
+    options: options,
+    selected: currentScopeKey(),
+    hasOneScope: options.length < 2,
+    isConnected: state.wowFolderConnected
+  };
 }
 
 export async function refreshFolderData(): Promise<void> {

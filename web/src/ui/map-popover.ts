@@ -1,4 +1,5 @@
-import { state } from "./state.ts";
+import { state } from "../state.ts";
+import type { MapZone } from "../types.ts";
 
 const MAP_POPOVER_GAP = 8;
 const MAP_IMAGE_DIRECTORY = "maps/";
@@ -8,12 +9,6 @@ const MAP_IMAGE_HEIGHT = 373;
 interface Pin {
   x: number;
   y: number;
-}
-
-export interface MapZone {
-  uiMapId: number;
-  continent: string;
-  rectangle: [number, number, number, number];
 }
 
 export interface Place {

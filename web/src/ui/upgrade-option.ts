@@ -1,15 +1,29 @@
 import "../legacy.ts";
 import { activeSpec, specPreset } from "../scoring.ts";
-import { firstCraftSource, skippableDungeons } from "../sources.ts";
+import { firstCraftSource, skippableDungeons, unskippedSources } from "../sources.ts";
 import { formatMoney } from "../prices.ts";
 import { state } from "../state.ts";
-import type { Candidate, Character, Item, ItemSource, Snapshot } from "../types.ts";
+import type { Candidate, Character, Item, ItemSource, SlotDefinition, Snapshot } from "../types.ts";
 import type { IconName } from "./icons.ts";
+import { isPicked } from "./gear-plan.ts";
 import { skipDungeon } from "./not-interested.ts";
-import { goldShortOf, offPathText, rowPrices } from "./upgrade-card.ts";
-import type { OptionKind, RowPrice } from "./upgrade-card.ts";
+import { auctionOnlyText, comparisonTooltip, gainView, goldShortOf, missingReputationText, offPathText, optionSubtitle, routeBadge, rowPrices } from "./upgrade-card.ts";
+import type { GainView, OptionKind, RowPrice, Tooltip } from "./upgrade-card.ts";
 
 const MAX_SOURCES_SHOWN = 2;
+
+interface KindPill {
+  icon: IconName;
+  text: string;
+  title: string;
+}
+
+const KIND_PILLS: Record<OptionKind, KindPill | null> = {
+  best: null,
+  quicker: { icon: "quicker", text: "Quicker", title: "A smaller gain, but you can get it now" },
+  onTheWay: { icon: "onTheWay", text: "On your way", title: "Free, from a quest or drop on your leveling path" },
+  offPath: null
+};
 
 interface SourceRow {
   key: number;
@@ -27,14 +41,49 @@ interface DungeonSkipper {
   skip: () => void;
 }
 
-export function optionOffPathNote(kind: OptionKind, item: Item, snapshot: Snapshot, character: Character): string {
+interface RouteBadge {
+  className: string;
+  text: string;
+}
+
+interface OptionNotes {
+  offPath: string;
+  reputation: string;
+  badge: RouteBadge | null;
+}
+
+interface UpgradeOptionView {
+  item: Item;
+  pill: KindPill | null;
+  subtitle: string;
+  suffixName: string;
+  tooltip: Tooltip;
+  auctionOnly: string;
+  shownSources: SourceRow[];
+  moreSources: string;
+  prices: RowPrice[];
+  goldShortText: string;
+  gain: GainView;
+  isOffPath: boolean;
+  notInterestedLabel: string;
+  skippers: DungeonSkipper[];
+  notes: OptionNotes | null;
+}
+
+interface UpgradeOptionPickView {
+  rowClass: string;
+  picked: boolean;
+  button: PickButton;
+}
+
+function optionOffPathNote(kind: OptionKind, item: Item, snapshot: Snapshot, character: Character): string {
   if (kind !== "offPath") {
     return "";
   }
   return offPathText(item, snapshot, character);
 }
 
-export function suffixNameOf(item: Item): string {
+function suffixNameOf(item: Item): string {
   if (!item.suffix) {
     return "";
   }
@@ -45,22 +94,22 @@ function sourceRow(source: ItemSource, index: number): SourceRow {
   return { key: index, source: source };
 }
 
-export function shownSourceRows(sources: ItemSource[]): SourceRow[] {
+function shownSourceRows(sources: ItemSource[]): SourceRow[] {
   return sources.slice(0, MAX_SOURCES_SHOWN).map(sourceRow);
 }
 
-export function moreSourcesText(sources: ItemSource[]): string {
+function moreSourcesText(sources: ItemSource[]): string {
   if (sources.length <= MAX_SOURCES_SHOWN) {
     return "";
   }
   return "+" + (sources.length - MAX_SOURCES_SHOWN) + " more";
 }
 
-export function optionPrices(candidate: Candidate, sources: ItemSource[], snapshot: Snapshot, character: Character): RowPrice[] {
+function optionPrices(candidate: Candidate, sources: ItemSource[], snapshot: Snapshot, character: Character): RowPrice[] {
   return rowPrices(candidate.item, firstCraftSource(sources), snapshot, candidate.gain, specPreset(activeSpec(character, snapshot)).unit);
 }
 
-export function goldShortWarning(item: Item, snapshot: Snapshot, character: Character): string {
+function goldShortWarning(item: Item, snapshot: Snapshot, character: Character): string {
   const money = goldShortOf(item, snapshot, character);
   if (money === null) {
     return "";
@@ -68,7 +117,7 @@ export function goldShortWarning(item: Item, snapshot: Snapshot, character: Char
   return "More than the " + formatMoney(money) + " you have";
 }
 
-export function optionRowClass(kind: OptionKind, picked: boolean): string {
+function optionRowClass(kind: OptionKind, picked: boolean): string {
   if (kind === "offPath") {
     return "upgrade-option is-off-path";
   }
@@ -78,7 +127,7 @@ export function optionRowClass(kind: OptionKind, picked: boolean): string {
   return "upgrade-option";
 }
 
-export function optionPickButton(kind: OptionKind, picked: boolean, item: Item): PickButton {
+function optionPickButton(kind: OptionKind, picked: boolean, item: Item): PickButton {
   if (kind === "offPath") {
     return { icon: "remove", label: "Remove " + item.name + " from your plan" };
   }
@@ -98,6 +147,43 @@ function skipperFor(dungeonName: string): DungeonSkipper {
   };
 }
 
-export function optionDungeonSkippers(item: Item, snapshot: Snapshot, character: Character): DungeonSkipper[] {
+function optionDungeonSkippers(item: Item, snapshot: Snapshot, character: Character): DungeonSkipper[] {
   return skippableDungeons(item, snapshot, character, state).map(skipperFor);
+}
+
+function optionNotes(kind: OptionKind, candidate: Candidate, snapshot: Snapshot, character: Character): OptionNotes | null {
+  const offPath = optionOffPathNote(kind, candidate.item, snapshot, character);
+  const reputation = missingReputationText(candidate.item, snapshot, offPath);
+  const badge = routeBadge(candidate);
+  if (!offPath && !reputation && !badge) {
+    return null;
+  }
+  return { offPath: offPath, reputation: reputation, badge: badge };
+}
+
+export function upgradeOptionView(kind: OptionKind, candidate: Candidate, character: Character, snapshot: Snapshot, slotDefinition: SlotDefinition): UpgradeOptionView {
+  const item = candidate.item;
+  const sources = unskippedSources(item, snapshot, character, state);
+  return {
+    item: item,
+    pill: KIND_PILLS[kind],
+    subtitle: optionSubtitle(candidate, snapshot),
+    suffixName: suffixNameOf(item),
+    tooltip: comparisonTooltip(slotDefinition, snapshot, character, candidate),
+    auctionOnly: auctionOnlyText(item, snapshot, character),
+    shownSources: shownSourceRows(sources),
+    moreSources: moreSourcesText(sources),
+    prices: optionPrices(candidate, sources, snapshot, character),
+    goldShortText: goldShortWarning(item, snapshot, character),
+    gain: gainView(candidate, character),
+    isOffPath: kind === "offPath",
+    notInterestedLabel: "Not interested in " + item.name,
+    skippers: optionDungeonSkippers(item, snapshot, character),
+    notes: optionNotes(kind, candidate, snapshot, character)
+  };
+}
+
+export function upgradeOptionPickView(kind: OptionKind, item: Item, character: Character, slotKey: string): UpgradeOptionPickView {
+  const picked = isPicked(character, slotKey, item);
+  return { rowClass: optionRowClass(kind, picked), picked: picked, button: optionPickButton(kind, picked, item) };
 }

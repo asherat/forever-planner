@@ -1,26 +1,45 @@
 import "../legacy.ts";
-import { CLASS_BITS } from "../sources.ts";
+import { CLASS_BITS, completedQuests } from "../sources.ts";
 import type { Snapshot } from "../types.ts";
 import { QUESTIE } from "../questie.ts";
 import type { ChainStep, Place, QuestieDetails } from "../questie.ts";
 import { hasMap, mapTargetAttributes } from "./map-target.ts";
 import type { MapAttributes } from "./map-target.ts";
-import { placeForSource } from "../map-popover.ts";
+import { placeForSource } from "./map-popover.ts";
 import { WOWHEAD_URL } from "../prices.ts";
 import { setStatus } from "../state.ts";
 
 const AVAILABLE_STEPS_SHOWN = 2;
 
-export interface ChainStepView {
+interface ChainStepView {
   step: ChainStep;
   url: string;
   level: string;
 }
 
-export interface QuestTitle {
+interface QuestTitle {
   name: string;
   url: string;
   level: string;
+}
+
+interface QuestPlaceView {
+  description: string;
+  mapAttributes: MapAttributes;
+  classes: string;
+  waypoint: string;
+  coordinates: string;
+  waypointTitle: string;
+}
+
+interface QuestStepsView {
+  title: QuestTitle;
+  nextStep: ChainStepView | null;
+  needsQuestie: boolean;
+  isChainDone: boolean;
+  progress: string;
+  otherSteps: ChainStepView[];
+  moreText: string;
 }
 
 function isChainStepForCharacter(step: ChainStep, snapshot: Snapshot): boolean {
@@ -57,7 +76,7 @@ export async function copyWaypoint(text: string): Promise<void> {
   }
 }
 
-export function questPlaceText(place: Place | null): string {
+function questPlaceText(place: Place | null): string {
   if (place === null) {
     return "Quest giver unknown";
   }
@@ -74,39 +93,52 @@ export function questPlaceText(place: Place | null): string {
   return text;
 }
 
-export function questPlaceMapAttributes(place: Place | null): MapAttributes {
+function questPlaceMapAttributes(place: Place | null): MapAttributes {
   if (place === null || !place.zone) {
     return {};
   }
   return mapTargetAttributes(place.zone, place.x, place.y, placeForSource(place).caption);
 }
 
-export function questPlaceClasses(attributes: MapAttributes): string {
+function questPlaceClasses(attributes: MapAttributes): string {
   if (hasMap(attributes)) {
     return "quest-step-place has-map";
   }
   return "quest-step-place";
 }
 
-export function questPlaceWaypoint(place: Place | null): string {
+function questPlaceWaypoint(place: Place | null): string {
   if (place === null) {
     return "";
   }
   return waypointText(place);
 }
 
-export function questPlaceCoordinates(place: Place | null): string {
+function questPlaceCoordinates(place: Place | null): string {
   if (place === null || place.x === null || place.y === null) {
     return "";
   }
   return "(" + place.x.toFixed(1) + ", " + place.y.toFixed(1) + ")";
 }
 
-export function isQuestieConnected(questie: QuestieDetails | null): boolean {
+export function questPlaceView(place: Place | null): QuestPlaceView {
+  const mapAttributes = questPlaceMapAttributes(place);
+  const waypoint = questPlaceWaypoint(place);
+  return {
+    description: questPlaceText(place),
+    mapAttributes: mapAttributes,
+    classes: questPlaceClasses(mapAttributes),
+    waypoint: waypoint,
+    coordinates: questPlaceCoordinates(place),
+    waypointTitle: "Copy " + waypoint + " for Questie or TomTom"
+  };
+}
+
+function isQuestieConnected(questie: QuestieDetails | null): boolean {
   return questie !== null && Boolean((questie as { reader?: unknown }).reader);
 }
 
-export function chainStepsFor(questie: QuestieDetails | null, questId: number, snapshot: Snapshot): ChainStep[] {
+function chainStepsFor(questie: QuestieDetails | null, questId: number, snapshot: Snapshot): ChainStep[] {
   if (questie === null || !isQuestieConnected(questie)) {
     return [];
   }
@@ -115,7 +147,7 @@ export function chainStepsFor(questie: QuestieDetails | null, questId: number, s
   });
 }
 
-export function chainProgressText(steps: ChainStep[], completed: Set<number>): string {
+function chainProgressText(steps: ChainStep[], completed: Set<number>): string {
   if (steps.length <= 1) {
     return "";
   }
@@ -126,27 +158,44 @@ function chainStepView(step: ChainStep): ChainStepView {
   return { step: step, url: WOWHEAD_URL + "quest=" + step.id, level: " (level " + step.questLevel + ")" };
 }
 
-export function firstAvailableStep(available: ChainStep[]): ChainStepView | null {
+function firstAvailableStep(available: ChainStep[]): ChainStepView | null {
   if (available.length === 0) {
     return null;
   }
   return chainStepView(available[0]);
 }
 
-export function chainQuestTitle(nextStep: ChainStepView | null, questName: string, questId: number): QuestTitle {
+function chainQuestTitle(nextStep: ChainStepView | null, questName: string, questId: number): QuestTitle {
   if (nextStep !== null) {
     return { name: nextStep.step.name, url: nextStep.url, level: nextStep.level };
   }
   return { name: questName, url: WOWHEAD_URL + "quest=" + questId, level: "" };
 }
 
-export function alsoAvailableSteps(available: ChainStep[]): ChainStepView[] {
+function alsoAvailableSteps(available: ChainStep[]): ChainStepView[] {
   return available.slice(1, AVAILABLE_STEPS_SHOWN).map(chainStepView);
 }
 
-export function moreStepsText(available: ChainStep[]): string {
+function moreStepsText(available: ChainStep[]): string {
   if (available.length <= AVAILABLE_STEPS_SHOWN) {
     return "";
   }
   return "+" + (available.length - AVAILABLE_STEPS_SHOWN) + " more you can pick up now";
+}
+
+export function questStepsView(questie: QuestieDetails | null, questId: number, questName: string, snapshot: Snapshot): QuestStepsView {
+  const hasQuestie = isQuestieConnected(questie);
+  const steps = chainStepsFor(questie, questId, snapshot);
+  const completed = completedQuests(snapshot);
+  const available = QUESTIE.availableSteps(steps, completed);
+  const nextStep = firstAvailableStep(available);
+  return {
+    title: chainQuestTitle(nextStep, questName, questId),
+    nextStep: nextStep,
+    needsQuestie: !hasQuestie,
+    isChainDone: hasQuestie && available.length === 0,
+    progress: chainProgressText(steps, completed),
+    otherSteps: alsoAvailableSteps(available),
+    moreText: moreStepsText(available)
+  };
 }

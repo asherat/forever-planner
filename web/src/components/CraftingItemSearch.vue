@@ -3,7 +3,7 @@ import { computed, ref } from "vue";
 import "../legacy.ts";
 import { addByName, addItem, searchSuggestions } from "../ui/crafting-page.ts";
 import type { SearchSuggestion } from "../ui/crafting-page.ts";
-import { activeOptionId, chosenSearchItem, pointedSuggestionTooltip, searchIconClasses, searchItemIcon, searchOptionClasses, searchOptionId } from "../ui/crafting-item-search.ts";
+import { craftingItemSearchView } from "../ui/crafting-item-search.ts";
 import { loadItemData } from "../ui/item-data.ts";
 import AppIcon from "./AppIcon.vue";
 import ComparisonTooltip from "./ComparisonTooltip.vue";
@@ -20,24 +20,8 @@ const suggestions = computed(function suggestionList() {
   return searchSuggestions(text.value);
 });
 
-const showsList = computed(function listShown() {
-  return isOpen.value && chosen.value === null && suggestions.value.length > 0;
-});
-
-const chosenItem = computed(function chosenIcon() {
-  return chosenSearchItem(chosen.value);
-});
-
-const iconClasses = computed(function iconClass() {
-  return searchIconClasses(chosenItem.value);
-});
-
-const pointedTooltip = computed(function pointedStats() {
-  return pointedSuggestionTooltip(showsList.value, pointed.value, suggestions.value);
-});
-
-const activeOption = computed(function activeId() {
-  return activeOptionId(showsList.value, highlighted.value);
+const view = computed(function searchView() {
+  return craftingItemSearchView({ chosen: chosen.value, highlighted: highlighted.value, isOpen: isOpen.value, pointed: pointed.value }, suggestions.value);
 });
 
 function typed(event: Event): void {
@@ -97,7 +81,7 @@ function keyPressed(event: KeyboardEvent): void {
     isOpen.value = false;
   } else if (event.key === "Enter") {
     event.preventDefault();
-    if (showsList.value && highlighted.value >= 0) {
+    if (view.value.showsList && highlighted.value >= 0) {
       choose(suggestions.value[highlighted.value]);
     }
     add();
@@ -111,17 +95,17 @@ function closed(): void {
 
 <template>
   <div class="item-search">
-    <span :class="iconClasses"><ItemIcon v-if="chosenItem" :item="chosenItem" size="icon-small" /><AppIcon v-else name="search" /></span>
+    <span :class="view.iconClasses"><ItemIcon v-if="view.chosenItem" :item="view.chosenItem" size="icon-small" /><AppIcon v-else name="search" /></span>
     <div class="item-search-field">
-      <input id="crafting-search" :value="text" type="text" role="combobox" aria-autocomplete="list" aria-controls="crafting-search-list" :aria-expanded="showsList" :aria-activedescendant="activeOption" placeholder="Type an item name" autocomplete="off" @input="typed" @keydown="keyPressed" @blur="closed">
-      <ul v-if="showsList" id="crafting-search-list" class="item-search-list" role="listbox" aria-label="Craftable items">
-        <li v-for="(suggestion, index) in suggestions" :id="searchOptionId(index)" :key="suggestion.itemId" :class="searchOptionClasses(index, highlighted)" role="option" :aria-selected="index === highlighted" @mouseenter="pointAt(index)" @mousedown.prevent="choose(suggestion)">
-          <ItemIcon :item="searchItemIcon(suggestion.itemId)" size="icon-tiny" />
-          <span :class="suggestion.qualityClass">{{ suggestion.before }}<b>{{ suggestion.match }}</b>{{ suggestion.after }}</span>
-          <span class="item-search-profession">{{ suggestion.professions }}</span>
+      <input id="crafting-search" :value="text" type="text" role="combobox" aria-autocomplete="list" aria-controls="crafting-search-list" :aria-expanded="view.showsList" :aria-activedescendant="view.activeOption" placeholder="Type an item name" autocomplete="off" @input="typed" @keydown="keyPressed" @blur="closed">
+      <ul v-if="view.showsList" id="crafting-search-list" class="item-search-list" role="listbox" aria-label="Craftable items">
+        <li v-for="(option, index) in view.options" :id="option.id" :key="option.key" :class="option.classes" role="option" :aria-selected="option.selected" @mouseenter="pointAt(index)" @mousedown.prevent="choose(option.suggestion)">
+          <ItemIcon :item="option.icon" size="icon-tiny" />
+          <span :class="option.suggestion.qualityClass">{{ option.suggestion.before }}<b>{{ option.suggestion.match }}</b>{{ option.suggestion.after }}</span>
+          <span class="item-search-profession">{{ option.suggestion.professions }}</span>
         </li>
       </ul>
-      <div v-if="pointedTooltip" class="item-search-tooltip" aria-hidden="true"><ComparisonTooltip :tooltip="pointedTooltip" extra-class="tooltip-comparison" /></div>
+      <div v-if="view.pointedTooltip" class="item-search-tooltip" aria-hidden="true"><ComparisonTooltip :tooltip="view.pointedTooltip" extra-class="tooltip-comparison" /></div>
     </div>
     <input id="crafting-search-quantity" v-model="quantity" type="number" min="1" aria-label="Quantity">
     <button id="crafting-add-button" type="button" class="primary" @click="add">Add</button>

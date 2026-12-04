@@ -2,45 +2,24 @@
 import { computed } from "vue";
 import "../legacy.ts";
 import type { Place } from "../questie.ts";
-import type { MapAttributes } from "../ui/map-target.ts";
-import { copyWaypoint, questPlaceClasses, questPlaceCoordinates, questPlaceMapAttributes, questPlaceText, questPlaceWaypoint } from "../ui/quest-steps.ts";
+import { copyWaypoint, questPlaceView } from "../ui/quest-steps.ts";
 
 const props = defineProps<{ place: Place | null }>();
 
-const description = computed(function placeText() {
-  return questPlaceText(props.place);
-});
-
-const mapAttributes = computed(function placeMap(): MapAttributes {
-  return questPlaceMapAttributes(props.place);
-});
-
-const classes = computed(function placeClasses() {
-  return questPlaceClasses(mapAttributes.value);
-});
-
-const waypoint = computed(function waypointCommand() {
-  return questPlaceWaypoint(props.place);
-});
-
-const coordinates = computed(function coordinateText() {
-  return questPlaceCoordinates(props.place);
-});
-
-const waypointTitle = computed(function waypointHint() {
-  return "Copy " + waypoint.value + " for Questie or TomTom";
+const view = computed(function placeView() {
+  return questPlaceView(props.place);
 });
 
 function copy(): void {
-  copyWaypoint(waypoint.value);
+  copyWaypoint(view.value.waypoint);
 }
 </script>
 
 <template>
-  <div :class="classes" v-bind="mapAttributes">
-    {{ description }}
-    <template v-if="coordinates">
-      <button type="button" class="waypoint" :title="waypointTitle" @click="copy">{{ coordinates }}</button>
+  <div :class="view.classes" v-bind="view.mapAttributes">
+    {{ view.description }}
+    <template v-if="view.coordinates">
+      <button type="button" class="waypoint" :title="view.waypointTitle" @click="copy">{{ view.coordinates }}</button>
     </template>
   </div>
 </template>

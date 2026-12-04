@@ -10,7 +10,7 @@ import { summedAltCrafts, summedTaking } from "../profession-tallies.ts";
 import type { AltCraft } from "../profession-tallies.ts";
 import type { CrafterContext, PlannedStep } from "../profession-plan.ts";
 import { placesText } from "./inventory-text.ts";
-import { saveSettings, state } from "../state.ts";
+import { saveSettings, selectedCharacter, state } from "../state.ts";
 import type { Character, PlanPath, SavedGuide } from "../types.ts";
 import { recipeSource, trainerSource } from "./recipe-sources.ts";
 import { shortDateTime } from "../dates.ts";
@@ -18,7 +18,11 @@ import type { RecipeSourceView } from "./recipe-sources.ts";
 import type { ExportLine } from "./shopping-export.ts";
 import { checklistDone, checklistGroups, craftsNote, requirementRows, unboughtPatterns, unpaidPostage } from "./profession-checklist.ts";
 import type { CharacterLook, ChecklistGroup, ChecklistLine, LessonRow, MaterialRow, RequirementRow, SkipNote } from "./profession-checklist.ts";
-import { PLAN_PATHS, boughtKey, characterLook, crafterContext, ignoredCharactersOf, madeLine, nameOf } from "./profession-page.ts";
+import { PLAN_PATHS, boughtKey, characterLook, characterSkill, crafterContext, guideForm, ignoredCharactersOf, madeLine, nameOf, newPlanHint, openPlanPath, otherPlanPath, savedGuide, skippedPatternRows } from "./profession-page.ts";
+import type { NewPlanHint, SkippedPatternRow } from "./profession-page.ts";
+import { comparison, comparisonNote, comparisonRows } from "./profession-comparison.ts";
+import type { ComparisonRow } from "./profession-comparison.ts";
+import { planning, planningLabel } from "./planning.ts";
 import type { LearnRow, StepRow } from "./profession-step-rows.ts";
 import { attachLearnRows, learnRows, stepRow } from "./profession-step-rows.ts";
 import { currentSupply } from "./price-scope.ts";
@@ -515,6 +519,59 @@ export function bankTaking(stages: StageRow[], character: Character | null): Tak
   return inBank;
 }
 
+interface CharacterTakingView extends CharacterTaking {
+  toggleClasses: string;
+}
+
+function toggleClasses(group: CharacterTaking): string {
+  if (group.included) {
+    return "guide-buy-place guide-character-name guide-character-toggle";
+  }
+  return "guide-buy-place guide-character-name guide-character-toggle guide-character-ignored";
+}
+
+function shoppingExportLine(row: ShoppingRow): ExportLine {
+  return { itemId: row.itemId, quantity: row.count, fromVendor: row.fromVendor };
+}
+
+interface GuideSidebar {
+  total: number;
+  moneyBack: number;
+  shopping: ShoppingRow[];
+  otherCharacters: CharacterTaking[];
+  bank: TakingRow[];
+}
+
+interface GuideSidebarView {
+  net: number;
+  hasShopping: boolean;
+  shoppingLabel: string;
+  shoppingGroups: BuyGroup<ShoppingRow>[];
+  shoppingExport: ExportLine[];
+  hasOtherCharacters: boolean;
+  otherCharactersLabel: string;
+  otherCharacters: CharacterTakingView[];
+  hasBank: boolean;
+  bankLabel: string;
+}
+
+export function professionGuideSidebarView(sidebar: GuideSidebar): GuideSidebarView {
+  return {
+    net: sidebar.total - sidebar.moneyBack,
+    hasShopping: sidebar.shopping.length > 0,
+    shoppingLabel: "Everything still to buy (" + sidebar.shopping.length + ")",
+    shoppingGroups: buyGroups(sidebar.shopping),
+    shoppingExport: sidebar.shopping.map(shoppingExportLine),
+    hasOtherCharacters: sidebar.otherCharacters.length > 0,
+    otherCharactersLabel: "From your other characters (" + sidebar.otherCharacters.length + ")",
+    otherCharacters: sidebar.otherCharacters.map(function withToggleClasses(group) {
+      return Object.assign({}, group, { toggleClasses: toggleClasses(group) });
+    }),
+    hasBank: sidebar.bank.length > 0,
+    bankLabel: "In your bank (" + sidebar.bank.length + ")"
+  };
+}
+
 function addStageStillToBuy(total: number, stage: StageRow): number {
   return total + stage.stillToBuy;
 }
@@ -584,7 +641,7 @@ const NUMBERS_TITLES: Record<PlanPath, string> = {
   profit: "What the plan costs, and what you get back selling what it makes on the auction house or to a vendor, or disenchanting it"
 };
 
-export function planTabTitle(path: PlanPath): string {
+function planTabTitle(path: PlanPath): string {
   return PLAN_TAB_TITLES[path];
 }
 
@@ -651,30 +708,104 @@ export function guideSummary(saved: SavedGuide, stages: StageRow[]): GuideSummar
   };
 }
 
-export function otherPlanTotalsOf(otherSaved: SavedGuide | null, skill: number | null, character: Character | null): PlanTotals | null {
+interface ProfessionPlanView {
+  saved: SavedGuide;
+  summary: GuideSummary;
+  made: string;
+  newPlan: NewPlanHint | null;
+  stages: StageRow[];
+  showsStageTotals: boolean;
+  stillToBuy: number;
+  shopping: ShoppingRow[];
+  otherCharacters: CharacterTaking[];
+  bank: TakingRow[];
+}
+
+export function professionPlanView(): ProfessionPlanView | null {
+  const character = selectedCharacter();
+  const saved = savedGuide(character, guideForm.profession, openPlanPath());
+  if (saved === null) {
+    return null;
+  }
+  const skill = characterSkill(character, guideForm.profession);
+  const stages = stageRows(saved, skill, character);
+  const summary = guideSummary(saved, stages);
+  return {
+    saved: saved,
+    summary: summary,
+    made: madeLine(summary.made, skill),
+    newPlan: newPlanHint(saved, character, skill),
+    stages: stages,
+    showsStageTotals: stages.length > 1,
+    stillToBuy: costStillToBuy(stages),
+    shopping: shoppingRows(stages),
+    otherCharacters: otherCharacterTaking(stages, character, ignoredCharactersOf(saved)),
+    bank: bankTaking(stages, character)
+  };
+}
+
+export function otherPlanView(): PlanTotals | null {
+  const character = selectedCharacter();
+  const otherSaved = savedGuide(character, guideForm.profession, otherPlanPath(openPlanPath()));
   if (otherSaved === null) {
     return null;
   }
-  return planTotals(otherSaved, skill, character);
+  return planTotals(otherSaved, characterSkill(character, guideForm.profession), character);
 }
 
-export function stagesOf(saved: SavedGuide | null, skill: number | null, character: Character | null): StageRow[] {
-  if (saved === null) {
+interface SkippedPatternView extends SkippedPatternRow {
+  undoLabel: string;
+}
+
+function skippedPatternViews(plan: ProfessionPlanView | null): SkippedPatternView[] {
+  if (plan === null) {
     return [];
   }
-  return stageRows(saved, skill, character);
+  return skippedPatternRows(plan.saved).map(function withUndoLabel(row) {
+    return Object.assign({}, row, { undoLabel: planningLabel("undo:" + row.recipeId, "Undo") });
+  });
 }
 
-export function summaryOf(saved: SavedGuide | null, stages: StageRow[]): GuideSummary | null {
-  if (saved === null) {
+function openPlanTotals(plan: ProfessionPlanView | null): PlanTotals | null {
+  if (plan === null) {
     return null;
   }
-  return guideSummary(saved, stages);
+  return plan.summary;
 }
 
-export function madeText(summary: GuideSummary | null, skill: number | null): string {
-  if (summary === null) {
-    return "";
-  }
-  return madeLine(summary.made, skill);
+interface PlanControlsView {
+  showsTabs: boolean;
+  tabs: PlanTab[];
+  hasComparison: boolean;
+  comparedRows: ComparisonRow[];
+  comparedPlace: string;
+  comparedNote: string;
+  isMissingPlan: boolean;
+  missingPlanText: string;
+  missingPlanLabel: string;
+  freshPlanLabel: string;
+  busy: boolean;
+  hasSkippedPatterns: boolean;
+  skippedPatterns: SkippedPatternView[];
+}
+
+export function planControlsView(plan: ProfessionPlanView | null, otherTotals: PlanTotals | null): PlanControlsView {
+  const openPath = openPlanPath();
+  const comparedRows = comparisonRows(selectedCharacter());
+  const skippedPatterns = skippedPatternViews(plan);
+  return {
+    showsTabs: plan !== null || otherTotals !== null || comparedRows.length > 0,
+    tabs: planTabs(openPath, openPlanTotals(plan), otherTotals, planning.key),
+    hasComparison: comparedRows.length > 0,
+    comparedRows: comparedRows,
+    comparedPlace: comparison.place,
+    comparedNote: comparisonNote(openPath),
+    isMissingPlan: plan === null && otherTotals !== null,
+    missingPlanText: "There's no " + planTabTitle(openPath) + " plan for these skills yet.",
+    missingPlanLabel: planningLabel("tab:" + openPath, "Make this plan"),
+    freshPlanLabel: planningLabel("hint", "Make a new plan"),
+    busy: planning.busy,
+    hasSkippedPatterns: skippedPatterns.length > 0,
+    skippedPatterns: skippedPatterns
+  };
 }
