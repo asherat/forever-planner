@@ -1,4 +1,4 @@
-local PROBE_VERSION = "0.5.0"
+local PROBE_VERSION = "0.6.0"
 local WORN_SLOT_FIRST = 1
 local WORN_SLOT_LAST = 19
 local TOOLTIP_LINES_LIMIT = 30
@@ -18,8 +18,23 @@ local LISTENED_EVENTS = {
   "QUEST_DETAIL",
   "QUEST_COMPLETE",
   "QUEST_ACCEPTED",
-  "QUEST_TURNED_IN"
+  "QUEST_TURNED_IN",
+  "MAIL_SHOW",
+  "MAIL_INBOX_UPDATE",
+  "MAIL_CLOSED",
+  "MAIL_SEND_INFO_UPDATE",
+  "MAIL_SEND_SUCCESS",
+  "MAIL_FAILED"
 }
+local MAIL_EVENTS = {
+  MAIL_SHOW = true,
+  MAIL_INBOX_UPDATE = true,
+  MAIL_CLOSED = true,
+  MAIL_SEND_INFO_UPDATE = true,
+  MAIL_SEND_SUCCESS = true,
+  MAIL_FAILED = true
+}
+local INBOX_SAMPLE = 10
 
 local results = { probeVersion = PROBE_VERSION, rejectedEvents = {}, loadedAt = time() }
 local frame = CreateFrame("Frame")
@@ -395,6 +410,89 @@ local function recordQuestEvent(event, ...)
   end
 end
 
+local function functionNames(source)
+  if type(source) ~= "table" then
+    return type(source)
+  end
+  local names = {}
+  for name, value in pairs(source) do
+    if type(value) == "function" then
+      names[#names + 1] = name
+    end
+  end
+  table.sort(names)
+  return names
+end
+
+local function mailApi()
+  local fullName = false
+  if type(GetUnitName) == "function" then
+    fullName = packed(GetUnitName("player", true))
+  end
+  return {
+    SendMail = type(SendMail),
+    C_Mail = functionNames(C_Mail),
+    GetSendMailItem = type(GetSendMailItem),
+    GetSendMailItemLink = type(GetSendMailItemLink),
+    GetInboxHeaderInfo = type(GetInboxHeaderInfo),
+    attachmentsMaxSend = ATTACHMENTS_MAX_SEND or false,
+    attachmentsMaxReceive = ATTACHMENTS_MAX_RECEIVE or false,
+    unitName = packed(UnitName("player")),
+    fullName = fullName
+  }
+end
+
+local function sendAttachments()
+  local attachments = {}
+  if type(GetSendMailItem) ~= "function" then
+    return attachments
+  end
+  for index = 1, ATTACHMENTS_MAX_SEND or 12 do
+    local name, itemId, _, count = GetSendMailItem(index)
+    if name then
+      local link = false
+      if type(GetSendMailItemLink) == "function" then
+        link = GetSendMailItemLink(index) or false
+      end
+      attachments[#attachments + 1] = { slot = index, name = name, itemId = itemId or false, count = count or false, link = link }
+    end
+  end
+  return attachments
+end
+
+local function onSendMail(recipient, subject)
+  results.sentMail = results.sentMail or {}
+  local attachments = sendAttachments()
+  results.sentMail[#results.sentMail + 1] = { at = time(), recipient = plain(recipient), hasSubject = subject ~= nil and subject ~= "", attachments = attachments }
+  print("|cff33ff99Forever Planner probe:|r saw a mail to " .. tostring(recipient) .. " with " .. #attachments .. " attachment(s). Now /reload.")
+end
+
+local function inboxHeaders()
+  local headers = {}
+  for index = 1, math.min(GetInboxNumItems(), INBOX_SAMPLE) do
+    local _, _, sender, _, money, _, daysLeft, itemCount, wasRead = GetInboxHeaderInfo(index)
+    local items = {}
+    for attachment = 1, ATTACHMENTS_MAX_RECEIVE or 16 do
+      local _, itemId, _, count = GetInboxItem(index, attachment)
+      if itemId then
+        items[#items + 1] = { itemId = itemId, count = count or false }
+      end
+    end
+    headers[index] = { sender = plain(sender), money = money or false, daysLeft = daysLeft or false, itemCount = itemCount or false, wasRead = plain(wasRead), items = items }
+  end
+  return headers
+end
+
+local function rememberMailEvent(event, ...)
+  results.mailEvents = results.mailEvents or {}
+  if #results.mailEvents < EVENTS_LIMIT then
+    results.mailEvents[#results.mailEvents + 1] = { event = event, at = time(), arguments = packed(...), sendSlotsFilled = #sendAttachments() }
+  end
+  if event == "MAIL_INBOX_UPDATE" then
+    record("inbox", inboxHeaders)
+  end
+end
+
 local function delayedSnapshot()
   record("wornItemsDelayed", wornItems)
   C_Timer.After(SECOND_READ_SECONDS, laterWornItems)
@@ -418,9 +516,12 @@ local function onEvent(_, event, ...)
     record("character", character)
     record("legacyAtLogin", legacyTrees)
     record("wornItemsAtLogin", wornItems)
-    print("|cff33ff99Forever Planner probe 0.5.0:|r collecting. Stay in game for at least 20 seconds, then /reload or log out.")
+    record("mailApi", mailApi)
+    print("|cff33ff99Forever Planner probe " .. PROBE_VERSION .. ":|r collecting. Stay in game for at least 20 seconds, then /reload or log out.")
   elseif event == "PLAYER_ENTERING_WORLD" then
     scheduleDelayedSnapshot()
+  elseif MAIL_EVENTS[event] then
+    rememberMailEvent(event, ...)
   else
     rememberEvent(event, ...)
     recordQuestEvent(event, ...)
@@ -437,4 +538,12 @@ end
 frame:SetScript("OnEvent", onEvent)
 for _, event in ipairs(LISTENED_EVENTS) do
   listenTo(event)
+end
+
+results.sendMailHooks = {}
+if type(SendMail) == "function" then
+  results.sendMailHooks.global = pcall(hooksecurefunc, "SendMail", onSendMail)
+end
+if type(C_Mail) == "table" and type(C_Mail.SendMail) == "function" then
+  results.sendMailHooks.cMail = pcall(hooksecurefunc, C_Mail, "SendMail", onSendMail)
 end
