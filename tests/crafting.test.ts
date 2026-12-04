@@ -97,6 +97,13 @@ test("takes materials from the crafter's own bags before another character's", f
   assert.deepEqual(leather.taken.map(function taker(entry) { return [entry.character, entry.count]; }), [["Test Hero", 3], ["Alt", 1]]);
 });
 
+test("a bind-on-pickup material counts only in the crafter's own bags, since an alt can't mail it", function bindOnPickupStaysPut() {
+  setUp({ entries: [{ itemId: ARMOR, quantity: 1 }], prices: { [LEATHER]: auction(50) }, inventory: inventoryOf([inventoryCharacter("Alt", { bags: { [LEATHER]: 10 } }), inventoryCharacter("Test Hero", { bags: { [LEATHER]: 1 } })]) });
+  window.FOREVER_CRAFTING_ITEMS[LEATHER].bindOnPickup = true;
+  const leather = planList(crafting.list, "Test Hero", currentSupply())[0].root.children[0];
+  assert.deepEqual(leather.taken.map(function taker(entry) { return [entry.character, entry.count]; }), [["Test Hero", 1]]);
+});
+
 test("takes a material from the one character that has enough, so only one of them mails it", function oneCharacterMails() {
   setUp({ entries: [{ itemId: ARMOR, quantity: 1 }], prices: { [LEATHER]: auction(50) }, inventory: inventoryOf([inventoryCharacter("Alt", { bags: { [LEATHER]: 3 } }), inventoryCharacter("Big", { bags: { [LEATHER]: 6 } })]) });
   const leather = planList(crafting.list, "Test Hero", currentSupply())[0].root.children[0];

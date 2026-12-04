@@ -363,6 +363,10 @@ function isIgnoredCharacter(name: string, crafterName: string, ignoredCharacters
   return name !== crafterName && ignoredCharacters.indexOf(name) !== -1;
 }
 
+function canBeMailed(itemId: number, holder: string, crafterName: string): boolean {
+  return holder === crafterName || !isBindOnPickup(itemId);
+}
+
 export function createStockPool(crafterName: string, ignoredCharacters: string[], supply: Supply): StockPool {
   const pool: StockPool = new Map();
   for (const character of supply.stock) {
@@ -372,6 +376,9 @@ export function createStockPool(crafterName: string, ignoredCharacters: string[]
     for (const place of INVENTORY_PLACES) {
       for (const itemId of Object.keys(character[place])) {
         const numericId = Number(itemId);
+        if (!canBeMailed(numericId, character.name, crafterName)) {
+          continue;
+        }
         const holdings = pool.get(numericId) || [];
         holdings.push({ character: character.name, place: place, count: character[place][itemId] });
         pool.set(numericId, holdings);
