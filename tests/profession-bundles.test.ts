@@ -1,0 +1,48 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import "./helpers/realm.ts";
+import { bundleAt, startProgress, useBundle } from "../web/src/profession-bundles.ts";
+import type { Candidate, CandidateInput } from "../web/src/profession-candidates.ts";
+
+const LINEN = 2589;
+const BOLT = 2996;
+const SHIRT = 2568;
+const SURE_UNTIL_20: [number, number, number, number] = [1, 20, 30, 40];
+
+function input(itemId: number, unitCost: number): CandidateInput {
+  return { itemId: itemId, quantity: 1, unitCost: unitCost, parts: [], ownCraft: null };
+}
+
+function candidate(recipeId: number, itemId: number, inputs: CandidateInput[]): Candidate {
+  return {
+    info: { recipe: { id: recipeId, profession: "Tailoring", itemId: itemId, quantity: 1, reagents: [] }, levels: SURE_UNTIL_20, learnCost: 0, isKnown: true, chanceBonus: 0 },
+    inputs: inputs,
+    moneyBack: { each: 0, fallback: 0, sellable: 0, auction: null, saleRate: 0, disenchant: null, vendor: 0 }
+  };
+}
+
+function inputIdOf(entry: CandidateInput): number {
+  return entry.itemId;
+}
+
+test("a recipe priced before its part was made takes the part from stock once it is made", function followsMadeStock() {
+  const bolts = candidate(1, BOLT, [input(LINEN, 10)]);
+  const shirts = candidate(2, SHIRT, [input(BOLT, 50)]);
+  const progress = startProgress([bolts, shirts], { valuesStock: false, countsMoneyBack: false }, [], []);
+  assert.equal(bundleAt(shirts, 10, progress).cost, 50);
+  useBundle(bolts, bundleAt(bolts, 10, progress), progress);
+  const afterBolt = bundleAt(shirts, 10, progress);
+  assert.deepEqual(afterBolt.fromStock.map(inputIdOf), [BOLT]);
+  assert.equal(afterBolt.cost, 0);
+});
+
+test("a recipe's price at a skill is worked out once while nothing it uses changes", function reusesBundle() {
+  const bolts = candidate(1, BOLT, [input(LINEN, 10)]);
+  const shirts = candidate(2, SHIRT, [input(BOLT, 50)]);
+  const progress = startProgress([bolts, shirts], { valuesStock: false, countsMoneyBack: false }, [], []);
+  const first = bundleAt(shirts, 10, progress);
+  useBundle(shirts, first, progress);
+  assert.notEqual(bundleAt(shirts, 10, progress), first);
+  const again = bundleAt(bolts, 10, progress);
+  assert.equal(bundleAt(bolts, 10, progress), again);
+});
