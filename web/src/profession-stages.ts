@@ -1,4 +1,4 @@
-import { aggregatePlans, buyOneOffer, collectNodes } from "./crafting-plan.ts";
+import { MADE_EARLIER, aggregatePlans, buyOneOffer, collectNodes } from "./crafting-plan.ts";
 import type { Offer, Plan, ShoppingLine, Supply, TakingLine } from "./crafting-plan.ts";
 import type { SavedGuide } from "./types.ts";
 import { moneyBackOf } from "./money-back.ts";
@@ -6,7 +6,7 @@ import type { MoneyBack } from "./money-back.ts";
 import { SKILL_RANKS, needsRankTraining, rankTrainingCost, skillRankAt } from "./profession-recipes.ts";
 import type { SkillRank } from "./profession-recipes.ts";
 import type { Guide, GuideLesson, GuideStep } from "./profession-guide.ts";
-import { MADE_EARLIER, planStepMaterials, stepCraftCheck } from "./profession-step-materials.ts";
+import { planStepMaterials, stepCraftCheck } from "./profession-step-materials.ts";
 import { mergeSameCraftSteps, planSteps, unlearnedRecipesOf } from "./profession-plan.ts";
 import type { CrafterContext, PlannedStep, StepMoneyBack } from "./profession-plan.ts";
 import { altCraftsOf, characterTallies } from "./profession-tallies.ts";
@@ -28,10 +28,6 @@ export interface PlannedStage {
   taking: TakingLine[];
   altCrafts: AltCraft[];
   tallies: CharacterTally[];
-}
-
-function isFromACharacter(line: TakingLine): boolean {
-  return line.character !== MADE_EARLIER;
 }
 
 function addStepCost(total: number, planned: PlannedStep): number {
@@ -256,7 +252,7 @@ function plannedStage(rank: SkillRank, stageSteps: PlannedStep[], lessons: Plann
     salesBack: stageSteps.reduce(addStepSalesBack, 0),
     runningTotal: money.runningTotal,
     shopping: totals.shopping,
-    taking: totals.taking.filter(isFromACharacter),
+    taking: totals.taking,
     altCrafts: altCraftsOf(plans, crafterName),
     tallies: characterTallies(plans, crafterName, totals.shopping)
   };

@@ -4,7 +4,7 @@ import { Window } from "happy-dom";
 import type { HTMLElement as PageElement } from "happy-dom";
 import { resetPlanner } from "./helpers/realm.ts";
 import { auction, inventoryCharacter, inventoryOf, questieDetails, questieItem, tsmPrices } from "./helpers/fixtures.ts";
-import { defaultCraftingList } from "../web/src/crafting-plan.ts";
+import { aggregatePlans, defaultCraftingList } from "../web/src/crafting-plan.ts";
 import type { CraftingEntry, Inventory, PlanNode, Recipe } from "../web/src/crafting-plan.ts";
 import { STORAGE_KEYS } from "../web/src/state.ts";
 import type { PlannerState } from "../web/src/state.ts";
@@ -105,7 +105,23 @@ test("a material's line says what you use, craft and buy, and where", function n
   assert.equal(nodeExplanation(root), "craft 1×");
   assert.equal(nodeExplanation(root.children[0]), "use 3 you have · buy 1 from the auction house");
   assert.equal(nodeExplanation(root.children[1]), "buy 2 from the vendor");
-  assert.equal(nodeExplanation(root.children[2]), "craft 1× (makes 5 each)");
+  assert.equal(nodeExplanation(root.children[2]), "craft 1× (makes 5 each) · 3 left over");
+});
+
+test("what a batch makes beyond its own craft goes to the crafts below it, without anyone mailing it", function batchLeftoversShared() {
+  const kitRecipe: Recipe = { id: 2, profession: "Leatherworking", itemId: KIT, quantity: 5, reagents: [[LEATHER, 1]] };
+  const armorWithKit: Recipe = { id: 1, profession: "Leatherworking", itemId: ARMOR, quantity: 1, reagents: [[LEATHER, 4], [THREAD, 2], [KIT, 2]] };
+  setUp({ entries: [{ itemId: KIT, quantity: 3 }, { itemId: ARMOR, quantity: 1 }], recipes: [armorWithKit, kitRecipe], prices: { [LEATHER]: auction(50), [KIT]: auction(900) } });
+  let plans = plannedList();
+  assert.equal(nodeExplanation(plans[0].root), "craft 1× (makes 5 each) · 2 left over");
+  const kit = plans[1].root.children[2];
+  assert.equal(nodeExplanation(kit), "use 2 left over from above");
+  assert.equal(kit.craftCount, 0);
+  assert.equal(kit.cost, 0);
+  assert.deepEqual(aggregatePlans(plans).taking, []);
+  shareMaterials(false);
+  plans = plannedList();
+  assert.equal(nodeExplanation(plans[1].root.children[2]), "craft 1× (makes 5 each) · 3 left over");
 });
 
 test("a material you have but don't use says how many you have, and one without a price says so", function explanationHaveAndNoPrice() {

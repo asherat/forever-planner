@@ -1,4 +1,4 @@
-import { MAX_RECIPE_DEPTH, buyOffer, collectNodes, createStockPool, planEntries } from "./crafting-plan.ts";
+import { MADE_EARLIER, MAX_RECIPE_DEPTH, buyOffer, collectNodes, createStockPool, keepSpareParts, planEntries } from "./crafting-plan.ts";
 import type { CraftingEntry, Holding, Plan, PlanMode, PlanNode, PlanOptions, Recipe, StockPool, Supply } from "./crafting-plan.ts";
 import type { CraftCheck } from "./profession-recipes.ts";
 import { toolCategory } from "./profession-tools.ts";
@@ -6,7 +6,6 @@ import { canCraftAt, recipeInfos } from "./profession-candidates.ts";
 import type { Pricing } from "./profession-candidates.ts";
 import type { GuideStep } from "./profession-guide.ts";
 
-export const MADE_EARLIER = "made earlier";
 export const TICKED_PREP = "ticked";
 
 export interface MadeForStep {
@@ -91,26 +90,6 @@ export function tickedPrepCount(node: PlanNode): number {
   return count;
 }
 
-function spareCount(node: PlanNode): number {
-  if (node.recipe === null || node.craftCount === 0) {
-    return 0;
-  }
-  return node.craftCount * node.recipe.quantity - (node.quantity - node.ownUsed);
-}
-
-function keepSpareParts(pool: StockPool, plans: Plan[], position: number): void {
-  for (const plan of plans) {
-    for (const node of collectNodes(plan.root, [])) {
-      const spare = spareCount(node);
-      if (spare > 0) {
-        const holdings = pool.get(node.itemId) || [];
-        holdings.push({ character: MADE_EARLIER, place: String(position), count: spare });
-        pool.set(node.itemId, holdings);
-      }
-    }
-  }
-}
-
 function planSteps(steps: GuideStep[], overrides: Record<string, PlanMode>[], options: PlanOptions, made: MadeForStep[], supply: Supply): Plan[][] {
   const pool = createStockPool(options.crafterName, options.ignoredCharacters, supply);
   return steps.map(function planned(step, position) {
@@ -118,7 +97,7 @@ function planSteps(steps: GuideStep[], overrides: Record<string, PlanMode>[], op
     const plans = planEntries(stepEntries(step), pool, overrides[position], options, supply);
     dropMadeForStep(pool, made, position);
     keepProducts(pool, step, position);
-    keepSpareParts(pool, plans, position);
+    keepSpareParts(pool, plans, String(position));
     return plans;
   });
 }

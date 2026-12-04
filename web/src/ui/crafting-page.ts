@@ -1,5 +1,5 @@
 import "../legacy.ts";
-import { aggregatePlans, collectNodes, craftingItem, isBindOnPickup, planList, recipesByItem } from "../crafting-plan.ts";
+import { aggregatePlans, collectNodes, craftingItem, isBindOnPickup, madeEarlierUsed, planList, recipesByItem, spareCount } from "../crafting-plan.ts";
 import { crafting, saveCraftingList } from "./crafting-settings.ts";
 import { inventoryCharactersInScope, snapshotsInScope } from "./price-scope.ts";
 import { qualityClass } from "../prices.ts";
@@ -90,8 +90,12 @@ export function modeChoices(node: PlanNode): ModeChoice[] {
 
 export function nodeExplanation(node: PlanNode): string {
   const parts: string[] = [];
-  if (node.ownUsed > 0) {
-    parts.push("use " + node.ownUsed + " you have");
+  const leftOver = madeEarlierUsed(node);
+  if (leftOver > 0) {
+    parts.push("use " + leftOver + " left over from above");
+  }
+  if (node.ownUsed > leftOver) {
+    parts.push("use " + (node.ownUsed - leftOver) + " you have");
   }
   if (node.craftCount > 0 && node.recipe !== null) {
     let craftText = "craft " + node.craftCount + "×";
@@ -99,6 +103,10 @@ export function nodeExplanation(node: PlanNode): string {
       craftText += " (makes " + node.recipe.quantity + " each)";
     }
     parts.push(craftText);
+  }
+  const spare = spareCount(node);
+  if (spare > 0) {
+    parts.push(spare + " left over");
   }
   if (node.buyQuantity > 0) {
     if (node.buyOffer === null) {

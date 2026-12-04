@@ -633,6 +633,38 @@ export function planEntries(entries: CraftingEntry[], pool: StockPool, overrides
   });
 }
 
+export const MADE_EARLIER = "made earlier";
+
+export function spareCount(node: PlanNode): number {
+  if (node.recipe === null || node.craftCount === 0) {
+    return 0;
+  }
+  return node.craftCount * node.recipe.quantity - (node.quantity - node.ownUsed);
+}
+
+export function keepSpareParts(pool: StockPool, plans: Plan[], place: string): void {
+  for (const plan of plans) {
+    for (const node of collectNodes(plan.root, [])) {
+      const spare = spareCount(node);
+      if (spare > 0) {
+        const holdings = pool.get(node.itemId) || [];
+        holdings.push({ character: MADE_EARLIER, place: place, count: spare });
+        pool.set(node.itemId, holdings);
+      }
+    }
+  }
+}
+
+export function madeEarlierUsed(node: PlanNode): number {
+  let count = 0;
+  for (const taken of node.taken) {
+    if (taken.character === MADE_EARLIER) {
+      count += taken.count;
+    }
+  }
+  return count;
+}
+
 export function planList(list: CraftingList, crafterName: string, supply: Supply): Plan[] {
   const options = defaultPlanOptions(crafterName);
   const sharedPool = createStockPool(crafterName, options.ignoredCharacters, supply);
@@ -642,7 +674,9 @@ export function planList(list: CraftingList, crafterName: string, supply: Supply
     if (!list.sharesMaterials) {
       pool = createStockPool(crafterName, options.ignoredCharacters, supply);
     }
-    plans.push(planEntry(entry, pool, list.overrides, options, supply));
+    const plan = planEntry(entry, pool, list.overrides, options, supply);
+    keepSpareParts(pool, [plan], String(plans.length));
+    plans.push(plan);
   }
   return plans;
 }
@@ -674,7 +708,7 @@ export function aggregatePlans(plans: Plan[]): PlanTotals {
         shopping.set(shoppingKey, line);
       }
       for (const taken of node.taken) {
-        if (taken.character === node.stockOwner) {
+        if (taken.character === node.stockOwner || taken.character === MADE_EARLIER) {
           continue;
         }
         const recipient = node.stockOwner || "";
