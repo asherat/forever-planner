@@ -303,20 +303,13 @@ export function crafterRow(profession: string): CrafterRow {
 
 export interface InventoryRow {
   key: string;
-  account: string | null;
   name: string;
   label: string;
   money: number;
   included: boolean;
 }
 
-function compareByAccount(first: string, second: string): number {
-  const characters = (state.inventory as Inventory).characters;
-  const firstAccount = characters[first].account || "";
-  const secondAccount = characters[second].account || "";
-  if (firstAccount !== secondAccount) {
-    return firstAccount.localeCompare(secondAccount);
-  }
+function compareNames(first: string, second: string): number {
   return first.localeCompare(second);
 }
 
@@ -336,18 +329,12 @@ export function inventoryRows(): InventoryRow[] | null {
     return null;
   }
   const rows: InventoryRow[] = [];
-  let currentAccount: string | undefined = undefined;
-  for (const name of Object.keys(known.characters).sort(compareByAccount)) {
+  for (const name of Object.keys(known.characters).sort(compareNames)) {
     const character = known.characters[name];
     if (!isInScope(character.ruleset, character.faction) || isRemovedName(name)) {
       continue;
     }
-    let account: string | null = null;
-    if (known.accountCount > 1 && character.account !== currentAccount) {
-      currentAccount = character.account;
-      account = currentAccount || "";
-    }
-    rows.push({ key: name, account: account, name: name, label: " " + name + " ", money: character.money, included: crafting.list.excludedCharacters.indexOf(name) === -1 });
+    rows.push({ key: name, name: name, label: " " + name + " ", money: character.money, included: crafting.list.excludedCharacters.indexOf(name) === -1 });
   }
   return rows;
 }

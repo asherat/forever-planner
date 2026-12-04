@@ -1,4 +1,4 @@
-local ADDON_VERSION = "0.4.1"
+local ADDON_VERSION = "0.5.0"
 local DATA_VERSION = 1
 local REFRESH_DELAY_SECONDS = 5
 local CHANGE_DELAY_SECONDS = 2
@@ -34,8 +34,11 @@ local LISTENED_EVENTS = {
   "PLAYERBANKSLOTS_CHANGED",
   "MAIL_SHOW",
   "MAIL_INBOX_UPDATE",
-  "MAIL_CLOSED"
+  "MAIL_CLOSED",
+  "MAIL_SEND_SUCCESS",
+  "MAIL_FAILED"
 }
+local SENT_MAIL_KEEP_SECONDS = 30 * 24 * 60 * 60
 
 local frame = CreateFrame("Frame")
 local current = nil
@@ -47,6 +50,7 @@ local rejectedEvents = {}
 local isNewCharacter = false
 local bankOpen = false
 local mailOpen = false
+local pendingSend = nil
 
 local function characterKey()
   local firstName, surname = UnitName("player")
@@ -447,6 +451,63 @@ local function mail()
   return counts
 end
 
+local function mailReadTime()
+  if not mailOpen then
+    return nil
+  end
+  return time()
+end
+
+local function sentItems()
+  local items = {}
+  local found = false
+  for slot = 1, ATTACHMENTS_MAX_SEND or 12 do
+    local name, itemId, _, count = GetSendMailItem(slot)
+    if name and itemId then
+      items[itemId] = (items[itemId] or 0) + (count or 1)
+      found = true
+    end
+  end
+  if found then
+    return items
+  end
+  return nil
+end
+
+local function rememberSend(recipient)
+  pendingSend = nil
+  local items = sentItems()
+  if type(recipient) == "string" and recipient ~= "" and items then
+    pendingSend = { to = recipient, items = items }
+  end
+end
+
+local function onSendMail(recipient)
+  pcall(rememberSend, recipient)
+end
+
+local function recentSentMail(now)
+  local kept = {}
+  for _, sent in ipairs(current.sentMail or {}) do
+    if now - (sent.at or 0) < SENT_MAIL_KEEP_SECONDS then
+      kept[#kept + 1] = sent
+    end
+  end
+  return kept
+end
+
+local function keepSentMail()
+  if pendingSend == nil then
+    return
+  end
+  local now = time()
+  local sentMail = recentSentMail(now)
+  sentMail[#sentMail + 1] = { to = pendingSend.to, at = now, items = pendingSend.items }
+  current.sentMail = sentMail
+  current.savedAt = now
+  pendingSend = nil
+end
+
 local function reputations()
   local merged = current.reputations or {}
   local seen = 0
@@ -629,8 +690,13 @@ local function onEvent(_, event, ...)
     mailOpen = true
   elseif event == "MAIL_INBOX_UPDATE" then
     update("mail", mail)
+    update("mailReadAt", mailReadTime)
   elseif event == "MAIL_CLOSED" then
     mailOpen = false
+  elseif event == "MAIL_SEND_SUCCESS" then
+    pcall(keepSentMail)
+  elseif event == "MAIL_FAILED" then
+    pendingSend = nil
   elseif event == "QUEST_LOG_UPDATE" then
     scheduleQuestLogUpdate()
   elseif event == "UPDATE_FACTION" then
@@ -650,4 +716,7 @@ end
 frame:SetScript("OnEvent", onEvent)
 for _, event in ipairs(LISTENED_EVENTS) do
   listenTo(event)
+end
+if type(SendMail) == "function" then
+  hooksecurefunc("SendMail", onSendMail)
 end

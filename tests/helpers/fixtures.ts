@@ -48,5 +48,5 @@ export function inventoryOf(characters: InventoryCharacter[]): Inventory {
   for (const character of characters) {
     byName[character.name] = character;
   }
-  return { characters: byName, modifiedAt: 0, accountCount: 1 };
+  return { characters: byName, modifiedAt: 0 };
 }

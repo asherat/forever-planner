@@ -1239,12 +1239,6 @@ legend {
   font-weight: 600;
 }
 
-.inventory-account {
-  margin: 6px 0 0;
-  font-weight: 600;
-  font-size: var(--text-sm);
-}
-
 .option-off-path-note {
   color: var(--gain-negative);
   font-size: var(--text-sm);

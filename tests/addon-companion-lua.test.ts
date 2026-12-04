@@ -48,7 +48,7 @@ async function savedCharacter(wow: WowClient): Promise<SavedCharacter> {
 
 test("the companion addon listens for every event it saves on", async function theCompanionAddonListensFor() {
   const wow = await playedCharacter();
-  for (const event of ["PLAYER_LOGIN", "PLAYER_ENTERING_WORLD", "PLAYER_EQUIPMENT_CHANGED", "PLAYER_MONEY", "PLAYER_LEVEL_UP", "TRAIT_CONFIG_UPDATED", "SKILL_LINES_CHANGED", "TRADE_SKILL_LIST_UPDATE", "QUEST_LOG_UPDATE", "UPDATE_FACTION", "QUEST_TURNED_IN", "BAG_UPDATE_DELAYED", "BANKFRAME_OPENED", "BANKFRAME_CLOSED", "PLAYERBANKSLOTS_CHANGED", "MAIL_SHOW", "MAIL_INBOX_UPDATE", "MAIL_CLOSED"]) {
+  for (const event of ["PLAYER_LOGIN", "PLAYER_ENTERING_WORLD", "PLAYER_EQUIPMENT_CHANGED", "PLAYER_MONEY", "PLAYER_LEVEL_UP", "TRAIT_CONFIG_UPDATED", "SKILL_LINES_CHANGED", "TRADE_SKILL_LIST_UPDATE", "QUEST_LOG_UPDATE", "UPDATE_FACTION", "QUEST_TURNED_IN", "BAG_UPDATE_DELAYED", "BANKFRAME_OPENED", "BANKFRAME_CLOSED", "PLAYERBANKSLOTS_CHANGED", "MAIL_SHOW", "MAIL_INBOX_UPDATE", "MAIL_CLOSED", "MAIL_SEND_SUCCESS", "MAIL_FAILED"]) {
     assert.equal(await wow.run("return isListening(\"" + event + "\")"), true, event);
   }
   wow.close();
@@ -138,8 +138,25 @@ test("bags are saved after the loading screen and when they change; the bank and
   assert.equal(await savedField(wow, "saved.mail == nil"), true);
   await wow.run("fireEvent(\"MAIL_SHOW\"); fireEvent(\"MAIL_INBOX_UPDATE\")");
   assert.equal(await savedField(wow, "saved.mail[4306]"), 12);
+  assert.equal(await savedField(wow, "saved.mailReadAt"), await wow.run("return time()"));
   await wow.run("player.inbox = {}; fireEvent(\"MAIL_INBOX_UPDATE\")");
   assert.equal(await savedField(wow, "next(saved.mail) == nil"), true);
+  wow.close();
+});
+
+test("a mail sent with items is kept once the game confirms it, a failed one isn't, and sends older than 30 days drop off", async function keepsSentMail() {
+  const wow = await playedCharacter();
+  await wow.run("fireEvent(\"PLAYER_LOGIN\")");
+  await wow.run("player.sendSlots = { { itemID = 2589, count = 20 }, nil, { itemID = 2589, count = 5 } }; SendMail(\"Mira Stonebrook\", \"cloth\", \"\"); player.sendSlots = {}; fireEvent(\"MAIL_SEND_SUCCESS\")");
+  assert.equal(await savedField(wow, "saved.sentMail[1].to"), "Mira Stonebrook");
+  assert.equal(await savedField(wow, "saved.sentMail[1].items[2589]"), 25);
+  assert.equal(await savedField(wow, "saved.sentMail[1].at"), await wow.run("return time()"));
+  await wow.run("player.sendSlots = { { itemID = 2592, count = 3 } }; SendMail(\"Pell\", \"\", \"\"); fireEvent(\"MAIL_FAILED\"); fireEvent(\"MAIL_SEND_SUCCESS\")");
+  await wow.run("player.sendSlots = {}; SendMail(\"Pell\", \"hello\", \"\"); fireEvent(\"MAIL_SEND_SUCCESS\")");
+  assert.equal(await savedField(wow, "#saved.sentMail"), 1);
+  await wow.run("advanceTime(30 * 24 * 60 * 60); player.sendSlots = { { itemID = 2592, count = 3 } }; SendMail(\"Pell\", \"\", \"\"); fireEvent(\"MAIL_SEND_SUCCESS\")");
+  assert.equal(await savedField(wow, "#saved.sentMail"), 1);
+  assert.equal(await savedField(wow, "saved.sentMail[1].to"), "Pell");
   wow.close();
 });
 

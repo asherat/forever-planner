@@ -22,7 +22,7 @@ It runs in your browser, with no server and no account: a small addon saves your
 The planner also reads two addons if you have them. They don't need to be turned on.
 
 - **[QuestieDB](https://www.curseforge.com/wow/addons/questiedb)** (Questie installs it too): where items drop, who sells them, and quests. Without it the Gear page can only suggest crafted and auction house items.
-- **[TradeSkillMaster](https://tradeskillmaster.com/)**: auction house prices, and the bags, bank and mail of all your characters. Without it there are no prices.
+- **[TradeSkillMaster](https://tradeskillmaster.com/)**: auction house prices. Without it there are no prices.
 
 **Chrome says the folder "contains system files"?** The game is in `C:\Program Files (x86)`, which Chrome never lets a website open. Close WoW and Battle.net, move the `World of Warcraft` folder to a folder like `C:\Games`, then click **Locate the game** in Battle.net and pick the new folder.
 

@@ -227,7 +227,7 @@ test("professions and perks are known by their IDs, so a game in another languag
   assert.equal(snapshot.faction, "Horde");
 });
 
-test("without TSM, what the addon saved in bags, bank and mailbox counts as the characters' inventory", function withoutTsmWhatTheAddon() {
+test("what the addon saved in bags, bank and mailbox is the characters' inventory", function addonInventoryOfCharacters() {
   resetPlanner();
   assert.equal(addonInventory(parseAddonSave(savedFile([heroRecord("Test", "true")]))), null);
   const holding = heroRecord("Test", "true");
@@ -237,11 +237,28 @@ test("without TSM, what the addon saved in bags, bank and mailbox counts as the 
   assert.deepEqual(Object.keys(inventory.characters), ["Test Hero"]);
   const hero = inventory.characters["Test Hero"];
   assert.deepEqual([hero.faction, hero.ruleset, hero.classKey, hero.money], ["Horde", "PvP", "DRUID", 5000]);
-  assert.deepEqual([hero.bags, hero.bank, hero.mail, hero.auctions], [{ 2589: 25 }, { 2592: 10 }, {}, {}]);
+  assert.deepEqual([hero.bags, hero.bank, hero.mail], [{ 2589: 25 }, { 2592: 10 }, {}]);
   assert.deepEqual(hero.professions, [{ name: "Leatherworking", level: 165, maxLevel: 0 }]);
 });
 
-test("a removed character is left out, its TSM copy too, until the addon saves it again", function aRemovedCharacterIsLeft() {
+test("mail a character sent counts in the receiver's mailbox until the receiver next opens it", function mailOnItsWay() {
+  resetPlanner();
+  const sender = heroRecord("Test", "true");
+  sender.splice(sender.length - 1, 0, "[\"bags\"] = {", "},", "[\"sentMail\"] = {", "{", "[\"to\"] = \"Other Hero\",", "[\"at\"] = 1795956300,", "[\"items\"] = {", "[2589] = 20,", "},", "},", "{", "[\"to\"] = \"Other\",", "[\"at\"] = 1795956400,", "[\"items\"] = {", "[2592] = 3,", "},", "},", "{", "[\"to\"] = \"Somebody Else\",", "[\"at\"] = 1795956400,", "[\"items\"] = {", "[2592] = 9,", "},", "},", "},");
+  const receiver = heroRecord("Other", "true");
+  receiver.splice(receiver.length - 1, 0, "[\"mail\"] = {", "[2589] = 1,", "},", "[\"mailReadAt\"] = 1795956200,");
+  let inventory = addonInventory(parseAddonSave(savedFile([sender, receiver])));
+  assert.ok(inventory);
+  assert.deepEqual(inventory.characters["Other Hero"].mail, { 2589: 21, 2592: 3 });
+  assert.deepEqual(inventory.characters["Test Hero"].mail, {});
+  const readLater = heroRecord("Other", "true");
+  readLater.splice(readLater.length - 1, 0, "[\"mail\"] = {", "[2589] = 21,", "},", "[\"mailReadAt\"] = 1795956350,");
+  inventory = addonInventory(parseAddonSave(savedFile([sender, readLater])));
+  assert.ok(inventory);
+  assert.deepEqual(inventory.characters["Other Hero"].mail, { 2589: 21, 2592: 3 });
+});
+
+test("a removed character is left out, its inventory too, until the addon saves it again", function aRemovedCharacterIsLeft() {
   const { state } = resetPlanner(CATALOG);
   function namesOf(characters: { displayName?: string; name?: string }[]): (string | undefined)[] {
     return characters.map(function nameOf(character) { return character.displayName || character.name; });
