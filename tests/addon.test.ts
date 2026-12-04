@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { resetPlanner } from "./helpers/realm.ts";
-import { questieDetails, tsmPrices } from "./helpers/fixtures.ts";
+import { inventoryCharacter, inventoryOf, questieDetails, tsmPrices } from "./helpers/fixtures.ts";
 import type { Item, Snapshot } from "../web/src/types.ts";
 import { NEWEST_ADDON_VERSION, addonInventory, addonSnapshot, applyAddonCharacters, charactersFromSaves, isOlderVersion, oldestAddonVersion, parseAddonSave, parseItemLink, rememberAddonCharacters, restoreAddonCharacters } from "../web/src/addon.ts";
 import { barteringRankOf, choosePerkRank, isRemovedName, listedCharacters, workingOvertimeRankOf } from "../web/src/state.ts";
@@ -248,7 +248,7 @@ test("a removed character is left out, its TSM copy too, until the addon saves i
   }
   const savedSeconds = 1795956253;
   rememberAddonCharacters(parseAddonSave(savedFile([heroRecord("Test", "true"), heroRecord("Other", "true")])));
-  state.inventory = { characters: { "Other Hero": { name: "Other Hero", faction: "Horde", ruleset: "PvP", bags: { 2589: 5 }, bank: {}, mail: {}, auctions: {}, money: 0, professions: [], classKey: "" } }, modifiedAt: 0, accountCount: 1 };
+  state.inventory = inventoryOf([inventoryCharacter("Other Hero", { ruleset: "PvP", bags: { 2589: 5 } })]);
   state.settings.selectedCharacterSlug = "other-hero";
   state.settings.removedCharacters = { "other-hero": savedSeconds * 1000 + 1000 };
   applyAddonCharacters();
