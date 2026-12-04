@@ -10,7 +10,6 @@ export interface RecipeInfo {
   levels: RecipeLevels;
   learnCost: number | null;
   isKnown: boolean;
-  isLearnedAnyway: boolean;
   chanceBonus: number;
 }
 
@@ -63,10 +62,10 @@ function learnCostUnlessSkipped(recipe: Recipe, skippedRecipeIds: number[], supp
   return learnCost(recipe, supply);
 }
 
-export function recipeInfos(profession: string, knownRecipeIds: number[], chanceBonus: number, skippedRecipeIds: number[], learnedAnyway: number[], supply: Supply): Map<number, RecipeInfo> {
+export function recipeInfos(profession: string, knownRecipeIds: number[], chanceBonus: number, skippedRecipeIds: number[], supply: Supply): Map<number, RecipeInfo> {
   const infos = new Map<number, RecipeInfo>();
   for (const recipe of professionRecipes(profession)) {
-    infos.set(recipe.id, { recipe: recipe, levels: recipeLevels(recipe.id) as RecipeLevels, learnCost: learnCostUnlessSkipped(recipe, skippedRecipeIds, supply), isKnown: knownRecipeIds.indexOf(recipe.id) !== -1, isLearnedAnyway: learnedAnyway.indexOf(recipe.id) !== -1, chanceBonus: chanceBonus });
+    infos.set(recipe.id, { recipe: recipe, levels: recipeLevels(recipe.id) as RecipeLevels, learnCost: learnCostUnlessSkipped(recipe, skippedRecipeIds, supply), isKnown: knownRecipeIds.indexOf(recipe.id) !== -1, chanceBonus: chanceBonus });
   }
   return infos;
 }

@@ -21,6 +21,43 @@ export interface Bundle {
   craftedForPoints: number[];
 }
 
+export interface PlanProgress {
+  style: PlanStyle;
+  learned: Set<number>;
+  learnedAnyway: Set<number>;
+  obtained: number[];
+  made: Map<number, number>;
+  bundles: Map<Candidate, Bundle[]>;
+  usersOfItem: Map<number, Candidate[]>;
+}
+
+function addUser(users: Map<number, Candidate[]>, itemId: number, candidate: Candidate): void {
+  const known = users.get(itemId);
+  if (known === undefined) {
+    users.set(itemId, [candidate]);
+  } else if (known.indexOf(candidate) === -1) {
+    known.push(candidate);
+  }
+}
+
+function usersOfItems(candidates: Candidate[]): Map<number, Candidate[]> {
+  const users = new Map<number, Candidate[]>();
+  for (const candidate of candidates) {
+    for (const input of candidate.inputs) {
+      addUser(users, input.itemId, candidate);
+    }
+    const itemId = candidate.info.recipe.itemId;
+    if (itemId !== null) {
+      addUser(users, itemId, candidate);
+    }
+  }
+  return users;
+}
+
+export function startProgress(candidates: Candidate[], style: PlanStyle, learnedAnyway: number[], ownedTools: number[]): PlanProgress {
+  return { style: style, learned: new Set(), learnedAnyway: new Set(learnedAnyway), obtained: ownedTools.slice(), made: new Map(), bundles: new Map(), usersOfItem: usersOfItems(candidates) };
+}
+
 export function isNew(info: RecipeInfo, learned: Set<number>): boolean {
   return !info.isKnown && !learned.has(info.recipe.id);
 }
@@ -61,7 +98,7 @@ function countedMoneyBack(candidate: Candidate, style: PlanStyle, made: Map<numb
   return each * candidate.info.recipe.quantity;
 }
 
-export function bundleOf(candidate: Candidate, skill: number, made: Map<number, number>, style: PlanStyle): Bundle {
+function bundleOf(candidate: Candidate, skill: number, made: Map<number, number>, style: PlanStyle): Bundle {
   const chance = chanceOf(candidate.info, skill);
   const bundle: Bundle = { cost: 0, stockValue: 0, moneyBack: countedMoneyBack(candidate, style, made), points: chance, fromStock: [], parts: [], craftedForPoints: [] };
   const bought: CandidateInput[] = [];
@@ -82,6 +119,20 @@ export function bundleOf(candidate: Candidate, skill: number, made: Map<number, 
   return bundle;
 }
 
+export function bundleAt(candidate: Candidate, skill: number, progress: PlanProgress): Bundle {
+  let bySkill = progress.bundles.get(candidate);
+  if (bySkill === undefined) {
+    bySkill = [];
+    progress.bundles.set(candidate, bySkill);
+  }
+  let bundle = bySkill[skill];
+  if (bundle === undefined) {
+    bundle = bundleOf(candidate, skill, progress.made, progress.style);
+    bySkill[skill] = bundle;
+  }
+  return bundle;
+}
+
 export function newLessons(candidate: Candidate, bundle: Bundle, learned: Set<number>): RecipeInfo[] {
   const infos: RecipeInfo[] = [];
   if (isNew(candidate.info, learned)) {
@@ -95,43 +146,46 @@ export function newLessons(candidate: Candidate, bundle: Bundle, learned: Set<nu
   return infos;
 }
 
-function averageBundleCost(candidate: Candidate, skill: number, made: Map<number, number>, style: PlanStyle, first: Bundle, points: number): number {
+function averageBundleCost(candidate: Candidate, skill: number, progress: PlanProgress, first: Bundle, points: number): number {
   let total = (first.cost + first.stockValue - first.moneyBack) / first.points;
   let counted = 1;
   for (let next = skill + 1; next < skill + points; next += 1) {
     if (chanceOf(candidate.info, next) <= 0) {
       break;
     }
-    const bundle = bundleOf(candidate, next, made, style);
+    const bundle = bundleAt(candidate, next, progress);
     total += (bundle.cost + bundle.stockValue - bundle.moneyBack) / bundle.points;
     counted += 1;
   }
   return total / counted;
 }
 
-function costPerPoint(candidate: Candidate, skill: number, learned: Set<number>, obtained: number[], made: Map<number, number>, style: PlanStyle, points: number, supply: Supply): number | null {
-  if (isNew(candidate.info, learned) && candidate.info.levels[0] > skill) {
+function costPerPoint(candidate: Candidate, skill: number, progress: PlanProgress, points: number, supply: Supply): number | null {
+  if (isNew(candidate.info, progress.learned) && candidate.info.levels[0] > skill) {
     return null;
   }
-  const tools = missingToolsCost(candidate.info.recipe, obtained, supply);
-  if (chanceOf(candidate.info, skill) <= 0 || tools === null) {
+  if (chanceOf(candidate.info, skill) <= 0) {
     return null;
   }
-  const bundle = bundleOf(candidate, skill, made, style);
+  const tools = missingToolsCost(candidate.info.recipe, progress.obtained, supply);
+  if (tools === null) {
+    return null;
+  }
+  const bundle = bundleAt(candidate, skill, progress);
   let oneOff = tools;
-  for (const info of newLessons(candidate, bundle, learned)) {
-    if (!info.isLearnedAnyway) {
+  for (const info of newLessons(candidate, bundle, progress.learned)) {
+    if (!progress.learnedAnyway.has(info.recipe.id)) {
       oneOff += info.learnCost || 0;
     }
   }
-  return averageBundleCost(candidate, skill, made, style, bundle, points) + oneOff / Math.max(1, candidate.info.levels[2] - skill);
+  return averageBundleCost(candidate, skill, progress, bundle, points) + oneOff / Math.max(1, candidate.info.levels[2] - skill);
 }
 
-export function bestCandidate(candidates: Candidate[], skill: number, learned: Set<number>, obtained: number[], made: Map<number, number>, style: PlanStyle, current: Candidate | null, supply: Supply): Candidate | null {
+export function bestCandidate(candidates: Candidate[], skill: number, progress: PlanProgress, current: Candidate | null, supply: Supply): Candidate | null {
   let best: Candidate | null = null;
   let bestCost = Infinity;
   for (const candidate of candidates) {
-    const cost = costPerPoint(candidate, skill, learned, obtained, made, style, LOOKAHEAD_POINTS, supply);
+    const cost = costPerPoint(candidate, skill, progress, LOOKAHEAD_POINTS, supply);
     if (cost !== null && cost < bestCost) {
       best = candidate;
       bestCost = cost;
@@ -141,8 +195,8 @@ export function bestCandidate(candidates: Candidate[], skill: number, learned: S
     return null;
   }
   if (current !== null && best !== current) {
-    const currentCost = costPerPoint(current, skill, learned, obtained, made, style, 1, supply);
-    const bestCostNow = costPerPoint(best, skill, learned, obtained, made, style, 1, supply);
+    const currentCost = costPerPoint(current, skill, progress, 1, supply);
+    const bestCostNow = costPerPoint(best, skill, progress, 1, supply);
     if (currentCost !== null && bestCostNow !== null && currentCost * (1 - SWITCH_SAVING) <= bestCostNow) {
       return current;
     }
@@ -188,14 +242,14 @@ interface LoneCraft {
   bundle: Bundle;
 }
 
-export function cheapestLoneCraft(candidates: Candidate[], skill: number, points: number, learned: Set<number>, obtained: number[], made: Map<number, number>, style: PlanStyle): LoneCraft | null {
+export function cheapestLoneCraft(candidates: Candidate[], skill: number, points: number, progress: PlanProgress): LoneCraft | null {
   let best: LoneCraft | null = null;
   for (const candidate of candidates) {
     const info = candidate.info;
-    if (isNew(info, learned) || missingTools(info.recipe, obtained).length > 0 || !isOrangeFor(info, skill, points)) {
+    if (isNew(info, progress.learned) || missingTools(info.recipe, progress.obtained).length > 0 || !isOrangeFor(info, skill, points)) {
       continue;
     }
-    const bundle = bundleOf(candidate, skill, made, style);
+    const bundle = bundleAt(candidate, skill, progress);
     if (bundle.points !== 1 || bundle.craftedForPoints.length > 0) {
       continue;
     }
@@ -206,13 +260,21 @@ export function cheapestLoneCraft(candidates: Candidate[], skill: number, points
   return best;
 }
 
-export function useBundle(candidate: Candidate, bundle: Bundle, made: Map<number, number>): void {
+function setMade(progress: PlanProgress, itemId: number, count: number): void {
+  progress.made.set(itemId, count);
+  for (const user of progress.usersOfItem.get(itemId) || []) {
+    progress.bundles.delete(user);
+  }
+}
+
+export function useBundle(candidate: Candidate, bundle: Bundle, progress: PlanProgress): void {
+  const made = progress.made;
   const crafts = 1 / bundle.points;
   for (const input of bundle.fromStock) {
-    made.set(input.itemId, (made.get(input.itemId) || 0) - input.quantity * crafts);
+    setMade(progress, input.itemId, (made.get(input.itemId) || 0) - input.quantity * crafts);
   }
   const itemId = candidate.info.recipe.itemId;
   if (itemId !== null) {
-    made.set(itemId, (made.get(itemId) || 0) + candidate.info.recipe.quantity * crafts);
+    setMade(progress, itemId, (made.get(itemId) || 0) + candidate.info.recipe.quantity * crafts);
   }
 }
