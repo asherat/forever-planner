@@ -1,12 +1,10 @@
 import "./legacy.ts";
 import { ADDON_SAVED_VARIABLES_FILE, addonInventory, charactersFromSaves, oldestAddonVersion, rememberAddonCharacters } from "./addon.ts";
 import { shortDateTime } from "./dates.ts";
-import type { Inventory, InventoryCharacter } from "./crafting-plan.ts";
 import { QUESTIE } from "./questie.ts";
 import type { QuestieDetails } from "./questie.ts";
 import { state } from "./state.ts";
 import { TSM } from "./tsm.ts";
-import type { AccountFile } from "./wow-folder.ts";
 import { WOW_FOLDER } from "./wow-folder.ts";
 
 type FolderReader = (folder: FileSystemDirectoryHandle) => Promise<void>;
@@ -76,34 +74,6 @@ async function readDisenchantFromFolder(folder: FileSystemDirectoryHandle): Prom
   state.disenchant = TSM.readDisenchanting(disenchantFile.text, excludedText);
 }
 
-function compareAccountFiles(first: AccountFile, second: AccountFile): number {
-  return first.account.localeCompare(second.account);
-}
-
-async function readInventoryFromFolder(folder: FileSystemDirectoryHandle): Promise<void> {
-  const files = await WOW_FOLDER.readSavedVariablesFiles(folder, TSM.savedVariablesFile);
-  if (files.length === 0) {
-    state.inventory = addonInventory(state.addonCharacters);
-    return;
-  }
-  const characters: Record<string, InventoryCharacter> = {};
-  let newest = 0;
-  files.sort(compareAccountFiles);
-  for (let index = 0; index < files.length; index += 1) {
-    const file = files[index];
-    const accountCharacters: Record<string, InventoryCharacter> = TSM.parseInventory(file.text);
-    for (const name of Object.keys(accountCharacters)) {
-      accountCharacters[name].account = "Account " + (index + 1);
-    }
-    Object.assign(characters, accountCharacters);
-    if (file.modifiedAt > newest) {
-      newest = file.modifiedAt;
-    }
-  }
-  const inventory: Inventory = { characters: characters, modifiedAt: newest, accountCount: files.length };
-  state.inventory = inventory;
-}
-
 async function readAddonFromFolder(folder: FileSystemDirectoryHandle): Promise<void> {
   const files = await WOW_FOLDER.readSavedVariablesFiles(folder, ADDON_SAVED_VARIABLES_FILE);
   const characters = charactersFromSaves(files.map(function textOf(file) {
@@ -115,6 +85,7 @@ async function readAddonFromFolder(folder: FileSystemDirectoryHandle): Promise<v
   } else {
     rememberAddonCharacters(characters);
   }
+  state.inventory = addonInventory(state.addonCharacters);
 }
 
 async function readFolderSource(sourceKey: string, reader: FolderReader, folder: FileSystemDirectoryHandle): Promise<void> {
@@ -129,8 +100,6 @@ async function readFolderSource(sourceKey: string, reader: FolderReader, folder:
     } else if (sourceKey === "disenchant") {
       state.disenchant = null;
     } else if (sourceKey === "addon") {
-      return;
-    } else {
       state.inventory = null;
     }
   }
@@ -161,7 +130,6 @@ export async function readWowFolder(askPermission: boolean): Promise<void> {
   await readFolderSource("questie", readQuestieFile, directory);
   await readFolderSource("tsm", readTsmFromFolder, directory);
   await readFolderSource("disenchant", readDisenchantFromFolder, directory);
-  await readFolderSource("inventory", readInventoryFromFolder, directory);
 }
 
 function folderErrorText(sourceKey: string): string {
@@ -180,7 +148,7 @@ export function questieStatusText(): string {
 
 export function inventoryStatusText(): string {
   if (state.inventory === null) {
-    return "Inventory: not found. TSM saves it when a character logs out." + folderErrorText("inventory");
+    return "Inventory: not saved yet. The Upgradinator addon saves bags, bank and mail as you play." + folderErrorText("addon");
   }
   return "Inventory: " + Object.keys(state.inventory.characters).length + " characters, saved " + shortDateTime(state.inventory.modifiedAt) + ".";
 }

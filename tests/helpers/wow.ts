@@ -160,8 +160,33 @@ player = {
   name = "Testa", surname = "Hero", guid = "Player-6942-005DF8DC", className = "Druid", classFile = "DRUID",
   race = "Tauren", faction = "Horde", level = 44, money = 123456, pvp = true,
   links = {}, icons = {}, completedQuests = {}, questLog = {}, completeQuests = {}, factions = {},
-  containerSlots = {}, containers = {}, inbox = {}, openProfession = nil, recipes = {}
+  containerSlots = {}, containers = {}, inbox = {}, sendSlots = {}, openProfession = nil, recipes = {}
 }
+
+function hooksecurefunc(owner, name, hook)
+  if type(owner) == "string" then
+    owner, name, hook = _G, owner, name
+  end
+  local original = owner[name]
+  owner[name] = function(...)
+    local answer = original(...)
+    hook(...)
+    return answer
+  end
+end
+
+ATTACHMENTS_MAX_SEND = 12
+
+function SendMail(recipient, subject, body)
+end
+
+function GetSendMailItem(index)
+  local item = player.sendSlots[index]
+  if item then
+    return "Item " .. item.itemID, item.itemID, 0, item.count, 1
+  end
+  return nil
+end
 
 recipeScans = 0
 NUM_BAG_SLOTS = 4

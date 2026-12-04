@@ -121,7 +121,7 @@ function characterToggled(name: string, event: Event): void {
       <label class="checkbox-line"><input id="use-inventory" type="checkbox" :checked="settings.useInventory" @change="inventoryToggled"> Use materials my characters have</label>
       <div id="inventory-characters">
         <p v-if="missingInventoryText" class="muted">{{ missingInventoryText }}</p>
-        <template v-for="row in inventoryCharacters" :key="row.key"><p v-if="row.account" class="inventory-account">{{ row.account }}</p><label class="checkbox-line"><input type="checkbox" :checked="row.included" :disabled="settings.isLocked" @change="characterToggled(row.name, $event)">{{ row.label }}<MoneyAmount :copper="row.money" /></label></template>
+        <template v-for="row in inventoryCharacters" :key="row.key"><label class="checkbox-line"><input type="checkbox" :checked="row.included" :disabled="settings.isLocked" @change="characterToggled(row.name, $event)">{{ row.label }}<MoneyAmount :copper="row.money" /></label></template>
       </div>
     </section>
   </aside>

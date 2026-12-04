@@ -1,6 +1,6 @@
 import "./legacy.ts";
 import type { QuestieDetails } from "./questie.ts";
-import type { DisenchantTable, TsmInventoryCharacter, TsmPrices } from "./tsm.ts";
+import type { DisenchantTable, TsmPrices } from "./tsm.ts";
 import { isVendorSoldFor, isVendorSoldInBulk, preferredOffer, unitCost, vendorDiscountRate } from "./prices.ts";
 import { entriesFor, keyedCache } from "./keyed-cache.ts";
 
@@ -38,14 +38,27 @@ export interface Offer {
   where: string;
 }
 
-export interface InventoryCharacter extends TsmInventoryCharacter {
-  account?: string;
+interface InventoryProfession {
+  name: string;
+  level: number;
+  maxLevel: number;
+}
+
+export interface InventoryCharacter {
+  name: string;
+  faction: string;
+  ruleset: string;
+  bags: Record<string, number>;
+  bank: Record<string, number>;
+  mail: Record<string, number>;
+  money: number;
+  professions: InventoryProfession[];
+  classKey: string;
 }
 
 export interface Inventory {
   characters: Record<string, InventoryCharacter>;
   modifiedAt: number;
-  accountCount: number;
 }
 
 export interface Supply {
