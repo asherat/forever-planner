@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { resetPlanner } from "./helpers/realm.ts";
-import { recheckSetupOnReturn, setupStepsView } from "../web/src/ui/setup-steps.ts";
+import { connectSetupFolder, recheckSetupOnReturn, setupStepsView } from "../web/src/ui/setup-steps.ts";
 import { WOW_FOLDER } from "../web/src/wow-folder.ts";
 import type { AddonCharacter } from "../web/src/addon.ts";
 
@@ -103,4 +103,59 @@ test("coming back to the tab reads the folder again while setup is open, and not
   await Promise.resolve();
   assert.equal(reads, 1);
   Reflect.deleteProperty(globalThis, "document");
+});
+
+interface FakeFolder {
+  kind: "directory";
+  name: string;
+  queryPermission(): Promise<string>;
+  getDirectoryHandle(childName: string): Promise<FakeFolder>;
+  getFileHandle(): Promise<never>;
+  values(): AsyncGenerator<FakeFolder>;
+}
+
+function fakeFolder(name: string, children: FakeFolder[]): FakeFolder {
+  return {
+    kind: "directory",
+    name: name,
+    queryPermission: async function granted() {
+      return "granted";
+    },
+    getDirectoryHandle: async function child(childName: string) {
+      for (const candidate of children) {
+        if (candidate.name === childName) {
+          return candidate;
+        }
+      }
+      throw new Error("not found");
+    },
+    getFileHandle: async function noFile(): Promise<never> {
+      throw new Error("not found");
+    },
+    values: async function* none() {
+      yield* [];
+    }
+  };
+}
+
+test("the folder step uses the folder already chosen when the game is in it, and opens the picker otherwise", async function connectsStoredFolder() {
+  setUp();
+  let pickerOpened = 0;
+  window.showDirectoryPicker = async function countedPicker(): Promise<FileSystemDirectoryHandle> {
+    pickerOpened += 1;
+    const cancelled = new Error("cancelled");
+    cancelled.name = "AbortError";
+    throw cancelled;
+  };
+  WOW_FOLDER.loadHandle = async function storedGameFolder() {
+    return fakeFolder("World of Warcraft", [fakeFolder("WTF", [])]) as unknown as FileSystemDirectoryHandle;
+  };
+  await connectSetupFolder();
+  assert.equal(pickerOpened, 0);
+  assert.equal(setupStepsView().steps[0].isDone, true);
+  WOW_FOLDER.loadHandle = async function storedOtherFolder() {
+    return fakeFolder("Documents", []) as unknown as FileSystemDirectoryHandle;
+  };
+  await connectSetupFolder();
+  assert.equal(pickerOpened, 1);
 });

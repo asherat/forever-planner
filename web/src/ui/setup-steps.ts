@@ -3,6 +3,7 @@ import { render } from "../gear.ts";
 import { selectedPlayer, state } from "../state.ts";
 import { canReadFolders } from "./folder-picker.ts";
 import { reportFolderError } from "./folder-error.ts";
+import { connectWowFolder } from "./settings.ts";
 
 type SetupStepState = "done" | "now" | "later";
 type SetupStepKey = "folder" | "addon" | "save";
@@ -125,6 +126,15 @@ export function setupStepsView(): SetupView {
     };
   });
   return { readsFolders: canReadFolders(), steps: steps };
+}
+
+export async function connectSetupFolder(): Promise<void> {
+  await readWowFolder(true).catch(reportFolderError);
+  if (isFolderDone()) {
+    render();
+    return;
+  }
+  await connectWowFolder();
 }
 
 export function checkSetupAgain(): Promise<void> {

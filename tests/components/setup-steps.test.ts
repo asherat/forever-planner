@@ -21,13 +21,8 @@ vi.mock("../../web/src/ui/setup-steps.ts", function setupStepsMock() {
     },
     checkSetupAgain: function checkAgain() {
       clicks.push("check");
-    }
-  };
-});
-
-vi.mock("../../web/src/ui/settings.ts", function settingsMock() {
-  return {
-    connectWowFolder: function connect() {
+    },
+    connectSetupFolder: function connect() {
       clicks.push("connect");
     }
   };
