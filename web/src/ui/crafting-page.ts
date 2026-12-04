@@ -104,8 +104,9 @@ export function nodeExplanation(node: PlanNode): string {
     }
     parts.push(craftText);
   }
-  if (spareCount(node) > 0) {
-    parts.push(spareCount(node) + " left over");
+  const spare = spareCount(node);
+  if (spare > 0) {
+    parts.push(spare + " left over");
   }
   if (node.buyQuantity > 0) {
     if (node.buyOffer === null) {
