@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { resetPlanner } from "./helpers/realm.ts";
-import { auction, inventoryCharacter, inventoryOf, questieDetails, questieItem, tsmPrices } from "./helpers/fixtures.ts";
+import { addonCharacter, auction, inventoryCharacter, inventoryOf, questieDetails, questieItem, tsmPrices } from "./helpers/fixtures.ts";
 import { aggregatePlans, craftingAndPatternItemIds, defaultCraftingList, marketCost, planList } from "../web/src/crafting-plan.ts";
 import type { CraftingEntry, Inventory, PlanMode, Recipe } from "../web/src/crafting-plan.ts";
 import type { PlannerState } from "../web/src/state.ts";
@@ -9,7 +9,6 @@ import { crafting } from "../web/src/ui/crafting-settings.ts";
 import { currentSupply } from "../web/src/ui/price-scope.ts";
 import { addFromLocationHash, inventoryHint, knownByText, loadedItemsText, planRequirements, plannedList, recipesToLearnCost, removeEntry, searchSuggestions, swapEntries } from "../web/src/ui/crafting-page.ts";
 import { characterPlan, togglePick } from "../web/src/ui/gear-plan.ts";
-import { chooseBarteringRank, selectedBarteringRank } from "../web/src/ui/bartering.ts";
 import { craftedItemTooltip } from "../web/src/ui/item-tooltip.ts";
 import { itemData } from "../web/src/ui/item-data.ts";
 
@@ -177,9 +176,7 @@ test("changing the Bartering rank updates the plan without a manual redraw", asy
     return aggregatePlans(planList(crafting.list, "Test Hero", currentSupply())).total;
   });
   assert.equal(total.value, 4 * 50 + 2 * 10);
-  const character = state.settings.characters[0];
-  assert.ok(character);
-  character.perkChoices = { Bartering: 2 };
+  state.addonCharacters = [addonCharacter({ perks: { Bartering: 2 } })];
   assert.equal(total.value, 4 * 50 + 2 * 9);
 });
 
@@ -198,14 +195,6 @@ test("the crafting list starts empty unless Craft all sends items, whatever the 
 test("Craft all says how many items it loaded, one item in the singular", function craftAllSingular() {
   assert.equal(loadedItemsText(1), "Loaded 1 item from your gear plan.");
   assert.equal(loadedItemsText(3), "Loaded 3 items from your gear plan.");
-});
-
-test("the Bartering selector sets the selected character's rank, which the crafting prices use", function barteringSelector() {
-  setUp({ entries: [{ itemId: ARMOR, quantity: 1 }], prices: { [LEATHER]: auction(50), [ARMOR]: auction(5000) } });
-  assert.equal(selectedBarteringRank(), 0);
-  chooseBarteringRank(2);
-  assert.equal(selectedBarteringRank(), 2);
-  assert.equal(aggregatePlans(planList(crafting.list, "Test Hero", currentSupply())).total, 4 * 50 + 2 * 9);
 });
 
 test("in list order the first craft takes your materials; switched off, each craft can use all of them", function listOrderShares() {

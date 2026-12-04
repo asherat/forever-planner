@@ -141,7 +141,6 @@ export interface Character {
   route?: SavedRoute;
   professionGuides?: Record<string, SavedGuide>;
   profitGuides?: Record<string, SavedGuide>;
-  perkChoices?: Record<string, number>;
   [field: string]: unknown;
 }
 

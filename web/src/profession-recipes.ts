@@ -53,7 +53,6 @@ export function recipeColor(levels: RecipeLevels, skill: number): RecipeColor {
   return "grey";
 }
 
-export const WORKING_OVERTIME_RANKS = [0, 1, 2, 3, 4, 5];
 const WORKING_OVERTIME_CHANCE_PER_RANK = 0.04;
 
 export function workingOvertimeBonus(rank: number | undefined): number {

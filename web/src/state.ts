@@ -137,19 +137,11 @@ function addonPerkRank(slug: string, perkName: string): number | null {
   return null;
 }
 
-function defaultPerkRank(character: Character, perkName: string): number {
-  return addonPerkRank(character.slug, perkName) || 0;
-}
-
 function perkRankOf(character: Character | null, perkName: string): number {
   if (character === null) {
     return 0;
   }
-  const chosen = (character.perkChoices || {})[perkName];
-  if (chosen !== undefined) {
-    return chosen;
-  }
-  return defaultPerkRank(character, perkName);
+  return addonPerkRank(character.slug, perkName) || 0;
 }
 
 export function barteringRankOf(character: Character | null): number {
@@ -162,16 +154,6 @@ export function savedBarteringRank(): number {
 
 export function workingOvertimeRankOf(character: Character | null): number {
   return perkRankOf(character, "Working Overtime");
-}
-
-export function choosePerkRank(character: Character, perkName: string, rank: number): void {
-  const choices = Object.assign({}, character.perkChoices || {});
-  if (rank === defaultPerkRank(character, perkName)) {
-    delete choices[perkName];
-  } else {
-    choices[perkName] = rank;
-  }
-  character.perkChoices = choices;
 }
 
 export function classKeyOf(name: string): string {
