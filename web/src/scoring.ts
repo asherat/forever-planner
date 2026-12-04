@@ -440,47 +440,42 @@ export function slotDefinitionByKey(slotKey: string): SlotDefinition | null {
   return null;
 }
 
-const WORTHWHILE_GEAR_SHARE = 0.02;
-export const FREE_ON_PATH_GEAR_SHARE = 0.01;
+const WORTHWHILE_SLOT_SHARE = 0.05;
+const FREE_ON_PATH_SLOT_SHARE = 0.025;
 
-export function gearScore(snapshot: Snapshot, weights: Weights): number {
-  let total = 0;
-  for (const slotDefinition of rules().equipmentSlots) {
-    if (!slotDefinition.cosmetic) {
-      total += itemScore(snapshot.equipment[slotDefinition.key], weights, slotDefinition.key);
-    }
-  }
-  return total;
-}
-
-function shareOfGear(gain: number, gearTotal: number): number {
-  if (gearTotal <= 0) {
+export function slotShare(gain: number, baseline: number): number {
+  if (baseline <= 0) {
     return 1;
   }
-  return gain / gearTotal;
+  return gain / baseline;
 }
 
-export function gearShare(gain: number, snapshot: Snapshot, weights: Weights): number {
-  return shareOfGear(gain, gearScore(snapshot, weights));
+export function hasSlotShare(gain: number, baseline: number, share: number): boolean {
+  return gain > 0 && slotShare(gain, baseline) >= share;
 }
 
-export function hasGearShare(gain: number, gearTotal: number, share: number): boolean {
-  return gain > 0 && shareOfGear(gain, gearTotal) >= share;
+export function isWorthwhileGain(gain: number, baseline: number): boolean {
+  return hasSlotShare(gain, baseline, WORTHWHILE_SLOT_SHARE);
 }
 
-export function isWorthwhileGain(gain: number, gearTotal: number): boolean {
-  return hasGearShare(gain, gearTotal, WORTHWHILE_GEAR_SHARE);
+export function isWorthwhileOnPath(gain: number, baseline: number): boolean {
+  return hasSlotShare(gain, baseline, FREE_ON_PATH_SLOT_SHARE);
 }
 
 export function lowestCountedShare(routeActive: boolean): number {
   if (routeActive) {
-    return FREE_ON_PATH_GEAR_SHARE;
+    return FREE_ON_PATH_SLOT_SHARE;
   }
-  return WORTHWHILE_GEAR_SHARE;
+  return WORTHWHILE_SLOT_SHARE;
 }
 
-export function bestGainAnySlot(item: Item, snapshot: Snapshot, weights: Weights): number {
-  let best = 0;
+export interface SlotGain {
+  gain: number;
+  baseline: number;
+}
+
+export function gainsInEverySlot(item: Item, snapshot: Snapshot, weights: Weights): SlotGain[] {
+  const gains: SlotGain[] = [];
   for (const slotDefinition of rules().equipmentSlots) {
     if (slotDefinition.cosmetic || slotItemTypes(slotDefinition, snapshot).indexOf(item.slot) === -1) {
       continue;
@@ -489,9 +484,9 @@ export function bestGainAnySlot(item: Item, snapshot: Snapshot, weights: Weights
       continue;
     }
     const variant = bestSuffixVariant(item, weights, slotDefinition.key);
-    best = Math.max(best, exactSlotGain(slotDefinition, snapshot, variant, weights));
+    gains.push({ gain: exactSlotGain(slotDefinition, snapshot, variant, weights), baseline: slotBaseline(slotDefinition, snapshot, isTwoHanded(variant), weights) });
   }
-  return best;
+  return gains;
 }
 
 export function specLabel(specKey: string): string {

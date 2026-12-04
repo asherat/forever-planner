@@ -1,6 +1,7 @@
 import "./legacy.ts";
 import { activeRouteLegs, isRouteActive, legsForSource } from "./route.ts";
-import { activeSpec, bestGainAnySlot, bestSuffixVariant, canUseItem, characterSpecs, characterWeights, FREE_ON_PATH_GEAR_SHARE, gearScore, hasGearShare, isTwoHanded, isWorthwhileGain, itemScore, lowestCountedShare, oneDecimal, slotBaseline, slotDefinitionByKey, slotGain, slotItemTypes, suitsSpec, weightsForSpec } from "./scoring.ts";
+import { activeSpec, bestSuffixVariant, canUseItem, characterSpecs, characterWeights, gainsInEverySlot, hasSlotShare, isTwoHanded, isWorthwhileGain, isWorthwhileOnPath, itemScore, lowestCountedShare, oneDecimal, slotBaseline, slotDefinitionByKey, slotGain, slotItemTypes, suitsSpec, weightsForSpec } from "./scoring.ts";
+import type { SlotGain } from "./scoring.ts";
 import { cheapestCost, earliestSourceLevel, equippedItemIds, hasEasySource, hasKnownSource, hasOwnProfessionCraft, isBuyableOnAuctionHouse, isReputationWithinReach, isWithinGoldLimit, itemDungeons, itemUsableLevel, obtainableSources, onlySkippedDungeons, sourcesForCharacter } from "./sources.ts";
 import type { BlockList, Candidate, Character, FolderData, Item, ItemSource, PairedUpgradeOptions, RouteLeg, SlotDefinition, Snapshot, UpgradeOptions, Weights } from "./types.ts";
 
@@ -24,7 +25,6 @@ interface PathContext {
 interface SpecScale {
   specKey: string;
   weights: Weights;
-  gearTotal: number;
 }
 
 function compareCandidates(first: Candidate, second: Candidate): number {
@@ -116,8 +116,8 @@ function isFreeOnPath(item: Item, context: PathContext): boolean {
   return false;
 }
 
-function countsAsUpgrade(gain: number, gearTotal: number, item: Item, context: PathContext): boolean {
-  return isWorthwhileGain(gain, gearTotal) || (context.routeActive && hasGearShare(gain, gearTotal, FREE_ON_PATH_GEAR_SHARE) && isFreeOnPath(item, context));
+function countsAsUpgrade(gain: number, baseline: number, item: Item, context: PathContext): boolean {
+  return isWorthwhileGain(gain, baseline) || (context.routeActive && isWorthwhileOnPath(gain, baseline) && isFreeOnPath(item, context));
 }
 
 interface SlotSearch extends PathContext {
@@ -125,7 +125,6 @@ interface SlotSearch extends PathContext {
   itemTypes: string[];
   maximumLevel: number;
   weights: Weights;
-  gearTotal: number;
   lowestShare: number;
   baseline: number;
   twoHandedBaseline: number;
@@ -142,7 +141,6 @@ function slotSearch(slotDefinition: SlotDefinition, snapshot: Snapshot, characte
     itemTypes: slotItemTypes(slotDefinition, snapshot),
     maximumLevel: snapshot.level + lookaheadLevels,
     weights: weights,
-    gearTotal: gearScore(snapshot, weights),
     lowestShare: lowestCountedShare(context.routeActive),
     baseline: slotBaseline(slotDefinition, snapshot, false, weights),
     twoHandedBaseline: slotBaseline(slotDefinition, snapshot, true, weights),
@@ -167,13 +165,14 @@ function wornBaseline(search: SlotSearch, item: Item): number {
 }
 
 function isWorthGetting(search: SlotSearch, variant: Item, gain: number): boolean {
-  if (!hasGearShare(gain, search.gearTotal, search.lowestShare)) {
+  const baseline = wornBaseline(search, variant);
+  if (!hasSlotShare(gain, baseline, search.lowestShare)) {
     return false;
   }
   if (!hasKnownSource(variant, search.snapshot, search.character, search.folder) || !isWithinGoldLimit(cheapestCost(variant, search.snapshot, search.character, search.folder), search.character)) {
     return false;
   }
-  return countsAsUpgrade(gain, search.gearTotal, variant, search);
+  return countsAsUpgrade(gain, baseline, variant, search);
 }
 
 function whenAvailable(search: SlotSearch, item: Item, variant: Item): Availability | null {
@@ -375,13 +374,22 @@ export function compareUpgradeOptions(first: { priority: number }, second: { pri
 function specScales(character: Character, snapshot: Snapshot): SpecScale[] {
   return characterSpecs(character, snapshot).map(function specScale(specKey): SpecScale {
     const weights = weightsForSpec(character, snapshot, specKey);
-    return { specKey: specKey, weights: weights, gearTotal: gearScore(snapshot, weights) };
+    return { specKey: specKey, weights: weights };
   });
+}
+
+function countsInSomeSlot(item: Item, gains: SlotGain[], context: PathContext): boolean {
+  for (const slot of gains) {
+    if (countsAsUpgrade(slot.gain, slot.baseline, item, context)) {
+      return true;
+    }
+  }
+  return false;
 }
 
 function upgradesAnySpec(item: Item, scales: SpecScale[], context: PathContext): boolean {
   for (const scale of scales) {
-    if (suitsSpec(item, scale.specKey, context.snapshot, context.folder) && countsAsUpgrade(bestGainAnySlot(item, context.snapshot, scale.weights), scale.gearTotal, item, context)) {
+    if (suitsSpec(item, scale.specKey, context.snapshot, context.folder) && countsInSomeSlot(item, gainsInEverySlot(item, context.snapshot, scale.weights), context)) {
       return true;
     }
   }

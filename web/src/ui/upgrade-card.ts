@@ -1,6 +1,6 @@
 import "../legacy.ts";
 import { dungeonForArea, guideZone, routeLegs } from "../route.ts";
-import { activeSpec, characterWeights, countedEffects, effectValue, gearShare, isPercentStat, mainHandSwing, replacedItems, specPreset, weaponDamageWeight } from "../scoring.ts";
+import { activeSpec, characterWeights, countedEffects, effectValue, isPercentStat, isTwoHanded, mainHandSwing, replacedItems, slotBaseline, slotShare, specPreset, weaponDamageWeight } from "../scoring.ts";
 import type { WornItem } from "../scoring.ts";
 import { averageMaterialCost, cheapestCost, isBuyableOnAuctionHouse, isLevelEstimated, itemUsableLevel, meetsReputation, obtainableSources, questsThenDrops, reputationRequirementText } from "../sources.ts";
 import type { Candidate, Character, CountedEffect, CraftSource, EffectValue, Item, ItemSource, SlotDefinition, Snapshot, Stats, Swing } from "../types.ts";
@@ -301,15 +301,16 @@ export interface GainView {
   className: string;
 }
 
-function gainShare(candidate: Candidate, character: Character): number {
+function gainShare(candidate: Candidate, character: Character, slotDefinition: SlotDefinition): number {
   const snapshot = state.snapshots[character.slug];
-  return gearShare(candidate.gain, snapshot, characterWeights(character, snapshot)) * 100;
+  const baseline = slotBaseline(slotDefinition, snapshot, isTwoHanded(candidate.item), characterWeights(character, snapshot));
+  return slotShare(candidate.gain, baseline) * 100;
 }
 
-export function gainView(candidate: Candidate, character: Character): GainView {
+export function gainView(candidate: Candidate, character: Character, slotDefinition: SlotDefinition): GainView {
   const unit = specPreset(activeSpec(character, state.snapshots[character.slug])).unit;
   if (candidate.gain > 0) {
-    return { share: "+" + gainShare(candidate, character).toFixed(1) + "%", amount: "+" + candidate.gain + " " + unit, className: "upgrade-gain gain-positive" };
+    return { share: "+" + Math.round(gainShare(candidate, character, slotDefinition)) + "%", amount: "+" + candidate.gain + " " + unit, className: "upgrade-gain gain-positive" };
   }
   if (candidate.gain < 0) {
     return { share: "", amount: candidate.gain + " " + unit, className: "upgrade-gain gain-negative" };
@@ -317,11 +318,11 @@ export function gainView(candidate: Candidate, character: Character): GainView {
   return { share: "", amount: "±0", className: "upgrade-gain" };
 }
 
-export function slotGainBadge(candidate: Candidate, character: Character): string {
+export function slotGainBadge(candidate: Candidate, character: Character, slotDefinition: SlotDefinition): string {
   if (candidate.gain <= 0) {
     return "";
   }
-  return "+" + Math.max(1, Math.round(gainShare(candidate, character))) + "%";
+  return "+" + Math.max(1, Math.round(gainShare(candidate, character, slotDefinition))) + "%";
 }
 
 export function routeBadge(candidate: Candidate): { className: string; text: string } | null {
