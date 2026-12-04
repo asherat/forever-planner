@@ -1,37 +1,19 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { resetPlanner } from "./helpers/realm.ts";
-import { questieDetails, questieItem, tsmPrices } from "./helpers/fixtures.ts";
-import { bestArmorType, bestSuffixVariant, canUseItem, characterWeights, gearScore, isWorthwhileGain, itemScore, itemWithSuffix, slotDefinitionByKey, suitsSpec, weightsForSpec } from "../web/src/scoring.ts";
+import { candidateOf, inventoryCharacter, inventoryOf, questieDetails, questieItem, sampleItem, slotOf, tsmPrices } from "./helpers/fixtures.ts";
+import { bestArmorType, bestSuffixVariant, canUseItem, characterWeights, gearScore, isWorthwhileGain, itemScore, itemWithSuffix, suitsSpec, weightsForSpec } from "../web/src/scoring.ts";
 import { averageMaterialCost, cheapestCost, earliestSourceLevel, hasKnownSource, isBuyableOnAuctionHouse, isEasySource, isLevelEstimated, isReputationWithinReach, isWithinGoldLimit, itemDungeons, itemFaction, itemsInGame, itemUsableLevel, meetsReputation, obtainableSources, reputationRequirementText, resetSourceCaches, skippableDungeons, sourcesForCharacter, unskippedSources } from "../web/src/sources.ts";
 import { compareUpgradeOptions, emptyBlockList, isOffPath, isUpgradeForAnySpec, offPathCandidates, pairedUpgradeOptions, quickerOption, rankedCandidatesForSlot, routeAvailability, upgradeOptions } from "../web/src/upgrades.ts";
 import { clampedLookahead, validatedSettings } from "../web/src/settings.ts";
 import { selectedCharacter } from "../web/src/state.ts";
 import { auctionOnlyText, describeSource, effectNote, gainView, goldShortOf, missingReputationText, offPathText, rowPrices, slotGainBadge, statLabel } from "../web/src/ui/upgrade-card.ts";
-import type { Inventory, InventoryCharacter } from "../web/src/crafting-plan.ts";
 import type { Candidate, CraftSource, Item, ItemScan, ItemSource, QuestieQuest, SlotDefinition, Swing } from "../web/src/types.ts";
 
 const LOOKAHEAD_LEVELS = 3;
 
-function sampleItem(overrides: Partial<Item>): Item {
-  return Object.assign({
-    id: 1, name: "Sample", quality: "UNCOMMON", slot: "HEAD", itemClass: "Armor", itemSubclass: "Leather",
-    itemLevel: 40, requiredLevel: 40, usableLevel: 40, armor: 0, stats: {}, effects: []
-  }, overrides);
-}
-
 function tsmPrice(marketValue: number, minBuyout: number, numAuctions: number): Record<string, number> {
   return { marketValue: marketValue, minBuyout: minBuyout, numAuctions: numAuctions };
-}
-
-function slotOf(slotKey: string): SlotDefinition {
-  const slotDefinition = slotDefinitionByKey(slotKey);
-  assert.ok(slotDefinition);
-  return slotDefinition;
-}
-
-function candidateOf(item: Item, availableLevel: number, gain: number): Candidate {
-  return { item: item, availableLevel: availableLevel, routeLeg: null, gain: gain };
 }
 
 function questSource(questId: number, quest: string, zone: string): ItemSource {
@@ -40,14 +22,6 @@ function questSource(questId: number, quest: string, zone: string): ItemSource {
 
 function questQuest(overrides: Partial<QuestieQuest>): QuestieQuest {
   return Object.assign({ id: 1, name: "Quest", questLevel: 1, requiredLevel: 1, zone: "Badlands", faction: null, classes: 0 }, overrides);
-}
-
-function inventoryCharacter(name: string, faction: string, ruleset: string, places: Partial<InventoryCharacter>): InventoryCharacter {
-  return Object.assign({ name: name, faction: faction, ruleset: ruleset, bags: {}, bank: {}, mail: {}, auctions: {}, money: 0, professions: [], classKey: "DRUID" }, places);
-}
-
-function inventoryOf(characters: Record<string, InventoryCharacter>): Inventory {
-  return { characters: characters, modifiedAt: 0, accountCount: 1 };
 }
 
 function candidateName(candidate: Candidate): string {
@@ -265,8 +239,8 @@ test("imported settings get a sane lookahead and gold limit", function validates
 
 test("the quicker option prefers an easy source you can use now", function prefersEasySource() {
   const { character, snapshot, state } = resetPlanner();
-  const dropBest = candidateOf(sampleItem({ id: 60, name: "Boss Helm" }), 43, 30);
-  const questHelm = candidateOf(sampleItem({ id: 61, name: "Quest Helm", sources: [questSource(700, "Helm Quest", "Tanaris")] }), 43, 10);
+  const dropBest = candidateOf(sampleItem({ id: 60, name: "Boss Helm" }), { availableLevel: 43, gain: 30 });
+  const questHelm = candidateOf(sampleItem({ id: 61, name: "Quest Helm", sources: [questSource(700, "Helm Quest", "Tanaris")] }), { availableLevel: 43, gain: 10 });
   assert.equal(quickerOption(dropBest, [dropBest, questHelm], snapshot, character, state)?.item.name, "Quest Helm");
   assert.equal(quickerOption(questHelm, [questHelm, dropBest], snapshot, character, state), null);
 });
@@ -418,11 +392,11 @@ test("an upgrade row shows its gain as a share of your gear, and its auction pri
   snapshot.equipment.MAIN_HAND = sampleItem({ id: 115, slot: "TWOHWEAPON", itemClass: "Weapon", itemSubclass: "Mace", stats: { STRENGTH: 100 } });
   const weights = characterWeights(character, snapshot);
   const gain = Math.round(gearScore(snapshot, weights) * 0.104 * 10) / 10;
-  const view = gainView(candidateOf(legs, 40, gain), character);
+  const view = gainView(candidateOf(legs, { gain: gain }), character);
   assert.equal(view.share, "+10.4%");
   assert.equal(view.amount.startsWith("+" + gain + " "), true);
-  assert.equal(slotGainBadge(candidateOf(legs, 40, gain), character), "+10%");
-  assert.equal(slotGainBadge(candidateOf(legs, 40, 0), character), "");
+  assert.equal(slotGainBadge(candidateOf(legs, { gain: gain }), character), "+10%");
+  assert.equal(slotGainBadge(candidateOf(legs), character), "");
   state.tsm = tsmPrices({ prices: { 114: { marketValue: 50000 } } });
   const prices = rowPrices(legs, null, snapshot, character, 10, "attack power");
   assert.deepEqual(prices.map(function brief(price) { return [price.label, price.copper, price.title]; }), [["AH", 50000, "About 50s per attack power"]]);
@@ -471,11 +445,11 @@ test("gear in the character's own bags counts as a free source; gear on your oth
   const allianceBelt = sampleItem({ id: 143, name: "Alliance Belt", slot: "WAIST", stats: { AGILITY: 20 }, sources: [] });
   const { character, snapshot, state } = resetPlanner([bagHelm, altBoots, boundGloves, allianceBelt]);
   snapshot.faction = "Horde";
-  state.inventory = inventoryOf({
-    "Test Hero": inventoryCharacter("Test Hero", "Horde", "Normal", { bags: { 140: 1 } }),
-    "Bank Alt": inventoryCharacter("Bank Alt", "Horde", "Normal", { bank: { 141: 1, 142: 1 } }),
-    "Ally Twink": inventoryCharacter("Ally Twink", "Alliance", "Normal", { bags: { 143: 1 } })
-  });
+  state.inventory = inventoryOf([
+    inventoryCharacter("Test Hero", { bags: { 140: 1 } }),
+    inventoryCharacter("Bank Alt", { bank: { 141: 1, 142: 1 } }),
+    inventoryCharacter("Ally Twink", { faction: "Alliance", bags: { 143: 1 } })
+  ]);
   function owned(item: Item): ItemSource[] {
     return sourcesForCharacter(item, snapshot, character, state).filter(isOwnedSource);
   }
@@ -496,7 +470,7 @@ test("a craft's cost counts every material at market price, even ones you have",
   snapshot.faction = "Horde";
   state.tsm = tsmPrices({ prices: { 2318: tsmPrice(100, 100, 5), 2320: tsmPrice(20, 20, 5) } });
   const craft: CraftSource = { type: "craft", profession: "Leatherworking", recipeId: 1, reagents: [{ id: 2318, name: "Light Leather", quantity: 6 }, { id: 2320, name: "Coarse Thread", quantity: 2 }] };
-  state.inventory = inventoryOf({ "Test Hero": inventoryCharacter("Test Hero", "Horde", "Normal", { bags: { 2318: 4 }, bank: { 2320: 5 } }) });
+  state.inventory = inventoryOf([inventoryCharacter("Test Hero", { bags: { 2318: 4 }, bank: { 2320: 5 } })]);
   assert.deepEqual(averageMaterialCost(craft, snapshot, character, state), { total: 640, missing: 0 });
 });
 
@@ -530,7 +504,7 @@ test("an item's sources follow a new inventory without clearing anything", funct
   snapshot.faction = "Horde";
   state.inventory = null;
   assert.equal(sourcesForCharacter(helm, snapshot, character, state).some(isOwnedSource), false);
-  state.inventory = inventoryOf({ "Test Hero": inventoryCharacter("Test Hero", "Horde", "Normal", { bags: { 150: 1 } }) });
+  state.inventory = inventoryOf([inventoryCharacter("Test Hero", { bags: { 150: 1 } })]);
   assert.equal(sourcesForCharacter(helm, snapshot, character, state).some(isOwnedSource), true);
 });
 
@@ -551,7 +525,7 @@ test("a card only offers to skip a dungeon when skipping would change something"
   snapshot.faction = "Horde";
   state.questie = questieDetails({ items: { 170: questieItem([{ type: "drop", npcId: 1763, npc: "Gilnid", zone: "The Deadmines" }]) } });
   assert.deepEqual(skippableDungeons(ring, snapshot, character, state), ["The Deadmines"]);
-  state.inventory = inventoryOf({ "Test Hero": inventoryCharacter("Test Hero", "Horde", snapshot.ruleset, { bank: { 170: 1 } }) });
+  state.inventory = inventoryOf([inventoryCharacter("Test Hero", { ruleset: snapshot.ruleset, bank: { 170: 1 } })]);
   assert.deepEqual(skippableDungeons(ring, snapshot, character, state), []);
   assert.deepEqual(unskippedSources(ring, snapshot, character, state).map(sourceType), ["owned", "drop"]);
   character.skippedDungeons = ["The Deadmines"];

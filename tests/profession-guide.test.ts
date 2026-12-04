@@ -1,9 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { resetPlanner } from "./helpers/realm.ts";
-import { questieDetails, questieItem, tsmPrices } from "./helpers/fixtures.ts";
+import { auction, inventoryCharacter, inventoryOf, questieDetails, questieItem, tsmPrices } from "./helpers/fixtures.ts";
 import { buyOffer, buyOneOffer, defaultCraftingList, vendorOffer } from "../web/src/crafting-plan.ts";
-import type { Inventory, InventoryCharacter, Recipe } from "../web/src/crafting-plan.ts";
+import type { Inventory, Recipe } from "../web/src/crafting-plan.ts";
 import { crafting } from "../web/src/ui/crafting-settings.ts";
 import { buildGuide, levelingCosts, netCost, sumMaterials } from "../web/src/profession-guide.ts";
 import { buildGuideCheckingPatterns } from "../web/src/profession-patterns.ts";
@@ -44,11 +44,6 @@ interface ProfessionData {
   prices: TsmPrices["prices"];
   trainingCosts?: TrainingCosts;
   inventory?: Inventory;
-}
-
-interface HeldItems {
-  bags?: Record<string, number>;
-  bank?: Record<string, number>;
 }
 
 interface TreeSummary {
@@ -113,10 +108,6 @@ function setUp(options: ProfessionData): Character {
 
 function ANYONE(): boolean {
   return true;
-}
-
-function auction(copper: number): Record<string, number> {
-  return { marketValue: copper };
 }
 
 test("a recipe is a sure skill-up while orange and fades to nothing at grey", function fadesToGrey() {
@@ -638,7 +629,7 @@ test("the plan's header line says when it was made and the character's skill", f
 });
 
 function alt(bags: Record<string, number>): Inventory {
-  return inventoryOf({ Alt: { bags: bags } });
+  return inventoryOf([inventoryCharacter("Alt", { bags: bags })]);
 }
 
 test("uses what your characters have before buying, in stage order", function usesCharactersStockFirst() {
@@ -679,7 +670,7 @@ test("a character left out of a plan isn't used, shows as ignored, and the plan 
 });
 
 test("your crafter's own stock stays in even when its name is on the ignored list", function keepsCrafterStock() {
-  const character = setUp(Object.assign({ inventory: inventoryOf({ "Test Hero": { bags: { [LINEN]: 7 } } }) }, LINEN_FROM_70_TO_80));
+  const character = setUp(Object.assign({ inventory: inventoryOf([inventoryCharacter("Test Hero", { bags: { [LINEN]: 7 } })]) }, LINEN_FROM_70_TO_80));
   const guide = buildGuide("Tailoring", 70, 80, { knownRecipeIds: [], canCraft: ANYONE, ownedTools: [] }, currentSupply());
   const stages = stageRows(savedPlan(guide, { ignoredCharacters: ["Test Hero"] }), null, character);
   assert.equal(stages[0].hasMaterials, false);
@@ -960,16 +951,8 @@ function firstCraftsOf(row: StepRow): (string | number)[][] {
   });
 }
 
-function inventoryOf(characters: Record<string, HeldItems>): Inventory {
-  const all: Record<string, InventoryCharacter> = {};
-  for (const name of Object.keys(characters)) {
-    all[name] = { name: name, faction: "Horde", ruleset: "Normal", bags: characters[name].bags || {}, bank: characters[name].bank || {}, mail: {}, auctions: {}, money: 0, professions: [], classKey: "" };
-  }
-  return { characters: all, modifiedAt: 0, accountCount: 1 };
-}
-
 test("an alt crafts with its own stock, another alt mails it the rest, the rest is bought, and the lists say who does what", function splitsWorkBetweenAlts() {
-  const inventory = inventoryOf({ "Test Hero": { bank: { [BOLT]: 1 } }, "Alt Smith": { bank: { [BOLT]: 2 } }, Other: { bags: { [LINEN]: 1 } } });
+  const inventory = inventoryOf([inventoryCharacter("Test Hero", { bank: { [BOLT]: 1 } }), inventoryCharacter("Alt Smith", { bank: { [BOLT]: 2 } }), inventoryCharacter("Other", { bags: { [LINEN]: 1 } })]);
   const character = setUp(Object.assign({ inventory: inventory }, SHIRTS_FROM_BOLTS));
   addMiner("Horde");
   const guide = buildGuide("Tailoring", 1, 5, { knownRecipeIds: [], canCraft: ANYONE, ownedTools: [] }, currentSupply());
@@ -1007,7 +990,7 @@ function describeTree(rows: MaterialTreeRow[]): TreeSummary[] {
 }
 
 test("each step shows where its materials come from, and a chosen source is used for the whole plan", function choosesMaterialSource() {
-  const inventory = inventoryOf({ "Test Hero": { bank: { [BOLT]: 1 } } });
+  const inventory = inventoryOf([inventoryCharacter("Test Hero", { bank: { [BOLT]: 1 } })]);
   const character = setUp(Object.assign({ inventory: inventory }, SHIRTS_FROM_BOLTS));
   addMiner("Horde");
   const guide = buildGuide("Tailoring", 1, 5, { knownRecipeIds: [], canCraft: ANYONE, ownedTools: [] }, currentSupply());
@@ -1183,7 +1166,7 @@ test("a component crafted for skill can be ticked on its own, and then counts as
 });
 
 function heroHolding(bags: Record<string, number>, savedAt: number): Inventory {
-  const inventory = inventoryOf({ "Test Hero": { bags: bags } });
+  const inventory = inventoryOf([inventoryCharacter("Test Hero", { bags: bags })]);
   inventory.modifiedAt = savedAt;
   return inventory;
 }

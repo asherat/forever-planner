@@ -1,9 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { resetPlanner } from "./helpers/realm.ts";
-import { questieDetails, questieItem, tsmPrices } from "./helpers/fixtures.ts";
+import { auction, inventoryCharacter, inventoryOf, questieDetails, questieItem, tsmPrices } from "./helpers/fixtures.ts";
 import { aggregatePlans, craftingAndPatternItemIds, defaultCraftingList, marketCost, planList } from "../web/src/crafting-plan.ts";
-import type { CraftingEntry, Inventory, InventoryCharacter, PlanMode, Recipe } from "../web/src/crafting-plan.ts";
+import type { CraftingEntry, Inventory, PlanMode, Recipe } from "../web/src/crafting-plan.ts";
 import type { PlannerState } from "../web/src/state.ts";
 import { crafting } from "../web/src/ui/crafting-settings.ts";
 import { currentSupply } from "../web/src/ui/price-scope.ts";
@@ -46,14 +46,6 @@ function setUp(options: SetUpOptions): PlannerState {
   return state;
 }
 
-function auction(copper: number): Record<string, number> {
-  return { marketValue: copper };
-}
-
-function holding(bags: Record<string, number>): InventoryCharacter {
-  return { name: "Alt", faction: "Horde", ruleset: "Normal", bags: bags, bank: {}, mail: {}, auctions: {}, money: 0, professions: [], classKey: "" };
-}
-
 test("crafts when the materials cost less than the finished item", function craftsWhenCheaper() {
   setUp({ entries: [{ itemId: ARMOR, quantity: 1 }], prices: { [LEATHER]: auction(50), [ARMOR]: auction(1000) } });
   const plan = planList(crafting.list, "Test Hero", currentSupply())[0];
@@ -82,7 +74,7 @@ test("uses materials you own first and buys only the rest", function usesOwnedFi
   setUp({
     entries: [{ itemId: ARMOR, quantity: 1 }],
     prices: { [LEATHER]: auction(50) },
-    inventory: { characters: { Alt: holding({ [LEATHER]: 3 }) }, modifiedAt: 0, accountCount: 1 }
+    inventory: inventoryOf([inventoryCharacter("Alt", { bags: { [LEATHER]: 3 } })])
   });
   const leather = planList(crafting.list, "Test Hero", currentSupply())[0].root.children[0];
   assert.equal(leather.mode, "own");
@@ -100,23 +92,19 @@ test("buys a material a vendor sells without limit from the vendor, even when th
 });
 
 test("takes materials from the crafter's own bags before another character's", function crafterBagsFirst() {
-  const crafter = Object.assign(holding({ [LEATHER]: 3 }), { name: "Test Hero" });
-  setUp({ entries: [{ itemId: ARMOR, quantity: 1 }], prices: { [LEATHER]: auction(50) }, inventory: { characters: { Alt: holding({ [LEATHER]: 10 }), "Test Hero": crafter }, modifiedAt: 0, accountCount: 1 } });
+  setUp({ entries: [{ itemId: ARMOR, quantity: 1 }], prices: { [LEATHER]: auction(50) }, inventory: inventoryOf([inventoryCharacter("Alt", { bags: { [LEATHER]: 10 } }), inventoryCharacter("Test Hero", { bags: { [LEATHER]: 3 } })]) });
   const leather = planList(crafting.list, "Test Hero", currentSupply())[0].root.children[0];
   assert.deepEqual(leather.taken.map(function taker(entry) { return [entry.character, entry.count]; }), [["Test Hero", 3], ["Alt", 1]]);
 });
 
 test("takes a material from the one character that has enough, so only one of them mails it", function oneCharacterMails() {
-  const big = Object.assign(holding({ [LEATHER]: 6 }), { name: "Big" });
-  setUp({ entries: [{ itemId: ARMOR, quantity: 1 }], prices: { [LEATHER]: auction(50) }, inventory: { characters: { Alt: holding({ [LEATHER]: 3 }), Big: big }, modifiedAt: 0, accountCount: 1 } });
+  setUp({ entries: [{ itemId: ARMOR, quantity: 1 }], prices: { [LEATHER]: auction(50) }, inventory: inventoryOf([inventoryCharacter("Alt", { bags: { [LEATHER]: 3 } }), inventoryCharacter("Big", { bags: { [LEATHER]: 6 } })]) });
   const leather = planList(crafting.list, "Test Hero", currentSupply())[0].root.children[0];
   assert.deepEqual(leather.taken.map(function taker(entry) { return [entry.character, entry.count]; }), [["Big", 4]]);
 });
 
 test("ignores inventory from another ruleset or faction", function ignoresOtherSide() {
-  const other = holding({ [LEATHER]: 10 });
-  other.faction = "Alliance";
-  setUp({ entries: [{ itemId: ARMOR, quantity: 1 }], prices: { [LEATHER]: auction(50) }, inventory: { characters: { Alt: other }, modifiedAt: 0, accountCount: 1 } });
+  setUp({ entries: [{ itemId: ARMOR, quantity: 1 }], prices: { [LEATHER]: auction(50) }, inventory: inventoryOf([inventoryCharacter("Alt", { faction: "Alliance", bags: { [LEATHER]: 10 } })]) });
   crafting.list.scope = "Normal|Horde";
   assert.equal(planList(crafting.list, "Test Hero", currentSupply())[0].root.children[0].ownUsed, 0);
 });
@@ -163,7 +151,7 @@ test("totals add up shopping, what to take from alts and the professions", funct
   const state = setUp({
     entries: [{ itemId: ARMOR, quantity: 2 }],
     prices: { [LEATHER]: auction(50) },
-    inventory: { characters: { Alt: holding({ [LEATHER]: 5 }) }, modifiedAt: 0, accountCount: 1 }
+    inventory: inventoryOf([inventoryCharacter("Alt", { bags: { [LEATHER]: 5 } })])
   });
   const totals = aggregatePlans(planList(crafting.list, "Test Hero", currentSupply()));
   assert.deepEqual(totals.professions, ["Leatherworking"]);
@@ -214,7 +202,7 @@ test("the Bartering selector sets the selected character's rank, which the craft
 });
 
 test("in list order the first craft takes your materials; switched off, each craft can use all of them", function listOrderShares() {
-  const inventory = { characters: { Alt: holding({ [LEATHER]: 4 }) }, modifiedAt: 0, accountCount: 1 };
+  const inventory = inventoryOf([inventoryCharacter("Alt", { bags: { [LEATHER]: 4 } })]);
   setUp({ entries: [{ itemId: ARMOR, quantity: 1 }, { itemId: ARMOR, quantity: 1 }], prices: { [LEATHER]: auction(50), [ARMOR]: auction(5000) }, inventory: inventory });
   crafting.list.entries = [{ itemId: ARMOR, quantity: 1 }, { itemId: 5001, quantity: 1 }];
   window.FOREVER_RECIPES = window.FOREVER_RECIPES.concat([{ id: 9, profession: "Leatherworking", itemId: 5001, quantity: 1, reagents: [[LEATHER, 4]] }]);
