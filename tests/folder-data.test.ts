@@ -118,4 +118,21 @@ test("each source is read by itself: one that fails leaves the others, and an un
   assert.equal(state.inventory, null);
   assert.equal(state.tsm, null);
   assert.deepEqual(state.disenchant, { materials: [], excluded: [38] });
+  assert.deepEqual(state.folderCheck, { isGameFolder: true, addons: ["QuestieDB"] });
+});
+
+test("a folder without the game's folders isn't the WoW folder, and has none of the setup addons", async function checksWrongFolder() {
+  const { state } = resetPlanner();
+  const root = folder("Documents", { Photos: folder("Photos", {}) });
+  WOW_FOLDER.loadHandle = async function fakeHandle() {
+    return root as unknown as FileSystemDirectoryHandle;
+  };
+  await readWowFolder(false);
+  assert.equal(state.wowFolderConnected, true);
+  assert.deepEqual(state.folderCheck, { isGameFolder: false, addons: [] });
+  WOW_FOLDER.loadHandle = async function noHandle() {
+    return null;
+  };
+  await readWowFolder(false);
+  assert.equal(state.folderCheck, null);
 });

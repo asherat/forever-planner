@@ -20,6 +20,7 @@ import * as notInterested from "./ui/not-interested.ts";
 import * as gearPlan from "./ui/gear-plan.ts";
 import { TIER_COLORS } from "./ui/tiers.ts";
 import * as upgrades from "./upgrades.ts";
+import { recheckSetupOnReturn } from "./ui/setup-steps.ts";
 
 exposeForDebugging({ TSM: TSM, QUESTIE: QUESTIE });
 exposeForDebugging(plannerState);
@@ -37,6 +38,7 @@ exposeForDebugging(settings);
 exposeForDebugging({ TIER_COLORS: TIER_COLORS });
 exposeForDebugging(gear);
 gear.startGearPage();
+recheckSetupOnReturn();
 createApp(GearPage).mount("#gear-page");
 createApp(SettingsDialog).mount("#settings-root");
 createApp(TopBarControls).mount("#topbar-controls");

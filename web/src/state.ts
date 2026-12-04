@@ -3,7 +3,7 @@ import type { AddonCharacter } from "./addon.ts";
 import type { Inventory } from "./crafting-plan.ts";
 import type { QuestieDetails } from "./questie.ts";
 import type { DisenchantTable, TsmPrices } from "./tsm.ts";
-import type { Character, PairedUpgradeOptions, Settings, Snapshot, UpgradeOptions } from "./types.ts";
+import type { Character, FolderCheck, PairedUpgradeOptions, Settings, Snapshot, UpgradeOptions } from "./types.ts";
 
 export const STORAGE_KEYS = {
   settings: "foreverPlanner.settings",
@@ -24,6 +24,7 @@ export interface PlannerState {
   inventory: Inventory | null;
   disenchant: DisenchantTable | null;
   wowFolderConnected: boolean;
+  folderCheck: FolderCheck | null;
   folderErrors: Record<string, string>;
   upgradeOptions: (UpgradeOptions | PairedUpgradeOptions)[];
   upgradesBySlot: Record<string, UpgradeOptions>;
@@ -47,6 +48,7 @@ export const state: PlannerState = reactive({
   inventory: shallowRef(null),
   disenchant: shallowRef(null),
   wowFolderConnected: false,
+  folderCheck: null,
   folderErrors: {},
   upgradeOptions: shallowRef([]),
   upgradesBySlot: shallowRef({})
