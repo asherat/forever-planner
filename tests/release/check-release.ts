@@ -106,6 +106,14 @@ async function checkProfessionsPage(page: Page, origin: string): Promise<void> {
   await page.locator(".guide-stage h2").first().waitFor({ timeout: TIMEOUT_MILLISECONDS });
 }
 
+async function checkSettingsOnEveryPage(page: Page, origin: string): Promise<void> {
+  for (const pageName of ["index.html", "professions.html", "crafting.html"]) {
+    await page.goto(origin + "/" + pageName);
+    await page.locator("#settings-button").click();
+    await page.locator("#settings-dialog").getByText(CHARACTER_NAME).waitFor({ timeout: TIMEOUT_MILLISECONDS });
+  }
+}
+
 async function checkCraftingPage(page: Page, origin: string): Promise<void> {
   await page.goto(origin + "/crafting.html");
   await page.getByRole("heading", { name: "Crafting", level: 1 }).waitFor({ timeout: TIMEOUT_MILLISECONDS });
@@ -163,6 +171,7 @@ async function main(): Promise<void> {
     problems.push(...checkVersionStamp(await page.content()));
     await runCheck("professions page makes a First Aid plan", checkProfessionsPage, page, origin, problems);
     await runCheck("crafting page plans a Linen Bandage", checkCraftingPage, page, origin, problems);
+    await runCheck("settings open on every page", checkSettingsOnEveryPage, page, origin, problems);
     for (const flow of SETUP_FLOWS) {
       const context = await browser.newContext();
       await context.addInitScript(pickFromPrivateFolder);

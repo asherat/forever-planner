@@ -7,20 +7,9 @@ import { inventoryStatusText, questieStatusText, readWowFolder, tsmStatusText } 
 import { setStatus, state } from "../state.ts";
 import { shortDateTime } from "../dates.ts";
 import { pickWowFolder } from "./folder-picker.ts";
+import { redrawPage } from "./page-redraw.ts";
 
 export const isReading = ref(false);
-
-let afterFolderRead: (() => void) | null = null;
-
-export function useAfterFolderRead(callback: () => void): void {
-  afterFolderRead = callback;
-}
-
-function folderWasRead(): void {
-  if (afterFolderRead !== null) {
-    afterFolderRead();
-  }
-}
 
 function dataStatusText(): string {
   if (!state.wowFolderConnected) {
@@ -81,7 +70,7 @@ export async function refreshFolderData(): Promise<void> {
   try {
     setStatus("Reading your WoW folder…", "info");
     await readWowFolder(true);
-    folderWasRead();
+    redrawPage();
     setStatus("Prices and bags updated.", "success");
   } catch (error) {
     setStatus((error as Error).message, "error");

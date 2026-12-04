@@ -1,5 +1,5 @@
 import { SETUP_ADDONS, readWowFolder } from "../folder-data.ts";
-import { render } from "../gear.ts";
+import { redrawPage } from "./page-redraw.ts";
 import { selectedPlayer, state } from "../state.ts";
 import { canReadFolders } from "./folder-picker.ts";
 import { reportFolderError } from "./folder-error.ts";
@@ -131,14 +131,14 @@ export function setupStepsView(): SetupView {
 export async function connectSetupFolder(): Promise<void> {
   await readWowFolder(true).catch(reportFolderError);
   if (isFolderDone()) {
-    render();
+    redrawPage();
     return;
   }
   await connectWowFolder();
 }
 
 export function checkSetupAgain(): Promise<void> {
-  return readWowFolder(true).then(render).catch(reportFolderError);
+  return readWowFolder(true).then(redrawPage).catch(reportFolderError);
 }
 
 function isSetupOpen(): boolean {
@@ -156,7 +156,7 @@ function checkOnReturn(): void {
     return;
   }
   returnCheck.isRunning = true;
-  readWowFolder(false).then(render).catch(reportFolderError).finally(finishReturnCheck);
+  readWowFolder(false).then(redrawPage).catch(reportFolderError).finally(finishReturnCheck);
 }
 
 export function recheckSetupOnReturn(): void {
