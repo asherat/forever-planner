@@ -1,0 +1,135 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { resetPlanner } from "./helpers/realm.ts";
+import { questieDetails, questieItem, sampleItem } from "./helpers/fixtures.ts";
+import { resetSourceCaches } from "../web/src/sources.ts";
+import { STORAGE_KEYS, readStorage, state } from "../web/src/state.ts";
+import { hideItem, lastHidden, pruneNotInterested, restoreDungeon, restoreItem, skipDungeon, undoLastHide } from "../web/src/ui/not-interested.ts";
+import type { Item, ItemSource, Settings, UpgradeOptions } from "../web/src/types.ts";
+
+function questSource(questId: number, zone: string): ItemSource[] {
+  return [{ type: "quest", questId: questId, quest: "Quest " + questId, zone: zone }];
+}
+
+function bossDrop(zone: string): ItemSource {
+  return { type: "drop", npcId: 9, npc: "Boss", zone: zone };
+}
+
+function upgradeNames(slotKey: string): string[] {
+  const options: UpgradeOptions | undefined = state.upgradesBySlot[slotKey];
+  if (!options) {
+    return [];
+  }
+  const names = [options.best.item.name];
+  if (options.quicker !== null) {
+    names.push(options.quicker.item.name);
+  }
+  return names;
+}
+
+function savedCharacterField(field: string): unknown {
+  const saved = readStorage<Settings | null>(STORAGE_KEYS.settings, null);
+  assert.ok(saved);
+  return saved.characters[0][field];
+}
+
+function bigHelm(): Item {
+  return sampleItem({ id: 100, name: "Big Helm", slot: "HEAD", stats: { AGILITY: 15 }, sources: questSource(980, "Tanaris") });
+}
+
+test("hiding an item takes it off the upgrades, and Undo brings it back", function hidingCanBeUndone() {
+  const helm = bigHelm();
+  const { character } = resetPlanner([helm]);
+  hideItem(helm.id);
+  assert.deepEqual(character.hiddenItemIds, [100]);
+  assert.deepEqual(savedCharacterField("hiddenItemIds"), [100]);
+  assert.deepEqual(upgradeNames("HEAD"), []);
+  assert.equal(lastHidden.value?.text, "Hid Big Helm.");
+  undoLastHide();
+  assert.deepEqual(character.hiddenItemIds, []);
+  assert.deepEqual(savedCharacterField("hiddenItemIds"), []);
+  assert.deepEqual(upgradeNames("HEAD"), ["Big Helm"]);
+  assert.equal(lastHidden.value, null);
+});
+
+test("hiding the same item twice keeps it once", function hidingTwiceKeepsOne() {
+  const helm = bigHelm();
+  const { character } = resetPlanner([helm]);
+  hideItem(helm.id);
+  hideItem(helm.id);
+  assert.deepEqual(character.hiddenItemIds, [100]);
+});
+
+test("skipping a dungeon stops its drops counting, and Undo counts them again", function skippingCanBeUndone() {
+  const helm = sampleItem({ id: 110, name: "Troll Helm", slot: "HEAD", stats: { AGILITY: 15 } });
+  const { character } = resetPlanner([helm]);
+  state.questie = questieDetails({ items: { 110: questieItem([bossDrop("Zul'Farrak")]) } });
+  skipDungeon("Zul'Farrak");
+  assert.deepEqual(character.skippedDungeons, ["Zul'Farrak"]);
+  assert.deepEqual(savedCharacterField("skippedDungeons"), ["Zul'Farrak"]);
+  assert.deepEqual(upgradeNames("HEAD"), []);
+  assert.equal(lastHidden.value?.text, "Skipped Zul'Farrak: its drops and quests no longer count.");
+  undoLastHide();
+  assert.deepEqual(character.skippedDungeons, []);
+  assert.deepEqual(upgradeNames("HEAD"), ["Troll Helm"]);
+  assert.equal(lastHidden.value, null);
+});
+
+test("Undo brings back only the last thing hidden, and a second Undo changes nothing", function undoesOnlyTheLast() {
+  const { character } = resetPlanner([]);
+  hideItem(201);
+  skipDungeon("Zul'Farrak");
+  undoLastHide();
+  assert.deepEqual(character.hiddenItemIds, [201]);
+  assert.deepEqual(character.skippedDungeons, []);
+  undoLastHide();
+  assert.deepEqual(character.hiddenItemIds, [201]);
+  assert.deepEqual(character.skippedDungeons, []);
+});
+
+test("restoring a hidden item or a skipped dungeon brings back only that one", function restoresOne() {
+  const { character } = resetPlanner([]);
+  hideItem(201);
+  hideItem(202);
+  skipDungeon("Zul'Farrak");
+  skipDungeon("Razorfen Downs");
+  restoreItem(201);
+  assert.deepEqual(character.hiddenItemIds, [202]);
+  restoreDungeon("Zul'Farrak");
+  assert.deepEqual(character.skippedDungeons, ["Razorfen Downs"]);
+  assert.deepEqual(savedCharacterField("hiddenItemIds"), [202]);
+  assert.deepEqual(savedCharacterField("skippedDungeons"), ["Razorfen Downs"]);
+});
+
+test("Refresh drops hidden items that are no longer upgrades or no longer exist, and keeps the rest", function prunesHiddenItems() {
+  const helm = bigHelm();
+  const boots = sampleItem({ id: 101, name: "Swift Boots", slot: "FEET", stats: { AGILITY: 15 }, sources: questSource(981, "Tanaris") });
+  const { character, snapshot } = resetPlanner([helm, boots], { hiddenItemIds: [100, 101, 999] });
+  snapshot.equipment.FEET = sampleItem({ id: 102, name: "Better Boots", slot: "FEET", stats: { AGILITY: 20 } });
+  resetSourceCaches();
+  const removed = pruneNotInterested(character, snapshot);
+  assert.deepEqual(removed, ["Swift Boots", "item 999"]);
+  assert.deepEqual(character.hiddenItemIds, [100]);
+  assert.deepEqual(savedCharacterField("hiddenItemIds"), [100]);
+});
+
+test("Refresh drops a skipped dungeon that no longer has upgrades, and keeps one that does", function prunesSkippedDungeons() {
+  const trollHelm = sampleItem({ id: 110, name: "Troll Helm", slot: "HEAD", stats: { AGILITY: 15 } });
+  const minerBoots = sampleItem({ id: 111, name: "Miner Boots", slot: "FEET", stats: { AGILITY: 2 } });
+  const { character, snapshot } = resetPlanner([trollHelm, minerBoots], { skippedDungeons: ["Zul'Farrak", "The Deadmines", "Razorfen Downs"] });
+  snapshot.equipment.FEET = sampleItem({ id: 112, name: "Worn Boots", slot: "FEET", stats: { AGILITY: 10 } });
+  state.questie = questieDetails({ items: {
+    110: questieItem([bossDrop("Zul'Farrak")]),
+    111: questieItem([bossDrop("The Deadmines")])
+  } });
+  const removed = pruneNotInterested(character, snapshot);
+  assert.deepEqual(removed, ["The Deadmines", "Razorfen Downs"]);
+  assert.deepEqual(character.skippedDungeons, ["Zul'Farrak"]);
+  assert.deepEqual(savedCharacterField("skippedDungeons"), ["Zul'Farrak"]);
+});
+
+test("without Questie, Refresh keeps every skipped dungeon, since it can't tell what drops there", function keepsSkipsWithoutQuestie() {
+  const { character, snapshot } = resetPlanner([], { skippedDungeons: ["The Deadmines"] });
+  assert.deepEqual(pruneNotInterested(character, snapshot), []);
+  assert.deepEqual(character.skippedDungeons, ["The Deadmines"]);
+});
