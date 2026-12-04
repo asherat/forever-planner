@@ -7,7 +7,7 @@ import type { CraftingEntry, Inventory, PlanMode, Recipe } from "../web/src/craf
 import type { PlannerState } from "../web/src/state.ts";
 import { crafting } from "../web/src/ui/crafting-settings.ts";
 import { currentSupply } from "../web/src/ui/price-scope.ts";
-import { addFromLocationHash, inventoryHint, knownByText, loadedItemsText, planRequirements, plannedList, recipesToLearnCost, removeEntry, searchSuggestions, swapEntries } from "../web/src/ui/crafting-page.ts";
+import { addFromLocationHash, craftingGroups, inventoryHint, knownByText, loadedItemsText, planRequirements, plannedList, recipesToLearnCost, removeEntry, searchSuggestions, swapEntries } from "../web/src/ui/crafting-page.ts";
 import { characterPlan, togglePick } from "../web/src/ui/gear-plan.ts";
 import { craftedItemTooltip } from "../web/src/ui/item-tooltip.ts";
 import { itemData } from "../web/src/ui/item-data.ts";
@@ -349,4 +349,12 @@ test("the crafting page asks for the WoW folder, or for a login with the addon w
   state.inventory = inventoryOf([inventoryCharacter("Alt", { bags: { [LEATHER]: 1 } })]);
   assert.equal(inventoryHint(), "");
   state.wowFolderConnected = false;
+});
+
+test("items that need no crafting come first, and only crafts move up and down, among themselves", function groupsReadyMadeFirst() {
+  setUp({ entries: [{ itemId: ARMOR, quantity: 1 }, { itemId: LEATHER, quantity: 2 }, { itemId: ARMOR, quantity: 1 }], prices: { [LEATHER]: auction(50), [ARMOR]: auction(5000) } });
+  const groups = craftingGroups(planList(crafting.list, "Test Hero", currentSupply()));
+  assert.deepEqual(groups.readyMade.map(function placeOf(row) { return [row.index, row.plan.entry.itemId, row.moveUp, row.moveDown]; }), [[1, LEATHER, null, null]]);
+  assert.deepEqual(groups.toCraft.map(function placeOf(row) { return [row.index, row.plan.entry.itemId, row.moveUp, row.moveDown]; }), [[0, ARMOR, null, 2], [2, ARMOR, 0, null]]);
+  assert.deepEqual(groups.toCraft.map(function keyOf(row) { return row.key; }), ["0:" + ARMOR, "2:" + ARMOR]);
 });
