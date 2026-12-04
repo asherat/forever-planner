@@ -65,7 +65,7 @@ function slotBadgeText(options: UpgradeOptions | null, character: Character): st
   if (options === null) {
     return "";
   }
-  return slotGainBadge(options.best, character);
+  return slotGainBadge(options.best, character, options.slotDefinition);
 }
 
 function slotHref(slotKey: string, options: UpgradeOptions | null, picked: Item | null): string | undefined {

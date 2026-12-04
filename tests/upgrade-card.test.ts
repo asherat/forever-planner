@@ -208,15 +208,15 @@ test("an upgrade's subtitle says whether you can use it now, from which level, o
 test("a loss shows only its amount in the spec's unit, and no change shows ±0", function gainViews() {
   const { character } = resetPlanner();
   const helm = sampleItem({ id: 8 });
-  assert.deepEqual(gainView(candidateOf(helm, { gain: -5 }), character), { share: "", amount: "-5 attack power", className: "upgrade-gain gain-negative" });
-  assert.deepEqual(gainView(candidateOf(helm, { gain: 0 }), character), { share: "", amount: "±0", className: "upgrade-gain" });
-  assert.equal(slotGainBadge(candidateOf(helm, { gain: -5 }), character), "");
+  assert.deepEqual(gainView(candidateOf(helm, { gain: -5 }), character, slotOf("HEAD")), { share: "", amount: "-5 attack power", className: "upgrade-gain gain-negative" });
+  assert.deepEqual(gainView(candidateOf(helm, { gain: 0 }), character, slotOf("HEAD")), { share: "", amount: "±0", className: "upgrade-gain" });
+  assert.equal(slotGainBadge(candidateOf(helm, { gain: -5 }), character, slotOf("HEAD")), "");
 });
 
 test("a slot's badge shows at least 1% for any gain", function badgeAtLeastOnePercent() {
   const { character, snapshot } = resetPlanner();
-  snapshot.equipment.MAIN_HAND = sampleItem({ id: 9, slot: "TWOHWEAPON", itemClass: "Weapon", itemSubclass: "Mace", stats: { STRENGTH: 100 } });
-  assert.equal(slotGainBadge(candidateOf(sampleItem({ id: 10 }), { gain: 0.5 }), character), "+1%");
+  snapshot.equipment.HEAD = sampleItem({ id: 9, stats: { STRENGTH: 1000 } });
+  assert.equal(slotGainBadge(candidateOf(sampleItem({ id: 10 }), { gain: 0.5 }), character, slotOf("HEAD")), "+1%");
 });
 
 test("the route badge names the dungeon or the path zone, coloured by the zone's tier", function routeBadges() {

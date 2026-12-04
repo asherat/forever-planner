@@ -177,7 +177,7 @@ export function upgradeOptionView(kind: OptionKind, candidate: Candidate, charac
     moreSources: moreSourcesText(sources),
     prices: optionPrices(candidate, sources, snapshot, character),
     goldShortText: goldShortWarning(item, snapshot, character),
-    gain: gainView(candidate, character),
+    gain: gainView(candidate, character, slotDefinition),
     isOffPath: kind === "offPath",
     notInterestedLabel: "Not interested in " + item.name,
     skippers: optionDungeonSkippers(item, snapshot, character),
