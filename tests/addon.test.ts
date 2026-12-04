@@ -4,7 +4,7 @@ import { resetPlanner } from "./helpers/realm.ts";
 import { inventoryCharacter, inventoryOf, questieDetails, tsmPrices } from "./helpers/fixtures.ts";
 import type { Item, Snapshot } from "../web/src/types.ts";
 import { NEWEST_ADDON_VERSION, addonInventory, addonSnapshot, applyAddonCharacters, charactersFromSaves, isOlderVersion, oldestAddonVersion, parseAddonSave, parseItemLink, readAddonSaves, rememberAddonCharacters, restoreAddonCharacters, withEarlierCharacters } from "../web/src/addon.ts";
-import { barteringRankOf, choosePerkRank, isRemovedName, listedCharacters, workingOvertimeRankOf } from "../web/src/state.ts";
+import { barteringRankOf, isRemovedName, listedCharacters, workingOvertimeRankOf } from "../web/src/state.ts";
 import { includedInventoryCharacters } from "../web/src/ui/price-scope.ts";
 import { addonNotice } from "../web/src/ui/addon-notice.ts";
 import { missingDataNotices } from "../web/src/ui/missing-data.ts";
@@ -341,7 +341,7 @@ test("an out of date addon gets a notice with both versions, an up to date one o
   assert.equal(addonNotice(), null);
 });
 
-test("reads the legacy perks the addon saved, and a pick of your own counts only when it differs", function readsTheLegacyPerksThe() {
+test("the Bartering and Working Overtime ranks are the ones the addon read", function readsTheLegacyPerksThe() {
   const { character, state } = resetPlanner();
   const characters = parseAddonSave(savedFile([heroRecord("Test", "true")]));
   assert.deepEqual(characters[0].perks, { Bartering: 2 });
@@ -349,12 +349,6 @@ test("reads the legacy perks the addon saved, and a pick of your own counts only
   state.addonCharacters = characters;
   assert.equal(barteringRankOf(character), 2);
   assert.equal(workingOvertimeRankOf(character), 0);
-  choosePerkRank(character, "Bartering", 1);
-  assert.deepEqual(character.perkChoices, { Bartering: 1 });
-  assert.equal(barteringRankOf(character), 1);
-  choosePerkRank(character, "Bartering", 2);
-  assert.deepEqual(character.perkChoices, {});
-  assert.equal(barteringRankOf(character), 2);
   state.addonCharacters = null;
   assert.equal(barteringRankOf(character), 0);
 });

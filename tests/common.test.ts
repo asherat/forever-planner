@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { resetPlanner } from "./helpers/realm.ts";
-import { questieDetails, questieItem, tsmPrices } from "./helpers/fixtures.ts";
+import { addonCharacter, questieDetails, questieItem, tsmPrices } from "./helpers/fixtures.ts";
 import { formatMoney, roundedMoney, iconUrlForItem, isVendorSoldFor, preferredOffer, priceFor, unitCost, vendorDiscountRate, wowheadUrl } from "../web/src/prices.ts";
 import { savedBarteringRank } from "../web/src/state.ts";
 
@@ -30,11 +30,11 @@ test("prefers the vendor unless the auction house is clearly cheaper", function 
 });
 
 test("applies five percent per Bartering rank, using the selected character's rank", function appliesBartering() {
-  const { character } = resetPlanner();
+  const { character, state } = resetPlanner();
   assert.equal(vendorDiscountRate(0), 0);
   assert.equal(Math.round(vendorDiscountRate(2) * 100), 10);
   assert.equal(savedBarteringRank(), 0);
-  character.perkChoices = { Bartering: 2 };
+  state.addonCharacters = [addonCharacter({ slug: character.slug, perks: { Bartering: 2 } })];
   assert.equal(savedBarteringRank(), 2);
 });
 
