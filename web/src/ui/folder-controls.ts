@@ -6,7 +6,7 @@ import { saveCraftingList } from "./crafting-settings.ts";
 import { inventoryStatusText, questieStatusText, readWowFolder, tsmStatusText } from "../folder-data.ts";
 import { setStatus, state } from "../state.ts";
 import { shortDateTime } from "../dates.ts";
-import { WOW_FOLDER } from "../wow-folder.ts";
+import { pickWowFolder } from "./folder-picker.ts";
 
 export const isReading = ref(false);
 
@@ -74,17 +74,10 @@ export async function refreshFolderData(): Promise<void> {
 }
 
 export async function connectFolder(): Promise<void> {
-  if (!window.showDirectoryPicker) {
-    setStatus("This browser can't read local folders. Use Chrome.", "error");
-    return;
-  }
   try {
-    const folder = await window.showDirectoryPicker({ id: "wow-folder", mode: "read" });
-    if ((await WOW_FOLDER.addonsDirectory(folder)) === null) {
-      setStatus("That folder has no Interface/AddOns inside. Pick your World of Warcraft or _forever_ folder.", "error");
+    if (!(await pickWowFolder())) {
       return;
     }
-    await WOW_FOLDER.storeHandle(WOW_FOLDER.folderKey, folder);
     await refreshFolderData();
   } catch (error) {
     if ((error as Error).name !== "AbortError") {
