@@ -709,6 +709,17 @@ legend {
   display: none !important;
 }
 
+.inline-number {
+  width: 3.5em;
+  padding: 1px 4px;
+  font: inherit;
+  text-align: center;
+  color: var(--fg);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
 .gold-limit {
   display: inline-flex;
   align-items: center;
