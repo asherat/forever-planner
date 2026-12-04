@@ -1,38 +1,21 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { resetPlanner } from "./helpers/realm.ts";
-import { tsmPrices } from "./helpers/fixtures.ts";
-import { itemWithSuffix, slotDefinitionByKey } from "../web/src/scoring.ts";
+import { candidateOf, sampleItem, slotOf, tsmPrices } from "./helpers/fixtures.ts";
+import { itemWithSuffix } from "../web/src/scoring.ts";
 import { addBestUpgrades, characterPlan, emptiedPlan, emptyPlan, isPicked, planCost, planGroups, plannedItemsBySlot, pruneGearPlan, removePick, togglePick, undoEmptyPlan } from "../web/src/ui/gear-plan.ts";
 import type { PlanEntry, PlanGroup } from "../web/src/ui/gear-plan.ts";
 import { offPathText } from "../web/src/ui/upgrade-card.ts";
 import { upgradeRows } from "../web/src/ui/upgrade-rows.ts";
 import type { PairedUpgradeRow, SlotUpgradeRow, UpgradeRow } from "../web/src/ui/upgrade-rows.ts";
-import type { Candidate, Item, PairedUpgradeOptions, RandomSuffix, SlotDefinition, Snapshot, UpgradeOptions } from "../web/src/types.ts";
-
-function sampleItem(overrides: Partial<Item>): Item {
-  return Object.assign({
-    id: 1, name: "Sample", quality: "UNCOMMON", slot: "HEAD", itemClass: "Armor", itemSubclass: "Leather",
-    itemLevel: 40, requiredLevel: 40, usableLevel: 40, armor: 0, stats: { AGILITY: 10 }, effects: []
-  }, overrides);
-}
-
-function slotOf(slotKey: string): SlotDefinition {
-  const slotDefinition = slotDefinitionByKey(slotKey);
-  assert.ok(slotDefinition);
-  return slotDefinition;
-}
-
-function candidateOf(item: Item, gain: number): Candidate {
-  return { item: item, availableLevel: 40, routeLeg: null, gain: gain };
-}
+import type { Candidate, Item, PairedUpgradeOptions, RandomSuffix, Snapshot, UpgradeOptions } from "../web/src/types.ts";
 
 function optionsOf(slotKey: string, best: Item, quicker: Item | null): UpgradeOptions {
   let quickerCandidate: Candidate | null = null;
   if (quicker !== null) {
-    quickerCandidate = candidateOf(quicker, 1);
+    quickerCandidate = candidateOf(quicker, { gain: 1 });
   }
-  return { slotDefinition: slotOf(slotKey), best: candidateOf(best, 1), quicker: quickerCandidate, onTheWay: null, priority: 1 };
+  return { slotDefinition: slotOf(slotKey), best: candidateOf(best, { gain: 1 }), quicker: quickerCandidate, onTheWay: null, priority: 1 };
 }
 
 function entryPricedAt(price: number | null): PlanEntry {
@@ -189,8 +172,8 @@ test("the upgrade list puts a pick that's off your path on its slot's row, or gi
   togglePick("FEET", valeBoots);
   togglePick("FINGER_2", valeRing);
   const ranked: UpgradeOptions[] = [
-    { slotDefinition: slotOf("HEAD"), best: candidateOf(helm, 50), quicker: null, onTheWay: null, priority: 50 },
-    { slotDefinition: slotOf("FEET"), best: candidateOf(otherBoots, 40), quicker: null, onTheWay: null, priority: 40 }
+    { slotDefinition: slotOf("HEAD"), best: candidateOf(helm, { gain: 50 }), quicker: null, onTheWay: null, priority: 50 },
+    { slotDefinition: slotOf("FEET"), best: candidateOf(otherBoots, { gain: 40 }), quicker: null, onTheWay: null, priority: 40 }
   ];
   function summary(rows: UpgradeRow[]): string[] {
     return rows.map(function rowOf(row) {
