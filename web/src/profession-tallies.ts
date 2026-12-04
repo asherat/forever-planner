@@ -1,6 +1,5 @@
-import { collectNodes, stackSize } from "./crafting-plan.ts";
+import { MADE_EARLIER, collectNodes, stackSize } from "./crafting-plan.ts";
 import type { Plan, PlanNode, ShoppingLine, TakingLine } from "./crafting-plan.ts";
-import { MADE_EARLIER } from "./profession-step-materials.ts";
 import { madeBy } from "./profession-material-tree.ts";
 
 export interface CraftedItem {

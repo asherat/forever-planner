@@ -1,4 +1,4 @@
-import { collectNodes } from "./crafting-plan.ts";
+import { MADE_EARLIER, collectNodes } from "./crafting-plan.ts";
 import type { CrafterLookup, Plan, Recipe, Supply } from "./crafting-plan.ts";
 import type { PrepTick, SavedGuide } from "./types.ts";
 import type { MoneyBack } from "./money-back.ts";
@@ -6,7 +6,7 @@ import { recipeById, recipeLevels, skillAfterCrafts, workingOvertimeBonus } from
 import type { CraftCheck } from "./profession-recipes.ts";
 import { isToolItem } from "./profession-tools.ts";
 import type { GuideStep } from "./profession-guide.ts";
-import { MADE_EARLIER, TICKED_PREP, planStepMaterials, stepCraftCheck } from "./profession-step-materials.ts";
+import { TICKED_PREP, planStepMaterials, stepCraftCheck } from "./profession-step-materials.ts";
 import type { MadeForStep } from "./profession-step-materials.ts";
 
 export interface CrafterContext {

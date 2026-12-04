@@ -171,7 +171,7 @@ DataStore (Altoholic) is not a source: its saved file rounds the numbers it pack
 
 - **No tie to the gear page**: it starts empty, and only "Craft all" fills it (`#items=`).
 - **A bind-on-pickup material counts only in the crafter's own bags** (`canBeMailed`): an alt can't mail it. This holds for profession plans too.
-- **Materials are shared down the list** (`sharesMaterials`, on by default): the first craft takes them. Reorder with ↑ ↓; items that need no crafting come first.
+- **Materials are shared down the list** (`sharesMaterials`, on by default): the first craft takes them, and what a batch makes beyond its own craft is stock for the crafts below (`keepSpareParts`, as in profession plans). Reorder with ↑ ↓; items that need no crafting come first.
 - **Search suggests as you type** from 2 letters (`searchSuggestions`): starts-with first, with icon and profession. Hovering shows the item's tooltip (`craftedItemTooltip`); `items.js` loads on the first hover only (`loadItemData`).
 - **A recipe says who knows it**, or what learning it costs and who sells the pattern (`knownByText`, `recipesToLearnCost`).
 
