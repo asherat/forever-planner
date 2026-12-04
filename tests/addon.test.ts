@@ -7,6 +7,7 @@ import { NEWEST_ADDON_VERSION, addonInventory, addonSnapshot, applyAddonCharacte
 import { barteringRankOf, listedCharacters, workingOvertimeRankOf } from "../web/src/state.ts";
 import { includedInventoryCharacters } from "../web/src/ui/price-scope.ts";
 import { importSettings, removeCharacter, undoRemoval } from "../web/src/ui/settings.ts";
+import { usePageRedraw } from "../web/src/ui/page-redraw.ts";
 import { addonNotice } from "../web/src/ui/addon-notice.ts";
 import { missingDataNotices } from "../web/src/ui/missing-data.ts";
 import { readFileSync } from "node:fs";
@@ -300,7 +301,12 @@ test("removing a character in the settings leaves its bags out at once, and Undo
   state.inventory = addonInventory(state.addonCharacters);
   state.wowFolderConnected = true;
   state.folderErrors = {};
+  let redraws = 0;
+  usePageRedraw(function countedRedraw() {
+    redraws += 1;
+  });
   removeCharacter("other-hero");
+  assert.equal(redraws, 1);
   assert.deepEqual(Object.keys(state.inventory?.characters || {}), ["Test Hero"]);
   undoRemoval();
   assert.deepEqual(Object.keys(state.inventory?.characters || {}), ["Test Hero", "Other Hero"]);

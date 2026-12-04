@@ -70,7 +70,7 @@ All code is in `web/src/`; the page entries are `main.ts` (gear), `crafting.ts` 
 | `money-back.ts` | What a craft is worth back (`moneyBackOf`, `moneyBackForCount`) |
 | `state.ts`, `types.ts`, `legacy.ts`, `keyed-cache.ts` | The store and storage; shared types; types of the `window` data globals and `exposeForDebugging` (devtools and Playwright only); self-clearing caches |
 | `tool-page.ts`, `crafting.ts`, `professions.ts` | The two tool pages and their shared start; page logic in `ui/crafting-page.ts`, `ui/profession-page.ts` and the other `ui/profession-*.ts` |
-| `components/*.vue`, `ui/*.ts` | Components, and the views, rows and page actions behind them; hover maps and where a source is on them (`ui/map-popover.ts`). The gear page roots are `GearPage`, `SettingsDialog` and `TopBarControls` |
+| `components/*.vue`, `ui/*.ts` | Components, and the views, rows and page actions behind them; hover maps and where a source is on them (`ui/map-popover.ts`). The gear page roots are `GearPage`, `SettingsDialog` and `TopBarControls`; the tool pages mount `SettingsDialog` too, next to `FolderTopControls`. Shared actions (Settings, setup, Refresh) redraw through the page's own callback (`usePageRedraw` in `ui/page-redraw.ts`), never by importing a page |
 | `web/public/zone-guide.js`, `game-rules.js` | Hand-maintained: zone tiers, notes, level ranges and dungeons; slots, proficiencies, spec presets |
 | `web/public/data/*.js`, `maps/*.jpg` | Generated. Don't edit by hand |
 | `data/build.py` | Crawls the Battle.net API, wago.tools and the wowsims database and writes `web/public/data/*.js` |

@@ -15,7 +15,8 @@ import { restoreAddonCharacters } from "./addon.ts";
 import { loadState } from "./state.ts";
 import { reportFolderError } from "./ui/folder-error.ts";
 import { WOW_FOLDER } from "./wow-folder.ts";
-import { useAfterFolderRead } from "./ui/folder-controls.ts";
+import { usePageRedraw } from "./ui/page-redraw.ts";
+import SettingsDialog from "./components/SettingsDialog.vue";
 
 function questieItemIds(): number[] {
   return craftingAndPatternItemIds();
@@ -36,7 +37,7 @@ export function startToolPage(page: Component, mountSelector: string, startPage:
   exposeForDebugging(plannerState);
   exposeForDebugging({ WOW_FOLDER: WOW_FOLDER, readWowFolder: readWowFolder });
   useFolderScope({ currentPriceScope: currentPriceScope, questieItemIds: questieItemIds, questieQuestIds: questieQuestIds });
-  useAfterFolderRead(folderRead);
+  usePageRedraw(folderRead);
   exposeForDebugging({ currentPriceScope: currentPriceScope, questieItemIds: questieItemIds, questieQuestIds: questieQuestIds });
   enableMapPopovers();
   loadState();
@@ -46,5 +47,6 @@ export function startToolPage(page: Component, mountSelector: string, startPage:
   createApp(page).mount(mountSelector);
   createApp(FolderTopControls).mount("#crafting-top-controls");
   createApp(AddonNotice).mount("#addon-notice");
+  createApp(SettingsDialog).mount("#settings-root");
   readWowFolder(false).then(folderRead).catch(reportFolderError);
 }

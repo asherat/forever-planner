@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import { chooseScope, connectFolder, folderTopControlsView, isReading, refreshFolderData } from "../ui/folder-controls.ts";
+import { openSettings } from "../ui/settings.ts";
 
 const view = computed(function controlsView() {
   return folderTopControlsView();
@@ -17,4 +18,5 @@ function scopeChosen(event: Event): void {
   </select>
   <button v-if="view.isConnected" id="crafting-refresh-button" type="button" class="primary" :disabled="isReading" @click="refreshFolderData">Refresh</button>
   <button v-else id="crafting-connect-button" type="button" class="primary" @click="connectFolder">Connect WoW folder</button>
+  <button id="settings-button" type="button" @click="openSettings">Settings</button>
 </template>

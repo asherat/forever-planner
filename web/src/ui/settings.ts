@@ -7,7 +7,7 @@ import { applyAddonCharacters } from "../addon.ts";
 import { findCharacter, listedCharacters, saveSettings, setStatus, state } from "../state.ts";
 import { shortDateTime } from "../dates.ts";
 import { WOW_FOLDER } from "../wow-folder.ts";
-import { render } from "../gear.ts";
+import { redrawPage } from "./page-redraw.ts";
 import { pickWowFolder } from "./folder-picker.ts";
 
 const SETTINGS_TABS = [
@@ -73,7 +73,7 @@ export function openSettings(): void {
 
 export function closeSettings(): void {
   saveSettings();
-  render();
+  redrawPage();
 }
 
 export interface CharacterRow {
@@ -115,7 +115,7 @@ function showCharacterChange(): void {
   saveSettings();
   applyAddonCharacters();
   leaveOutRemovedCharacters();
-  render();
+  redrawPage();
 }
 
 export function removeCharacter(slug: string): void {
@@ -191,7 +191,7 @@ export async function connectWowFolder(): Promise<void> {
     setStatus("Reading your WoW folder…", "info");
     await readWowFolder(true);
     setStatus("WoW folder connected.", "success");
-    render();
+    redrawPage();
   } catch (error) {
     if ((error as Error).name !== "AbortError") {
       setStatus((error as Error).message, "error");
@@ -208,7 +208,7 @@ export async function disconnectWowFolder(): Promise<void> {
   state.folderCheck = null;
   forgetAddonCharacters();
   setStatus("WoW folder disconnected.", "info");
-  render();
+  redrawPage();
 }
 
 export function exportSettings(): void {
