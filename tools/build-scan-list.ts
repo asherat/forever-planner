@@ -19,6 +19,10 @@ function byNumber(first: number, second: number): number {
   return first - second;
 }
 
+export function scannedItemIds(items: Item[]): number[] {
+  return items.filter(isFromSimulator).map(idOf).sort(byNumber);
+}
+
 function luaLines(ids: number[]): string[] {
   const lines: string[] = [];
   for (let start = 0; start < ids.length; start += ITEMS_PER_LINE) {
@@ -27,11 +31,17 @@ function luaLines(ids: number[]): string[] {
   return lines;
 }
 
-function main(): void {
-  const ids = publicData("items.js", "FOREVER_ITEMS").filter(isFromSimulator).map(idOf).sort(byNumber);
+export function scanListLua(ids: number[]): string {
   const lines = ["ForeverPlannerScanList = {", "  items = {"].concat(luaLines(ids), ["  }", "}", ""]);
-  fs.writeFileSync(OUTPUT_FILE, lines.join("\r\n"));
+  return lines.join("\r\n");
+}
+
+function main(): void {
+  const ids = scannedItemIds(publicData("items.js", "FOREVER_ITEMS"));
+  fs.writeFileSync(OUTPUT_FILE, scanListLua(ids));
   console.error("Wrote " + ids.length + " items to " + path.relative(ROOT, OUTPUT_FILE));
 }
 
-main();
+if (import.meta.main) {
+  main();
+}

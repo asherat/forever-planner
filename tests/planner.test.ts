@@ -77,6 +77,20 @@ test("questing halves hit, and a PvP realm keeps stamina worth something", funct
   assert.ok(Math.abs(stamina - cat.AGILITY * 0.6) < 0.001);
 });
 
+test("questing halves expertise too, and dungeons use the preset's hit and expertise as they are", function questingHalvesExpertise() {
+  const { character, snapshot } = resetPlanner(null, { playstyle: "questing" });
+  const cat = window.GAME_RULES.specPresets["feral-cat"].weights;
+  const questing = characterWeights(character, snapshot);
+  assert.equal(questing.EXPERTISE_RATING, cat.EXPERTISE_RATING * 0.5);
+  assert.equal(questing.HIT_RATING, cat.HIT_RATING * 0.5);
+  character.playstyle = "dungeons";
+  const dungeons = characterWeights(character, snapshot);
+  assert.equal(dungeons.HIT_RATING, cat.HIT_RATING);
+  assert.equal(dungeons.EXPERTISE_RATING, cat.EXPERTISE_RATING);
+  snapshot.ruleset = "PvP";
+  assert.equal(characterWeights(character, snapshot).STAMINA, cat.STAMINA);
+});
+
 test("druids can't use plate, and anyone can wear rings", function checksProficiencies() {
   const { snapshot, state } = resetPlanner();
   assert.equal(canUseItem(sampleItem({ itemSubclass: "Plate" }), snapshot, state), false);

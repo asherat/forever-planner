@@ -2,8 +2,18 @@ import type { CountedEffect, Item } from "../web/src/types.ts";
 import { latestBuild, wagoTable } from "./wago.ts";
 import type { WagoRow } from "./wago.ts";
 import { simulatorDatabase } from "./wowsims.ts";
-import type { SimulatorItem, SimulatorItemEffect, SimulatorProc } from "./wowsims.ts";
+import type { SimulatorDatabase, SimulatorItem, SimulatorItemEffect, SimulatorProc } from "./wowsims.ts";
 import { publicData, writePublicData } from "./public-data.ts";
+
+export interface GameEffectFiles {
+  spellEffects: WagoRow[];
+  spellMiscs: WagoRow[];
+  spellDurations: WagoRow[];
+  itemEffects: WagoRow[];
+  itemEffectLinks: WagoRow[];
+}
+
+type CountedItemEffects = Record<string, Record<string, CountedEffect>>;
 
 type Buff = NonNullable<CountedEffect["buffs"]>[number];
 
@@ -300,39 +310,70 @@ function itemEffectEntries(item: Item, simulatorItem: SimulatorItem | undefined,
   return entries;
 }
 
-async function main(): Promise<void> {
-  const build = await latestBuild();
-  const spellOutcome = spellReader(await wagoTable("SpellEffect", build), await wagoTable("SpellMisc", build), await wagoTable("SpellDuration", build));
-  const effectsById = new Map((await wagoTable("ItemEffect", build)).map(function byId(row): [string, WagoRow] {
+function gameEffectsByItem(itemEffects: WagoRow[], itemEffectLinks: WagoRow[]): Map<string, WagoRow[]> {
+  const effectsById = new Map(itemEffects.map(function byId(row): [string, WagoRow] {
     return [row.ID, row];
   }));
-  const gameEffectsByItem = new Map<string, WagoRow[]>();
-  for (const link of await wagoTable("ItemXItemEffect", build)) {
-    const list = gameEffectsByItem.get(link.ItemID) || [];
+  const byItem = new Map<string, WagoRow[]>();
+  for (const link of itemEffectLinks) {
+    const list = byItem.get(link.ItemID) || [];
     const itemEffect = effectsById.get(link.ItemEffectID);
     if (itemEffect !== undefined) {
       list.push(itemEffect);
     }
-    gameEffectsByItem.set(link.ItemID, list);
+    byItem.set(link.ItemID, list);
   }
-  const database = await simulatorDatabase();
+  return byItem;
+}
+
+export function countedItemEffects(items: Item[], database: SimulatorDatabase, files: GameEffectFiles): CountedItemEffects {
+  const spellOutcome = spellReader(files.spellEffects, files.spellMiscs, files.spellDurations);
+  const gameEffects = gameEffectsByItem(files.itemEffects, files.itemEffectLinks);
   const simulatorItems = new Map(database.items.map(function byId(item): [number, SimulatorItem] {
     return [item.id, item];
   }));
-  const output: Record<string, Record<string, CountedEffect>> = {};
-  let counted = 0;
-  for (const item of publicData("items.js", "FOREVER_ITEMS")) {
+  const output: CountedItemEffects = {};
+  for (const item of items) {
     if (!item.effects || item.effects.length === 0) {
       continue;
     }
-    const entries = itemEffectEntries(item, simulatorItems.get(item.id), gameEffectsByItem.get(String(item.id)) || [], spellOutcome);
+    const entries = itemEffectEntries(item, simulatorItems.get(item.id), gameEffects.get(String(item.id)) || [], spellOutcome);
     if (Object.keys(entries).length > 0) {
       output[item.id] = entries;
-      counted += Object.keys(entries).length;
     }
   }
-  writePublicData(OUTPUT_FILE, { FOREVER_ITEM_EFFECTS: output });
-  console.error("Wrote " + counted + " counted effects of " + Object.keys(output).length + " items to web/public/data/" + OUTPUT_FILE);
+  return output;
 }
 
-main();
+function countOfEffects(output: CountedItemEffects): number {
+  let counted = 0;
+  for (const entries of Object.values(output)) {
+    counted += Object.keys(entries).length;
+  }
+  return counted;
+}
+
+async function gameEffectFiles(): Promise<GameEffectFiles> {
+  const build = await latestBuild();
+  return {
+    spellEffects: await wagoTable("SpellEffect", build),
+    spellMiscs: await wagoTable("SpellMisc", build),
+    spellDurations: await wagoTable("SpellDuration", build),
+    itemEffects: await wagoTable("ItemEffect", build),
+    itemEffectLinks: await wagoTable("ItemXItemEffect", build)
+  };
+}
+
+async function main(): Promise<void> {
+  const files = await gameEffectFiles();
+  const output = countedItemEffects(publicData("items.js", "FOREVER_ITEMS"), await simulatorDatabase(), files);
+  writePublicData(OUTPUT_FILE, { FOREVER_ITEM_EFFECTS: output });
+  console.error("Wrote " + countOfEffects(output) + " counted effects of " + Object.keys(output).length + " items to web/public/data/" + OUTPUT_FILE);
+}
+
+if (import.meta.main) {
+  main().catch(function reportFailure(error) {
+    console.error(error);
+    process.exit(1);
+  });
+}
