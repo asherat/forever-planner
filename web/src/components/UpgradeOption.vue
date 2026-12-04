@@ -98,7 +98,7 @@ const moreSources = computed(function hiddenSources() {
 });
 
 const prices = computed(function rowPriceList() {
-  return rowPrices(props.candidate.item, firstCraftSource(sources.value), props.snapshot, props.character, props.candidate.gain, specPreset(activeSpec(props.character, props.snapshot)).unit);
+  return rowPrices(props.candidate.item, firstCraftSource(sources.value), props.snapshot, props.candidate.gain, specPreset(activeSpec(props.character, props.snapshot)).unit);
 });
 
 const goldShortText = computed(function goldShort() {

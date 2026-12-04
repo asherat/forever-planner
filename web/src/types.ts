@@ -126,6 +126,7 @@ export interface Snapshot {
   lastLogout?: number;
   render?: string | null;
   money?: number | null;
+  perks?: Record<string, number>;
   [field: string]: unknown;
 }
 

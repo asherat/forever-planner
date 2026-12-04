@@ -2,7 +2,6 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { resetPlanner } from "./helpers/realm.ts";
 import { chooseProfession, guideForm, perksText, refreshGuideForm, startGuidePage } from "../web/src/ui/profession-page.ts";
-import { addonCharacter } from "./helpers/fixtures.ts";
 import { checklistGroups } from "../web/src/ui/profession-checklist.ts";
 import type { LessonRow, MaterialRow } from "../web/src/ui/profession-checklist.ts";
 import type { SavedGuide, Snapshot } from "../web/src/types.ts";
@@ -105,10 +104,9 @@ test("the crafter's shopping heading names the vendor when a pattern is sold by 
 test("the options line names only the perks the addon read for the character", function perksLine() {
   const { character, state } = resetPlanner();
   assert.equal(perksText(character), "");
-  state.addonCharacters = [addonCharacter({ slug: character.slug, perks: { Bartering: 2 } })];
+  state.snapshots[character.slug] = Object.assign({}, state.snapshots[character.slug], { perks: { Bartering: 2 } });
   assert.equal(perksText(character), "Bartering 2");
-  state.addonCharacters = [addonCharacter({ slug: character.slug, perks: { "Working Overtime": 3, Bartering: 1 } })];
+  state.snapshots[character.slug] = Object.assign({}, state.snapshots[character.slug], { perks: { "Working Overtime": 3, Bartering: 1 } });
   assert.equal(perksText(character), "Working Overtime 3 · Bartering 1");
   assert.equal(perksText(null), "");
-  state.addonCharacters = null;
 });

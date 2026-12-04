@@ -125,23 +125,18 @@ export function listedCharacters(): Character[] {
   });
 }
 
-function addonPerkRank(slug: string, perkName: string): number | null {
-  if (state.addonCharacters === null) {
-    return null;
+export function perkRank(snapshot: Snapshot | null | undefined, perkName: string): number {
+  if (!snapshot || !snapshot.perks) {
+    return 0;
   }
-  for (const character of state.addonCharacters) {
-    if (character.slug === slug && character.perks !== null) {
-      return character.perks[perkName] || 0;
-    }
-  }
-  return null;
+  return snapshot.perks[perkName] || 0;
 }
 
 function perkRankOf(character: Character | null, perkName: string): number {
   if (character === null) {
     return 0;
   }
-  return addonPerkRank(character.slug, perkName) || 0;
+  return perkRank(state.snapshots[character.slug], perkName);
 }
 
 export function barteringRankOf(character: Character | null): number {

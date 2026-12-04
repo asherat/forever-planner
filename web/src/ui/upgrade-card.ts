@@ -436,8 +436,8 @@ function auctionPrice(item: Item, gain: number, unit: string): RowPrice | null {
   return { key: "auction", label: "AH", copper: price, note: "", title: title };
 }
 
-function craftPrice(craftSource: CraftSource, snapshot: Snapshot, character: Character): RowPrice {
-  const cost = averageMaterialCost(craftSource, snapshot, character, state);
+function craftPrice(craftSource: CraftSource, snapshot: Snapshot): RowPrice {
+  const cost = averageMaterialCost(craftSource, snapshot, state);
   if (cost.total === 0 && cost.missing > 0) {
     return { key: "craft", label: "Craft", copper: null, note: "no prices yet", title: "None of its materials has a price yet" };
   }
@@ -447,7 +447,7 @@ function craftPrice(craftSource: CraftSource, snapshot: Snapshot, character: Cha
   return { key: "craft", label: "Craft", copper: cost.total, note: "", title: "What its materials cost" };
 }
 
-export function rowPrices(item: Item, craftSource: CraftSource | null, snapshot: Snapshot, character: Character, gain: number, unit: string): RowPrice[] {
+export function rowPrices(item: Item, craftSource: CraftSource | null, snapshot: Snapshot, gain: number, unit: string): RowPrice[] {
   const prices: RowPrice[] = [];
   if (state.tsm === null) {
     return prices;
@@ -457,7 +457,7 @@ export function rowPrices(item: Item, craftSource: CraftSource | null, snapshot:
     prices.push(auction);
   }
   if (craftSource !== null) {
-    prices.push(craftPrice(craftSource, snapshot, character));
+    prices.push(craftPrice(craftSource, snapshot));
   }
   return prices;
 }
