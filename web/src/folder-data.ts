@@ -1,5 +1,5 @@
 import "./legacy.ts";
-import { ADDON_SAVED_VARIABLES_FILE, addonInventory, charactersFromSaves, oldestAddonVersion, rememberAddonCharacters } from "./addon.ts";
+import { ADDON_SAVED_VARIABLES_FILE, addonInventory, oldestAddonVersion, readAddonSaves, rememberAddonCharacters, withEarlierCharacters } from "./addon.ts";
 import { shortDateTime } from "./dates.ts";
 import { QUESTIE } from "./questie.ts";
 import type { QuestieDetails } from "./questie.ts";
@@ -8,6 +8,8 @@ import { TSM } from "./tsm.ts";
 import { WOW_FOLDER } from "./wow-folder.ts";
 
 type FolderReader = (folder: FileSystemDirectoryHandle) => Promise<void>;
+
+export const UNREADABLE_SAVE = "a save couldn't be read";
 
 export interface FolderScope {
   currentPriceScope(): { ruleset: string; faction: string };
@@ -76,9 +78,14 @@ async function readDisenchantFromFolder(folder: FileSystemDirectoryHandle): Prom
 
 async function readAddonFromFolder(folder: FileSystemDirectoryHandle): Promise<void> {
   const files = await WOW_FOLDER.readSavedVariablesFiles(folder, ADDON_SAVED_VARIABLES_FILE);
-  const characters = charactersFromSaves(files.map(function textOf(file) {
+  const reading = readAddonSaves(files.map(function textOf(file) {
     return file.text;
   }));
+  let characters = reading.characters;
+  if (reading.unreadable > 0) {
+    state.folderErrors.addon = UNREADABLE_SAVE;
+    characters = withEarlierCharacters(characters, state.addonCharacters || []);
+  }
   state.addonVersion = oldestAddonVersion(characters);
   if (characters.length === 0) {
     rememberAddonCharacters(null);

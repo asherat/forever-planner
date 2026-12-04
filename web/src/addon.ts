@@ -144,12 +144,35 @@ export function oldestAddonVersion(characters: AddonCharacter[]): string | null 
   return oldest;
 }
 
-export function charactersFromSaves(texts: string[]): AddonCharacter[] {
+export interface SaveReading {
+  characters: AddonCharacter[];
+  unreadable: number;
+}
+
+export function readAddonSaves(texts: string[]): SaveReading {
   let characters: AddonCharacter[] = [];
+  let unreadable = 0;
   for (const text of texts) {
-    characters = characters.concat(parseAddonSave(text));
+    try {
+      characters = characters.concat(parseAddonSave(text));
+    } catch {
+      unreadable += 1;
+    }
   }
-  return newestAddonCharacters(characters);
+  return { characters: newestAddonCharacters(characters), unreadable: unreadable };
+}
+
+export function charactersFromSaves(texts: string[]): AddonCharacter[] {
+  return readAddonSaves(texts).characters;
+}
+
+export function withEarlierCharacters(read: AddonCharacter[], earlier: AddonCharacter[]): AddonCharacter[] {
+  const readSlugs = new Set(read.map(function slugOf(character) {
+    return character.slug;
+  }));
+  return read.concat(earlier.filter(function isMissing(character) {
+    return !readSlugs.has(character.slug);
+  }));
 }
 
 export function parseAddonSave(text: string): AddonCharacter[] {

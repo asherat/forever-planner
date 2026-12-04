@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import "../../web/src/legacy.ts";
-import { pickWowFolder } from "../../web/src/ui/folder-picker.ts";
+import { canReadFolders, pickWowFolder } from "../../web/src/ui/folder-picker.ts";
 
 function statusLine(): HTMLElement {
   document.body.innerHTML = "<p id=\"status-line\"></p>";
@@ -31,5 +31,15 @@ test("a folder without Interface/AddOns asks for the WoW folder", async function
   };
   expect(await pickWowFolder()).toBe(false);
   expect(line.textContent).toBe("That folder has no Interface/AddOns inside. Pick your World of Warcraft or _forever_ folder.");
+  window.showDirectoryPicker = undefined;
+});
+
+test("only a browser with a folder picker can read the WoW folder", function readsFolders() {
+  window.showDirectoryPicker = undefined;
+  expect(canReadFolders()).toBe(false);
+  window.showDirectoryPicker = function pick(): Promise<FileSystemDirectoryHandle> {
+    return Promise.resolve(folderWithout("Downloads"));
+  };
+  expect(canReadFolders()).toBe(true);
   window.showDirectoryPicker = undefined;
 });
