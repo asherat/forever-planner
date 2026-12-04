@@ -20,7 +20,7 @@ vi.mock("../../web/src/ui/settings.ts", function settingsMock() {
     removal: removal,
     removeCharacter: function remove(slug: string) { calls.removed.push(slug); },
     undoRemoval: function undo() { calls.undone += 1; },
-    settingsForm: reactive({ tab: "characters", lookahead: "3" })
+    settingsForm: reactive({ tab: "characters" })
   };
 });
 

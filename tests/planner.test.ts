@@ -7,7 +7,8 @@ import { averageMaterialCost, cheapestCost, earliestSourceLevel, hasKnownSource,
 import { dropFinishedZones, isRouteActive } from "../web/src/route.ts";
 import { compareUpgradeOptions, emptyBlockList, isOffPath, isUpgradeForAnySpec, offPathCandidates, pairedUpgradeOptions, quickerOption, rankedCandidatesForSlot, routeAvailability, upgradeOptions } from "../web/src/upgrades.ts";
 import { clampedLookahead, validatedSettings } from "../web/src/settings.ts";
-import { selectedCharacter } from "../web/src/state.ts";
+import { STORAGE_KEYS, selectedCharacter } from "../web/src/state.ts";
+import { changeLookahead } from "../web/src/ui/play-controls.ts";
 import { auctionOnlyText, describeSource, effectNote, gainView, goldShortOf, missingReputationText, offPathText, rowPrices, slotGainBadge, statLabel } from "../web/src/ui/upgrade-card.ts";
 import type { Candidate, CraftSource, Item, ItemScan, ItemSource, QuestieQuest, SlotDefinition, Swing } from "../web/src/types.ts";
 
@@ -237,6 +238,17 @@ test("a battleground reward needs the standing the game asks for, with the facti
   assert.equal(meetsReputation(item, snapshot, state), true);
   assert.equal(reputationRequirementText(item, snapshot, state), "Requires Silverwing Sentinels - Exalted (you have it)");
   window.FOREVER_VENDOR_REPUTATIONS = undefined;
+});
+
+test("the levels ahead typed above the upgrades are saved, kept between 0 and 10", function changesLookahead() {
+  const { state } = resetPlanner();
+  changeLookahead("6");
+  assert.equal(state.settings.lookaheadLevels, 6);
+  assert.equal(JSON.parse(localStorage.getItem(STORAGE_KEYS.settings) || "{}").lookaheadLevels, 6);
+  changeLookahead("40");
+  assert.equal(state.settings.lookaheadLevels, 10);
+  changeLookahead("");
+  assert.equal(state.settings.lookaheadLevels, 0);
 });
 
 test("imported settings get a sane lookahead and gold limit", function validatesImportedSettings() {

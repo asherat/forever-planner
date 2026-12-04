@@ -2,7 +2,8 @@ import "../legacy.ts";
 import { activeSpec, characterPlaystyle, characterSpecs, hasFeralSpec, isPvpRuleset, specLabel } from "../scoring.ts";
 import { specIconUrl } from "../prices.ts";
 import type { Character, Snapshot } from "../types.ts";
-import { saveSettings, selectedCharacter } from "../state.ts";
+import { saveSettings, selectedCharacter, state } from "../state.ts";
+import { clampedLookahead } from "../settings.ts";
 import { render } from "../gear.ts";
 
 interface Choice {
@@ -103,6 +104,12 @@ export function chooseFeralForm(value: string): void {
   applyChoice(function setFeralForm(character) {
     character.feralForm = value;
   });
+}
+
+export function changeLookahead(value: string): void {
+  state.settings.lookaheadLevels = clampedLookahead(value);
+  saveSettings();
+  render();
 }
 
 export function changeGoldLimit(value: string): void {

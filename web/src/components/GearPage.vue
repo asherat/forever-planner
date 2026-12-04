@@ -10,7 +10,8 @@ import ProgramFilesHint from "./ProgramFilesHint.vue";
 import RoutePanel from "./RoutePanel.vue";
 import SlotColumn from "./SlotColumn.vue";
 import UndoNotice from "./UndoNotice.vue";
-import { selectedCharacter, state } from "../state.ts";
+import { MAX_LOOKAHEAD_LEVELS, selectedCharacter, state } from "../state.ts";
+import { changeLookahead } from "../ui/play-controls.ts";
 import { ADDON_DOWNLOAD_URL, portraitFailed } from "../ui/portrait.ts";
 import { characterHeader } from "../ui/character-header.ts";
 import { connectWowFolder } from "../ui/settings.ts";
@@ -41,6 +42,10 @@ const isWaiting = computed(function nothingLoaded() {
 const lookahead = computed(function lookaheadLevels() {
   return String(state.settings.lookaheadLevels);
 });
+
+function lookaheadChanged(event: Event): void {
+  changeLookahead((event.target as HTMLInputElement).value);
+}
 
 const routeCredit = window.ZONE_GUIDE.credit;
 const addonUrl = ADDON_DOWNLOAD_URL;
@@ -86,7 +91,7 @@ const readsFolders = canReadFolders();
 
       <section id="priorities" :hidden="isWaiting">
         <h2>What to get next</h2>
-        <p class="muted">Biggest gain first, within <span id="lookahead-label">{{ lookahead }}</span> levels of you. Click one to add it to your plan.</p>
+        <p class="muted">Biggest gain first, within <input id="lookahead-input" class="inline-number" type="number" min="0" :max="MAX_LOOKAHEAD_LEVELS" step="1" inputmode="numeric" aria-label="Levels above you" :value="lookahead" @change="lookaheadChanged"> levels of you. Click one to add it to your plan.</p>
         <MissingDataNotices />
         <div id="undo-notice"><UndoNotice /></div>
         <ol id="priority-list" class="priority-list"><PriorityList /></ol>
