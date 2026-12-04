@@ -1,7 +1,9 @@
 import "./legacy.ts";
 import { dungeonForArea, guideZone } from "./route.ts";
 import type { Character, CraftSource, FolderData, Item, ItemScan, ItemSource, QuestieItemDetail, QuestieQuest, ReputationRequirement, Snapshot } from "./types.ts";
-import { isBlackMarketVendor, isVendorSoldInBulk, preferredOffer, priceFor, unitCost, vendorDiscountRate } from "./prices.ts";
+import { isBlackMarketVendor, priceFor, unitCost, vendorDiscountRate } from "./prices.ts";
+import { buyOffer } from "./crafting-plan.ts";
+import type { Supply } from "./crafting-plan.ts";
 import { knowsRecipe, perkRank, professionOf } from "./state.ts";
 import { entriesFor, forgetEntries, keyedCache } from "./keyed-cache.ts";
 
@@ -659,18 +661,12 @@ export function equippedItemIds(snapshot: Snapshot): Set<number> {
   return itemIds;
 }
 
+function materialSupply(snapshot: Snapshot, folder: FolderData): Supply {
+  return { tsm: folder.tsm, questie: folder.questie, factionLetter: factionLetter(snapshot.factionType), barteringRank: perkRank(snapshot, "Bartering"), stock: [], disenchant: null, hasEnchanter: false };
+}
+
 function materialUnitPrice(itemId: number, snapshot: Snapshot, folder: FolderData): number | null {
-  let vendor: { price: number } | null = null;
-  const known = window.FOREVER_CRAFTING_ITEMS[itemId];
-  if (known && known.vendorPrice && known.vendorPrice > 0 && isVendorSoldInBulk(folder.questie, itemId, factionLetter(snapshot.factionType))) {
-    vendor = { price: known.vendorPrice * (1 - vendorDiscountRate(perkRank(snapshot, "Bartering"))) };
-  }
-  let auction: { price: number } | null = null;
-  const auctionPrice = unitCost(folder.tsm, itemId);
-  if (auctionPrice !== null) {
-    auction = { price: auctionPrice };
-  }
-  const offer = preferredOffer(vendor, auction);
+  const offer = buyOffer(itemId, materialSupply(snapshot, folder));
   if (offer === null) {
     return null;
   }

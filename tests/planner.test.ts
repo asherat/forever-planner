@@ -501,6 +501,17 @@ test("a craft's cost counts every material at market price, even ones you have",
   assert.deepEqual(averageMaterialCost(craft, snapshot, state), { total: 640, missing: 0 });
 });
 
+test("a craft's materials are priced like the crafting tool: vendor thread always, no auction price for bound ones", function craftCostPricesLikeCraftingTool() {
+  const { snapshot, state } = resetPlanner([]);
+  window.FOREVER_CRAFTING_ITEMS = { 2320: { name: "Coarse Thread", vendorPrice: 10 }, 4000: { name: "Bound Shard", bindOnPickup: true } } as unknown as typeof window.FOREVER_CRAFTING_ITEMS;
+  state.questie = questieDetails({ items: { 2320: questieItem([{ type: "vendor", npc: "Trader", friendlyTo: "AH" }]) } });
+  state.tsm = tsmPrices({ prices: { 2320: tsmPrice(5, 5, 9), 4000: tsmPrice(300, 300, 2) } });
+  const thread: CraftSource = { type: "craft", profession: "Tailoring", recipeId: 1, reagents: [{ id: 2320, name: "Coarse Thread", quantity: 2 }] };
+  const bound: CraftSource = { type: "craft", profession: "Tailoring", recipeId: 2, reagents: [{ id: 4000, name: "Bound Shard", quantity: 1 }] };
+  assert.deepEqual(averageMaterialCost(thread, snapshot, state), { total: 20, missing: 0 });
+  assert.deepEqual(averageMaterialCost(bound, snapshot, state), { total: 0, missing: 1 });
+});
+
 test("a pick is off your path when no zone on it has it, but a dungeon or the auction house still counts", function picksOffPathNeedNoZone() {
   const valeHelm = sampleItem({ id: 140, name: "Vale Helm", slot: "HEAD", stats: { AGILITY: 15 }, sources: [questSource(995, "Vale Quest", "Stranglethorn Vale")] });
   const auctionHelm = sampleItem({ id: 141, name: "Auction Helm", slot: "HEAD", stats: { AGILITY: 12 }, sources: [] });
