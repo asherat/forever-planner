@@ -7,7 +7,7 @@
 - Pick a character, a profession and a target skill (by default the end of your next trainer rank), then **Make plans**. The plan uses your auction house's prices and picks the cheapest recipes that still give sure skill-ups.
 - Every plan comes as two tabs:
   - **Easy leveling** keeps what you spend low. It only counts what a vendor pays for what you make.
-  - **Profit: sell what you make** also counts selling on the auction house and disenchanting. It can cost less in the end, but it spends more up front and you have to sell. The tab says how much of the money back depends on sales.
+  - **Profit: sell what you make** also counts selling on the auction house and disenchanting. It can cost less in the end, but it spends more up front and you have to sell. The tab says how much of what selling pays you depends on auction house sales, or "same as Easy" when the auction house wouldn't change the plan.
 - The line under the form holds your Working Overtime and Bartering perks, and whether to use crafts with a cooldown.
 - **Compare professions** shows what each crafting profession costs a new character to reach 150, 225 and 300.
 

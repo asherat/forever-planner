@@ -543,30 +543,63 @@ export interface PlanTab {
   net: number;
   salesBack: number;
   showsRisk: boolean;
+  backLabel: string;
+  numbersTitle: string;
+  sameAsEasy: boolean;
 }
 
 const MIN_SHOWN_SALES_BACK = 100;
 
 const PLAN_TAB_TITLES: Record<PlanPath, string> = { easy: "Easy leveling", profit: "Profit: sell what you make" };
 
+const BACK_LABELS: Record<PlanPath, string> = { easy: "vendors pay you", profit: "selling pays you" };
+
+const NUMBERS_TITLES: Record<PlanPath, string> = {
+  easy: "What the plan costs, and what you get back selling what it makes to a vendor",
+  profit: "What the plan costs, and what you get back selling what it makes on the auction house or to a vendor, or disenchanting it"
+};
+
 export function planTabTitle(path: PlanPath): string {
   return PLAN_TAB_TITLES[path];
 }
 
 function planTab(path: PlanPath, totals: PlanTotals | null, open: boolean, busy: boolean): PlanTab {
+  const tab: PlanTab = { path: path, title: planTabTitle(path), open: open, hasPlan: false, busy: busy, total: 0, moneyBack: 0, net: 0, salesBack: 0, showsRisk: false, backLabel: BACK_LABELS[path], numbersTitle: NUMBERS_TITLES[path], sameAsEasy: false };
   if (totals === null) {
-    return { path: path, title: planTabTitle(path), open: open, hasPlan: false, busy: busy, total: 0, moneyBack: 0, net: 0, salesBack: 0, showsRisk: false };
+    return tab;
   }
-  return { path: path, title: planTabTitle(path), open: open, hasPlan: true, busy: busy, total: totals.total, moneyBack: totals.moneyBack, net: totals.total - totals.moneyBack, salesBack: totals.salesBack, showsRisk: !busy && totals.salesBack >= MIN_SHOWN_SALES_BACK };
+  return Object.assign(tab, { hasPlan: true, total: totals.total, moneyBack: totals.moneyBack, net: totals.total - totals.moneyBack, salesBack: totals.salesBack, showsRisk: !busy && totals.salesBack >= MIN_SHOWN_SALES_BACK });
+}
+
+function isSameAsEasy(tab: PlanTab, easy: PlanTab): boolean {
+  return tab !== easy && tab.hasPlan && easy.hasPlan && !tab.busy && !easy.busy && tab.total === easy.total && tab.moneyBack === easy.moneyBack;
+}
+
+function isEasyTab(tab: PlanTab): boolean {
+  return tab.path === "easy";
+}
+
+function markSameAsEasy(tabs: PlanTab[]): PlanTab[] {
+  const easy = tabs.find(isEasyTab);
+  if (easy === undefined) {
+    return tabs;
+  }
+  for (const tab of tabs) {
+    if (isSameAsEasy(tab, easy)) {
+      tab.sameAsEasy = true;
+      tab.showsRisk = false;
+    }
+  }
+  return tabs;
 }
 
 export function planTabs(openPath: PlanPath, openTotals: PlanTotals | null, otherTotals: PlanTotals | null, busyKey: string): PlanTab[] {
-  return PLAN_PATHS.map(function tabOf(path) {
+  return markSameAsEasy(PLAN_PATHS.map(function tabOf(path) {
     if (path === openPath) {
       return planTab(path, openTotals, true, busyKey === "tab:" + path);
     }
     return planTab(path, otherTotals, false, busyKey === "tab:" + path);
-  });
+  }));
 }
 
 function pricesText(createdAt: number): string {
