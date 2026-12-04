@@ -1,7 +1,7 @@
 import { reactive } from "vue";
 import "../legacy.ts";
 import { characterSpecs, specLabel } from "../scoring.ts";
-import { clampedLookahead, validatedSettings } from "../settings.ts";
+import { validatedSettings } from "../settings.ts";
 import { addonStatusText, forgetAddonCharacters, inventoryStatusText, questieStatusText, readWowFolder, tsmStatusText } from "../folder-data.ts";
 import { applyAddonCharacters } from "../addon.ts";
 import { findCharacter, listedCharacters, saveSettings, setStatus, state } from "../state.ts";
@@ -17,8 +17,7 @@ export const SETTINGS_TABS = [
 ];
 
 export const settingsForm = reactive({
-  tab: "characters",
-  lookahead: ""
+  tab: "characters"
 });
 
 export const removal = reactive({ slug: "", name: "" });
@@ -34,13 +33,11 @@ export function showSettingsTab(tabKey: string): void {
 }
 
 export function openSettings(): void {
-  settingsForm.lookahead = String(state.settings.lookaheadLevels);
   showSettingsTab("characters");
   settingsDialog().showModal();
 }
 
 export function closeSettings(): void {
-  state.settings.lookaheadLevels = clampedLookahead(settingsForm.lookahead);
   saveSettings();
   render();
 }

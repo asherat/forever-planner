@@ -5,7 +5,7 @@
 ## Upgrades
 
 - Your character is shown like the game's character pane. A slot with an upgrade shows how much it adds to your whole gear, and a ✓ means it's in your plan. Hover a slot to compare, click it to jump to its upgrades.
-- Upgrades are listed biggest gain first. Each slot has its best upgrade and often a **Quicker** one you can get now. A row shows where to get the item, its price and its gain as a share of your whole gear.
+- Upgrades are listed biggest gain first, up to the number of levels above you set in the line above the list. Each slot has its best upgrade and often a **Quicker** one you can get now. A row shows where to get the item, its price and its gain as a share of your whole gear.
 - Only things you can actually get are suggested: your faction and class, a reputation within one standing of yours, quests you haven't done, and items that are in the game.
 - Choose main or off spec (cat or bear for ferals), questing or dungeons, and the most gold you'll spend on one upgrade. Questing on a PvP realm values Stamina more.
 - Item effects such as procs and trinkets count where they can be valued. Hover an item to see how.
