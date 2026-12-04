@@ -115,7 +115,7 @@ function hasReadAddonSaves(): boolean {
 }
 
 export function leaveOutRemovedCharacters(): void {
-  if (hasReadAddonSaves()) {
+  if (hasReadAddonSaves() || state.inventory !== null) {
     state.inventory = addonInventory(state.addonCharacters);
   }
 }

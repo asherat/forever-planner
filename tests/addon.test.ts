@@ -6,7 +6,7 @@ import type { Item, Snapshot } from "../web/src/types.ts";
 import { NEWEST_ADDON_VERSION, addonInventory, addonSnapshot, applyAddonCharacters, charactersFromSaves, isOlderVersion, oldestAddonVersion, parseAddonSave, parseItemLink, readAddonSaves, rememberAddonCharacters, restoreAddonCharacters, withEarlierCharacters } from "../web/src/addon.ts";
 import { barteringRankOf, listedCharacters, workingOvertimeRankOf } from "../web/src/state.ts";
 import { includedInventoryCharacters } from "../web/src/ui/price-scope.ts";
-import { removeCharacter, undoRemoval } from "../web/src/ui/settings.ts";
+import { importSettings, removeCharacter, undoRemoval } from "../web/src/ui/settings.ts";
 import { addonNotice } from "../web/src/ui/addon-notice.ts";
 import { missingDataNotices } from "../web/src/ui/missing-data.ts";
 import { readFileSync } from "node:fs";
@@ -308,6 +308,28 @@ test("removing a character in the settings leaves its bags out at once, and Undo
   state.inventory = null;
   removeCharacter("other-hero");
   assert.equal(state.inventory, null);
+});
+
+test("a removal still leaves the bags out after the folder permission lapses, and a backup without it brings them back", async function removalAfterPermissionLapse() {
+  const { state } = resetPlanner(CATALOG);
+  function holding(name: string): string[] {
+    const record = heroRecord(name, "true");
+    record.splice(record.length - 1, 0, "[\"bags\"] = {", "[2589] = 5,", "},");
+    return record;
+  }
+  rememberAddonCharacters(parseAddonSave(savedFile([holding("Test"), holding("Other")])));
+  state.inventory = addonInventory(state.addonCharacters);
+  state.wowFolderConnected = false;
+  state.folderErrors = {};
+  const backup = JSON.stringify(state.settings);
+  removeCharacter("other-hero");
+  assert.deepEqual(Object.keys(state.inventory?.characters || {}), ["Test Hero"]);
+  const statusLine = { textContent: "", dataset: {} };
+  globalThis.document = { getElementById: function statusElement() { return statusLine; } } as unknown as Document;
+  await importSettings(new File([backup], "upgradinator-settings.json", { type: "application/json" }));
+  Reflect.deleteProperty(globalThis, "document");
+  assert.equal(statusLine.textContent, "Settings loaded.");
+  assert.deepEqual(Object.keys(state.inventory?.characters || {}), ["Test Hero", "Other Hero"]);
 });
 
 test("the site's newest addon version is the version in the addon's own files", function theSiteSNewestAddon() {

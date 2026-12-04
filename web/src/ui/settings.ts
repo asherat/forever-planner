@@ -227,9 +227,7 @@ function applyImportedText(text: string): void {
       return;
     }
     state.settings = imported;
-    saveSettings();
-    applyAddonCharacters();
-    render();
+    showCharacterChange();
     setStatus("Settings loaded.", "success");
   } catch {
     setStatus("That file is not a valid settings file.", "error");

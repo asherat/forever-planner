@@ -47,7 +47,7 @@ export function currentPriceScope(): PriceScope {
 }
 
 export function ownFactionLetter(): string {
-  return factionLetterOf(currentPriceScope().faction.toUpperCase());
+  return factionLetterOf(String(currentPriceScope().faction).toUpperCase());
 }
 
 function isScope(scope: PriceScope, ruleset: string, faction: string): boolean {
