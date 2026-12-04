@@ -271,7 +271,7 @@ export function comparisonTooltip(slotDefinition: SlotDefinition, snapshot: Snap
   const upgradeStats = upgradeItem.stats || {};
   const newDamage = weaponDamagePerSecond(upgradeItem);
   if (newDamage > 0) {
-    const damageDifference = Math.round((newDamage - weaponDamagePerSecond(currentItems[0])) * 10) / 10;
+    const damageDifference = Math.round((newDamage - weaponDamagePerSecond(snapshot.equipment[slotDefinition.key])) * 10) / 10;
     let damageClass = differenceClass(damageDifference);
     let damageText = newDamage.toFixed(1) + " damage per second" + differenceText(damageDifference);
     if (weaponDamageWeight(upgradeItem, characterWeights(character, snapshot), slotDefinition.key) <= 0) {
