@@ -2,6 +2,10 @@ import "../legacy.ts";
 import { setStatus } from "../state.ts";
 import { WOW_FOLDER } from "../wow-folder.ts";
 
+export function canReadFolders(): boolean {
+  return typeof window.showDirectoryPicker === "function";
+}
+
 export async function pickWowFolder(): Promise<boolean> {
   if (!window.showDirectoryPicker) {
     setStatus("This browser can't read local folders. Use Chrome or Edge.", "error");

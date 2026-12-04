@@ -3,12 +3,15 @@ import { mount } from "@vue/test-utils";
 import { reactive } from "vue";
 import type { AddonNoticeView } from "../../web/src/ui/addon-notice.ts";
 
-const shown: { notice: AddonNoticeView | null } = reactive({ notice: null });
+const shown: { notice: AddonNoticeView | null; unreadable: boolean } = reactive({ notice: null, unreadable: false });
 
 vi.mock("../../web/src/ui/addon-notice.ts", function addonNoticeMock() {
   return {
     addonNotice: function notice() {
       return shown.notice;
+    },
+    hasUnreadableSave: function unreadable() {
+      return shown.unreadable;
     }
   };
 });
@@ -25,4 +28,13 @@ test("says the addon is out of date, with both versions and where to download it
   shown.notice = null;
   await view.vm.$nextTick();
   expect(view.find(".addon-notice").exists()).toBe(false);
+});
+
+test("a save that couldn't be read gets its own line, saying its characters are from last time", async function unreadableSave() {
+  const view = mount(AddonNotice);
+  expect(view.find(".addon-notice").exists()).toBe(false);
+  shown.unreadable = true;
+  await view.vm.$nextTick();
+  expect(view.find(".addon-notice").text()).toBe("One of your Upgradinator saves couldn't be read, so its characters are as they were last time. /reload in game, then press Refresh.");
+  shown.unreadable = false;
 });
