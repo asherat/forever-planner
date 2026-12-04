@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { addonsDirectory, readAddonFile, readSavedVariablesFiles } from "../web/src/wow-folder.ts";
+import { WOW_FOLDER, addonsDirectory, readAddonFile, readSavedVariablesFiles } from "../web/src/wow-folder.ts";
 
 interface FakeFile {
   kind: "file";
@@ -101,4 +101,14 @@ test("reads a saved-variables file from every account that has one", async funct
   const files = await readSavedVariablesFiles(asHandle(gameFolder("_forever_")), "TradeSkillMaster.lua");
   assert.deepEqual(files, [{ account: "123456#1", text: "first account", modifiedAt: 1700000000000 }]);
   assert.deepEqual(await readSavedVariablesFiles(asHandle(folder("Desktop", {})), "TradeSkillMaster.lua"), []);
+});
+
+test("a WoW folder is the game folder, the _forever_ folder or one holding Interface or WTF, but never another game version's folder", async function recognisesGameFolders() {
+  const wow = WOW_FOLDER.isGameFolder;
+  assert.equal(await wow(asHandle(folder("World of Warcraft", { _forever_: folder("_forever_", {}) }))), true);
+  assert.equal(await wow(asHandle(folder("_forever_", {}))), true);
+  assert.equal(await wow(asHandle(folder("Games", { WTF: folder("WTF", {}) }))), true);
+  assert.equal(await wow(asHandle(folder("_retail_", { Interface: folder("Interface", {}), WTF: folder("WTF", {}) }))), false);
+  assert.equal(await wow(asHandle(folder("AddOns", { QuestieDB: folder("QuestieDB", {}) }))), false);
+  assert.equal(await wow(asHandle(folder("Documents", {}))), false);
 });

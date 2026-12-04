@@ -1,6 +1,7 @@
 import { expect, test } from "vitest";
 import "../../web/src/legacy.ts";
 import { canReadFolders, pickWowFolder } from "../../web/src/ui/folder-picker.ts";
+import { state } from "../../web/src/state.ts";
 
 function statusLine(): HTMLElement {
   document.body.innerHTML = "<p id=\"status-line\"></p>";
@@ -24,13 +25,14 @@ test("a browser that can't read folders is told to use Chrome or Edge", async fu
   expect(line.dataset.kind).toBe("error");
 });
 
-test("a folder without Interface/AddOns asks for the WoW folder", async function notTheWowFolder() {
+test("a folder that isn't the game's asks for the WoW folder and is remembered as wrong", async function notTheWowFolder() {
   const line = statusLine();
   window.showDirectoryPicker = function pick(): Promise<FileSystemDirectoryHandle> {
     return Promise.resolve(folderWithout("Downloads"));
   };
   expect(await pickWowFolder()).toBe(false);
-  expect(line.textContent).toBe("That folder has no Interface/AddOns inside. Pick your World of Warcraft or _forever_ folder.");
+  expect(line.textContent).toBe("That isn't the World of Warcraft folder. Pick the one that holds _forever_.");
+  expect(state.folderCheck).toEqual({ isGameFolder: false, addons: [] });
   window.showDirectoryPicker = undefined;
 });
 
