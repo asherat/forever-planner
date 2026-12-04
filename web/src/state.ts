@@ -125,13 +125,6 @@ export function selectedPlayer(): Player | null {
   return { character: character, snapshot: state.snapshots[character.slug] };
 }
 
-export function isRemovedName(name: string): boolean {
-  const removed = state.settings.removedCharacters || {};
-  return state.settings.characters.some(function removedWithName(character) {
-    return character.displayName === name && removed[character.slug] !== undefined;
-  });
-}
-
 export function listedCharacters(): Character[] {
   return state.settings.characters.filter(function hasAddonData(character) {
     return Boolean(state.snapshots[character.slug]);

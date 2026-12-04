@@ -4,7 +4,7 @@ import { resetPlanner } from "./helpers/realm.ts";
 import { questieDetails, tsmPrices } from "./helpers/fixtures.ts";
 import type { Item, Snapshot } from "../web/src/types.ts";
 import { NEWEST_ADDON_VERSION, addonInventory, addonSnapshot, applyAddonCharacters, charactersFromSaves, isOlderVersion, oldestAddonVersion, parseAddonSave, parseItemLink, readAddonSaves, rememberAddonCharacters, restoreAddonCharacters, withEarlierCharacters } from "../web/src/addon.ts";
-import { barteringRankOf, isRemovedName, listedCharacters, workingOvertimeRankOf } from "../web/src/state.ts";
+import { barteringRankOf, listedCharacters, workingOvertimeRankOf } from "../web/src/state.ts";
 import { includedInventoryCharacters } from "../web/src/ui/price-scope.ts";
 import { removeCharacter, undoRemoval } from "../web/src/ui/settings.ts";
 import { addonNotice } from "../web/src/ui/addon-notice.ts";
@@ -278,7 +278,6 @@ test("a removed character is left out, its inventory too, until the addon saves 
   assert.deepEqual(namesOf(listedCharacters()), ["Test Hero"]);
   assert.equal(state.snapshots["other-hero"], undefined);
   assert.equal(state.settings.selectedCharacterSlug, "test-hero");
-  assert.equal(isRemovedName("Other Hero"), true);
   assert.deepEqual(Object.keys(state.inventory?.characters || {}), ["Test Hero"]);
   assert.equal(state.inventory?.modifiedAt, savedSeconds * 1000);
   assert.deepEqual(namesOf(includedInventoryCharacters()), ["Test Hero"]);
