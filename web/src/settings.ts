@@ -31,6 +31,20 @@ function validatedCharacter(candidate: unknown): Character | null {
   return character;
 }
 
+function validatedRemovals(value: unknown): Record<string, number> | null {
+  if (!isObject(value)) {
+    return null;
+  }
+  const removals: Record<string, number> = {};
+  for (const slug of Object.keys(value)) {
+    const removedAt = value[slug];
+    if (typeof removedAt === "number" && removedAt >= 0) {
+      removals[slug] = removedAt;
+    }
+  }
+  return removals;
+}
+
 export function validatedSettings(imported: unknown): Settings | null {
   if (!isObject(imported) || !Array.isArray(imported.characters)) {
     return null;
@@ -51,6 +65,13 @@ export function validatedSettings(imported: unknown): Settings | null {
   }
   if (settings.selectedCharacterSlug === null && settings.characters.length > 0) {
     settings.selectedCharacterSlug = settings.characters[0].slug;
+  }
+  if (imported.professionPlanPath === "easy" || imported.professionPlanPath === "profit") {
+    settings.professionPlanPath = imported.professionPlanPath;
+  }
+  const removals = validatedRemovals(imported.removedCharacters);
+  if (removals !== null) {
+    settings.removedCharacters = removals;
   }
   return settings;
 }
