@@ -56,7 +56,7 @@ const readsFolders = canReadFolders();
   <section id="welcome" class="panel" :hidden="isLoaded">
     <h1>Set up</h1>
     <ol class="setup-steps">
-      <li>Get the Upgradinator addon: <a :href="addonUrl" target="_blank" rel="noopener">download it</a> and put its <code>Upgradinator</code> folder in <code>_forever_\Interface\AddOns</code>.</li>
+      <li>Install the <a :href="addonUrl" target="_blank" rel="noopener">Upgradinator addon from CurseForge</a>. The CurseForge app installs QuestieDB with it.</li>
       <li>Log in with each character you want to plan. The addon saves it a few seconds after the loading screen. Open each profession window once so it saves your recipes, and visit your bank and mailbox so it sees what's in them.</li>
       <li v-if="readsFolders"><button type="button" @click="connectWowFolder">Connect WoW folder</button> and pick your World of Warcraft folder.<ProgramFilesHint /></li>
       <li v-else>This browser can't read folders. Use Chrome or Edge.</li>
