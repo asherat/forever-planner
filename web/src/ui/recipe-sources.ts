@@ -131,7 +131,10 @@ function ownFactionTrainers(npcIds: number[]): Trainer[] {
       bothSides.push(trainer);
     }
   }
-  return ownSide.concat(bothSides);
+  if (ownSide.length > 0) {
+    return ownSide;
+  }
+  return bothSides;
 }
 
 function titlePrefix(title: string): string {
