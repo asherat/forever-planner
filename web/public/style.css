@@ -2206,6 +2206,11 @@ legend {
   padding: 8px 14px;
 }
 
+.guide-first-craft-tree {
+  flex-basis: 100%;
+  padding-left: 26px;
+}
+
 .guide-steps {
   gap: 8px;
 }
