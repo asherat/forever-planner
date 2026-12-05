@@ -2,11 +2,12 @@ import "../tests/helpers/globals.ts";
 import { readWowFolder, useFolderScope } from "../web/src/folder-data.ts";
 import { formatMoney } from "../web/src/prices.ts";
 import { isRouteActive } from "../web/src/route.ts";
-import { bestSuffixVariant, canUseItem, characterSpecs, exactSlotGain, isTwoHanded, isWorthwhileGain, isWorthwhileOnPath, itemScore, slotBaseline, slotItemTypes, slotShare, specLabel, suitsSpec, weightsForSpec } from "../web/src/scoring.ts";
-import { cheapestCost, completedQuests, earliestSourceLevel, hasKnownSource, isReputationWithinReach, isWithinGoldLimit, itemUsableLevel, itemsInGame, obtainableSources, onlySkippedDungeons, reputationRequirementText, sourcesForCharacter } from "../web/src/sources.ts";
-import { listedCharacters, loadState, state } from "../web/src/state.ts";
-import { emptyBlockList, pairedUpgradeOptions, rankedCandidatesForSlot, routeAvailability, upgradeOptions } from "../web/src/upgrades.ts";
-import type { Candidate, Character, FolderData, Item, ItemSource, PriceScope, SlotDefinition, Snapshot, UpgradeOptions } from "../web/src/types.ts";
+import { canUseItem, characterSpecs, gainsInEverySlot, isWorthwhileGain, isWorthwhileOnPath, itemScore, slotShare, specLabel, suitsSpec, weightsForSpec } from "../web/src/scoring.ts";
+import type { SlotGain } from "../web/src/scoring.ts";
+import { cheapestCost, completedQuests, earliestSourceLevel, gearQuestieItemIds, gearQuestieQuestIds, hasKnownSource, isReputationWithinReach, isWithinGoldLimit, itemUsableLevel, itemsInGame, obtainableSources, onlySkippedDungeons, reputationRequirementText, sourcesForCharacter } from "../web/src/sources.ts";
+import { listedCharacters, loadState, selectedPlayerScope, state } from "../web/src/state.ts";
+import { candidateVerdict, rankEverySlot, rankedCandidatesForSlot, routeAvailability } from "../web/src/upgrades.ts";
+import type { Candidate, Character, FolderData, Item, ItemSource, SlotDefinition, Snapshot, UpgradeOptions, Weights } from "../web/src/types.ts";
 import { readFromLocalFolder, runDataScripts } from "./local-wow-folder.ts";
 
 interface Player {
@@ -14,10 +15,15 @@ interface Player {
   snapshot: Snapshot;
 }
 
+interface Pick {
+  role: string;
+  candidate: Candidate;
+}
+
 const USAGE = "Usage: node tools/why-not-suggested.ts \"<WoW folder>\" <item id or name> [class or character name]";
 const DATA_SCRIPTS = ["items.js", "item-scan.js", "item-effects.js", "quests.js", "crafting-items.js", "vendor-stock.js", "vendor-reputations.js", "zones.js", "npc-zones.js"];
 const LOOKAHEADS = [3, 10];
-const PAIRED_LOOKAHEAD = 3;
+const PAGE_LOOKAHEAD = 3;
 const TOP_CANDIDATES = 3;
 const LISTED_MATCHES = 15;
 
@@ -26,6 +32,13 @@ function yesNo(value: boolean): string {
     return "yes";
   }
   return "NO";
+}
+
+function listOrNone(values: string[], separator: string): string {
+  if (values.length === 0) {
+    return "none";
+  }
+  return values.join(separator);
 }
 
 function percent(share: number): string {
@@ -62,10 +75,7 @@ function describeSource(source: ItemSource): string {
 }
 
 function sourceList(sources: ItemSource[]): string {
-  if (sources.length === 0) {
-    return "none";
-  }
-  return sources.map(describeSource).join("; ");
+  return listOrNone(sources.map(describeSource), "; ");
 }
 
 function questIdsOf(item: Item, folder: FolderData): number[] {
@@ -88,17 +98,7 @@ function doneQuestsText(item: Item, snapshot: Snapshot, folder: FolderData): str
   const doneIds = questIdsOf(item, folder).filter(function isDone(questId) {
     return done.has(questId);
   });
-  if (doneIds.length === 0) {
-    return "none";
-  }
-  return doneIds.join(", ");
-}
-
-function listOrNone(values: string[]): string {
-  if (values.length === 0) {
-    return "none";
-  }
-  return values.join(", ");
+  return listOrNone(doneIds.map(String), ", ");
 }
 
 function goldLimitText(character: Character): string {
@@ -108,16 +108,7 @@ function goldLimitText(character: Character): string {
   return character.maxGoldPerUpgrade + "g";
 }
 
-function slotsFor(item: Item, snapshot: Snapshot): SlotDefinition[] {
-  return window.GAME_RULES.equipmentSlots.filter(function holdsItem(slotDefinition: SlotDefinition) {
-    if (slotDefinition.key === "OFF_HAND" && isTwoHanded(snapshot.equipment.MAIN_HAND)) {
-      return false;
-    }
-    return !slotDefinition.cosmetic && slotItemTypes(slotDefinition, snapshot).indexOf(item.slot) !== -1;
-  });
-}
-
-function wornText(snapshot: Snapshot, slotKey: string, weights: Record<string, number>): string {
+function wornText(snapshot: Snapshot, slotKey: string, weights: Weights): string {
   const worn = snapshot.equipment[slotKey];
   if (!worn) {
     return "nothing";
@@ -125,101 +116,88 @@ function wornText(snapshot: Snapshot, slotKey: string, weights: Record<string, n
   return worn.name + " (" + itemScore(worn, weights, slotKey).toFixed(1) + ")";
 }
 
-function slotGainLine(item: Item, snapshot: Snapshot, slotDefinition: SlotDefinition, weights: Record<string, number>): string {
-  const variant = bestSuffixVariant(item, weights, slotDefinition.key);
-  const gain = exactSlotGain(slotDefinition, snapshot, variant, weights);
-  const baseline = slotBaseline(slotDefinition, snapshot, isTwoHanded(variant), weights);
-  return "  " + slotDefinition.key + " wears " + wornText(snapshot, slotDefinition.key, weights) + ": gain " + gain.toFixed(1) + " = " + percent(slotShare(gain, baseline)) + " of the slot; 5% bar " + yesNo(isWorthwhileGain(gain, baseline)) + "; 2.5% \"On your way\" bar " + yesNo(isWorthwhileOnPath(gain, baseline));
+function slotGainLine(snapshot: Snapshot, slot: SlotGain, weights: Weights): string {
+  const key = slot.slotDefinition.key;
+  return "  " + key + " wears " + wornText(snapshot, key, weights) + ": gain " + slot.gain.toFixed(1) + " = " + percent(slotShare(slot.gain, slot.baseline)) + " of the slot; 5% bar " + yesNo(isWorthwhileGain(slot.gain, slot.baseline)) + "; 2.5% \"On your way\" bar (path only) " + yesNo(isWorthwhileOnPath(slot.gain, slot.baseline));
 }
 
 function candidateText(candidate: Candidate): string {
   return candidate.item.name + " +" + candidate.gain + " @" + candidate.availableLevel;
 }
 
-function rankLine(item: Item, player: Player, slotDefinition: SlotDefinition, lookahead: number, folder: FolderData): string {
-  const ranked = rankedCandidatesForSlot(slotDefinition, player.snapshot, player.character, lookahead, folder);
+function placeText(item: Item, ranked: Candidate[], verdict: Candidate | string): string {
   const position = ranked.findIndex(function isItem(candidate) {
     return candidate.item.id === item.id;
   });
-  let place = "not ranked";
   if (position !== -1) {
-    place = "#" + (position + 1);
+    return "#" + (position + 1);
   }
-  return "  look-ahead " + lookahead + ", " + slotDefinition.key + ": " + place + " of " + ranked.length + "; top " + ranked.slice(0, TOP_CANDIDATES).map(candidateText).join(", ");
+  if (typeof verdict === "string") {
+    return "not ranked (" + verdict + ")";
+  }
+  return "not ranked";
 }
 
-function roleOf(item: Item, options: UpgradeOptions): string {
-  if (options.best.item.id === item.id) {
-    return "best";
+function rankLine(item: Item, player: Player, slotDefinition: SlotDefinition, lookahead: number): string {
+  const ranked = rankedCandidatesForSlot(slotDefinition, player.snapshot, player.character, lookahead, state);
+  const verdict = candidateVerdict(slotDefinition, item, player.snapshot, player.character, lookahead, state);
+  return "  look-ahead " + lookahead + ", " + slotDefinition.key + ": " + placeText(item, ranked, verdict) + " of " + ranked.length + "; top " + ranked.slice(0, TOP_CANDIDATES).map(candidateText).join(", ");
+}
+
+function picksOf(options: UpgradeOptions): Pick[] {
+  const picks: Pick[] = [{ role: "best", candidate: options.best }];
+  if (options.quicker !== null) {
+    picks.push({ role: "quicker", candidate: options.quicker });
   }
-  if (options.quicker !== null && options.quicker.item.id === item.id) {
-    return "quicker";
+  if (options.onTheWay !== null) {
+    picks.push({ role: "on your way", candidate: options.onTheWay });
   }
-  if (options.onTheWay !== null && options.onTheWay.item.id === item.id) {
-    return "on your way";
-  }
-  return "";
+  return picks;
 }
 
 function optionsLine(item: Item, options: UpgradeOptions): string {
-  let line = "  " + options.slotDefinition.key + ": best " + candidateText(options.best);
-  if (options.quicker !== null) {
-    line += ", quicker " + candidateText(options.quicker);
-  }
-  if (options.onTheWay !== null) {
-    line += ", on your way " + candidateText(options.onTheWay);
-  }
-  const role = roleOf(item, options);
-  if (role !== "") {
-    line += "  <- this item, as " + role;
+  const picks = picksOf(options);
+  let line = "  " + options.slotDefinition.key + ": " + picks.map(function pickText(pick) {
+    return pick.role + " " + candidateText(pick.candidate);
+  }).join(", ");
+  for (const pick of picks) {
+    if (pick.candidate.item.id === item.id) {
+      line += "  <- this item, as " + pick.role;
+    }
   }
   return line;
 }
 
-function suggestedOptions(slots: SlotDefinition[], player: Player, folder: FolderData): UpgradeOptions[] {
-  const options: UpgradeOptions[] = [];
-  const done = new Set<string>();
+function suggestionLines(item: Item, slots: SlotDefinition[], player: Player): string[] {
+  const ranking = rankEverySlot(player.snapshot, player.character, PAGE_LOOKAHEAD, state);
+  const lines: string[] = [];
   for (const slotDefinition of slots) {
-    if (done.has(slotDefinition.key)) {
-      continue;
-    }
-    if (slotDefinition.pairedWith) {
-      done.add(slotDefinition.pairedWith);
-      options.push(...pairedUpgradeOptions(slotDefinition, player.snapshot, player.character, PAIRED_LOOKAHEAD, folder).parts);
-      continue;
-    }
-    const single = upgradeOptions(slotDefinition, player.snapshot, player.character, emptyBlockList(), PAIRED_LOOKAHEAD, folder);
-    if (single !== null) {
-      options.push(single);
+    const options = ranking.optionsBySlot[slotDefinition.key];
+    if (options) {
+      lines.push(optionsLine(item, options));
     }
   }
-  return options;
-}
-
-function suggestionLines(item: Item, slots: SlotDefinition[], player: Player, folder: FolderData): string[] {
-  const options = suggestedOptions(slots, player, folder);
-  if (options.length === 0) {
+  if (lines.length === 0) {
     return ["  nothing suggested for these slots"];
   }
-  return options.map(function line(option) {
-    return optionsLine(item, option);
-  });
+  return lines;
 }
 
-function specLines(item: Item, player: Player, specKey: string, folder: FolderData): string[] {
+function specLines(item: Item, player: Player, specKey: string): string[] {
   const weights = weightsForSpec(player.character, player.snapshot, specKey);
-  const slots = slotsFor(item, player.snapshot);
-  const lines = ["Spec " + specLabel(specKey) + ": suits spec " + yesNo(suitsSpec(item, specKey, player.snapshot, folder))];
-  for (const slotDefinition of slots) {
-    lines.push(slotGainLine(item, player.snapshot, slotDefinition, weights));
+  const gains = gainsInEverySlot(item, player.snapshot, weights);
+  const slots = gains.map(function slotOf(slot) { return slot.slotDefinition; });
+  const lines = ["Spec " + specLabel(specKey) + ": suits spec " + yesNo(suitsSpec(item, specKey, player.snapshot, state))];
+  for (const slot of gains) {
+    lines.push(slotGainLine(player.snapshot, slot, weights));
   }
   for (const lookahead of LOOKAHEADS) {
     for (const slotDefinition of slots) {
-      lines.push(rankLine(item, player, slotDefinition, lookahead, folder));
+      lines.push(rankLine(item, player, slotDefinition, lookahead));
     }
   }
-  lines.push(" Suggested at look-ahead " + PAIRED_LOOKAHEAD + ":");
-  lines.push(...suggestionLines(item, slots, player, folder));
+  lines.push(" Suggested on the gear page (look-ahead " + PAGE_LOOKAHEAD + "):");
+  lines.push(...suggestionLines(item, slots, player));
   return lines;
 }
 
@@ -230,14 +208,14 @@ function gearForSpec(index: number): string {
   return "off";
 }
 
-function everySpecLines(item: Item, player: Player, folder: FolderData): string[] {
+function everySpecLines(item: Item, player: Player): string[] {
   const savedGearFor = player.character.gearFor;
   const lines: string[] = [];
   const specs = characterSpecs(player.character, player.snapshot);
   try {
     for (let index = 0; index < specs.length; index++) {
       player.character.gearFor = gearForSpec(index);
-      lines.push(...specLines(item, player, specs[index], folder));
+      lines.push(...specLines(item, player, specs[index]));
     }
   } finally {
     player.character.gearFor = savedGearFor;
@@ -245,8 +223,8 @@ function everySpecLines(item: Item, player: Player, folder: FolderData): string[
   return lines;
 }
 
-function routeText(item: Item, player: Player, folder: FolderData): string {
-  const available = routeAvailability(item, player.snapshot, player.character, folder);
+function routeText(item: Item, player: Player): string {
+  const available = routeAvailability(item, player.snapshot, player.character, state);
   let text = "leveling path: none";
   if (isRouteActive(player.character)) {
     text = "leveling path: yes";
@@ -261,20 +239,19 @@ function routeText(item: Item, player: Player, folder: FolderData): string {
   return text;
 }
 
-export function whyNotLines(item: Item, player: Player, folder: FolderData): string[] {
+export function whyNotLines(item: Item, player: Player): string[] {
   const snapshot = player.snapshot;
   const character = player.character;
-  const cost = cheapestCost(item, snapshot, character, folder);
-  const skipped = onlySkippedDungeons(item, snapshot, character, folder);
-  const reputation = reputationRequirementText(item, snapshot, folder) || "no requirement";
+  const cost = cheapestCost(item, snapshot, character, state);
+  const reputation = reputationRequirementText(item, snapshot, state) || "no requirement";
   return [
     "== " + character.displayName + ", level " + snapshot.level + " " + snapshot.className + " (" + snapshot.factionType + ", " + snapshot.ruleset + ")",
-    "Can use: " + yesNo(canUseItem(item, snapshot, folder)) + " | reputation within reach: " + yesNo(isReputationWithinReach(item, snapshot, folder)) + " (" + reputation + ") | quests already done: " + doneQuestsText(item, snapshot, folder),
-    "Sources: " + sourceList(sourcesForCharacter(item, snapshot, character, folder)),
-    "Obtainable: " + sourceList(obtainableSources(item, snapshot, character, folder)) + " | known source " + yesNo(hasKnownSource(item, snapshot, character, folder)) + " | only from skipped dungeons: " + listOrNone(skipped),
+    "Can use: " + yesNo(canUseItem(item, snapshot, state)) + " | reputation within reach: " + yesNo(isReputationWithinReach(item, snapshot, state)) + " (" + reputation + ") | quests already done: " + doneQuestsText(item, snapshot, state),
+    "Sources: " + sourceList(sourcesForCharacter(item, snapshot, character, state)),
+    "Obtainable: " + sourceList(obtainableSources(item, snapshot, character, state)) + " | known source " + yesNo(hasKnownSource(item, snapshot, character, state)) + " | only from skipped dungeons: " + listOrNone(onlySkippedDungeons(item, snapshot, character, state), ", "),
     "Cheapest way " + money(cost) + " | gold limit " + goldLimitText(character) + " | within it " + yesNo(isWithinGoldLimit(cost, character)),
-    "Usable from level " + itemUsableLevel(item, snapshot, folder) + " | earliest source level " + earliestSourceLevel(item, snapshot, character, folder) + " | " + routeText(item, player, folder),
-    ...everySpecLines(item, player, folder)
+    "Usable from level " + itemUsableLevel(item, snapshot, state) + " | earliest source level " + earliestSourceLevel(item, snapshot, character, state) + " | " + routeText(item, player),
+    ...everySpecLines(item, player)
   ];
 }
 
@@ -326,7 +303,7 @@ function isWanted(character: Character, snapshot: Snapshot, query: string): bool
   return snapshot.className.toLowerCase() === wanted || name === wanted || name.startsWith(wanted + " ");
 }
 
-export function matchingPlayers(query: string): Player[] {
+function matchingPlayers(query: string): Player[] {
   const players: Player[] = [];
   for (const character of listedCharacters()) {
     const snapshot = state.snapshots[character.slug];
@@ -335,43 +312,6 @@ export function matchingPlayers(query: string): Player[] {
     }
   }
   return players;
-}
-
-function questieItemIds(): number[] {
-  const itemIds = new Set<number>();
-  for (const item of window.FOREVER_ITEMS) {
-    itemIds.add(item.id);
-    for (const source of item.sources || []) {
-      for (const reagent of (source.reagents || []) as { id: number }[]) {
-        itemIds.add(reagent.id);
-      }
-    }
-  }
-  return Array.from(itemIds);
-}
-
-function questieQuestIds(): number[] {
-  const questIds = new Set<number>();
-  for (const item of window.FOREVER_ITEMS) {
-    for (const source of item.sources || []) {
-      if (source.type === "quest" && source.questId !== undefined) {
-        questIds.add(source.questId);
-      }
-    }
-  }
-  return Array.from(questIds);
-}
-
-function selectedScope(): PriceScope {
-  const snapshot = state.snapshots[state.settings.selectedCharacterSlug || ""];
-  if (!snapshot) {
-    return { ruleset: "", faction: "" };
-  }
-  return { ruleset: snapshot.ruleset, faction: snapshot.faction as string };
-}
-
-function folderData(): FolderData {
-  return { questie: state.questie, tsm: state.tsm, inventory: state.inventory };
 }
 
 function characterList(): string {
@@ -408,7 +348,7 @@ async function main(): Promise<void> {
   }
   window.FOREVER_ITEMS = itemsInGame(allItems, window.FOREVER_ITEM_SCAN);
   readFromLocalFolder(wowFolder);
-  useFolderScope({ currentPriceScope: selectedScope, questieItemIds: questieItemIds, questieQuestIds: questieQuestIds });
+  useFolderScope({ currentPriceScope: selectedPlayerScope, questieItemIds: gearQuestieItemIds, questieQuestIds: gearQuestieQuestIds });
   loadState();
   await readWowFolder(false);
   const players = matchingPlayers(characterQuery);
@@ -423,7 +363,7 @@ async function main(): Promise<void> {
   for (const player of players) {
     state.settings.selectedCharacterSlug = player.character.slug;
     await readWowFolder(false);
-    console.log("\n" + whyNotLines(item, player, folderData()).join("\n"));
+    console.log("\n" + whyNotLines(item, player).join("\n"));
   }
 }
 
