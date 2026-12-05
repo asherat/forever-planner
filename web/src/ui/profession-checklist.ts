@@ -27,6 +27,7 @@ export interface SkipNote {
 
 export interface LessonRow {
   key: number;
+  itemId: number | null;
   name: string;
   where: string;
   cost: number;

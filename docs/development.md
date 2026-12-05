@@ -25,6 +25,9 @@ python -m unittest discover -s tests -p "test_*.py"
 - `npm test` runs the logic tests (`tests/*.test.ts`, Node's test runner, including the addons' Lua run against a fake WoW client) and then the component tests (`tests/components/*.test.ts`, Vitest with Vue Test Utils and a fake DOM). Changes are checked with these, not by looking at the pages.
 - `npm run test:release`, after `npm run build`, opens the built site in Chrome with a made-up WoW folder and checks that the three pages work. Every deploy runs it, and a failure stops the deploy.
 - `node tools/review-profession-plans.ts "<WoW folder>"` makes the Easy and Profit plan of every character's crafting professions (to the next rank and to 300) from your real WoW folder, writes the Professions page's text for all of them to a file in your temp folder, and lists anything that reads wrong: a note repeating itself, a line or material shown twice, or "undefined" in the text. Run it, and read the file, before releasing a change to what the plans or the page say.
+- `node tools/capture-pages.ts "<WoW folder>" <base site> <branch site>` serves two builds (for example `develop`'s and your branch's `dist/`), loads a made-up level 30 druid (`tools/capture-save.lua`) with QuestieDB and TSM read from your WoW folder, and saves nine states of the three pages as HTML in your temp folder, saying which differ between the builds. Nothing it reads from your WoW folder is copied into the repository.
+- `node tools/why-not-suggested.ts "<WoW folder>" <item ID or name> [class or character name]` explains, rule by rule, why the gear page does or doesn't suggest an item for your characters. Your leveling path and other page settings live in the browser, so it assumes the defaults.
+- Claude Code sessions run these through the project skills in `.claude/skills/` (`real-data-check`, `why-not`), and release with the `release` skill.
 
 ## Game data
 

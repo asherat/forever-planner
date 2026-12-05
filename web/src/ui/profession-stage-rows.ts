@@ -23,8 +23,8 @@ import type { NewPlanHint, SkippedPatternRow } from "./profession-page.ts";
 import { comparison, comparisonNote, comparisonRows } from "./profession-comparison.ts";
 import type { ComparisonRow } from "./profession-comparison.ts";
 import { planning, planningLabel } from "./planning.ts";
-import type { LearnRow, StepRow } from "./profession-step-rows.ts";
-import { attachLearnRows, learnRows, stepRow } from "./profession-step-rows.ts";
+import type { FirstCraftRow, LearnRow, StepRow } from "./profession-step-rows.ts";
+import { attachLearnRows, learnRows, lessonItemId, stepRow } from "./profession-step-rows.ts";
 import { currentSupply } from "./price-scope.ts";
 
 function stageTools(profession: string, steps: PlannedStep[]): { name: string; owned: boolean }[] {
@@ -72,7 +72,7 @@ function lessonRow(guide: Guide, lesson: PlannedLesson): LessonRow {
   if (recipe !== null) {
     source = recipeSource(recipe, false);
   }
-  return { key: lesson.recipeId, name: stepName(lesson.recipeId, lesson.itemId), where: "from skill " + lesson.learnAt, cost: lesson.cost, hasCost: lesson.cost > 0, source: source, skipNote: skipNote(guide, lesson.recipeId), fromVendor: lesson.fromVendor };
+  return { key: lesson.recipeId, itemId: lessonItemId(lesson), name: stepName(lesson.recipeId, lesson.itemId), where: "from skill " + lesson.learnAt, cost: lesson.cost, hasCost: lesson.cost > 0, source: source, skipNote: skipNote(guide, lesson.recipeId), fromVendor: lesson.fromVendor };
 }
 
 function buyerSuffix(buyer: string): string {
@@ -219,12 +219,16 @@ function groupLines(group: ChecklistGroup): ChecklistLine[] {
   return group.lines;
 }
 
+function firstCraftLine(row: FirstCraftRow): ChecklistLine {
+  return row.line;
+}
+
 function isLearned(row: LearnRow): boolean {
   return row.done;
 }
 
 function addStepTicks(counts: { done: number; total: number }, row: StepRow): { done: number; total: number } {
-  let done = counts.done + checklistDone(row.firstCrafts) + row.learn.filter(isLearned).length;
+  let done = counts.done + checklistDone(row.firstCrafts.map(firstCraftLine)) + row.learn.filter(isLearned).length;
   const total = counts.total + row.learn.length + row.firstCrafts.length + row.prep.length + 1;
   for (const prep of row.prep) {
     if (prep.done) {

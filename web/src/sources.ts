@@ -65,6 +65,31 @@ function reputationTier(snapshot: Snapshot, factionId: number): number {
   return NEUTRAL_REPUTATION_TIER;
 }
 
+export function gearQuestieQuestIds(): number[] {
+  const questIds = new Set<number>();
+  for (const item of window.FOREVER_ITEMS) {
+    for (const source of item.sources || []) {
+      if (source.type === "quest") {
+        questIds.add(source.questId as number);
+      }
+    }
+  }
+  return Array.from(questIds);
+}
+
+export function gearQuestieItemIds(): number[] {
+  const itemIds = new Set<number>();
+  for (const item of window.FOREVER_ITEMS) {
+    itemIds.add(item.id);
+    for (const source of item.sources || []) {
+      for (const reagent of (source.reagents || []) as { id: number }[]) {
+        itemIds.add(reagent.id);
+      }
+    }
+  }
+  return Array.from(itemIds);
+}
+
 export function itemsInGame(items: Item[], scan: ItemScan | undefined): Item[] {
   if (scan === undefined) {
     return items;

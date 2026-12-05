@@ -470,23 +470,26 @@ export function lowestCountedShare(routeActive: boolean): number {
 }
 
 export interface SlotGain {
+  slotDefinition: SlotDefinition;
   gain: number;
   baseline: number;
 }
 
+export function isOffHandBehindTwoHander(slotDefinition: SlotDefinition, snapshot: Snapshot): boolean {
+  return slotDefinition.key === "OFF_HAND" && isTwoHanded(snapshot.equipment.MAIN_HAND);
+}
+
+export function slotsForItem(item: Item, snapshot: Snapshot): SlotDefinition[] {
+  return rules().equipmentSlots.filter(function holdsItem(slotDefinition: SlotDefinition) {
+    return !slotDefinition.cosmetic && slotItemTypes(slotDefinition, snapshot).indexOf(item.slot) !== -1 && !isOffHandBehindTwoHander(slotDefinition, snapshot);
+  });
+}
+
 export function gainsInEverySlot(item: Item, snapshot: Snapshot, weights: Weights): SlotGain[] {
-  const gains: SlotGain[] = [];
-  for (const slotDefinition of rules().equipmentSlots) {
-    if (slotDefinition.cosmetic || slotItemTypes(slotDefinition, snapshot).indexOf(item.slot) === -1) {
-      continue;
-    }
-    if (slotDefinition.key === "OFF_HAND" && isTwoHanded(snapshot.equipment.MAIN_HAND)) {
-      continue;
-    }
+  return slotsForItem(item, snapshot).map(function gainInSlot(slotDefinition): SlotGain {
     const variant = bestSuffixVariant(item, weights, slotDefinition.key);
-    gains.push({ gain: exactSlotGain(slotDefinition, snapshot, variant, weights), baseline: slotBaseline(slotDefinition, snapshot, isTwoHanded(variant), weights) });
-  }
-  return gains;
+    return { slotDefinition: slotDefinition, gain: exactSlotGain(slotDefinition, snapshot, variant, weights), baseline: slotBaseline(slotDefinition, snapshot, isTwoHanded(variant), weights) };
+  });
 }
 
 export function specLabel(specKey: string): string {

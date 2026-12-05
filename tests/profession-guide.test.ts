@@ -735,8 +735,10 @@ test("skipping a pattern makes a new plan without it, and Undo brings it back", 
   assert.deepEqual(remade.guide.steps.map(function idOf(step) { return step.recipeId; }), [2]);
   assert.deepEqual(remade.guide.skippedRecipeIds, []);
   assert.deepEqual(remade.guide.skipCosts, [{ recipeId: 2, extra: 330, stuckAt: null }]);
+  window.FOREVER_CRAFTING_ITEMS[101] = { name: "Fancy Wool Shirt", quality: "UNCOMMON", icon: 8, vendorPrice: 0 };
   const patterns = stageRows(remade, null, character)[0].groups.flatMap(function linesOf(group) { return group.lines; }).filter(function isPattern(line) { return line.pattern !== null; });
   assert.deepEqual(patterns.map(function noteOf(line) { return line.pattern?.skipNote; }), [{ text: "the plan costs ", copper: 330, after: " more" }]);
+  assert.deepEqual(patterns.map(function itemOf(line) { return line.pattern?.itemId; }), [101]);
 });
 
 test("skipping a pattern is counted with the money back, so a pattern that costs less up front but earns more back costs more to skip", function countsMoneyBackInSkip() {
@@ -850,6 +852,7 @@ test("crafts a cheaper material first and buys its materials instead", function 
   const guide = buildGuide("Tailoring", 1, 5, { knownRecipeIds: [], canCraft: ANYONE, ownedTools: [] }, currentSupply());
   const stages = stageRows(savedPlan(guide), null, character);
   assert.deepEqual(firstCraftsOf(stages[0].steps[0]), [["First craft", "4×", BOLT]]);
+  assert.deepEqual(describeTree(stages[0].steps[0].firstCrafts[0].materialTree).map(function itemOf(entry) { return [entry.item, entry.count, entry.children.length]; }), [[LINEN, "0 / 8 ×", 0]]);
   assert.deepEqual(stages[0].materials.map(function row(entry) { return [entry.itemId, entry.quantity]; }), [[LINEN, "8×"]]);
 });
 
@@ -952,8 +955,8 @@ function describeGroups(groups: ChecklistGroup[]): unknown[][] {
 }
 
 function firstCraftsOf(row: StepRow): (string | number)[][] {
-  return row.firstCrafts.map(function lineOf(line) {
-    return [line.label, line.items[0].quantity, line.items[0].itemId];
+  return row.firstCrafts.map(function lineOf(craft) {
+    return [craft.line.label, craft.line.items[0].quantity, craft.line.items[0].itemId];
   });
 }
 

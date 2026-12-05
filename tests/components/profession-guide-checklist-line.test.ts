@@ -4,8 +4,8 @@ import type { LessonRow, SkipNote } from "../../web/src/ui/profession-checklist.
 import ProfessionGuideChecklistLine from "../../web/src/components/ProfessionGuideChecklistLine.vue";
 import { planning } from "../../web/src/ui/planning.ts";
 
-function patternLine(skipNote: SkipNote | null) {
-  const pattern: LessonRow = { key: 7, name: "Great Rage Potion", where: "from skill 186", cost: 1800, hasCost: true, source: { text: "", lines: [] }, skipNote: skipNote, fromVendor: false };
+function patternLine(skipNote: SkipNote | null, itemId: number | null = null) {
+  const pattern: LessonRow = { key: 7, itemId: itemId, name: "Great Rage Potion", where: "from skill 186", cost: 1800, hasCost: true, source: { text: "", lines: [] }, skipNote: skipNote, fromVendor: false };
   return mount(ProfessionGuideChecklistLine, {
     props: { line: { key: "Expert:pattern:7", tick: "task", done: false, label: "Buy and learn", labelStart: "Buy and learn", person: "", personClass: "", labelEnd: "", note: "", items: [], hasCost: true, hasPrice: true, cost: 1800, postage: 0, pattern: pattern } },
     global: { stubs: { CraftingItemLabel: true, MoneyAmount: true, RecipeSourceLines: true } }
@@ -50,4 +50,19 @@ test("a pattern the plan can't do without says where the plan stops", function p
   const view = patternLine({ text: "the plan stops at 205 without it", copper: null, after: "" });
   expect(view.find(".guide-check-skip").text()).toBe("Skip this pattern: the plan stops at 205 without it");
   expect(view.find(".guide-check-skip money-amount-stub").exists()).toBe(false);
+});
+
+test("a pattern shows the item it makes with its icon and link, and its name when the item is unknown", function patternItem() {
+  expect(patternLine(null, 5633).find("crafting-item-label-stub").attributes("itemid")).toBe("5633");
+  const unknown = patternLine(null);
+  expect(unknown.find("crafting-item-label-stub").exists()).toBe(false);
+  expect(unknown.find("strong").text()).toBe("Great Rage Potion");
+});
+
+test("a line shows what it is given below its text", function lineSlot() {
+  const view = mount(ProfessionGuideChecklistLine, {
+    props: { line: { key: "Expert:first:3:4377", tick: "task", done: false, label: "First craft", labelStart: "First craft", person: "", personClass: "", labelEnd: "", note: "no skill", items: [], hasCost: false, hasPrice: false, cost: 0, postage: 0, pattern: null } },
+    slots: { default: "<ul class=\"material-tree\"><li>Heavy Stone</li></ul>" }
+  });
+  expect(view.find("li > .material-tree").text()).toBe("Heavy Stone");
 });
