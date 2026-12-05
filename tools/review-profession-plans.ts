@@ -1,7 +1,6 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import vm from "node:vm";
 import type { Character, SavedGuide } from "../web/src/types.ts";
 import type { ChecklistGroup, ChecklistItem, ChecklistLine, SkipNote } from "../web/src/ui/profession-checklist.ts";
 import type { MaterialTreeRow, SourceOption, StepRow } from "../web/src/ui/profession-step-rows.ts";
@@ -11,7 +10,6 @@ interface ReviewContext {
   stage: string;
 }
 
-const ROOT = path.join(import.meta.dirname, "..");
 const DATA_SCRIPTS = ["zones.js", "npc-zones.js", "recipes.js", "crafting-items.js", "stack-sizes.js", "training-costs.js", "vendor-stock.js", "recipe-levels.js", "tools.js", "craft-products.js"];
 const CRAFTING = ["Alchemy", "Blacksmithing", "Enchanting", "Engineering", "Leatherworking", "Tailoring", "Cooking", "First Aid"];
 const LAST_SKILL = 300;
@@ -24,55 +22,9 @@ if (!wowFolder) {
   process.exit(1);
 }
 
-function fileHandle(full: string, name: string): unknown {
-  return {
-    kind: "file",
-    name: name,
-    async getFile() {
-      const stat = fs.statSync(full);
-      return { name: name, lastModified: stat.mtimeMs, async text() { return fs.readFileSync(full, "utf8"); } };
-    }
-  };
-}
-
-function directoryHandle(full: string, name: string): unknown {
-  return {
-    kind: "directory",
-    name: name,
-    async queryPermission() { return "granted"; },
-    async requestPermission() { return "granted"; },
-    async getDirectoryHandle(child: string) {
-      const next = path.join(full, child);
-      if (!fs.existsSync(next) || !fs.statSync(next).isDirectory()) {
-        throw new Error("NotFoundError");
-      }
-      return directoryHandle(next, child);
-    },
-    async getFileHandle(child: string) {
-      const next = path.join(full, child);
-      if (!fs.existsSync(next) || !fs.statSync(next).isFile()) {
-        throw new Error("NotFoundError");
-      }
-      return fileHandle(next, child);
-    },
-    async *values() {
-      for (const entry of fs.readdirSync(full, { withFileTypes: true })) {
-        const next = path.join(full, entry.name);
-        if (entry.isDirectory()) {
-          yield directoryHandle(next, entry.name);
-        } else {
-          yield fileHandle(next, entry.name);
-        }
-      }
-    }
-  };
-}
-
 await import("../tests/helpers/globals.ts");
-for (const file of DATA_SCRIPTS) {
-  vm.runInThisContext(fs.readFileSync(path.join(ROOT, "web", "public", "data", file), "utf8"), { filename: file });
-}
-const { WOW_FOLDER } = await import("../web/src/wow-folder.ts");
+const { readFromLocalFolder, runDataScripts } = await import("./local-wow-folder.ts");
+runDataScripts(DATA_SCRIPTS);
 const { useFolderScope, readWowFolder } = await import("../web/src/folder-data.ts");
 const { currentPriceScope } = await import("../web/src/ui/price-scope.ts");
 const page = await import("../web/src/ui/profession-page.ts");
@@ -82,9 +34,7 @@ const { craftingAndPatternItemIds, craftingItem } = await import("../web/src/cra
 const { loadState, state } = await import("../web/src/state.ts");
 const { formatMoney } = await import("../web/src/prices.ts");
 
-WOW_FOLDER.loadHandle = async function fakeHandle() {
-  return directoryHandle(wowFolder, path.basename(wowFolder)) as FileSystemDirectoryHandle;
-};
+readFromLocalFolder(wowFolder);
 useFolderScope({
   currentPriceScope: currentPriceScope,
   questieItemIds: craftingAndPatternItemIds,
