@@ -1,6 +1,7 @@
 import { craftingItem } from "../crafting-plan.ts";
 import { mailPostage } from "../profession-tallies.ts";
 import type { CharacterTally, CountedItem, CraftedItem, Postage } from "../profession-tallies.ts";
+import type { VendorTip } from "../profession-stages.ts";
 import type { SavedGuide } from "../types.ts";
 import { wherePlaced } from "./inventory-text.ts";
 import type { RecipeSourceView } from "./recipe-sources.ts";
@@ -27,7 +28,8 @@ export interface SkipNote {
 
 export interface LessonRow {
   key: number;
-  itemId: number | null;
+  itemId: number;
+  patternItemId: number;
   name: string;
   where: string;
   cost: number;
@@ -78,6 +80,7 @@ export interface ChecklistGroup {
   subtitle: string;
   lines: ChecklistLine[];
   bags: ChecklistItem[];
+  vendorTips: VendorTip[];
   isShop: boolean;
   folds: boolean;
 }
@@ -107,6 +110,7 @@ export interface StageChecklist {
   tallies: CharacterTally[];
   materials: MaterialRow[];
   patterns: LessonRow[];
+  vendorTips: VendorTip[];
   knownRecipeIds: number[];
   lookOf: (name: string) => CharacterLook;
   firstNumber: number;
@@ -190,8 +194,8 @@ function collectLines(saved: SavedGuide, checklist: StageChecklist, receiver: st
   return lines;
 }
 
-function isBoughtByCharacter(buyer: string): (row: MaterialRow) => boolean {
-  return function boughtBy(row: MaterialRow): boolean {
+function isBoughtByCharacter(buyer: string): (row: { buyer: string }) => boolean {
+  return function boughtBy(row: { buyer: string }): boolean {
     return row.buyer === buyer;
   };
 }
@@ -338,6 +342,7 @@ function altGroup(saved: SavedGuide, checklist: StageChecklist, tally: Character
     subtitle: altSubtitle(collect.length > 0, buys.length > 0, crafts.length > 0, mail.length > 0),
     lines: collect.concat(buys, crafts, mail),
     bags: [],
+    vendorTips: checklist.vendorTips.filter(isBoughtByCharacter(tally.name)),
     isShop: false,
     folds: true
   };
@@ -362,12 +367,20 @@ export function crafterTitle(ownName: string): string {
   return ownName;
 }
 
-function shopPlace(rows: MaterialRow[], patterns: LessonRow[]): string {
+function isVendorBuy(tip: VendorTip): boolean {
+  return tip.buy;
+}
+
+function isVendorAvoid(tip: VendorTip): boolean {
+  return !tip.buy;
+}
+
+function shopPlace(rows: MaterialRow[], patterns: LessonRow[], vendorTips: VendorTip[]): string {
   const places: string[] = [];
   if (rows.some(isAuctionRow) || patterns.some(isAuctionRow)) {
     places.push("auction house");
   }
-  if (rows.some(isVendorRow) || patterns.some(isVendorRow)) {
+  if (rows.some(isVendorRow) || patterns.some(isVendorRow) || vendorTips.some(isVendorBuy)) {
     places.push("vendor");
   }
   return "· " + places.join(" and ");
@@ -375,7 +388,7 @@ function shopPlace(rows: MaterialRow[], patterns: LessonRow[]): string {
 
 function crafterGroup(checklist: StageChecklist, key: string, place: string): ChecklistGroup {
   const name = crafterTitle(checklist.ownName);
-  return { key: key, number: 0, look: checklist.lookOf(checklist.ownName), name: name, place: place, subtitle: "", lines: [], bags: [], isShop: false, folds: false };
+  return { key: key, number: 0, look: checklist.lookOf(checklist.ownName), name: name, place: place, subtitle: "", lines: [], bags: [], vendorTips: [], isShop: false, folds: false };
 }
 
 function shopGroup(saved: SavedGuide, checklist: StageChecklist): ChecklistGroup {
@@ -383,7 +396,8 @@ function shopGroup(saved: SavedGuide, checklist: StageChecklist): ChecklistGroup
   const lines = rows.map(buyLine).concat(checklist.patterns.map(function lineOf(lesson) {
     return patternLine(saved, checklist, lesson);
   }));
-  return Object.assign(crafterGroup(checklist, "shop", shopPlace(rows, checklist.patterns)), { lines: lines, isShop: true, folds: true });
+  const vendorTips = checklist.vendorTips.filter(isBoughtByCharacter(""));
+  return Object.assign(crafterGroup(checklist, "shop", shopPlace(rows, checklist.patterns, vendorTips)), { lines: lines, vendorTips: vendorTips, isShop: true, folds: true });
 }
 
 function sentToCrafter(tallies: CharacterTally[], ownName: string): Map<string, Map<string, CountedItem>> {
@@ -533,10 +547,17 @@ interface ChecklistGroupView {
   showsTickAll: boolean;
   showsCopyButtons: boolean;
   hasBags: boolean;
+  hasVendorTips: boolean;
+  hasVendorBuys: boolean;
+  hasVendorAvoids: boolean;
+  vendorBuys: VendorTip[];
+  vendorAvoids: VendorTip[];
 }
 
 export function professionGuideChecklistGroupView(group: ChecklistGroup, hasMaterials: boolean, hasToBuy: boolean): ChecklistGroupView {
   const summary = groupSummary(group);
+  const vendorBuys = group.vendorTips.filter(isVendorBuy);
+  const vendorAvoids = group.vendorTips.filter(isVendorAvoid);
   return {
     summary: summary,
     wrapperTag: groupWrapperTag(group),
@@ -545,7 +566,12 @@ export function professionGuideChecklistGroupView(group: ChecklistGroup, hasMate
     groupClasses: groupPanelClasses(summary),
     showsTickAll: group.isShop && hasMaterials,
     showsCopyButtons: group.isShop && hasToBuy,
-    hasBags: group.bags.length > 0
+    hasBags: group.bags.length > 0,
+    hasVendorTips: group.vendorTips.length > 0,
+    hasVendorBuys: vendorBuys.length > 0,
+    hasVendorAvoids: vendorAvoids.length > 0,
+    vendorBuys: vendorBuys,
+    vendorAvoids: vendorAvoids
   };
 }
 

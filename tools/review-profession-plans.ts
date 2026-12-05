@@ -4,6 +4,7 @@ import path from "node:path";
 import type { Character, SavedGuide } from "../web/src/types.ts";
 import type { ChecklistGroup, ChecklistItem, ChecklistLine, SkipNote } from "../web/src/ui/profession-checklist.ts";
 import type { MaterialTreeRow, SourceOption, StepRow } from "../web/src/ui/profession-step-rows.ts";
+import type { VendorTip } from "../web/src/profession-stages.ts";
 
 interface ReviewContext {
   plan: string;
@@ -157,6 +158,13 @@ function sayTree(rowsOfTree: MaterialTreeRow[], depth: number, context: ReviewCo
   }
 }
 
+function vendorTipText(tip: VendorTip): string {
+  if (tip.buy) {
+    return "buy " + itemName(tip.itemId) + " " + money(tip.price);
+  }
+  return "avoid " + itemName(tip.itemId);
+}
+
 function sayGroup(group: ChecklistGroup, context: ReviewContext): void {
   let heading = "    " + group.number + ". " + [group.name, group.place].filter(Boolean).join(" ");
   if (group.subtitle) {
@@ -173,6 +181,9 @@ function sayGroup(group: ChecklistGroup, context: ReviewContext): void {
   });
   if (group.bags.length) {
     say("       bags: " + itemsText(group.bags));
+  }
+  if (group.vendorTips.length) {
+    say("       if a vendor has them: " + group.vendorTips.map(vendorTipText).join("; "));
   }
 }
 

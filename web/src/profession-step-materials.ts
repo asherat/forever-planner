@@ -117,13 +117,16 @@ function buyInstead(planned: Plan[][], steps: GuideStep[], canCraft: StepCraftCh
   return hasChanged;
 }
 
+export function itemsCraftedForSkill(step: GuideStep): number[] {
+  return (step.craftedForPoints || []).concat((step.extraCrafts || []).map(function itemOf(extra) {
+    return extra[0];
+  }));
+}
+
 export function planStepMaterials(steps: GuideStep[], canCraft: StepCraftCheck, options: PlanOptions, made: MadeForStep[], supply: Supply): Plan[][] {
   const overrides = steps.map(function craftedForPoints(step, position): Record<string, PlanMode> {
     const modes: Record<string, PlanMode> = {};
-    const forSkill = (step.craftedForPoints || []).concat((step.extraCrafts || []).map(function itemOf(extra) {
-      return extra[0];
-    }));
-    for (const itemId of forSkill) {
+    for (const itemId of itemsCraftedForSkill(step)) {
       if (!isMadeForStep(made, position, itemId)) {
         modes[itemId] = "craft";
       }

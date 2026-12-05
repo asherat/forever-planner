@@ -16,6 +16,7 @@ import { madeAboveCount, prepMaterials, stepMaterials } from "../web/src/profess
 import type { MaterialNode } from "../web/src/profession-material-tree.ts";
 import { mailPostage } from "../web/src/profession-tallies.ts";
 import { lessonCostToday, salesPartOf } from "../web/src/profession-stages.ts";
+import type { VendorTip } from "../web/src/profession-stages.ts";
 import type { CrafterContext, PrepPart, StepPart } from "../web/src/profession-plan.ts";
 import type { MoneyBack } from "../web/src/money-back.ts";
 import { canUndoNewPlan, choosePlanPath, discardGuide, guideForm, ignoredCharactersOf, madeLine, makeGuide, newPlanHint, openPlanPath, professionChoices, remakeFromSkill, savedGuide, skipPattern, skippedPatternRows, toggleIgnoredCharacter, togglePrep, toggleSteps, toggleTask, undoNewPlan, unskipPattern } from "../web/src/ui/profession-page.ts";
@@ -829,6 +830,48 @@ test("a vendor with limited stock isn't a source of materials, but still sells a
   assert.equal(vendorOffer(BOLT, currentSupply())?.where, "vendor");
 });
 
+function vendorTipText(tip: VendorTip): string {
+  if (tip.buy) {
+    return tip.itemId + " buy " + tip.price;
+  }
+  return tip.itemId + " avoid " + tip.price;
+}
+
+function shopVendorTips(guide: Guide, character: Character): string[] {
+  const shop = stageRows(savedPlan(guide), null, character)[0].groups.find(function isShop(group) { return group.isShop; });
+  return (shop?.vendorTips || []).map(vendorTipText);
+}
+
+test("a stage says which of its materials to buy if a limited-stock vendor has them, without counting them in the plan", function vendorTips() {
+  const character = setUp({
+    recipes: [
+      { id: 1, profession: "Tailoring", itemId: 100, quantity: 1, reagents: [[BOLT, 1], [WOOL, 1], [LINEN, 1]] },
+      { id: 3, profession: "Tailoring", itemId: BOLT, quantity: 1, reagents: [[LINEN, 20]] }
+    ],
+    levels: { 1: [1, 10, 15, 20], 3: [1, 10, 15, 20] },
+    prices: { [LINEN]: auction(10), [WOOL]: auction(30), [BOLT]: auction(100) },
+    inventory: inventoryOf([inventoryCharacter("Test Hero", { bags: { [LINEN]: 1000 } })])
+  });
+  window.FOREVER_CRAFTING_ITEMS[BOLT].vendorPrice = 25;
+  window.FOREVER_CRAFTING_ITEMS[WOOL].vendorPrice = 80;
+  window.FOREVER_CRAFTING_ITEMS[LINEN].vendorPrice = 5;
+  const sold = questieItem([{ type: "vendor", friendlyTo: "AH" }]);
+  state.questie = questieDetails({ items: { [BOLT]: sold, [WOOL]: sold, [LINEN]: sold } });
+  window.FOREVER_VENDOR_LIMITS = { [BOLT]: { H: 4 }, [WOOL]: { H: 4 }, [LINEN]: { H: 4 } };
+  const step = guideStep({ recipeId: 1, itemId: 100, from: 1, to: 10, crafts: 9, reagents: [[BOLT, 1], [WOOL, 1], [LINEN, 1]] });
+  const guide = guideOf({ from: 1, to: 10, steps: [step] });
+  assert.deepEqual(shopVendorTips(guide, character), [BOLT + " buy 25", WOOL + " avoid 80"]);
+  assert.equal(stageRows(savedPlan(guide), null, character)[0].materials.find(function isBolt(row) { return row.itemId === BOLT; })?.cost, 900);
+  const craftsBoltsForPoints = guideOf({ from: 1, to: 10, steps: [Object.assign({}, step, { craftedForPoints: [BOLT] })] });
+  assert.deepEqual(shopVendorTips(craftsBoltsForPoints, character), [WOOL + " avoid 80"]);
+  state.tsm = auctionHouse({ [LINEN]: auction(1), [WOOL]: auction(30), [BOLT]: auction(100) });
+  assert.deepEqual(shopVendorTips(guide, character), [BOLT + " avoid 25", WOOL + " avoid 80"]);
+  state.tsm = auctionHouse({ [LINEN]: auction(1), [BOLT]: auction(100) });
+  assert.deepEqual(shopVendorTips(guide, character), [BOLT + " avoid 25", WOOL + " buy 80"]);
+  window.FOREVER_VENDOR_LIMITS = { [BOLT]: { A: 4 } };
+  assert.deepEqual(shopVendorTips(guide, character), []);
+});
+
 test("skipping a pattern makes a new plan without it, and Undo brings it back", function skipsAndRestoresPattern() {
   const character = setUp({
     recipes: [
@@ -854,10 +897,13 @@ test("skipping a pattern makes a new plan without it, and Undo brings it back", 
   assert.deepEqual(remade.guide.steps.map(function idOf(step) { return step.recipeId; }), [2]);
   assert.deepEqual(remade.guide.skippedRecipeIds, []);
   assert.deepEqual(remade.guide.skipCosts, [{ recipeId: 2, extra: 330, stuckAt: null }]);
+  const unknownItem = stageRows(remade, null, character)[0].groups.flatMap(function linesOf(group) { return group.lines; }).filter(function isPattern(line) { return line.pattern !== null; });
+  assert.deepEqual(unknownItem.map(function itemOf(line) { return line.pattern?.itemId; }), [PATTERN]);
   window.FOREVER_CRAFTING_ITEMS[101] = { name: "Fancy Wool Shirt", quality: "UNCOMMON", icon: 8, vendorPrice: 0 };
   const patterns = stageRows(remade, null, character)[0].groups.flatMap(function linesOf(group) { return group.lines; }).filter(function isPattern(line) { return line.pattern !== null; });
   assert.deepEqual(patterns.map(function noteOf(line) { return line.pattern?.skipNote; }), [{ text: "the plan costs ", copper: 330, after: " more" }]);
   assert.deepEqual(patterns.map(function itemOf(line) { return line.pattern?.itemId; }), [101]);
+  assert.deepEqual(patterns.map(function patternItemOf(line) { return line.pattern?.patternItemId; }), [PATTERN]);
 });
 
 test("skipping a pattern is counted with the money back, so a pattern that costs less up front but earns more back costs more to skip", function countsMoneyBackInSkip() {

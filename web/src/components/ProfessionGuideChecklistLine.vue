@@ -31,7 +31,7 @@ function patternSkipped(): void {
       <span :class="view.textClasses">
         <span v-if="line.person" class="guide-check-label">{{ line.labelStart }}<span :class="line.personClass">{{ line.person }}</span>{{ line.labelEnd }}</span>
         <span v-else class="guide-check-label">{{ line.label }}</span>
-        <template v-if="line.pattern"><CraftingItemLabel v-if="line.pattern.itemId !== null" :item-id="line.pattern.itemId" /><strong v-else>{{ line.pattern.name }}</strong><span class="muted guide-check-detail">{{ line.pattern.where }}</span></template>
+        <template v-if="line.pattern"><CraftingItemLabel :item-id="line.pattern.itemId" :link-item-id="line.pattern.patternItemId" /><span class="muted guide-check-detail">{{ line.pattern.where }}</span></template>
         <span v-for="item in line.items" :key="item.key" class="guide-check-item">{{ item.quantity }} <CraftingItemLabel :item-id="item.itemId" /><span v-if="item.detail" class="muted guide-check-detail">{{ item.detail }}</span></span>
         <span v-if="line.note" class="muted guide-check-detail guide-check-note">{{ line.note }}</span>
       </span>
