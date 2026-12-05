@@ -110,6 +110,9 @@ function goldLimitText(character: Character): string {
 
 function slotsFor(item: Item, snapshot: Snapshot): SlotDefinition[] {
   return window.GAME_RULES.equipmentSlots.filter(function holdsItem(slotDefinition: SlotDefinition) {
+    if (slotDefinition.key === "OFF_HAND" && isTwoHanded(snapshot.equipment.MAIN_HAND)) {
+      return false;
+    }
     return !slotDefinition.cosmetic && slotItemTypes(slotDefinition, snapshot).indexOf(item.slot) !== -1;
   });
 }
@@ -231,11 +234,14 @@ function everySpecLines(item: Item, player: Player, folder: FolderData): string[
   const savedGearFor = player.character.gearFor;
   const lines: string[] = [];
   const specs = characterSpecs(player.character, player.snapshot);
-  for (let index = 0; index < specs.length; index++) {
-    player.character.gearFor = gearForSpec(index);
-    lines.push(...specLines(item, player, specs[index], folder));
+  try {
+    for (let index = 0; index < specs.length; index++) {
+      player.character.gearFor = gearForSpec(index);
+      lines.push(...specLines(item, player, specs[index], folder));
+    }
+  } finally {
+    player.character.gearFor = savedGearFor;
   }
-  player.character.gearFor = savedGearFor;
   return lines;
 }
 

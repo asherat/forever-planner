@@ -101,7 +101,10 @@ async function seedWowFolder(input: SeedFiles): Promise<void> {
     await put(filePath, input.made[filePath]);
   }
   for (const filePath of input.fromFolder) {
-    await put(filePath, await (await fetch("/seed/" + filePath)).blob());
+    const answer = await fetch("/seed/" + filePath);
+    if (answer.ok) {
+      await put(filePath, await answer.blob());
+    }
   }
   await new Promise(function storeHandle(resolve, reject) {
     const request = indexedDB.open("foreverPlannerFiles", 1);
@@ -218,7 +221,8 @@ async function capturedNames(folder: string): Promise<string[]> {
 
 async function differences(outputFolder: string, sites: Site[]): Promise<string[]> {
   const lines: string[] = [];
-  for (const name of await capturedNames(path.join(outputFolder, sites[0].label))) {
+  const names = new Set((await capturedNames(path.join(outputFolder, sites[0].label))).concat(await capturedNames(path.join(outputFolder, sites[1].label))));
+  for (const name of Array.from(names).sort()) {
     let other = "";
     try {
       other = await readFile(path.join(outputFolder, sites[1].label, name), "utf8");
@@ -226,7 +230,13 @@ async function differences(outputFolder: string, sites: Site[]): Promise<string[
       lines.push("missing " + name + " in " + sites[1].label);
       continue;
     }
-    const first = await readFile(path.join(outputFolder, sites[0].label, name), "utf8");
+    let first = "";
+    try {
+      first = await readFile(path.join(outputFolder, sites[0].label, name), "utf8");
+    } catch {
+      lines.push("missing " + name + " in " + sites[0].label);
+      continue;
+    }
     if (first === other) {
       lines.push("same    " + name);
     } else {
