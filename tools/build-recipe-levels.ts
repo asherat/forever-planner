@@ -195,16 +195,30 @@ function rankBooks(files: GameRecipeFiles): Record<string, Record<string, number
   for (const itemEffect of files.itemEffects) {
     useSpells.set(itemEffect.ID, itemEffect.SpellID);
   }
+  const inGameFiles = new Set(files.items.map(function idOf(item) {
+    return Number(item.ID);
+  }));
   const books: Record<string, Record<string, number>> = {};
   for (const link of files.itemEffectLinks) {
     for (const spell of taught.get(useSpells.get(link.ItemEffectID) || "") || []) {
       const rank = ranks.get(spell);
       if (rank !== undefined) {
-        books[rank[0]] = Object.assign(books[rank[0]] || {}, { [rank[1]]: Number(link.ItemID) });
+        books[rank[0]] = books[rank[0]] || {};
+        books[rank[0]][rank[1]] = preferredBook(books[rank[0]][rank[1]], Number(link.ItemID), inGameFiles);
       }
     }
   }
   return books;
+}
+
+function preferredBook(current: number | undefined, candidate: number, inGameFiles: Set<number>): number {
+  if (current === undefined || (inGameFiles.has(candidate) && !inGameFiles.has(current))) {
+    return candidate;
+  }
+  if (inGameFiles.has(current) && !inGameFiles.has(candidate)) {
+    return current;
+  }
+  return Math.min(current, candidate);
 }
 
 function colorCheck(abilities: WagoRow[], wowhead: WowheadRecipes): ColorCheck {

@@ -34,7 +34,7 @@ const FILES: GameRecipeFiles = {
     { SpellID: "7193", Effect: "36", EffectTriggerSpell: "1001" }
   ],
   itemEffects: [{ ID: "50", SpellID: "19886" }, { ID: "51", SpellID: "19889" }, { ID: "52", SpellID: "7193" }],
-  itemEffectLinks: [{ ItemEffectID: "50", ItemID: "16072" }, { ItemEffectID: "51", ItemID: "16083" }, { ItemEffectID: "52", ItemID: "7192" }]
+  itemEffectLinks: [{ ItemEffectID: "50", ItemID: "250000" }, { ItemEffectID: "50", ItemID: "16072" }, { ItemEffectID: "51", ItemID: "16083" }, { ItemEffectID: "52", ItemID: "7192" }]
 };
 
 const RECIPES: Recipe[] = [recipe(100, 5000), recipe(101, 7189, 7192), recipe(102, 5002), recipe(103, 5003), recipe(104, 5004)];
@@ -81,6 +81,11 @@ test("a recipe whose product isn't a known item is named after its spell", funct
 
 test("a book whose use teaches a profession's rank is that rank's book; other professions and patterns aren't", function rankBooks() {
   assert.deepEqual(recipeData(RECIPES, CRAFTING_ITEMS, FILES, WOWHEAD).rankBooks, { Cooking: { Expert: 16072 } });
+});
+
+test("of two books for one rank, the one in the game's item table wins, else the lower ID", function preferredBook() {
+  const withLaterBookInGameFiles = Object.assign({}, FILES, { items: [{ ID: "250000" }] });
+  assert.deepEqual(recipeData(RECIPES, CRAFTING_ITEMS, withLaterBookInGameFiles, WOWHEAD).rankBooks, { Cooking: { Expert: 250000 } });
 });
 
 test("too many recipes that disagree with the game files on yellow or grey mean Wowhead's data is out of date", function tooManyMismatches() {
