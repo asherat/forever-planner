@@ -1,72 +1,12 @@
-import { createServer } from "node:http";
-import { readFile } from "node:fs/promises";
 import path from "node:path";
-import type { IncomingMessage, Server, ServerResponse } from "node:http";
 import { chromium } from "playwright-core";
-import type { LaunchOptions, Page } from "playwright-core";
+import type { Page } from "playwright-core";
 import { CHARACTER_NAME, WOW_FILES } from "./fixtures.ts";
 import { SETUP_FLOWS, pickFromPrivateFolder } from "./setup-flows.ts";
+import { describeError, folderSeed, launchOptions, originOf, seedWowFolder, startServer } from "./site.ts";
 
 const SITE_DIRECTORY = path.join(import.meta.dirname, "..", "..", "dist");
 const TIMEOUT_MILLISECONDS = 20000;
-const CONTENT_TYPES: Record<string, string> = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".jpg": "image/jpeg", ".png": "image/png", ".svg": "image/svg+xml", ".json": "application/json" };
-
-async function serveFile(request: IncomingMessage, response: ServerResponse): Promise<void> {
-  const pathname = decodeURIComponent(new URL(request.url ?? "/", "http://localhost").pathname);
-  let requested = pathname;
-  if (pathname.endsWith("/")) {
-    requested = pathname + "index.html";
-  }
-  const file = path.join(SITE_DIRECTORY, requested);
-  if (!file.startsWith(SITE_DIRECTORY)) {
-    response.writeHead(403).end();
-    return;
-  }
-  try {
-    const body = await readFile(file);
-    response.writeHead(200, { "Content-Type": CONTENT_TYPES[path.extname(file)] || "application/octet-stream" }).end(body);
-  } catch {
-    response.writeHead(404).end();
-  }
-}
-
-function startServer(): Promise<Server> {
-  return new Promise(function listen(resolve) {
-    const server = createServer(serveFile);
-    server.listen(0, "127.0.0.1", function ready() {
-      resolve(server);
-    });
-  });
-}
-
-async function seedWowFolder(files: Record<string, string>): Promise<void> {
-  const opfs = await navigator.storage.getDirectory();
-  const root = await opfs.getDirectoryHandle("World of Warcraft", { create: true });
-  for (const filePath of Object.keys(files)) {
-    const parts = filePath.split("/");
-    let directory = root;
-    for (const part of parts.slice(0, -1)) {
-      directory = await directory.getDirectoryHandle(part, { create: true });
-    }
-    const handle = await directory.getFileHandle(parts[parts.length - 1], { create: true });
-    const writable = await handle.createWritable();
-    await writable.write(files[filePath]);
-    await writable.close();
-  }
-  await new Promise(function storeHandle(resolve, reject) {
-    const request = indexedDB.open("foreverPlannerFiles", 1);
-    request.onupgradeneeded = function createStore() {
-      request.result.createObjectStore("handles");
-    };
-    request.onsuccess = function opened() {
-      const transaction = request.result.transaction("handles", "readwrite");
-      transaction.objectStore("handles").put(root, "wowFolder");
-      transaction.oncomplete = resolve;
-      transaction.onerror = reject;
-    };
-    request.onerror = reject;
-  });
-}
 
 function watchProblems(page: Page, origin: string, problems: string[]): void {
   page.on("pageerror", function pageError(error) {
@@ -131,13 +71,6 @@ function checkVersionStamp(html: string): string[] {
 
 type PageCheck = (page: Page, origin: string) => Promise<void>;
 
-function describeError(error: unknown): string {
-  if (error instanceof Error) {
-    return error.message.split("\n")[0];
-  }
-  return String(error);
-}
-
 async function runCheck(name: string, check: PageCheck, page: Page, origin: string, problems: string[]): Promise<void> {
   try {
     await check(page, origin);
@@ -149,24 +82,16 @@ async function runCheck(name: string, check: PageCheck, page: Page, origin: stri
 }
 
 async function main(): Promise<void> {
-  const server = await startServer();
-  const address = server.address();
-  if (address === null || typeof address === "string") {
-    throw new Error("the server has no port");
-  }
-  const origin = "http://127.0.0.1:" + address.port;
-  let launchOptions: LaunchOptions = { channel: "chrome" };
-  if (process.env.CHROME) {
-    launchOptions = { executablePath: process.env.CHROME };
-  }
-  const browser = await chromium.launch(launchOptions);
+  const server = await startServer(SITE_DIRECTORY);
+  const origin = originOf(server);
+  const browser = await chromium.launch(launchOptions());
   const problems: string[] = [];
   try {
     const page = await (await browser.newContext()).newPage();
     page.setDefaultTimeout(TIMEOUT_MILLISECONDS);
     watchProblems(page, origin, problems);
     await page.goto(origin + "/index.html");
-    await page.evaluate(seedWowFolder, WOW_FILES);
+    await page.evaluate(seedWowFolder, folderSeed(WOW_FILES, []));
     await runCheck("gear page shows the addon's character", checkGearPage, page, origin, problems);
     problems.push(...checkVersionStamp(await page.content()));
     await runCheck("professions page makes a First Aid plan", checkProfessionsPage, page, origin, problems);

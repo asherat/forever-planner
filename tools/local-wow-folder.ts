@@ -16,6 +16,14 @@ function fileHandle(full: string, name: string): unknown {
   };
 }
 
+function requireChild(full: string, child: string, wantsDirectory: boolean): string {
+  const next = path.join(full, child);
+  if (!fs.existsSync(next) || fs.statSync(next).isDirectory() !== wantsDirectory) {
+    throw new Error("NotFoundError");
+  }
+  return next;
+}
+
 function directoryHandle(full: string, name: string): unknown {
   return {
     kind: "directory",
@@ -23,18 +31,10 @@ function directoryHandle(full: string, name: string): unknown {
     async queryPermission() { return "granted"; },
     async requestPermission() { return "granted"; },
     async getDirectoryHandle(child: string) {
-      const next = path.join(full, child);
-      if (!fs.existsSync(next) || !fs.statSync(next).isDirectory()) {
-        throw new Error("NotFoundError");
-      }
-      return directoryHandle(next, child);
+      return directoryHandle(requireChild(full, child, true), child);
     },
     async getFileHandle(child: string) {
-      const next = path.join(full, child);
-      if (!fs.existsSync(next) || !fs.statSync(next).isFile()) {
-        throw new Error("NotFoundError");
-      }
-      return fileHandle(next, child);
+      return fileHandle(requireChild(full, child, false), child);
     },
     async *values() {
       for (const entry of fs.readdirSync(full, { withFileTypes: true })) {
