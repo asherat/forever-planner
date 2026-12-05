@@ -281,8 +281,7 @@ function stageStepRows(saved: SavedGuide, planned: PlannedStage, context: Crafte
 }
 
 function stageRequirements(guide: Guide, planned: PlannedStage, skill: number | null, training: string, trainers: RecipeSourceView | null): RequirementRow[] {
-  const rank = planned.rank;
-  return requirementRows({ from: stageFrom(rank, guide), skill: skill, training: training, trainingCost: planned.trainingCost, trainers: trainers, tools: stageTools(guide.profession, planned.steps) });
+  return requirementRows({ from: stageFrom(planned.rank, guide), skill: skill, training: training, trainingCost: planned.trainingCost, trainers: trainers, tools: stageTools(guide.profession, planned.steps) });
 }
 
 function stageHeading(guide: Guide, planned: PlannedStage, training: string): StageHeading {

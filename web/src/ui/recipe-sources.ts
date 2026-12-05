@@ -117,13 +117,6 @@ function teachingItemSource(itemId: number, label: string): RecipeSourceView {
   };
 }
 
-function bookSource(itemId: number): RecipeSourceView {
-  if (!window.FOREVER_CRAFTING_ITEMS[itemId]) {
-    return { text: "Learned from a book, not from a trainer", lines: [] };
-  }
-  return teachingItemSource(itemId, craftingItem(itemId).name);
-}
-
 function ownFactionTrainers(npcIds: number[]): Trainer[] {
   if (state.questie === null) {
     return [];
@@ -170,7 +163,7 @@ function trainerLine(trainer: Trainer, index: number): RecipeSourceLine {
 export function trainerSource(profession: string, rankName: string): RecipeSourceView {
   const book = rankBookOf(profession, rankName);
   if (book !== null) {
-    return bookSource(book);
+    return teachingItemSource(book, craftingItem(book).name);
   }
   const npcIds = rankTrainerIds(profession, rankName);
   if (npcIds.length === 0) {

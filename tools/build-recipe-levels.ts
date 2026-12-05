@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import type { Recipe } from "../web/src/crafting-plan.ts";
+import { SKILL_RANKS } from "../web/src/profession-recipes.ts";
 import { ROOT, latestBuild, wagoTable } from "./wago.ts";
 import type { WagoRow } from "./wago.ts";
 import { publicData, writePublicData } from "./public-data.ts";
@@ -22,9 +23,6 @@ export interface GameRecipeFiles {
   abilities: WagoRow[];
   items: WagoRow[];
   spellNames: WagoRow[];
-  spellEffects: WagoRow[];
-  itemEffects: WagoRow[];
-  itemEffectLinks: WagoRow[];
 }
 
 interface ColorCheck {
@@ -50,9 +48,6 @@ const TRAINING_FILE = "training-costs.js";
 const MAXIMUM_MISMATCH_SHARE = 0.05;
 const LEARNED_WITH_PROFESSION = "1";
 const TRAINER_SOURCE = 6;
-const LEARN_SPELL_EFFECT = "36";
-const SKILL_RANK_EFFECT = "118";
-const RANK_NAMES = ["Apprentice", "Journeyman", "Expert", "Artisan"];
 export const PROFESSIONS: Record<string, number> = {
   Alchemy: 171,
   Blacksmithing: 164,
@@ -162,63 +157,24 @@ function recipesNotFromTrainers(recipes: Recipe[], abilities: WagoRow[], wowhead
   });
 }
 
-function professionRanksBySpell(spellEffects: WagoRow[]): Map<string, [string, string]> {
-  const professions = new Map<string, string>();
+function rankBooks(craftingItems: Window["FOREVER_CRAFTING_ITEMS"]): Record<string, Record<string, number>> {
+  const professions = new Map<number, string>();
   for (const name of Object.keys(PROFESSIONS)) {
-    professions.set(String(PROFESSIONS[name]), name);
+    professions.set(PROFESSIONS[name], name);
   }
-  const ranks = new Map<string, [string, string]>();
-  for (const effect of spellEffects) {
-    const profession = professions.get(effect.EffectMiscValue_0);
-    const rankName = RANK_NAMES[Number(effect.EffectBasePointsF) - 1];
-    if (effect.Effect === SKILL_RANK_EFFECT && profession !== undefined && rankName !== undefined) {
-      ranks.set(effect.SpellID, [profession, rankName]);
-    }
-  }
-  return ranks;
-}
-
-function taughtSpells(spellEffects: WagoRow[]): Map<string, string[]> {
-  const taught = new Map<string, string[]>();
-  for (const effect of spellEffects) {
-    if (effect.Effect === LEARN_SPELL_EFFECT) {
-      taught.set(effect.SpellID, (taught.get(effect.SpellID) || []).concat([effect.EffectTriggerSpell]));
-    }
-  }
-  return taught;
-}
-
-function rankBooks(files: GameRecipeFiles): Record<string, Record<string, number>> {
-  const ranks = professionRanksBySpell(files.spellEffects);
-  const taught = taughtSpells(files.spellEffects);
-  const useSpells = new Map<string, string>();
-  for (const itemEffect of files.itemEffects) {
-    useSpells.set(itemEffect.ID, itemEffect.SpellID);
-  }
-  const inGameFiles = new Set(files.items.map(function idOf(item) {
-    return Number(item.ID);
-  }));
   const books: Record<string, Record<string, number>> = {};
-  for (const link of files.itemEffectLinks) {
-    for (const spell of taught.get(useSpells.get(link.ItemEffectID) || "") || []) {
-      const rank = ranks.get(spell);
-      if (rank !== undefined) {
-        books[rank[0]] = books[rank[0]] || {};
-        books[rank[0]][rank[1]] = preferredBook(books[rank[0]][rank[1]], Number(link.ItemID), inGameFiles);
-      }
+  for (const itemId of Object.keys(craftingItems)) {
+    const teaches = craftingItems[itemId].teachesRank;
+    if (teaches === undefined) {
+      continue;
+    }
+    const profession = professions.get(teaches[0]);
+    const rank = SKILL_RANKS[teaches[1] - 1];
+    if (profession !== undefined && rank !== undefined) {
+      books[profession] = Object.assign(books[profession] || {}, { [rank.name]: Number(itemId) });
     }
   }
   return books;
-}
-
-function preferredBook(current: number | undefined, candidate: number, inGameFiles: Set<number>): number {
-  if (current === undefined || (inGameFiles.has(candidate) && !inGameFiles.has(current))) {
-    return candidate;
-  }
-  if (inGameFiles.has(current) && !inGameFiles.has(candidate)) {
-    return current;
-  }
-  return Math.min(current, candidate);
 }
 
 function colorCheck(abilities: WagoRow[], wowhead: WowheadRecipes): ColorCheck {
@@ -254,21 +210,14 @@ export function recipeData(recipes: Recipe[], craftingItems: Window["FOREVER_CRA
     names: unnamedRecipeNames(recipes, craftingItems, files.spellNames, abilities),
     recipeCosts: recipeCosts,
     notFromTrainers: recipesNotFromTrainers(recipes, abilities, wowhead, recipeCosts),
-    rankBooks: rankBooks(files),
+    rankBooks: rankBooks(craftingItems),
     check: colorCheck(abilities, wowhead)
   };
 }
 
 export async function gameRecipeFiles(): Promise<GameRecipeFiles> {
   const build = await latestBuild();
-  return {
-    abilities: await wagoTable("SkillLineAbility", build),
-    items: await wagoTable("ItemSparse", build),
-    spellNames: await wagoTable("SpellName", build),
-    spellEffects: await wagoTable("SpellEffect", build),
-    itemEffects: await wagoTable("ItemEffect", build),
-    itemEffectLinks: await wagoTable("ItemXItemEffect", build)
-  };
+  return { abilities: await wagoTable("SkillLineAbility", build), items: await wagoTable("ItemSparse", build), spellNames: await wagoTable("SpellName", build) };
 }
 
 export function reportCheck(check: ColorCheck): void {

@@ -104,7 +104,7 @@ function trainerFee(recipeId: number): number {
   return trainingCosts().recipes[recipeId] || 0;
 }
 
-function rankTrainingCost(profession: string, rankName: string): number {
+function rankFee(profession: string, rankName: string): number {
   return (trainingCosts().ranks[profession] || {})[rankName] || 0;
 }
 
@@ -116,31 +116,38 @@ export function rankBookOf(profession: string, rankName: string): number | null 
   return ((trainingCosts().rankBooks || {})[profession] || {})[rankName] || null;
 }
 
+function teachingItemPrice(itemId: number, supply: Supply): number | null {
+  const offer = buyOneOffer(itemId, supply);
+  if (offer === null) {
+    return null;
+  }
+  return offer.price;
+}
+
 function rankBookPrice(profession: string, rankName: string, supply: Supply): number {
   const book = rankBookOf(profession, rankName);
   if (book === null) {
     return 0;
   }
-  const offer = buyOneOffer(book, supply);
-  if (offer === null) {
-    return 0;
-  }
-  return offer.price;
-}
-
-export function rankCost(profession: string, rankName: string, supply: Supply): number {
-  return rankTrainingCost(profession, rankName) + rankBookPrice(profession, rankName, supply);
+  return teachingItemPrice(book, supply) || 0;
 }
 
 export function needsRankTraining(rank: SkillRank, planFrom: number): boolean {
   return rank !== SKILL_RANKS[0] && planFrom <= rank.from;
 }
 
+export function rankCost(profession: string, rank: SkillRank, planFrom: number, supply: Supply): number {
+  if (!needsRankTraining(rank, planFrom)) {
+    return 0;
+  }
+  return rankFee(profession, rank.name) + rankBookPrice(profession, rank.name, supply);
+}
+
 export function rankFeesFor(profession: string, from: number, to: number, supply: Supply): number {
   let total = 0;
   for (const rank of SKILL_RANKS) {
-    if (needsRankTraining(rank, from) && rank.from < to) {
-      total += rankCost(profession, rank.name, supply);
+    if (rank.from < to) {
+      total += rankCost(profession, rank, from, supply);
     }
   }
   return total;
@@ -179,11 +186,7 @@ export function isTaughtByTrainer(recipe: Recipe): boolean {
 export function learnCost(recipe: Recipe, supply: Supply): number | null {
   const pattern = patternOf(recipe);
   if (pattern !== null) {
-    const offer = buyOneOffer(pattern, supply);
-    if (offer === null) {
-      return null;
-    }
-    return offer.price;
+    return teachingItemPrice(pattern, supply);
   }
   if (isTaughtByTrainer(recipe)) {
     return trainerFee(recipe.id);
