@@ -165,7 +165,7 @@ test("a recipe with a trainer fee is learned from a trainer, even when a pattern
   window.FOREVER_TRAINING_COSTS = undefined;
 });
 
-test("a rank without trainers of its own sends you to any trainer of the profession", function anyTrainer() {
+test("a rank Wowhead names no trainers for sends you to any trainer of the profession", function anyTrainer() {
   setUp();
   assert.deepEqual(trainerSource("Leatherworking", "Journeyman"), { text: "Any Leatherworking trainer", lines: [] });
   assert.deepEqual(trainerSource("Cooking", "Expert"), { text: "Any Cooking trainer", lines: [] });
@@ -174,20 +174,24 @@ test("a rank without trainers of its own sends you to any trainer of the profess
 
 function setUpTrainers(): PlannerState {
   const state = setUp();
+  window.FOREVER_TRAINING_COSTS = { recipes: {}, ranks: {}, rankTrainers: { Leatherworking: { Expert: [3, 1, 2, 7, 4] }, Tailoring: { Artisan: [2], Expert: [6] }, Enchanting: { Artisan: [8] } } };
   state.questie = questieFromToc([
     tocLine("Npc-1-S", encodeBase64({ 1: "Drakk Stonehand", 9: 17, 13: "H", 14: "Artisan Leatherworker" })),
     tocLine("Npc-1-7", encodeBase64({ 17: [[13, 43]] })),
     tocLine("Npc-2-S", encodeBase64({ 1: "Telonis", 9: 17, 13: "A", 14: "Artisan Leatherworker" })),
-    tocLine("Npc-3-S", encodeBase64({ 1: "Wandering Tanner", 9: 440, 14: "Artisan Leatherworker" })),
-    tocLine("Npc-4-S", encodeBase64({ 1: "Late Tanner", 9: 440, 14: "Artisan Leatherworker" })),
-    tocLine("Npc-5-S", encodeBase64({ 1: "Brumn Winterhoof", 9: 17, 13: "A", 14: "Expert Leatherworker" }))
+    tocLine("Npc-3-S", encodeBase64({ 1: "Wandering Tanner", 9: 440 })),
+    tocLine("Npc-4-S", encodeBase64({ 1: "Late Tanner", 9: 440, 13: "AH", 14: "Master Leatherworker" })),
+    tocLine("Npc-5-S", encodeBase64({ 1: "Brumn Winterhoof", 9: 17, 13: "A", 14: "Expert Leatherworker" })),
+    tocLine("Npc-6-S", encodeBase64({ 1: "Fimble Finespindle", 9: 1537, 13: "A", 14: "Expert Tailor" })),
+    tocLine("Npc-6-7", encodeBase64({ 1537: [[72, 76]] })),
+    tocLine("Npc-8-S", encodeBase64({ 1: "Deep Scholar", 14: "Master Enchanter" }))
   ], []);
   return state;
 }
 
-test("Expert and Artisan trainers are named with where they stand, only your own faction's, two at most", function rankedTrainers() {
+test("a rank names the trainers Wowhead says teach it, whatever their title, your own side's first, two at most", function rankTrainers() {
   setUpTrainers();
-  assert.deepEqual(trainerSource("Leatherworking", "Artisan"), {
+  assert.deepEqual(trainerSource("Leatherworking", "Expert"), {
     text: "",
     lines: [
       {
@@ -202,7 +206,7 @@ test("Expert and Artisan trainers are named with where they stand, only your own
       },
       {
         key: 1,
-        prefix: "Artisan Leatherworker: ",
+        prefix: "",
         npcUrl: "https://www.wowhead.com/forever/npc=3",
         npcName: "Wandering Tanner",
         suffix: " in Tanaris",
@@ -214,28 +218,29 @@ test("Expert and Artisan trainers are named with where they stand, only your own
   });
 });
 
-test("an Alliance character sees the Alliance trainers and the ones who teach both sides", function allianceTrainers() {
+test("an Alliance character sees the Alliance trainers first, never one whose title only names the rank", function allianceTrainers() {
   const state = setUpTrainers();
   state.snapshots["test-hero"].faction = "Alliance";
-  const names = trainerSource("Leatherworking", "Artisan").lines.map(function nameOf(line) { return line.npcName; });
+  const names = trainerSource("Leatherworking", "Expert").lines.map(function nameOf(line) { return line.npcName; });
   assert.deepEqual(names, ["Telonis", "Wandering Tanner"]);
-  assert.equal(trainerSource("Leatherworking", "Expert").lines[0].npcName, "Brumn Winterhoof");
 });
 
-test("with no trainer of that rank known on your side, the rank's title is named instead", function trainerTitleOnly() {
+test("with none of the rank's trainers on your side or known to Questie, the rank is named instead", function rankOnly() {
   const state = setUpTrainers();
-  assert.deepEqual(trainerSource("Leatherworking", "Expert"), { text: "An Expert Leatherworker", lines: [] });
-  assert.deepEqual(trainerSource("Tailoring", "Artisan"), { text: "An Artisan Tailor", lines: [] });
+  assert.deepEqual(trainerSource("Tailoring", "Artisan"), { text: "A trainer who teaches Artisan Tailoring", lines: [] });
   state.questie = null;
-  assert.deepEqual(trainerSource("Leatherworking", "Artisan"), { text: "An Artisan Leatherworker", lines: [] });
+  assert.deepEqual(trainerSource("Leatherworking", "Expert"), { text: "A trainer who teaches Expert Leatherworking", lines: [] });
+});
+
+test("a trainer Questie places in no zone is named without one", function trainerWithoutZone() {
+  setUpTrainers();
+  const line = trainerSource("Enchanting", "Artisan").lines[0];
+  assert.equal(line.prefix + line.npcName + line.suffix + line.coordinates, "Master Enchanter: Deep Scholar");
 });
 
 test("a trainer in a zone without a map gets no hover map", function trainerWithoutMap() {
-  const state = setUp();
-  state.questie = questieFromToc([
-    tocLine("Npc-6-S", encodeBase64({ 1: "Fimble Finespindle", 9: 1537, 14: "Expert Tailor" })),
-    tocLine("Npc-6-7", encodeBase64({ 1537: [[72, 76]] }))
-  ], []);
+  const state = setUpTrainers();
+  state.snapshots["test-hero"].faction = "Alliance";
   const line = trainerSource("Tailoring", "Expert").lines[0];
   assert.equal(line.prefix + line.npcName + line.suffix + line.coordinates, "Expert Tailor: Fimble Finespindle in Ironforge (72.0, 76.0)");
   assert.deepEqual(line.mapAttributes, {});

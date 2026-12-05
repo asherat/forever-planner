@@ -89,6 +89,7 @@ export type CraftCheck = (recipe: Recipe) => boolean;
 export interface TrainingCosts {
   recipes: Record<string, number>;
   ranks: Record<string, Record<string, number>>;
+  rankTrainers?: Record<string, Record<string, number[]>>;
   notFromTrainers?: number[];
 }
 
@@ -104,6 +105,10 @@ function trainerFee(recipeId: number): number {
 
 export function rankTrainingCost(profession: string, rankName: string): number {
   return (trainingCosts().ranks[profession] || {})[rankName] || 0;
+}
+
+export function rankTrainerIds(profession: string, rankName: string): number[] {
+  return ((trainingCosts().rankTrainers || {})[profession] || {})[rankName] || [];
 }
 
 export function needsRankTraining(rank: SkillRank, planFrom: number): boolean {

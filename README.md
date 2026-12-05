@@ -42,7 +42,7 @@ A character you deleted in game can be removed in **Settings → Characters**.
 - Items Forever hides from those, stat weights and how often procs trigger: the [wowsims/forever](https://github.com/wowsims/forever) simulator (MIT).
 - Item sources and dungeon entrances: your own QuestieDB. Prices, inventory and disenchanting: your own TradeSkillMaster data.
 - Zone level ranges: Icy Veins' "Every Zone from 1 to 60" guide.
-- Trainer recipe levels and fees, and vendors with limited stock: [Wowhead](https://www.wowhead.com/forever).
+- Trainer recipe levels and fees, the trainers of each rank, and vendors with limited stock: [Wowhead](https://www.wowhead.com/forever).
 - Undocumented Forever API behaviour: [Pinta365/blizzard_api](https://github.com/Pinta365/blizzard_api).
 
 ## Development
