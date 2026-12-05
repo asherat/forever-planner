@@ -425,7 +425,7 @@ export function createStockPool(crafterName: string, ignoredCharacters: string[]
   return pool;
 }
 
-function stockAvailable(pool: StockPool, itemId: number): number {
+export function stockAvailable(pool: StockPool, itemId: number): number {
   let total = 0;
   for (const holding of pool.get(itemId) || []) {
     total += holding.count;

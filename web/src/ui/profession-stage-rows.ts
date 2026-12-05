@@ -10,7 +10,7 @@ import { summedAltCrafts, summedTaking } from "../profession-tallies.ts";
 import type { AltCraft } from "../profession-tallies.ts";
 import type { CrafterContext, PlannedStep } from "../profession-plan.ts";
 import { placesText } from "./inventory-text.ts";
-import { saveSettings, selectedCharacter, state } from "../state.ts";
+import { selectedCharacter, state } from "../state.ts";
 import type { Character, PlanPath, SavedGuide } from "../types.ts";
 import { recipeSource, trainerSource } from "./recipe-sources.ts";
 import { shortDateTime } from "../dates.ts";
@@ -18,7 +18,7 @@ import type { RecipeSourceView } from "./recipe-sources.ts";
 import type { ExportLine } from "./shopping-export.ts";
 import { checklistDone, checklistGroups, crafterTitle, craftsNote, isAuctionRow, isVendorRow, requirementRows, unboughtPatterns, unpaidPostage } from "./profession-checklist.ts";
 import type { CharacterLook, ChecklistGroup, ChecklistLine, LessonRow, MaterialRow, RequirementRow, SkipNote } from "./profession-checklist.ts";
-import { PLAN_PATHS, boughtKey, characterLook, characterSkill, crafterContext, guideForm, ignoredCharactersOf, madeLine, nameOf, newPlanHint, openPlanPath, otherPlanPath, savedGuide, skippedPatternRows } from "./profession-page.ts";
+import { PLAN_PATHS, boughtKey, canUndoNewPlan, characterLook, characterSkill, crafterContext, guideForm, ignoredCharactersOf, madeLine, nameOf, newPlanHint, openPlanPath, otherPlanPath, savePlanChange, savedGuide, skippedPatternRows } from "./profession-page.ts";
 import type { NewPlanHint, SkippedPatternRow } from "./profession-page.ts";
 import { comparison, comparisonNote, comparisonRows } from "./profession-comparison.ts";
 import type { ComparisonRow } from "./profession-comparison.ts";
@@ -355,7 +355,7 @@ export function toggleStageBought(saved: SavedGuide, stage: StageRow): void {
   if (!stage.allBought) {
     saved.boughtMaterials = saved.boughtMaterials.concat(keys);
   }
-  saveSettings();
+  savePlanChange();
 }
 
 export interface ShoppingRow {
@@ -696,6 +696,7 @@ interface ProfessionPlanView {
   summary: GuideSummary;
   made: string;
   newPlan: NewPlanHint | null;
+  undoesNewPlan: boolean;
   stages: StageRow[];
   showsStageTotals: boolean;
   stillToBuy: number;
@@ -718,6 +719,7 @@ export function professionPlanView(): ProfessionPlanView | null {
     summary: summary,
     made: madeLine(summary.made, skill),
     newPlan: newPlanHint(saved, character, skill),
+    undoesNewPlan: canUndoNewPlan(character),
     stages: stages,
     showsStageTotals: stages.length > 1,
     stillToBuy: costStillToBuy(stages),

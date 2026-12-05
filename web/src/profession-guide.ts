@@ -43,6 +43,7 @@ export interface GuideOptions {
   workingOvertimeRank?: number;
   skippedRecipeIds?: number[];
   leftOutRecipeIds?: number[];
+  held?: Map<number, number>;
 }
 
 export interface GuideLesson {
@@ -296,7 +297,7 @@ function emptyGuide(profession: string, from: number, to: number, options: Guide
 }
 
 function startPlanning(basis: PlanBasis, from: number, to: number, options: GuideOptions, learnedAnyway: number[], style: PlanStyle, supply: Supply): GuidePlanning {
-  const progress = startProgress(basis.candidates, style, learnedAnyway, options.ownedTools);
+  const progress = startProgress(basis.candidates, style, learnedAnyway, options.ownedTools, options.held || new Map());
   const guide = emptyGuide(basis.pricing.profession, from, to, options);
   return { basis: basis, supply: supply, progress: progress, guide: guide, step: null, current: null, lastBundle: null, expectedCrafts: 0, expectedCost: 0, values: new Map<number, MoneyBack>() };
 }

@@ -28,7 +28,7 @@ function inputIdOf(entry: CandidateInput): number {
 test("a recipe priced before its part was made takes the part from stock once it is made", function followsMadeStock() {
   const bolts = candidate(1, BOLT, [input(LINEN, 10)]);
   const shirts = candidate(2, SHIRT, [input(BOLT, 50)]);
-  const progress = startProgress([bolts, shirts], { valuesStock: false, countsMoneyBack: false }, [], []);
+  const progress = startProgress([bolts, shirts], { valuesStock: false, countsMoneyBack: false }, [], [], new Map());
   assert.equal(bundleAt(shirts, 10, progress).cost, 50);
   useBundle(bolts, bundleAt(bolts, 10, progress), progress);
   const afterBolt = bundleAt(shirts, 10, progress);
@@ -36,10 +36,39 @@ test("a recipe priced before its part was made takes the part from stock once it
   assert.equal(afterBolt.cost, 0);
 });
 
+test("materials you hold are free until they run out, and the held map passed in stays as it was", function usesHeldStock() {
+  const bolts = candidate(1, BOLT, [input(LINEN, 10)]);
+  const held = new Map([[LINEN, 2]]);
+  const progress = startProgress([bolts], { valuesStock: true, countsMoneyBack: false }, [], [], held);
+  const first = bundleAt(bolts, 10, progress);
+  assert.deepEqual(first.fromStock.map(inputIdOf), [LINEN]);
+  assert.equal(first.cost, 0);
+  assert.equal(first.stockValue, 0);
+  useBundle(bolts, first, progress);
+  useBundle(bolts, bundleAt(bolts, 10, progress), progress);
+  assert.equal(bundleAt(bolts, 10, progress).cost, 10);
+  assert.equal(held.get(LINEN), 2);
+});
+
+test("what the plan made is used before what you hold, and only the made part is valued", function usesMadeBeforeHeld() {
+  const bolts = candidate(1, BOLT, [input(LINEN, 10)]);
+  const shirts = candidate(2, SHIRT, [input(BOLT, 50)]);
+  const progress = startProgress([bolts, shirts], { valuesStock: true, countsMoneyBack: false }, [], [], new Map([[BOLT, 1]]));
+  useBundle(bolts, bundleAt(bolts, 10, progress), progress);
+  const shirt = bundleAt(shirts, 10, progress);
+  assert.equal(shirt.stockValue, 50);
+  useBundle(shirts, shirt, progress);
+  assert.equal(progress.made.get(BOLT), 0);
+  assert.equal(progress.held.get(BOLT), 1);
+  const second = bundleAt(shirts, 10, progress);
+  assert.equal(second.cost, 0);
+  assert.equal(second.stockValue, 0);
+});
+
 test("a recipe's price at a skill is worked out once while nothing it uses changes", function reusesBundle() {
   const bolts = candidate(1, BOLT, [input(LINEN, 10)]);
   const shirts = candidate(2, SHIRT, [input(BOLT, 50)]);
-  const progress = startProgress([bolts, shirts], { valuesStock: false, countsMoneyBack: false }, [], []);
+  const progress = startProgress([bolts, shirts], { valuesStock: false, countsMoneyBack: false }, [], [], new Map());
   const first = bundleAt(shirts, 10, progress);
   useBundle(shirts, first, progress);
   assert.notEqual(bundleAt(shirts, 10, progress), first);

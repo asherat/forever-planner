@@ -4,7 +4,7 @@
 
 ## Making a plan
 
-- Pick a character, a profession and a target skill (by default the end of your next trainer rank), then **Make plans**. The plan uses your auction house's prices and picks the cheapest recipe for each skill point.
+- Pick a character, a profession and a target skill (by default the end of your next trainer rank), then **Make plans**. The plan uses your auction house's prices and picks the cheapest recipe for each skill point. Materials your characters already have in their bags, bank or mailbox count as paid, so the plan prefers recipes that use them. Pick up auction house mail before you /reload, so the addon sees it.
 - Every plan comes as two tabs:
   - **Easy leveling** keeps what you spend low. It only counts what a vendor pays for what you make.
   - **Profit: sell what you make** also counts selling on the auction house and disenchanting. It can cost less in the end, but it spends more up front and you have to sell. The tab says how much of what selling pays you depends on auction house sales, or "same as Easy" when the auction house wouldn't change the plan.
@@ -24,6 +24,6 @@
 
 ## Saved plans
 
-- Your plan is saved per character and profession, so you can buy first and craft later. Its costs follow today's prices after every Refresh, and if a new plan would now be clearly cheaper, the page says so.
+- Your plan is saved per character and profession, so you can buy first and craft later. Its costs follow today's prices after every Refresh, and if a new plan would leave clearly less to buy, counting what you already have, the page says so. Making that plan can be undone.
 - After a Refresh, steps below your skill and patterns you know tick themselves.
 - A character with two primary professions only plans its own, plus Cooking and First Aid.

@@ -457,6 +457,7 @@ test("without a saved plan the page has no stages, summary or totals, and with o
   assert.equal(plan.showsStageTotals, true);
   assert.equal(plan.summary.title, "Tailoring 70 → 80");
   assert.equal(plan.summary.total, 100);
+  assert.equal(plan.undoesNewPlan, false);
   assert.deepEqual(otherPlanView(), planTotals(saved, 70, character));
   assert.match(plan.made, / · your skill 70$/);
 });
