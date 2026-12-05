@@ -1,5 +1,4 @@
 import type { Supply } from "./crafting-plan.ts";
-import { moneyBackForCount } from "./money-back.ts";
 import type { MoneyBack } from "./money-back.ts";
 import { chanceOf } from "./profession-candidates.ts";
 import type { Candidate, CandidateInput, Part, RecipeInfo } from "./profession-candidates.ts";
@@ -68,17 +67,12 @@ export function startProgress(candidates: Candidate[], style: PlanStyle, learned
   return { style: style, learned: new Set(), learnedAnyway: new Set(learnedAnyway), obtained: ownedTools.slice(), made: new Map(), held: new Map(held.counts), heldValues: held.values, heldUsed: 0, bundles: new Map(), usersOfItem: usersOfItems(candidates) };
 }
 
-function heldValue(progress: PlanProgress, itemId: number, count: number): number {
+function heldUnitValue(progress: PlanProgress, itemId: number): number {
   const back = progress.heldValues.get(itemId);
   if (back === undefined) {
     return 0;
   }
-  return moneyBackForCount(back, Math.max(0, count));
-}
-
-function heldUnitValue(progress: PlanProgress, itemId: number): number {
-  const held = progress.held.get(itemId) || 0;
-  return heldValue(progress, itemId, held) - heldValue(progress, itemId, held - 1);
+  return back.each;
 }
 
 export function isNew(info: RecipeInfo, learned: Set<number>): boolean {
@@ -325,10 +319,8 @@ function takeFromStock(progress: PlanProgress, itemId: number, count: number): v
     setMade(progress, itemId, made - fromMade);
   }
   if (count > fromMade) {
-    const held = progress.held.get(itemId) || 0;
-    const left = held - (count - fromMade);
-    progress.heldUsed += heldValue(progress, itemId, held) - heldValue(progress, itemId, left);
-    setCount(progress, progress.held, itemId, left);
+    progress.heldUsed += heldUnitValue(progress, itemId) * (count - fromMade);
+    setCount(progress, progress.held, itemId, (progress.held.get(itemId) || 0) - (count - fromMade));
   }
 }
 

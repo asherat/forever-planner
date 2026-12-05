@@ -1,7 +1,7 @@
-import { MADE_EARLIER, aggregatePlans, buyOneOffer, collectNodes, createStockPool, stockAvailable } from "./crafting-plan.ts";
+import { MADE_EARLIER, aggregatePlans, buyOneOffer, collectNodes } from "./crafting-plan.ts";
 import type { Offer, Plan, ShoppingLine, Supply, TakingLine } from "./crafting-plan.ts";
 import type { SavedGuide } from "./types.ts";
-import { moneyBackForCount, moneyBackOf } from "./money-back.ts";
+import { moneyBackOf } from "./money-back.ts";
 import { isToolItem } from "./profession-tools.ts";
 import type { MoneyBack } from "./money-back.ts";
 import { SKILL_RANKS, needsRankTraining, rankTrainingCost, skillRankAt } from "./profession-recipes.ts";
@@ -158,13 +158,10 @@ function heldTaken(plans: Plan[][]): Map<number, number> {
   return taken;
 }
 
-function heldValueTaken(plans: Plan[][], context: CrafterContext, supply: Supply): number {
-  const pool = createStockPool(context.name, context.ignoredCharacters, supply);
+function heldValueTaken(plans: Plan[][], supply: Supply): number {
   let value = 0;
   heldTaken(plans).forEach(function addValue(count, itemId) {
-    const back = moneyBackOf(itemId, supply, true);
-    const held = stockAvailable(pool, itemId);
-    value += moneyBackForCount(back, held) - moneyBackForCount(back, held - count);
+    value += moneyBackOf(itemId, supply, true).each * count;
   });
   return value;
 }
@@ -178,7 +175,7 @@ export function remainingNetCost(saved: SavedGuide, context: CrafterContext, sup
   });
   const plans = stepMaterialPlans(saved, context, supply, remaining);
   const todays = stepsToday(saved, plans, supply, remaining);
-  let total = heldValueTaken(plans, context, supply);
+  let total = heldValueTaken(plans, supply);
   remaining.forEach(function addRemaining(step, index) {
     const today = todays[index];
     let cost = step.cost;

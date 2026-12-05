@@ -251,15 +251,22 @@ function unlearnedRecipeIds(options: GuideOptions): number[] {
 
 function planBasis(profession: string, from: number, options: GuideOptions, supply: Supply): PlanBasis {
   const pricing: Pricing = { profession: profession, canCraft: options.canCraft, usesCooldowns: Boolean(options.usesCooldowns), countsAuctionSales: Boolean(options.countsAuctionSales), infos: recipeInfos(profession, options.knownRecipeIds, workingOvertimeBonus(options.workingOvertimeRank), unlearnedRecipeIds(options), supply), cache: new Map() };
-  return { pricing: pricing, candidates: candidatesFor(pricing, from, supply), held: heldStockOf(options.held || new Map(), supply) };
+  const candidates = candidatesFor(pricing, from, supply);
+  return { pricing: pricing, candidates: candidates, held: heldStockOf(options.held || new Map(), candidates, supply) };
 }
 
-function heldStockOf(counts: Map<number, number>, supply: Supply): HeldStock {
-  const values = new Map<number, MoneyBack>();
-  for (const itemId of counts.keys()) {
-    values.set(itemId, moneyBackOf(itemId, supply, true));
+function heldStockOf(held: Map<number, number>, candidates: Candidate[], supply: Supply): HeldStock {
+  const stock: HeldStock = { counts: new Map(), values: new Map() };
+  for (const candidate of candidates) {
+    for (const input of candidate.inputs) {
+      const count = held.get(input.itemId);
+      if (count !== undefined && !stock.counts.has(input.itemId)) {
+        stock.counts.set(input.itemId, count);
+        stock.values.set(input.itemId, moneyBackOf(input.itemId, supply, true));
+      }
+    }
   }
-  return { counts: counts, values: values };
+  return stock;
 }
 
 export function guideVariants(profession: string, from: number, to: number, options: GuideOptions, supply: Supply): Guide[] {

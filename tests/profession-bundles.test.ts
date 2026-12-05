@@ -58,13 +58,13 @@ test("materials you hold cost what they would sell for until they run out, and t
   const first = bundleAt(bolts, 10, progress);
   assert.deepEqual(first.fromStock.map(inputIdOf), [LINEN]);
   assert.equal(first.cost, 0);
-  assert.equal(first.stockValue, 0);
+  assert.equal(first.stockValue, 8);
   useBundle(bolts, first, progress);
-  assert.equal(progress.heldUsed, 0);
+  assert.equal(progress.heldUsed, 8);
   const second = bundleAt(bolts, 10, progress);
   assert.equal(second.stockValue, 8);
   useBundle(bolts, second, progress);
-  assert.equal(progress.heldUsed, 8);
+  assert.equal(progress.heldUsed, 16);
   assert.equal(bundleAt(bolts, 10, progress).cost, 10);
   assert.equal(held.counts.get(LINEN), 2);
 });
