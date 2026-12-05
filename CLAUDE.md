@@ -1,6 +1,6 @@
 # Upgradinator: project guide
 
-Read this before changing anything: what the planner is for, how it's built, and which decisions are settled. Player docs are in `docs/` (one page per planner page, linked from `README.md`, which keeps only the overview, setup, privacy and credits); building and releasing is `docs/development.md`. Update the matching docs page with a feature change. From 1.0 on, release history is in `CHANGELOG.md`.
+Read this before changing anything: what the planner is for, how it's built, and which decisions are settled. Player docs are in `docs/` (one page per planner page, linked from `README.md`, which keeps only the overview, setup, privacy and credits); building and releasing is `docs/development.md`. Update the matching docs page with a feature change. Workflows that repeat are project skills in `.claude/skills/`: `release`, `real-data-check` and `why-not`. From 1.0 on, release history is in `CHANGELOG.md`.
 
 ## Intention
 
@@ -51,11 +51,11 @@ All code is in `web/src/`; the page entries are `main.ts` (gear), `crafting.ts` 
 
 | File | Role |
 |---|---|
-| `web/index.html`, `main.ts`, `gear.ts` | Gear page. `render()` ranks every slot into `state.upgradeOptions`, `state.upgradesBySlot` and the picks; the page hands the folder reader its price scope and Questie IDs through `useFolderScope` |
+| `web/index.html`, `main.ts`, `gear.ts` | Gear page. `render()` ranks every slot (`rankEverySlot`) into `state.upgradeOptions`, `state.upgradesBySlot` and the picks; the page hands the folder reader its price scope and Questie IDs (`selectedPlayerScope`, `gearQuestieItemIds`) through `useFolderScope` |
 | `addon.ts` | Reads `UpgradinatorDB`, keeping each character's newest save across accounts (`charactersFromSaves`, `parseAddonSave`, `parseItemLink`) and turns a save into a snapshot (`addonSnapshot`): professions and perks by skill line and node ID (`PROFESSIONS_BY_SKILL_LINE`, `PERKS_BY_NODE`), never by name, so any client language works; talent columns through `talentTreeOrder` and `detectTalentSpecs`; reputation tier = reaction − 1; worn items the catalog lacks from the addon's `equipmentDetails` while its link matches. Also `applyAddonCharacters`, `addonInventory`, `NEWEST_ADDON_VERSION` |
 | `scoring.ts` | Specs, weights, item scores, random-suffix variants, proficiencies, slot baselines |
 | `sources.ts` | Where an item comes from: quest, reputation, trash, container and skipped-dungeon rules, prices, gold limit |
-| `upgrades.ts` | Ranking per slot, route availability, quicker option, ring/trinket and weapon pairing |
+| `upgrades.ts` | Ranking per slot and of every slot (`rankEverySlot`), the reason an item isn't ranked (`candidateVerdict`, `Rejection`), route availability, quicker option, ring/trinket and weapon pairing |
 | `route.ts` | Leveling path: zone suggestions, legs, gaps, empty levels, dungeons by area |
 | `questie.ts` | CBOR decoder and Questie lookups. A record whose keys are exactly 1..n is packed as a list; `asKeyedTable` reads it as fields 1..n. A creature or object is pinned at its most central spawn (`centralSpawn`), since spawn lists are sorted by x |
 | `tsm.ts`, `lua.ts`, `wow-folder.ts`, `folder-data.ts` | TSM parsers; Lua table reader; folder handle, permission, `Interface/AddOns` and saved variables; reading the folder into the store |
@@ -76,7 +76,7 @@ All code is in `web/src/`; the page entries are `main.ts` (gear), `crafting.ts` 
 | `data/build.py` | Crawls the Battle.net API, wago.tools and the wowsims database and writes `web/public/data/*.js` |
 | `tools/build-*.ts` | One builder per data file: recipe levels and training costs, NPC zones, vendor reputations, item effects, craft products, stack sizes, vendor stock, maps, the scanner's list. `tools/read-wowhead-recipes.ts` reads Wowhead's recipe facts for the recipe levels. `tools/wago.ts` and `tools/wowsims.ts` download and cache; `tools/public-data.ts` reads and writes `web/public/data` globals |
 | `tools/check-item-scan.ts` | Reads the scanner's save (never printing the account folder) and writes `item-scan.js` |
-| `tools/review-profession-plans.ts` | Real-data review of the profession plan text (see "Tests") |
+| `tools/review-profession-plans.ts`, `capture-pages.ts`, `why-not-suggested.ts`, `local-wow-folder.ts` | Real-data tools: every character's profession plan text and nine page states of two builds (`real-data-check` skill; the gear states use the made-up `capture-save.lua`), why an item isn't suggested (`why-not` skill); the WoW folder handle and data scripts they share. The capture tool and the release check share `tests/release/site.ts` (server, folder seeding with the app's own handle store names) |
 | `addons/Upgradinator/` | The companion addon, the only source of character data |
 | `addons/ForeverPlannerScanner/` | Dev-only: `/fpscan` asks the game whether hidden items are in the game yet and their reputation requirements. Kept installed; copy it again after `ScanList.lua` changes |
 | `addons/ForeverPlannerProbe/` | Dev-only: checks what the client lets addons read. Installed only while a check runs |
@@ -233,13 +233,14 @@ A refactor must not change anything a player sees: compare the built site with t
 - The addons' Lua runs in `wasmoon` against a fake WoW client (`tests/helpers/wow.ts`: events, timers, chat, slash commands, item loading, `savedVariablesText`), and the companion addon's save is read back with `parseAddonSave`. What the real client returns still needs the probe.
 - `python3 -m unittest discover -s tests -p "test_*.py"` tests the data builder.
 - **Release check** (`npm run test:release`, after `npm run build`): serves `dist/`, writes a made-up WoW folder into Chrome's private file system (`tests/release/fixtures.ts`), and checks that each page works with no errors or missing files. It also plays setup in ten orders and folder choices with a mocked folder picker (`tests/release/setup-flows.ts`): folder or addons first, a wrong, `_retail_` or AddOns folder, the game beside the browser, a reload mid-setup. A failure stops the deploy.
-- **Before releasing a change to what profession plans or the Professions page say**, run `node tools/review-profession-plans.ts "<WoW folder>"`: it writes every character's Easy and Profit plan text to the temp folder (never the repo), flags repeats and "undefined"/"NaN", and reports the slowest plan. Read the file too. A layout change also gets one look in the browser.
 - The project runs on Node 26 with npm 11. All of the above run in CI before every deploy.
+- **Before releasing a change to what the pages or profession plans show**, run the `real-data-check` skill: it compares `develop` and the branch on the same real WoW folder (every character's plan text, flagging repeats and "undefined"/"NaN", and nine page states) and writes only to the temp folder, never the repo. Read the plan text too. A layout change also gets one look in the browser.
 
 ## Branches and releases
 
+- **Every release follows the `release` skill**: review and checks, the version, the merges, the tag, one atomic push and the live check.
 - git-flow: `feature/*` merges into `develop` (`--no-ff`, "merges feature/x into develop").
-- A release merges `release/X.Y.Z` into `main` ("merges release/X.Y.Z into main") and is tagged `vX.Y.Z`. Push with `git push --atomic origin develop main vX.Y.Z`, and not while the data refresh is releasing: the two once raced for the same version. Pushing `main` publishes the site.
+- A release merges `release/X.Y.Z` into `main` ("merges release/X.Y.Z into main") and is tagged `vX.Y.Z`. Never while the data refresh is releasing: the two once raced for the same version. Pushing `main` publishes the site.
 - **A new addon version** changes `## Version` in the `.toc`, `ADDON_VERSION` in the Lua and `NEWEST_ADDON_VERSION` together. After its site release, push a tag `addon-vX.Y.Z` on the same commit: `.github/workflows/addon-upload.yml` zips `addons/Upgradinator` and uploads it to CurseForge (`tools/upload_addon.py`, project ID from the `.toc`'s `X-Curse-Project-ID`, game version from `## Interface`, secret `CF_API_KEY`). `addon-v*` tags never match the `v*` version lookups.
 - Commit subjects are lowercase, third-person verb ("adds …", "fixes …"), with no body.
 - Before 1.0, `CHANGELOG.md` holds only a short "Before 1.0" section and releases get no entry (the site isn't out yet; every version is still a git tag). From 1.0 on, add an entry for every release.
