@@ -1,11 +1,11 @@
 import fs from "node:fs";
 import path from "node:path";
-import { chromium } from "playwright-core";
-import type { Browser } from "playwright-core";
 import { ROOT, wait } from "./wago.ts";
 import { PROFESSIONS, WOWHEAD_RECIPES_FILE, gameRecipeFiles, hasTooManyMismatches, recipeData, reportCheck, writeRecipeData } from "./build-recipe-levels.ts";
 import type { WowheadRecipe, WowheadRecipes } from "./build-recipe-levels.ts";
 import { publicData } from "./public-data.ts";
+import { BROWSER_USER_AGENT, WOWHEAD_CACHE_DIRECTORY, browserOf, cachedList, closeBrowser, isFresh } from "./wowhead.ts";
+import type { OpenBrowser } from "./wowhead.ts";
 
 interface PageRecipe extends WowheadRecipe {
   id: number;
@@ -13,6 +13,7 @@ interface PageRecipe extends WowheadRecipe {
 }
 
 interface WowheadRank {
+  id: number;
   rank: string;
   learnedAt: number;
   trainingCost: number;
@@ -37,24 +38,14 @@ interface WowheadWindow {
   g_listviews?: Record<string, { id: string; data?: WowheadRow[] }>;
 }
 
-interface OpenBrowser {
-  browser: Browser | null;
-}
-
-const CACHE_DIRECTORY = path.join(ROOT, "data", "cache", "wowhead");
 const WOWHEAD_SKILL_URL = "https://www.wowhead.com/forever/skill=";
+const WOWHEAD_SPELL_URL = "https://www.wowhead.com/forever/spell=";
+const NO_LEARN_LEVEL = 9999;
 const PAGE_SETTLE_MILLISECONDS = 6000;
 const PAGE_PAUSE_MILLISECONDS = 4000;
-const BROWSER_USER_AGENT = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0 Safari/537.36";
-const CACHE_DAYS = 30;
-const DAY_IN_MILLISECONDS = 24 * 60 * 60 * 1000;
 
 function cacheFile(skillId: number): string {
-  return path.join(CACHE_DIRECTORY, "skill-" + skillId + "-v3.json");
-}
-
-function isFresh(file: string): boolean {
-  return fs.existsSync(file) && Date.now() - fs.statSync(file).mtimeMs < CACHE_DAYS * DAY_IN_MILLISECONDS;
+  return path.join(WOWHEAD_CACHE_DIRECTORY, "skill-" + skillId + "-v4.json");
 }
 
 function readSkillPage(): SkillPage {
@@ -70,18 +61,11 @@ function readSkillPage(): SkillPage {
       page.ranks = view.data.filter(function isRank(row) {
         return typeof row.rank === "string";
       }).map(function rankOf(row) {
-        return { rank: String(row.rank), learnedAt: row.learnedat, trainingCost: row.trainingcost || 0 };
+        return { id: row.id, rank: String(row.rank), learnedAt: row.learnedat, trainingCost: row.trainingcost || 0 };
       });
     }
   }
   return page;
-}
-
-async function browserOf(open: OpenBrowser): Promise<Browser> {
-  if (open.browser === null) {
-    open.browser = await chromium.launch({ executablePath: process.env.CHROME || undefined });
-  }
-  return open.browser;
 }
 
 async function professionPage(open: OpenBrowser, name: string, skillId: number): Promise<SkillPage> {
@@ -98,10 +82,25 @@ async function professionPage(open: OpenBrowser, name: string, skillId: number):
   if (skillPage.recipes === null || skillPage.recipes.length === 0) {
     throw new Error("No recipe list on Wowhead's " + name + " page");
   }
-  fs.mkdirSync(CACHE_DIRECTORY, { recursive: true });
+  fs.mkdirSync(WOWHEAD_CACHE_DIRECTORY, { recursive: true });
   fs.writeFileSync(file, JSON.stringify(skillPage));
   await wait(PAGE_PAUSE_MILLISECONDS);
   return skillPage;
+}
+
+async function rankTrainers(open: OpenBrowser, name: string, rank: WowheadRank): Promise<number[]> {
+  const file = path.join(WOWHEAD_CACHE_DIRECTORY, "spell-" + rank.id + "-taught-by.json");
+  const trainers = await cachedList(open, file, WOWHEAD_SPELL_URL + rank.id, "taught-by-npc");
+  if (trainers.length === 0) {
+    throw new Error("No trainers on Wowhead's page for " + rank.rank + " " + name + "; delete " + path.relative(WOWHEAD_CACHE_DIRECTORY, file) + " from the cache if the page didn't load");
+  }
+  return trainers.map(function npcIdOf(row) {
+    return row.id;
+  });
+}
+
+function hasLearnLevel(rank: WowheadRank): boolean {
+  return rank.learnedAt < NO_LEARN_LEVEL;
 }
 
 function recipeFacts(row: PageRecipe): WowheadRecipe {
@@ -110,7 +109,7 @@ function recipeFacts(row: PageRecipe): WowheadRecipe {
 
 async function wowheadRecipes(): Promise<WowheadRecipes> {
   const open: OpenBrowser = { browser: null };
-  const facts: WowheadRecipes = { ranks: {}, recipes: {} };
+  const facts: WowheadRecipes = { ranks: {}, rankTrainers: {}, recipes: {} };
   try {
     for (const name of Object.keys(PROFESSIONS)) {
       const skillPage = await professionPage(open, name, PROFESSIONS[name]);
@@ -118,22 +117,24 @@ async function wowheadRecipes(): Promise<WowheadRecipes> {
         facts.recipes[row.id] = recipeFacts(row);
       }
       facts.ranks[name] = {};
+      facts.rankTrainers[name] = {};
       for (const rank of skillPage.ranks) {
         const rankName = rank.rank.trim();
         facts.ranks[name][rankName] = Math.max(facts.ranks[name][rankName] || 0, rank.trainingCost);
+        if (hasLearnLevel(rank)) {
+          facts.rankTrainers[name][rankName] = await rankTrainers(open, name, rank);
+        }
       }
       console.error(name + ": " + (skillPage.recipes || []).length + " recipes and " + skillPage.ranks.length + " ranks on Wowhead");
     }
   } finally {
-    if (open.browser !== null) {
-      await open.browser.close();
-    }
+    await closeBrowser(open);
   }
   return facts;
 }
 
 function wowheadRecipesText(facts: WowheadRecipes): string {
-  const lines = ["{", "  \"ranks\": " + JSON.stringify(facts.ranks) + ",", "  \"recipes\": {"];
+  const lines = ["{", "  \"ranks\": " + JSON.stringify(facts.ranks) + ",", "  \"rankTrainers\": " + JSON.stringify(facts.rankTrainers) + ",", "  \"recipes\": {"];
   const spellIds = Object.keys(facts.recipes);
   spellIds.forEach(function addRecipe(spellId, index) {
     let line = "    \"" + spellId + "\": " + JSON.stringify(facts.recipes[spellId]);
@@ -155,7 +156,7 @@ async function main(): Promise<void> {
   }
   fs.writeFileSync(WOWHEAD_RECIPES_FILE, wowheadRecipesText(wowhead));
   console.error("Wrote " + Object.keys(wowhead.recipes).length + " Wowhead recipes to " + path.relative(ROOT, WOWHEAD_RECIPES_FILE));
-  writeRecipeData(data, wowhead.ranks);
+  writeRecipeData(data, wowhead);
 }
 
 main();

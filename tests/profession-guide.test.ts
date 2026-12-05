@@ -1152,12 +1152,13 @@ test("says which trainer teaches a recipe and shows its recipe for one craft", f
   const character = setUp({
     recipes: [{ id: 1, profession: "Tailoring", itemId: 100, quantity: 2, reagents: [[LINEN, 3]] }],
     levels: { 1: [160, 200, 210, 230] },
-    prices: { [LINEN]: auction(10) }
+    prices: { [LINEN]: auction(10) },
+    trainingCosts: { recipes: {}, ranks: {}, rankTrainers: { Tailoring: { Expert: [11052] } } }
   });
   state.questie = null;
   const guide = buildGuide("Tailoring", 160, 170, { knownRecipeIds: [], canCraft: ANYONE, ownedTools: [] }, currentSupply());
   const stages = stageRows(savedPlan(guide), null, character);
-  assert.deepEqual(stages[0].steps[0].learn.map(function learnOf(row) { return [row.range, row.names, row.source?.text]; }), [["at 160", "Recipe 1", "An Expert Tailor"]]);
+  assert.deepEqual(stages[0].steps[0].learn.map(function learnOf(row) { return [row.range, row.names, row.source?.text]; }), [["at 160", "Recipe 1", "A trainer who teaches Expert Tailoring"]]);
   assert.equal(stages[0].groups.flatMap(function linesOf(group) { return group.lines; }).filter(function isPattern(line) { return line.pattern !== null; }).length, 0);
   assert.deepEqual(stages[0].steps[0].recipe.lines, [{ className: "", text: "3× Linen Cloth" }]);
   assert.equal(stages[0].steps[0].recipe.subtitle, "One craft makes 2 and takes:");
