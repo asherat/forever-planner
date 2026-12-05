@@ -34,6 +34,7 @@ const CRAFTING_ITEMS: Window["FOREVER_CRAFTING_ITEMS"] = { 5000: { name: "Bolt",
 
 const WOWHEAD: WowheadRecipes = {
   ranks: { Engineering: { Apprentice: 10 } },
+  rankTrainers: { Engineering: { Expert: [11017] } },
   recipes: {
     1000: { colors: [20, 40, 50, 60], learnedAt: 20, trainingCost: 100, source: [6] },
     1001: { colors: [225, 245, 255, 265], learnedAt: 225, trainingCost: 0, source: [2] },
