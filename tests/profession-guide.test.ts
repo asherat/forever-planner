@@ -497,6 +497,10 @@ test("a new plan uses what your characters hold in bags, bank and mailbox before
   startTailoringAt70(character);
   makeGuide("easy");
   assert.deepEqual(stepSpans(tailoringGuide(character, "easy").guide), [[1, 70, 75], [1, 75, 77], [2, 77, 80]]);
+  state.tsm = auctionHouse(LINEN_OR_WOOL.prices, { saleRates: { [LINEN]: 1 }, soldPerDay: { [LINEN]: 100 } });
+  makeGuide("easy");
+  assert.deepEqual(stepSpans(tailoringGuide(character, "easy").guide), [[2, 70, 75], [2, 75, 80]]);
+  state.tsm = auctionHouse(LINEN_OR_WOOL.prices);
   state.inventory = null;
   makeGuide("easy");
   assert.deepEqual(stepSpans(tailoringGuide(character, "easy").guide), [[2, 70, 75], [2, 75, 80]]);
@@ -513,6 +517,9 @@ test("a new plan is only suggested when it saves on what you still have to buy, 
   assert.equal(newPlanHint(saved, character, 70), null);
   state.inventory = inventoryOf([inventoryCharacter("Test Hero", { bags: { [LINEN]: 5 } })]);
   assert.equal(newPlanHint(saved, character, 70)?.text, "A new plan from 70 would cost about 1g 35s less with today's prices, counting the money back.");
+  state.inventory = inventoryOf([inventoryCharacter("Test Hero", { bags: { [LINEN]: 10 } })]);
+  state.tsm = auctionHouse({ [LINEN]: auction(3000), [WOOL]: auction(300) }, { saleRates: { [LINEN]: 1 }, soldPerDay: { [LINEN]: 100 } });
+  assert.equal(newPlanHint(saved, character, 70)?.text, "A new plan from 70 would cost about 2g 55s less with today's prices, counting the money back.");
   crafting.list.useInventory = false;
   assert.equal(newPlanHint(saved, character, 70)?.text, "A new plan from 70 would cost about 2g 70s less with today's prices, counting the money back.");
 });

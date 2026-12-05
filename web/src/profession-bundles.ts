@@ -1,4 +1,6 @@
 import type { Supply } from "./crafting-plan.ts";
+import { moneyBackForCount } from "./money-back.ts";
+import type { MoneyBack } from "./money-back.ts";
 import { chanceOf } from "./profession-candidates.ts";
 import type { Candidate, CandidateInput, Part, RecipeInfo } from "./profession-candidates.ts";
 import { missingTools, missingToolsCost } from "./profession-tools.ts";
@@ -28,8 +30,15 @@ export interface PlanProgress {
   obtained: number[];
   made: Map<number, number>;
   held: Map<number, number>;
+  heldValues: Map<number, MoneyBack>;
+  heldUsed: number;
   bundles: Map<Candidate, Bundle[]>;
   usersOfItem: Map<number, Candidate[]>;
+}
+
+export interface HeldStock {
+  counts: Map<number, number>;
+  values: Map<number, MoneyBack>;
 }
 
 function addUser(users: Map<number, Candidate[]>, itemId: number, candidate: Candidate): void {
@@ -55,8 +64,21 @@ function usersOfItems(candidates: Candidate[]): Map<number, Candidate[]> {
   return users;
 }
 
-export function startProgress(candidates: Candidate[], style: PlanStyle, learnedAnyway: number[], ownedTools: number[], held: Map<number, number>): PlanProgress {
-  return { style: style, learned: new Set(), learnedAnyway: new Set(learnedAnyway), obtained: ownedTools.slice(), made: new Map(), held: new Map(held), bundles: new Map(), usersOfItem: usersOfItems(candidates) };
+export function startProgress(candidates: Candidate[], style: PlanStyle, learnedAnyway: number[], ownedTools: number[], held: HeldStock): PlanProgress {
+  return { style: style, learned: new Set(), learnedAnyway: new Set(learnedAnyway), obtained: ownedTools.slice(), made: new Map(), held: new Map(held.counts), heldValues: held.values, heldUsed: 0, bundles: new Map(), usersOfItem: usersOfItems(candidates) };
+}
+
+function heldValue(progress: PlanProgress, itemId: number, count: number): number {
+  const back = progress.heldValues.get(itemId);
+  if (back === undefined) {
+    return 0;
+  }
+  return moneyBackForCount(back, Math.max(0, count));
+}
+
+function heldUnitValue(progress: PlanProgress, itemId: number): number {
+  const held = progress.held.get(itemId) || 0;
+  return heldValue(progress, itemId, held) - heldValue(progress, itemId, held - 1);
 }
 
 export function isNew(info: RecipeInfo, learned: Set<number>): boolean {
@@ -108,11 +130,14 @@ function bundleOf(candidate: Candidate, skill: number, progress: PlanProgress): 
   for (const input of candidate.inputs) {
     const needed = input.quantity / chance;
     const fromMade = made.get(input.itemId) || 0;
-    if (chance > 0 && fromMade + (progress.held.get(input.itemId) || 0) >= needed) {
+    const madeShare = Math.min(1, Math.max(0, fromMade) / needed);
+    const unitValue = heldUnitValue(progress, input.itemId);
+    if (chance > 0 && fromMade + (progress.held.get(input.itemId) || 0) >= needed && (madeShare === 1 || unitValue <= input.unitCost)) {
       bundle.fromStock.push(input);
       if (style.valuesStock) {
-        bundle.stockValue += input.unitCost * input.quantity * Math.min(1, Math.max(0, fromMade) / needed);
+        bundle.stockValue += input.unitCost * input.quantity * madeShare;
       }
+      bundle.stockValue += unitValue * input.quantity * (1 - madeShare);
       continue;
     }
     bought.push(input);
@@ -161,7 +186,7 @@ function heldRunOutCost(bundle: Bundle, chance: number, progress: PlanProgress, 
     const made = progress.made.get(input.itemId) || 0;
     const held = progress.held.get(input.itemId) || 0;
     if (held > 0 && made + held < needed) {
-      extra += input.unitCost * input.quantity;
+      extra += (input.unitCost - heldUnitValue(progress, input.itemId)) * input.quantity;
     }
   }
   return extra;
@@ -300,7 +325,10 @@ function takeFromStock(progress: PlanProgress, itemId: number, count: number): v
     setMade(progress, itemId, made - fromMade);
   }
   if (count > fromMade) {
-    setCount(progress, progress.held, itemId, (progress.held.get(itemId) || 0) - (count - fromMade));
+    const held = progress.held.get(itemId) || 0;
+    const left = held - (count - fromMade);
+    progress.heldUsed += heldValue(progress, itemId, held) - heldValue(progress, itemId, left);
+    setCount(progress, progress.held, itemId, left);
   }
 }
 
