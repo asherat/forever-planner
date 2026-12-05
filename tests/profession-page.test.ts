@@ -3,7 +3,9 @@ import assert from "node:assert/strict";
 import { resetPlanner } from "./helpers/realm.ts";
 import { chooseProfession, guideForm, perksText, refreshGuideForm, startGuidePage } from "../web/src/ui/profession-page.ts";
 import { checklistGroups } from "../web/src/ui/profession-checklist.ts";
-import type { LessonRow, MaterialRow } from "../web/src/ui/profession-checklist.ts";
+import type { ChecklistGroup, LessonRow, MaterialRow } from "../web/src/ui/profession-checklist.ts";
+import type { VendorTip } from "../web/src/profession-stages.ts";
+import type { CharacterTally } from "../web/src/profession-tallies.ts";
 import type { SavedGuide, Snapshot } from "../web/src/types.ts";
 
 function savedGuideOf(profession: string, from: number, to: number): SavedGuide {
@@ -79,17 +81,21 @@ test("Refresh aims the form at the plan's target or the next rank's end once the
 });
 
 function patternRow(recipeId: number, fromVendor: boolean): LessonRow {
-  return { key: recipeId, itemId: null, name: "Formula " + recipeId, where: "from skill 290", cost: 90000, hasCost: true, source: { text: "", lines: [] }, skipNote: null, fromVendor: fromVendor };
+  return { key: recipeId, itemId: recipeId + 1000, patternItemId: recipeId + 1000, name: "Formula " + recipeId, where: "from skill 290", cost: 90000, hasCost: true, source: { text: "", lines: [] }, skipNote: null, fromVendor: fromVendor };
 }
 
 function materialRow(itemId: number, fromVendor: boolean): MaterialRow {
   return { key: "Artisan:" + itemId, itemId: itemId, inputId: "material-" + itemId, count: 10, quantity: "10×", cost: 1000, hasPrice: true, fromVendor: fromVendor, bought: false, buyer: "" };
 }
 
-function shopHeading(materials: MaterialRow[], patterns: LessonRow[]): string {
+function shopGroupOf(materials: MaterialRow[], patterns: LessonRow[], vendorTips: VendorTip[]): ChecklistGroup | undefined {
   const saved = savedGuideOf("Enchanting", 225, 300);
-  const groups = checklistGroups(saved, { rankName: "Artisan", ownName: "Test Hero", tallies: [], materials: materials, patterns: patterns, knownRecipeIds: [], lookOf: function look() { return { icon: "", nameClass: "" }; }, firstNumber: 1 });
-  const shop = groups.find(function isShop(group) { return group.key === "shop"; });
+  const groups = checklistGroups(saved, { rankName: "Artisan", ownName: "Test Hero", tallies: [], materials: materials, patterns: patterns, vendorTips: vendorTips, knownRecipeIds: [], lookOf: function look() { return { icon: "", nameClass: "" }; }, firstNumber: 1 });
+  return groups.find(function isShop(group) { return group.key === "shop"; });
+}
+
+function shopHeading(materials: MaterialRow[], patterns: LessonRow[], vendorTips: VendorTip[] = []): string {
+  const shop = shopGroupOf(materials, patterns, vendorTips);
   assert.ok(shop);
   return shop.place;
 }
@@ -99,6 +105,24 @@ test("the crafter's shopping heading names the vendor when a pattern is sold by 
   assert.equal(shopHeading([], [patternRow(51429, true)]), "· vendor");
   assert.equal(shopHeading([materialRow(11176, false)], [patternRow(51429, false)]), "· auction house");
   assert.equal(shopHeading([], [patternRow(51429, false)]), "· auction house");
+});
+
+test("the crafter's shopping group takes only its own vendor tips, names the vendor only for one that says buy, and isn't made by tips alone", function shoppingHeadingForVendorTips() {
+  const buy: VendorTip = { itemId: 4364, buyer: "", price: 43, buy: true };
+  const avoid: VendorTip = { itemId: 4404, buyer: "", price: 90, buy: false };
+  const altBuy: VendorTip = { itemId: 4363, buyer: "Alt", price: 180, buy: true };
+  assert.equal(shopHeading([materialRow(11176, false)], [], [buy, altBuy]), "· auction house and vendor");
+  assert.equal(shopHeading([materialRow(11176, false)], [], [avoid, altBuy]), "· auction house");
+  assert.deepEqual(shopGroupOf([materialRow(11176, false)], [], [buy, avoid, altBuy])?.vendorTips, [buy, avoid]);
+  assert.equal(shopGroupOf([], [], [buy]), undefined);
+});
+
+test("an alt's checklist group takes the vendor tips for what that alt buys", function altVendorTips() {
+  const altBuy: VendorTip = { itemId: 4363, buyer: "Alt", price: 180, buy: true };
+  const alt: CharacterTally = { name: "Alt", receives: new Map(), crafts: new Map(), sends: new Map(), bank: new Map(), bags: new Map() };
+  const altRow = Object.assign(materialRow(2840, false), { key: "Artisan:2840:Alt", buyer: "Alt" });
+  const groups = checklistGroups(savedGuideOf("Enchanting", 225, 300), { rankName: "Artisan", ownName: "Test Hero", tallies: [alt], materials: [altRow, materialRow(11176, false)], patterns: [], vendorTips: [altBuy], knownRecipeIds: [], lookOf: function look() { return { icon: "", nameClass: "" }; }, firstNumber: 1 });
+  assert.deepEqual(groups.map(function tipsOf(group) { return [group.key, group.vendorTips.length]; }), [["Alt", 1], ["shop", 0]]);
 });
 
 test("the options line names only the perks the addon read for the character", function perksLine() {
