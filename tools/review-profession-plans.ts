@@ -67,8 +67,15 @@ function report(context: ReviewContext, text: string): void {
   problems.push(context.plan + " | " + context.stage + " | " + text);
 }
 
+function maskedOutsideParentheses(part: string): string {
+  if (part.startsWith("(")) {
+    return part;
+  }
+  return part.replace(/\d+/g, "#");
+}
+
 function masked(clause: string): string {
-  return clause.trim().replace(/\d+/g, "#");
+  return clause.trim().split(/(\([^)]*\))/).map(maskedOutsideParentheses).join("");
 }
 
 function checkText(context: ReviewContext, text: string): void {
