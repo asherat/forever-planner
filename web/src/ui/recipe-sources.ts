@@ -118,14 +118,23 @@ function ownFactionTrainers(npcIds: number[]): Trainer[] {
     return [];
   }
   const letter = ownFactionLetter();
-  const friendly = trainersById(toRaw(state.questie), npcIds).filter(function isFriendly(trainer) {
-    return trainer.friendlyTo === "" || trainer.friendlyTo.indexOf(letter) !== -1;
-  });
-  return friendly.filter(function isOwnSideOnly(trainer) {
-    return trainer.friendlyTo === letter;
-  }).concat(friendly.filter(function teachesOtherSidesToo(trainer) {
-    return trainer.friendlyTo !== letter;
-  }));
+  const ownSide: Trainer[] = [];
+  const bothSides: Trainer[] = [];
+  for (const trainer of trainersById(toRaw(state.questie), npcIds)) {
+    if (trainer.friendlyTo === letter) {
+      ownSide.push(trainer);
+    } else if (trainer.friendlyTo === "" || trainer.friendlyTo.indexOf(letter) !== -1) {
+      bothSides.push(trainer);
+    }
+  }
+  return ownSide.concat(bothSides);
+}
+
+function titlePrefix(title: string): string {
+  if (title === "") {
+    return "";
+  }
+  return title + ": ";
 }
 
 function inZone(zone: string): string {
@@ -136,7 +145,7 @@ function inZone(zone: string): string {
 }
 
 function trainerLine(trainer: Trainer, index: number): RecipeSourceLine {
-  const line: RecipeSourceLine = { key: index, prefix: labelled(trainer.title, ""), npcUrl: WOWHEAD_URL + "npc=" + trainer.npcId, npcName: trainer.name, suffix: inZone(trainer.zone), coordinates: "", mapAttributes: {}, classes: "recipe-source-line" };
+  const line: RecipeSourceLine = { key: index, prefix: titlePrefix(trainer.title), npcUrl: WOWHEAD_URL + "npc=" + trainer.npcId, npcName: trainer.name, suffix: inZone(trainer.zone), coordinates: "", mapAttributes: {}, classes: "recipe-source-line" };
   if (trainer.x !== null && trainer.y !== null) {
     line.coordinates = " (" + trainer.x.toFixed(1) + ", " + trainer.y.toFixed(1) + ")";
   }

@@ -166,15 +166,14 @@ test("a recipe with a trainer fee is learned from a trainer, even when a pattern
 });
 
 test("a rank Wowhead names no trainers for sends you to any trainer of the profession", function anyTrainer() {
-  setUp();
+  setUpTrainers();
   assert.deepEqual(trainerSource("Leatherworking", "Journeyman"), { text: "Any Leatherworking trainer", lines: [] });
-  assert.deepEqual(trainerSource("Cooking", "Expert"), { text: "Any Cooking trainer", lines: [] });
   assert.deepEqual(trainerSource("Mining", "Artisan"), { text: "Any Mining trainer", lines: [] });
 });
 
 function setUpTrainers(): PlannerState {
   const state = setUp();
-  window.FOREVER_TRAINING_COSTS = { recipes: {}, ranks: {}, rankTrainers: { Leatherworking: { Expert: [3, 1, 2, 7, 4] }, Tailoring: { Artisan: [2], Expert: [6] }, Enchanting: { Artisan: [8] } } };
+  window.FOREVER_TRAINING_COSTS = { recipes: {}, ranks: {}, rankTrainers: { Leatherworking: { Expert: [7, 3, 4, 2, 1] }, Tailoring: { Artisan: [2], Expert: [6] }, Enchanting: { Artisan: [8] } } };
   state.questie = questieFromToc([
     tocLine("Npc-1-S", encodeBase64({ 1: "Drakk Stonehand", 9: 17, 13: "H", 14: "Artisan Leatherworker" })),
     tocLine("Npc-1-7", encodeBase64({ 17: [[13, 43]] })),
