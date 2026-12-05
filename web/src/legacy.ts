@@ -9,7 +9,7 @@ declare global {
     FOREVER_ITEMS: Item[];
     FOREVER_ITEM_SCAN?: ItemScan;
     FOREVER_ITEM_EFFECTS?: Record<string, Record<string, CountedEffect>>;
-    FOREVER_CRAFTING_ITEMS: Record<string, { name: string; quality: string; icon: number | null; vendorPrice?: number; bindOnPickup?: boolean }>;
+    FOREVER_CRAFTING_ITEMS: Record<string, { name: string; quality: string; icon: number | null; vendorPrice?: number; bindOnPickup?: boolean; teachesRank?: [number, number] }>;
     FOREVER_RECIPES: Recipe[];
     FOREVER_RECIPE_LEVELS: Record<string, [number, number, number, number]>;
     FOREVER_RECIPE_NAMES: Record<string, string>;

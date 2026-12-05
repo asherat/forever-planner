@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import type { Recipe } from "../web/src/crafting-plan.ts";
+import { SKILL_RANKS } from "../web/src/profession-recipes.ts";
 import { ROOT, latestBuild, wagoTable } from "./wago.ts";
 import type { WagoRow } from "./wago.ts";
 import { publicData, writePublicData } from "./public-data.ts";
@@ -35,6 +36,7 @@ interface RecipeData {
   names: Record<string, string>;
   recipeCosts: Record<string, number>;
   notFromTrainers: number[];
+  rankBooks: Record<string, Record<string, number>>;
   check: ColorCheck;
 }
 
@@ -155,6 +157,26 @@ function recipesNotFromTrainers(recipes: Recipe[], abilities: WagoRow[], wowhead
   });
 }
 
+function rankBooks(craftingItems: Window["FOREVER_CRAFTING_ITEMS"]): Record<string, Record<string, number>> {
+  const professions = new Map<number, string>();
+  for (const name of Object.keys(PROFESSIONS)) {
+    professions.set(PROFESSIONS[name], name);
+  }
+  const books: Record<string, Record<string, number>> = {};
+  for (const itemId of Object.keys(craftingItems)) {
+    const teaches = craftingItems[itemId].teachesRank;
+    if (teaches === undefined) {
+      continue;
+    }
+    const profession = professions.get(teaches[0]);
+    const rank = SKILL_RANKS[teaches[1] - 1];
+    if (profession !== undefined && rank !== undefined) {
+      books[profession] = Object.assign(books[profession] || {}, { [rank.name]: Number(itemId) });
+    }
+  }
+  return books;
+}
+
 function colorCheck(abilities: WagoRow[], wowhead: WowheadRecipes): ColorCheck {
   const check = { compared: 0, mismatched: 0, withoutLearnLevel: 0 };
   for (const ability of abilities) {
@@ -188,6 +210,7 @@ export function recipeData(recipes: Recipe[], craftingItems: Window["FOREVER_CRA
     names: unnamedRecipeNames(recipes, craftingItems, files.spellNames, abilities),
     recipeCosts: recipeCosts,
     notFromTrainers: recipesNotFromTrainers(recipes, abilities, wowhead, recipeCosts),
+    rankBooks: rankBooks(craftingItems),
     check: colorCheck(abilities, wowhead)
   };
 }
@@ -205,8 +228,8 @@ export function reportCheck(check: ColorCheck): void {
 export function writeRecipeData(data: RecipeData, wowhead: WowheadRecipes): void {
   writePublicData(OUTPUT_FILE, { FOREVER_RECIPE_LEVELS: data.levels, FOREVER_RECIPE_NAMES: data.names });
   console.error("Wrote " + Object.keys(data.levels).length + " recipes to web/public/data/" + OUTPUT_FILE);
-  writePublicData(TRAINING_FILE, { FOREVER_TRAINING_COSTS: { recipes: data.recipeCosts, ranks: wowhead.ranks, rankTrainers: wowhead.rankTrainers, notFromTrainers: data.notFromTrainers } });
-  console.error("Wrote trainer fees for " + Object.keys(data.recipeCosts).length + " recipes, the ranks and their trainers of " + Object.keys(wowhead.ranks).length + " professions, and " + data.notFromTrainers.length + " recipes no trainer teaches, to web/public/data/" + TRAINING_FILE);
+  writePublicData(TRAINING_FILE, { FOREVER_TRAINING_COSTS: { recipes: data.recipeCosts, ranks: wowhead.ranks, rankTrainers: wowhead.rankTrainers, rankBooks: data.rankBooks, notFromTrainers: data.notFromTrainers } });
+  console.error("Wrote trainer fees for " + Object.keys(data.recipeCosts).length + " recipes, the ranks, trainers and books of " + Object.keys(wowhead.ranks).length + " professions, and " + data.notFromTrainers.length + " recipes no trainer teaches, to web/public/data/" + TRAINING_FILE);
 }
 
 async function main(): Promise<void> {

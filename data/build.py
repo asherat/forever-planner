@@ -32,6 +32,8 @@ WAGO_THROTTLE_SECONDS = 1
 CONTINENT_MAP_TYPE = "2"
 ZONE_MAP_TYPES = {"3", "4"}
 LEARN_SPELL_TRIGGER = "6"
+LEARN_SPELL_EFFECT = "36"
+SKILL_RANK_EFFECT = "118"
 TEACHING_ITEM_PREFIXES = ["Pattern: ", "Plans: ", "Formula: ", "Recipe: ", "Schematic: ", "Design: ", "Manual: "]
 
 EQUIPPABLE_ITEM_CLASSES = {"Armor", "Weapon"}
@@ -565,6 +567,30 @@ def teaching_items_by_spell():
     return items
 
 
+def rank_books():
+    effects = wago_table("SpellEffect")
+    ranks = {}
+    for row in effects:
+        if row["Effect"] == SKILL_RANK_EFFECT:
+            ranks[row["SpellID"]] = [int(row["EffectMiscValue_0"]), int(float(row["EffectBasePointsF"]))]
+    ranks_by_use_spell = {}
+    for row in effects:
+        if row["Effect"] == LEARN_SPELL_EFFECT and row["EffectTriggerSpell"] in ranks:
+            ranks_by_use_spell[row["SpellID"]] = ranks[row["EffectTriggerSpell"]]
+    ranks_by_effect = {}
+    for row in wago_table("ItemEffect"):
+        if row["SpellID"] in ranks_by_use_spell:
+            ranks_by_effect[row["ID"]] = ranks_by_use_spell[row["SpellID"]]
+    items_in_game_files = set(int(row["ID"]) for row in wago_table("ItemSparse"))
+    books = {}
+    for row in wago_table("ItemXItemEffect"):
+        item_id = int(row["ItemID"])
+        rank = ranks_by_effect.get(row["ItemEffectID"])
+        if rank is not None and item_id in items_in_game_files:
+            books.setdefault(tuple(rank), []).append(item_id)
+    return {min(item_ids): list(rank) for rank, item_ids in books.items()}
+
+
 def chosen_teaching_item(item_ids, named_item_id, items_in_game_files):
     if named_item_id in item_ids:
         return named_item_id
@@ -641,8 +667,8 @@ def tool_item_ids(tools):
     return item_ids
 
 
-def build_crafting_items(recipes, extra_item_ids):
-    item_ids = set(extra_item_ids)
+def build_crafting_items(recipes, extra_item_ids, books):
+    item_ids = set(extra_item_ids) | set(books)
     for recipe in recipes:
         if recipe["itemId"] is not None:
             item_ids.add(recipe["itemId"])
@@ -663,6 +689,8 @@ def build_crafting_items(recipes, extra_item_ids):
             record["bindOnPickup"] = True
         if item_id in icons:
             record["icon"] = icons[item_id]
+        if item_id in books:
+            record["teachesRank"] = books[item_id]
         crafting_items[item_id] = record
     return crafting_items
 
@@ -1118,7 +1146,7 @@ def main():
         ("maps.js", "FOREVER_MAPS", build_maps()),
         ("reputations.js", "FOREVER_REPUTATIONS", reputation_names()),
         ("recipes.js", "FOREVER_RECIPES", recipes),
-        ("crafting-items.js", "FOREVER_CRAFTING_ITEMS", build_crafting_items(recipes, tool_item_ids(tools))),
+        ("crafting-items.js", "FOREVER_CRAFTING_ITEMS", build_crafting_items(recipes, tool_item_ids(tools), rank_books())),
         ("tools.js", "FOREVER_TOOLS", tools),
         ("quests.js", "FOREVER_ELITE_QUEST_IDS", elite_quest_ids(quests)),
     ]
