@@ -53,6 +53,13 @@ function patternSkipped(recipeId: number): void {
       <span>Already in your bags:</span>
       <span v-for="item in group.bags" :key="item.key" class="guide-check-item">{{ item.quantity }} <CraftingItemLabel :item-id="item.itemId" /></span>
     </p>
+    <p v-if="view.hasVendorTips" class="muted guide-group-bags guide-group-vendor">
+      <span>If a vendor has them:</span>
+      <span v-if="view.hasVendorBuys" class="guide-vendor-buy">buy</span>
+      <span v-for="tip in view.vendorBuys" :key="tip.itemId" class="guide-check-item"><CraftingItemLabel :item-id="tip.itemId" /><MoneyAmount :copper="tip.price" /></span>
+      <span v-if="view.hasVendorAvoids" class="guide-vendor-avoid">avoid</span>
+      <span v-for="tip in view.vendorAvoids" :key="tip.itemId" class="guide-check-item"><CraftingItemLabel :item-id="tip.itemId" /></span>
+    </p>
     <ShoppingCopyButtons v-if="view.showsCopyButtons" :list-name="exportName" :lines="toBuy" />
   </component>
 </template>

@@ -1,5 +1,6 @@
-import { MADE_EARLIER, aggregatePlans, buyOneOffer, collectNodes, madeEarlierUsed } from "./crafting-plan.ts";
-import type { Offer, Plan, ShoppingLine, Supply, TakingLine } from "./crafting-plan.ts";
+import { MADE_EARLIER, aggregatePlans, buyOneOffer, collectNodes, limitedVendorOffer, madeEarlierUsed } from "./crafting-plan.ts";
+import type { Offer, Plan, PlanNode, ShoppingLine, Supply, TakingLine } from "./crafting-plan.ts";
+import { preferredOffer } from "./prices.ts";
 import type { SavedGuide } from "./types.ts";
 import { heldValueOf, moneyBackOf } from "./money-back.ts";
 import { isToolItem } from "./profession-tools.ts";
@@ -7,7 +8,7 @@ import type { MoneyBack } from "./money-back.ts";
 import { SKILL_RANKS, rankCost, rankFeesFor, skillRankAt } from "./profession-recipes.ts";
 import type { SkillRank } from "./profession-recipes.ts";
 import type { GuideLesson, GuideStep } from "./profession-guide.ts";
-import { planStepMaterials, stepCraftCheck } from "./profession-step-materials.ts";
+import { itemsCraftedForSkill, planStepMaterials, stepCraftCheck } from "./profession-step-materials.ts";
 import { mergeSameCraftSteps, planSteps, unlearnedRecipesOf } from "./profession-plan.ts";
 import type { CrafterContext, PlannedStep, StepMoneyBack } from "./profession-plan.ts";
 import { altCraftsOf, characterTallies } from "./profession-tallies.ts";
@@ -30,6 +31,14 @@ export interface PlannedStage {
   taking: TakingLine[];
   altCrafts: AltCraft[];
   tallies: CharacterTally[];
+  vendorTips: VendorTip[];
+}
+
+export interface VendorTip {
+  itemId: number;
+  buyer: string;
+  price: number;
+  buy: boolean;
 }
 
 function addStepCost(total: number, planned: PlannedStep): number {
@@ -262,7 +271,61 @@ function stagePlans(stageSteps: PlannedStep[]): Plan[] {
   return plans;
 }
 
-function plannedStage(rank: SkillRank, stageSteps: PlannedStep[], lessons: PlannedLesson[], money: StageMoney, crafterName: string): PlannedStage {
+function isBoughtOrCrafted(node: PlanNode): boolean {
+  return node.buyQuantity > 0 || node.craftCount > 0;
+}
+
+function planUnitCost(node: PlanNode): number | null {
+  if (node.craftCount > 0 && node.craftTotal !== null) {
+    return node.craftTotal / node.quantity;
+  }
+  if (node.buyOffer !== null) {
+    return node.buyOffer.price;
+  }
+  return null;
+}
+
+function isVendorWorthIt(vendor: Offer, planned: number | null): boolean {
+  return planned === null || preferredOffer(vendor, { price: planned, where: "plan" }) === vendor;
+}
+
+function buyerOf(node: PlanNode): string {
+  return node.stockOwner || "";
+}
+
+function vendorTipOf(node: PlanNode, supply: Supply): VendorTip | null {
+  const vendor = limitedVendorOffer(node.itemId, supply);
+  if (vendor === null) {
+    return null;
+  }
+  return { itemId: node.itemId, buyer: buyerOf(node), price: vendor.price, buy: isVendorWorthIt(vendor, planUnitCost(node)) };
+}
+
+function addVendorTips(tips: Map<string, VendorTip>, planned: PlannedStep, supply: Supply): void {
+  const craftedForSkill = itemsCraftedForSkill(planned.step);
+  for (const plan of planned.plans) {
+    for (const node of collectNodes(plan.root, [])) {
+      const key = node.itemId + "|" + buyerOf(node);
+      if (tips.has(key) || craftedForSkill.indexOf(node.itemId) !== -1 || !isBoughtOrCrafted(node)) {
+        continue;
+      }
+      const tip = vendorTipOf(node, supply);
+      if (tip !== null) {
+        tips.set(key, tip);
+      }
+    }
+  }
+}
+
+function vendorTipsOf(stageSteps: PlannedStep[], supply: Supply): VendorTip[] {
+  const tips = new Map<string, VendorTip>();
+  for (const planned of stageSteps) {
+    addVendorTips(tips, planned, supply);
+  }
+  return Array.from(tips.values());
+}
+
+function plannedStage(rank: SkillRank, stageSteps: PlannedStep[], lessons: PlannedLesson[], money: StageMoney, crafterName: string, supply: Supply): PlannedStage {
   const plans = stagePlans(stageSteps);
   const totals = aggregatePlans(plans);
   return {
@@ -277,7 +340,8 @@ function plannedStage(rank: SkillRank, stageSteps: PlannedStep[], lessons: Plann
     shopping: totals.shopping,
     taking: totals.taking,
     altCrafts: altCraftsOf(plans, crafterName),
-    tallies: characterTallies(plans, crafterName, totals.shopping)
+    tallies: characterTallies(plans, crafterName, totals.shopping),
+    vendorTips: vendorTipsOf(stageSteps, supply)
   };
 }
 
@@ -298,7 +362,7 @@ export function planStages(saved: SavedGuide, context: CrafterContext, supply: S
     const cost = stageCost(stageSteps, lessons, training);
     const moneyBack = stageSteps.reduce(addStepMoneyBack, 0);
     runningTotal += cost - moneyBack;
-    stages.push(plannedStage(rank, stageSteps, lessons, { cost: cost, trainingCost: training, moneyBack: moneyBack, runningTotal: runningTotal }, context.name));
+    stages.push(plannedStage(rank, stageSteps, lessons, { cost: cost, trainingCost: training, moneyBack: moneyBack, runningTotal: runningTotal }, context.name, supply));
   }
   return stages;
 }

@@ -1,7 +1,7 @@
 import "./legacy.ts";
 import type { QuestieDetails } from "./questie.ts";
 import type { DisenchantTable, TsmPrices } from "./tsm.ts";
-import { discountedVendorPrice, isVendorSoldFor, isVendorSoldInBulk, preferredOffer, unitCost } from "./prices.ts";
+import { discountedVendorPrice, hasLimitedVendorStock, isVendorSoldFor, isVendorSoldInBulk, preferredOffer, unitCost } from "./prices.ts";
 import { entriesFor, keyedCache } from "./keyed-cache.ts";
 
 export const MAX_RECIPE_DEPTH = 6;
@@ -243,6 +243,13 @@ export function vendorOffer(itemId: number, supply: Supply): Offer | null {
 function singleVendorOffer(itemId: number, supply: Supply): Offer | null {
   if (craftingItem(itemId).vendorPrice > 0 && isVendorSoldFor(supply.questie, itemId, supply.factionLetter)) {
     return discountedVendorOffer(itemId, supply);
+  }
+  return null;
+}
+
+export function limitedVendorOffer(itemId: number, supply: Supply): Offer | null {
+  if (hasLimitedVendorStock(itemId, supply.factionLetter)) {
+    return singleVendorOffer(itemId, supply);
   }
   return null;
 }

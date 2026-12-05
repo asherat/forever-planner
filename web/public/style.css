@@ -2198,6 +2198,14 @@ legend {
   font-size: var(--text-sm);
 }
 
+.guide-vendor-buy {
+  color: var(--success);
+}
+
+.guide-vendor-avoid {
+  color: var(--error);
+}
+
 .guide-learn-step {
   border-style: dashed;
 }

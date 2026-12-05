@@ -66,13 +66,23 @@ export function skipNote(guide: Guide, recipeId: number): SkipNote | null {
   return { text: "the plan costs the same", copper: null, after: "" };
 }
 
-function lessonRow(guide: Guide, lesson: PlannedLesson): LessonRow {
+type PatternLesson = PlannedLesson & { teachingItemId: number };
+
+function shownLessonItemId(lesson: PatternLesson): number {
+  const made = lessonItemId(lesson);
+  if (made === null) {
+    return lesson.teachingItemId;
+  }
+  return made;
+}
+
+function lessonRow(guide: Guide, lesson: PatternLesson): LessonRow {
   const recipe = recipeById(guide.profession, lesson.recipeId);
   let source: RecipeSourceView = { text: "", lines: [] };
   if (recipe !== null) {
     source = recipeSource(recipe, false);
   }
-  return { key: lesson.recipeId, itemId: lessonItemId(lesson), name: stepName(lesson.recipeId, lesson.itemId), where: "from skill " + lesson.learnAt, cost: lesson.cost, hasCost: lesson.cost > 0, source: source, skipNote: skipNote(guide, lesson.recipeId), fromVendor: lesson.fromVendor };
+  return { key: lesson.recipeId, itemId: shownLessonItemId(lesson), patternItemId: lesson.teachingItemId, name: stepName(lesson.recipeId, lesson.itemId), where: "from skill " + lesson.learnAt, cost: lesson.cost, hasCost: lesson.cost > 0, source: source, skipNote: skipNote(guide, lesson.recipeId), fromVendor: lesson.fromVendor };
 }
 
 function buyerSuffix(buyer: string): string {
@@ -203,7 +213,7 @@ function trainersFor(rank: SkillRank, guide: Guide): RecipeSourceView | null {
   return trainerSource(guide.profession, rank.name);
 }
 
-function isFromPattern(lesson: GuideLesson): boolean {
+function isFromPattern(lesson: PlannedLesson): lesson is PatternLesson {
   return lesson.teachingItemId !== null;
 }
 
@@ -316,7 +326,7 @@ function stageRow(saved: SavedGuide, planned: PlannedStage, context: CrafterCont
   const materials = stageMaterialRows(saved, planned);
   const lessons = patternLessonRows(guide, planned);
   const steps = stageStepRows(saved, planned, context);
-  const groups = checklistGroups(saved, { rankName: planned.rank.name, ownName: context.name, tallies: planned.tallies, materials: materials, patterns: lessons, knownRecipeIds: context.knownRecipeIds, lookOf: characterLook, firstNumber: firstNumber });
+  const groups = checklistGroups(saved, { rankName: planned.rank.name, ownName: context.name, tallies: planned.tallies, materials: materials, patterns: lessons, vendorTips: planned.vendorTips, knownRecipeIds: context.knownRecipeIds, lookOf: characterLook, firstNumber: firstNumber });
   const requirements = stageRequirements(guide, planned, context.skill, training, trainers);
   return Object.assign(
     stageHeading(guide, planned, training),

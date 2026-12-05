@@ -212,7 +212,7 @@ function checklistLine(fields: Partial<ChecklistLine>): ChecklistLine {
 }
 
 function checklistGroup(fields: Partial<ChecklistGroup>): ChecklistGroup {
-  const group: ChecklistGroup = { key: "shop", number: 2, look: { icon: "", nameClass: "" }, name: "Test Hero", place: "", subtitle: "", lines: [], bags: [], isShop: true, folds: false };
+  const group: ChecklistGroup = { key: "shop", number: 2, look: { icon: "", nameClass: "" }, name: "Test Hero", place: "", subtitle: "", lines: [], bags: [], vendorTips: [], isShop: true, folds: false };
   return Object.assign(group, fields);
 }
 
@@ -263,7 +263,7 @@ test("a checklist line stacks several items and is marked when ticked", function
 });
 
 function patternLine(skipNote: SkipNote | null): ChecklistLine {
-  const pattern: LessonRow = { key: 7, itemId: null, name: "Great Rage Potion", where: "from skill 186", cost: 1800, hasCost: true, source: { text: "", lines: [] }, skipNote: skipNote, fromVendor: false };
+  const pattern: LessonRow = { key: 7, itemId: 5633, patternItemId: 13492, name: "Great Rage Potion", where: "from skill 186", cost: 1800, hasCost: true, source: { text: "", lines: [] }, skipNote: skipNote, fromVendor: false };
   return checklistLine({ tick: "task", pattern: pattern });
 }
 
