@@ -1,5 +1,5 @@
 import type { Supply } from "./crafting-plan.ts";
-import { chosenGuide, guideVariants, isPattern, lessonRecipeId, netCost } from "./profession-guide.ts";
+import { chosenGuide, guideVariants, isPattern, lessonRecipeId, netCost, spendOf } from "./profession-guide.ts";
 import type { Guide, GuideOptions, GuideSkipCost } from "./profession-guide.ts";
 
 const MORE_PATTERN_ROUNDS = 3;
@@ -61,7 +61,7 @@ function skipCostsOf(trial: PatternTrial, guide: Guide): GuideSkipCost[] {
     const without = chosenGuide(variantsLeavingOut(trial, leftOut.concat([recipeId])), countsAuctionSales);
     const skipCost: GuideSkipCost = { recipeId: recipeId, extra: Math.round(netCost(without) - netCost(guide)), stuckAt: without.stuckAt };
     if (skipCost.extra < 0 && without.stuckAt === null && chosenGuide([guide, without], countsAuctionSales) === guide) {
-      skipCost.spendsMore = Math.round(without.total - guide.total);
+      skipCost.spendsMore = Math.round(spendOf(without) - spendOf(guide));
     }
     return skipCost;
   });
