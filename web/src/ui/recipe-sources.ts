@@ -117,7 +117,7 @@ function teachingItemSource(itemId: number, label: string): RecipeSourceView {
   };
 }
 
-function ownFactionTrainers(npcIds: number[]): Trainer[] {
+function trainersToVisit(npcIds: number[]): Trainer[] {
   if (state.questie === null) {
     return [];
   }
@@ -131,7 +131,10 @@ function ownFactionTrainers(npcIds: number[]): Trainer[] {
       bothSides.push(trainer);
     }
   }
-  return ownSide.concat(bothSides);
+  if (ownSide.length > 0) {
+    return ownSide;
+  }
+  return bothSides;
 }
 
 function titlePrefix(title: string): string {
@@ -169,7 +172,7 @@ export function trainerSource(profession: string, rankName: string): RecipeSourc
   if (npcIds.length === 0) {
     return { text: "Any " + profession + " trainer", lines: [] };
   }
-  const trainers = ownFactionTrainers(npcIds);
+  const trainers = trainersToVisit(npcIds);
   if (trainers.length === 0) {
     return { text: "A trainer who teaches " + rankName + " " + profession, lines: [] };
   }
