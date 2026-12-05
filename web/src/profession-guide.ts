@@ -1,4 +1,4 @@
-import { moneyBackForCount, moneyBackOf } from "./money-back.ts";
+import { heldValueOf, moneyBackForCount, moneyBackOf } from "./money-back.ts";
 import type { MoneyBack } from "./money-back.ts";
 import { isCheaperToCraft } from "./crafting-plan.ts";
 import type { Recipe, Supply } from "./crafting-plan.ts";
@@ -8,11 +8,12 @@ import { toolCategory, missingTools, missingToolsCost } from "./profession-tools
 import { candidatesFor, priceAt, recipeInfos } from "./profession-candidates.ts";
 import type { Candidate, Pricing, RecipeInfo } from "./profession-candidates.ts";
 import { WHOLE_TOLERANCE, bestCandidate, bundleAt, cheapestLoneCraft, isNew, isOrangeFor, isPartOf, leftoverPoints, newLessons, startProgress, useBundle } from "./profession-bundles.ts";
-import type { Bundle, PlanProgress, PlanStyle } from "./profession-bundles.ts";
+import type { Bundle, HeldStock, PlanProgress, PlanStyle } from "./profession-bundles.ts";
 
 interface PlanBasis {
   pricing: Pricing;
   candidates: Candidate[];
+  held: HeldStock;
 }
 
 export interface GuideStep {
@@ -43,6 +44,7 @@ export interface GuideOptions {
   workingOvertimeRank?: number;
   skippedRecipeIds?: number[];
   leftOutRecipeIds?: number[];
+  held?: Map<number, number>;
 }
 
 export interface GuideLesson {
@@ -69,6 +71,7 @@ export interface Guide {
   materials: GuideMaterial[];
   total: number;
   moneyBack?: number;
+  heldUsed?: number;
   stuckAt: number | null;
   usesCooldowns?: boolean;
   countsAuctionSales?: boolean;
@@ -173,8 +176,12 @@ const PLAN_STYLES: PlanStyle[] = [
   { valuesStock: true, countsMoneyBack: true }
 ];
 
+export function spendOf(guide: Guide): number {
+  return guide.total + (guide.heldUsed || 0);
+}
+
 export function netCost(guide: Guide): number {
-  return guide.total - (guide.moneyBack || 0);
+  return spendOf(guide) - (guide.moneyBack || 0);
 }
 
 function cheaperGuide(first: Guide, second: Guide): Guide {
@@ -196,7 +203,7 @@ function guidesCountingLessons(basis: PlanBasis, from: number, to: number, optio
 function lowestSpend(guides: Guide[]): number {
   let lowest = Infinity;
   for (const guide of guides) {
-    lowest = Math.min(lowest, guide.total);
+    lowest = Math.min(lowest, spendOf(guide));
   }
   return lowest;
 }
@@ -226,7 +233,7 @@ export function chosenGuide(guides: Guide[], countsAuctionSales: boolean): Guide
   }
   let best: Guide | null = null;
   for (const guide of reaching) {
-    if (guide.total > spendLimit) {
+    if (spendOf(guide) > spendLimit) {
       continue;
     }
     if (best === null) {
@@ -244,7 +251,22 @@ function unlearnedRecipeIds(options: GuideOptions): number[] {
 
 function planBasis(profession: string, from: number, options: GuideOptions, supply: Supply): PlanBasis {
   const pricing: Pricing = { profession: profession, canCraft: options.canCraft, usesCooldowns: Boolean(options.usesCooldowns), countsAuctionSales: Boolean(options.countsAuctionSales), infos: recipeInfos(profession, options.knownRecipeIds, workingOvertimeBonus(options.workingOvertimeRank), unlearnedRecipeIds(options), supply), cache: new Map() };
-  return { pricing: pricing, candidates: candidatesFor(pricing, from, supply) };
+  const candidates = candidatesFor(pricing, from, supply);
+  return { pricing: pricing, candidates: candidates, held: heldStockOf(options.held || new Map(), candidates, supply) };
+}
+
+function heldStockOf(held: Map<number, number>, candidates: Candidate[], supply: Supply): HeldStock {
+  const stock: HeldStock = { counts: new Map(), values: new Map() };
+  for (const candidate of candidates) {
+    for (const input of candidate.inputs) {
+      const count = held.get(input.itemId);
+      if (count !== undefined && !stock.counts.has(input.itemId)) {
+        stock.counts.set(input.itemId, count);
+        stock.values.set(input.itemId, heldValueOf(input.itemId, supply));
+      }
+    }
+  }
+  return stock;
 }
 
 export function guideVariants(profession: string, from: number, to: number, options: GuideOptions, supply: Supply): Guide[] {
@@ -296,7 +318,7 @@ function emptyGuide(profession: string, from: number, to: number, options: Guide
 }
 
 function startPlanning(basis: PlanBasis, from: number, to: number, options: GuideOptions, learnedAnyway: number[], style: PlanStyle, supply: Supply): GuidePlanning {
-  const progress = startProgress(basis.candidates, style, learnedAnyway, options.ownedTools);
+  const progress = startProgress(basis.candidates, style, learnedAnyway, options.ownedTools, basis.held);
   const guide = emptyGuide(basis.pricing.profession, from, to, options);
   return { basis: basis, supply: supply, progress: progress, guide: guide, step: null, current: null, lastBundle: null, expectedCrafts: 0, expectedCost: 0, values: new Map<number, MoneyBack>() };
 }
@@ -408,6 +430,7 @@ function planSkillPoint(planning: GuidePlanning, candidate: Candidate, skill: nu
 function finishGuide(planning: GuidePlanning, from: number, to: number): Guide {
   const guide = planning.guide;
   guide.moneyBack = moneyBackSoFar(planning);
+  guide.heldUsed = Math.round(planning.progress.heldUsed);
   for (const finished of guide.steps) {
     guide.total += finished.cost;
   }

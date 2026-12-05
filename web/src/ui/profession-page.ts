@@ -1,4 +1,4 @@
-import { reactive } from "vue";
+import { reactive, ref } from "vue";
 import "../legacy.ts";
 import { recipeById, skillRankAt, stepName } from "../profession-recipes.ts";
 import type { CraftCheck, SkillRank } from "../profession-recipes.ts";
@@ -7,9 +7,9 @@ import { buildGuide } from "../profession-guide.ts";
 import { buildGuideCheckingPatterns } from "../profession-patterns.ts";
 import type { Guide, GuideOptions } from "../profession-guide.ts";
 import { entriesFor, keyedCache } from "../keyed-cache.ts";
-import { INVENTORY_PLACES } from "../crafting-plan.ts";
+import { INVENTORY_PLACES, createStockPool, stockAvailable } from "../crafting-plan.ts";
 import { includedInventoryCharacters } from "./price-scope.ts";
-import type { CrafterLookup, Recipe } from "../crafting-plan.ts";
+import type { CrafterLookup, InventoryCharacter, Recipe } from "../crafting-plan.ts";
 import { skippedRecipesOf, toggledPrepTicks } from "../profession-plan.ts";
 import { remainingNetCost } from "../profession-stages.ts";
 import type { CrafterContext } from "../profession-plan.ts";
@@ -212,8 +212,17 @@ interface GuideRequest {
   skippedRecipeIds: number[];
 }
 
+function heldStock(character: Character, ignored: string[]): Map<number, number> {
+  const held = new Map<number, number>();
+  const pool = createStockPool(nameOf(character), ignored, currentSupply());
+  for (const itemId of pool.keys()) {
+    held.set(itemId, stockAvailable(pool, itemId));
+  }
+  return held;
+}
+
 function guideOptions(character: Character, request: GuideRequest, ignored: string[]): GuideOptions {
-  return { knownRecipeIds: knownRecipeIds(character, request.profession), canCraft: canCraftFor(character, request.profession, ignored), ownedTools: ownedToolCategories(), usesCooldowns: request.usesCooldowns, countsAuctionSales: request.countsAuctionSales, workingOvertimeRank: request.workingOvertimeRank, skippedRecipeIds: request.skippedRecipeIds };
+  return { knownRecipeIds: knownRecipeIds(character, request.profession), canCraft: canCraftFor(character, request.profession, ignored), ownedTools: ownedToolCategories(), usesCooldowns: request.usesCooldowns, countsAuctionSales: request.countsAuctionSales, workingOvertimeRank: request.workingOvertimeRank, skippedRecipeIds: request.skippedRecipeIds, held: heldStock(character, ignored) };
 }
 
 function plannedGuide(character: Character, request: GuideRequest, ignored: string[]): Guide {
@@ -224,7 +233,21 @@ function previousGuide(character: Character, profession: string, path: PlanPath)
   return savedGuide(character, profession, path) || savedGuide(character, profession, otherPlanPath(path));
 }
 
-function saveNewGuide(character: Character, request: GuideRequest): void {
+interface ReplacedPlan {
+  slug: string;
+  profession: string;
+  path: PlanPath;
+  saved: SavedGuide;
+}
+
+const replacedPlan = ref<ReplacedPlan | null>(null);
+
+export function savePlanChange(): void {
+  replacedPlan.value = null;
+  saveSettings();
+}
+
+function saveNewGuide(character: Character, request: GuideRequest): PlanPath {
   const path = pathOfGuide(request.countsAuctionSales);
   const previous = previousGuide(character, request.profession, path);
   const ignored = ignoredCharactersOf(previous);
@@ -234,7 +257,8 @@ function saveNewGuide(character: Character, request: GuideRequest): void {
     materialChoices = previous.materialChoices;
   }
   writableGuidesOf(character, path)[request.profession] = { createdAt: Date.now(), guide: guide, doneSteps: [], boughtMaterials: [], materialChoices: materialChoices, ignoredCharacters: ignored };
-  saveSettings();
+  savePlanChange();
+  return path;
 }
 
 export function makeGuide(path: PlanPath): void {
@@ -288,11 +312,15 @@ function comparedNewPlan(saved: SavedGuide, character: Character, skill: number)
   return { from: from, text: "A new plan from " + from + " would cost about " + formatMoney(Math.round(saving / COPPER_PER_SILVER) * COPPER_PER_SILVER) + " less with today's prices, counting the money back." };
 }
 
+function inventoryName(character: InventoryCharacter): string {
+  return character.name;
+}
+
 export function newPlanHint(saved: SavedGuide | null, character: Character | null, skill: number | null): NewPlanHint | null {
   if (saved === null || character === null || skill === null || state.tsm === null || state.tsm.scope === null) {
     return null;
   }
-  const entries = entriesFor(newPlanHints, [saved, saved.guide, state.tsm, state.disenchant, state.inventory, snapshotOf(character), skill, barteringRankOf(character), ignoredCharactersOf(saved).join("|"), JSON.stringify(saved.materialChoices || {})]);
+  const entries = entriesFor(newPlanHints, [saved, saved.guide, state.tsm, state.disenchant, state.inventory, includedInventoryCharacters().map(inventoryName).join("|"), snapshotOf(character), skill, barteringRankOf(character), ignoredCharactersOf(saved).join("|"), JSON.stringify(saved.materialChoices || {})]);
   if (!entries.has(0)) {
     entries.set(0, comparedNewPlan(saved, character, skill));
   }
@@ -304,7 +332,26 @@ export function remakeFromSkill(saved: SavedGuide, from: number): void {
   if (character === null) {
     return;
   }
-  saveNewGuide(character, requestFromSkill(saved, from, skippedRecipesOf(saved)));
+  const path = saveNewGuide(character, requestFromSkill(saved, from, skippedRecipesOf(saved)));
+  replacedPlan.value = { slug: character.slug, profession: saved.guide.profession, path: path, saved: saved };
+}
+
+function isReplacedHere(replaced: ReplacedPlan | null, character: Character | null): replaced is ReplacedPlan {
+  return replaced !== null && character !== null && replaced.slug === character.slug && replaced.profession === guideForm.profession && replaced.path === openPlanPath();
+}
+
+export function canUndoNewPlan(character: Character | null): boolean {
+  return isReplacedHere(replacedPlan.value, character);
+}
+
+export function undoNewPlan(): void {
+  const character = selectedCharacter();
+  const replaced = replacedPlan.value;
+  if (character === null || !isReplacedHere(replaced, character)) {
+    return;
+  }
+  writableGuidesOf(character, replaced.path)[replaced.profession] = replaced.saved;
+  savePlanChange();
 }
 
 export function skipPattern(saved: SavedGuide, recipeId: number): void {
@@ -347,7 +394,7 @@ export function discardGuide(profession: string, path: PlanPath): void {
     return;
   }
   delete writableGuidesOf(character, path)[profession];
-  saveSettings();
+  savePlanChange();
 }
 
 function toggled<Value>(list: Value[], value: Value): Value[] {
@@ -380,12 +427,12 @@ export function toggleSteps(saved: SavedGuide, indexes: number[]): void {
     }
   }
   saved.doneStepsAt = tickedAt;
-  saveSettings();
+  savePlanChange();
 }
 
 export function toggleBought(saved: SavedGuide, key: string): void {
   saved.boughtMaterials = toggled(saved.boughtMaterials, key);
-  saveSettings();
+  savePlanChange();
 }
 
 export interface ProfessionChoice {
@@ -440,12 +487,12 @@ export function chooseMaterialSource(itemId: number, source: MaterialSource): vo
     saved.materialChoices = {};
   }
   saved.materialChoices[itemId] = source;
-  saveSettings();
+  savePlanChange();
 }
 
 export function togglePrep(saved: SavedGuide, tick: PrepTick): void {
   saved.donePrep = toggledPrepTicks(saved.donePrep || [], Object.assign({}, tick, { at: Date.now() }));
-  saveSettings();
+  savePlanChange();
 }
 
 export function ignoredCharactersOf(saved: SavedGuide | null): string[] {
@@ -457,7 +504,7 @@ export function ignoredCharactersOf(saved: SavedGuide | null): string[] {
 
 export function toggleIgnoredCharacter(saved: SavedGuide, name: string): void {
   saved.ignoredCharacters = toggled(ignoredCharactersOf(saved), name);
-  saveSettings();
+  savePlanChange();
 }
 
 function craftsItself(character: Character | null, profession: string, recipe: Recipe): boolean {
@@ -526,7 +573,7 @@ export function characterLook(name: string): CharacterLook {
 
 export function toggleTask(saved: SavedGuide, key: string): void {
   saved.doneTasks = toggled(saved.doneTasks || [], key);
-  saveSettings();
+  savePlanChange();
 }
 
 function makePlansLabel(saved: SavedGuide | null, otherSaved: SavedGuide | null): string {

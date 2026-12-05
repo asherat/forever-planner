@@ -2,7 +2,7 @@
 import { computed } from "vue";
 import "../legacy.ts";
 import DataStatusChip from "./DataStatusChip.vue";
-import { chooseCharacter, choosePlanPath, chooseProfession, discardGuide, guideForm, makeGuide, openPlanPath, otherPlanPath, professionFormView, remakeFromSkill, skipPattern, toggleBought, toggleIgnoredCharacter, togglePrep, toggleSteps, toggleTask, unskipPattern } from "../ui/profession-page.ts";
+import { chooseCharacter, choosePlanPath, chooseProfession, discardGuide, guideForm, makeGuide, openPlanPath, otherPlanPath, professionFormView, remakeFromSkill, skipPattern, toggleBought, toggleIgnoredCharacter, togglePrep, toggleSteps, toggleTask, undoNewPlan, unskipPattern } from "../ui/profession-page.ts";
 import { compareProfessions, hideComparison, refreshComparison } from "../ui/profession-comparison.ts";
 import { whilePlanning } from "../ui/planning.ts";
 import { otherPlanView, planControlsView, professionPlanView, toggleStageBought } from "../ui/profession-stage-rows.ts";
@@ -193,6 +193,7 @@ function discard(): void {
     <div class="crafting-list-column">
       <h2>{{ plan.summary.title }}</h2>
       <p class="muted">{{ plan.made }}</p>
+      <p v-if="plan.undoesNewPlan" class="undo-notice" role="status">Made a new plan. <button type="button" class="link" @click="undoNewPlan">Undo</button></p>
       <p v-if="plan.newPlan" class="verdict-good guide-new-plan">{{ plan.newPlan.text }} <button type="button" class="link" :disabled="controls.busy" @click="freshPlanMade">{{ controls.freshPlanLabel }}</button></p>
       <p v-if="plan.summary.stuck" class="verdict-bad">{{ plan.summary.stuck }}</p>
       <p v-if="controls.hasSkippedPatterns" class="muted">{{ "Skipped patterns: " }}<template v-for="pattern in controls.skippedPatterns" :key="pattern.recipeId">{{ pattern.separator }}{{ pattern.name }} <button type="button" class="link" :disabled="controls.busy" @click="patternUnskipped(pattern.recipeId)">{{ pattern.undoLabel }}</button></template></p>
