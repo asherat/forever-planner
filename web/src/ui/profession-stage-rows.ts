@@ -1,4 +1,4 @@
-import { needsRankTraining, rankTrainingCost, recipeById, stepName } from "../profession-recipes.ts";
+import { needsRankTraining, rankBookOf, recipeById, stepName } from "../profession-recipes.ts";
 import type { SkillRank } from "../profession-recipes.ts";
 import { toolCategory } from "../profession-tools.ts";
 import type { Guide, GuideLesson } from "../profession-guide.ts";
@@ -186,9 +186,12 @@ export interface StageRow {
   hasToBuy: boolean;
 }
 
-function trainingLine(rank: SkillRank, planFrom: number): string {
-  if (!needsRankTraining(rank, planFrom)) {
+function trainingLine(rank: SkillRank, guide: Guide): string {
+  if (!needsRankTraining(rank, guide.from)) {
     return "";
+  }
+  if (rankBookOf(guide.profession, rank.name) !== null) {
+    return "First learn " + rank.name + " (from skill " + rank.trainFrom + ")";
   }
   return "First train " + rank.name + " (from skill " + rank.trainFrom + ", level " + rank.characterLevel + ")";
 }
@@ -206,13 +209,6 @@ function isFromPattern(lesson: GuideLesson): boolean {
 
 function isFromTrainer(lesson: GuideLesson): boolean {
   return lesson.teachingItemId === null;
-}
-
-function trainingFee(rank: SkillRank, guide: Guide): number {
-  if (!needsRankTraining(rank, guide.from)) {
-    return 0;
-  }
-  return rankTrainingCost(guide.profession, rank.name);
 }
 
 function groupLines(group: ChecklistGroup): ChecklistLine[] {
@@ -285,8 +281,7 @@ function stageStepRows(saved: SavedGuide, planned: PlannedStage, context: Crafte
 }
 
 function stageRequirements(guide: Guide, planned: PlannedStage, skill: number | null, training: string, trainers: RecipeSourceView | null): RequirementRow[] {
-  const rank = planned.rank;
-  return requirementRows({ from: stageFrom(rank, guide), skill: skill, training: training, trainingCost: trainingFee(rank, guide), trainers: trainers, tools: stageTools(guide.profession, planned.steps) });
+  return requirementRows({ from: stageFrom(planned.rank, guide), skill: skill, training: training, trainingCost: planned.trainingCost, trainers: trainers, tools: stageTools(guide.profession, planned.steps) });
 }
 
 function stageHeading(guide: Guide, planned: PlannedStage, training: string): StageHeading {
@@ -317,7 +312,7 @@ function stageShopping(guide: Guide, planned: PlannedStage, materials: MaterialR
 function stageRow(saved: SavedGuide, planned: PlannedStage, context: CrafterContext, firstNumber: number): StageRow {
   const guide = saved.guide;
   const trainers = trainersFor(planned.rank, guide);
-  const training = trainingLine(planned.rank, guide.from);
+  const training = trainingLine(planned.rank, guide);
   const materials = stageMaterialRows(saved, planned);
   const lessons = patternLessonRows(guide, planned);
   const steps = stageStepRows(saved, planned, context);
