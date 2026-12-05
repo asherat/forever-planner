@@ -1,5 +1,4 @@
 import type { Supply } from "./crafting-plan.ts";
-import type { MoneyBack } from "./money-back.ts";
 import { chanceOf } from "./profession-candidates.ts";
 import type { Candidate, CandidateInput, Part, RecipeInfo } from "./profession-candidates.ts";
 import { missingTools, missingToolsCost } from "./profession-tools.ts";
@@ -29,7 +28,7 @@ export interface PlanProgress {
   obtained: number[];
   made: Map<number, number>;
   held: Map<number, number>;
-  heldValues: Map<number, MoneyBack>;
+  heldValues: Map<number, number>;
   heldUsed: number;
   bundles: Map<Candidate, Bundle[]>;
   usersOfItem: Map<number, Candidate[]>;
@@ -37,7 +36,7 @@ export interface PlanProgress {
 
 export interface HeldStock {
   counts: Map<number, number>;
-  values: Map<number, MoneyBack>;
+  values: Map<number, number>;
 }
 
 function addUser(users: Map<number, Candidate[]>, itemId: number, candidate: Candidate): void {
@@ -68,11 +67,7 @@ export function startProgress(candidates: Candidate[], style: PlanStyle, learned
 }
 
 function heldUnitValue(progress: PlanProgress, itemId: number): number {
-  const back = progress.heldValues.get(itemId);
-  if (back === undefined) {
-    return 0;
-  }
-  return back.each;
+  return progress.heldValues.get(itemId) || 0;
 }
 
 export function isNew(info: RecipeInfo, learned: Set<number>): boolean {
@@ -294,7 +289,7 @@ export function cheapestLoneCraft(candidates: Candidate[], skill: number, points
     if (bundle.points !== 1 || bundle.craftedForPoints.length > 0) {
       continue;
     }
-    if (best === null || bundle.cost < best.bundle.cost) {
+    if (best === null || bundle.cost + bundle.stockValue < best.bundle.cost + best.bundle.stockValue) {
       best = { candidate: candidate, bundle: bundle };
     }
   }

@@ -117,6 +117,10 @@ export function moneyBackOf(itemId: number | null, supply: Supply, sellsOnAuctio
   return { each: each, fallback: fallback, sellable: sellable, auction: auction, saleRate: saleRate, disenchant: disenchant, vendor: vendor };
 }
 
+export function heldValueOf(itemId: number, supply: Supply): number {
+  return moneyBackOf(itemId, supply, true).each;
+}
+
 export function moneyBackForCount(back: MoneyBack, count: number): number {
   const atAuction = Math.min(count, back.sellable);
   return atAuction * back.each + (count - atAuction) * back.fallback;

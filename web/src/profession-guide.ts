@@ -1,4 +1,4 @@
-import { moneyBackForCount, moneyBackOf } from "./money-back.ts";
+import { heldValueOf, moneyBackForCount, moneyBackOf } from "./money-back.ts";
 import type { MoneyBack } from "./money-back.ts";
 import { isCheaperToCraft } from "./crafting-plan.ts";
 import type { Recipe, Supply } from "./crafting-plan.ts";
@@ -262,7 +262,7 @@ function heldStockOf(held: Map<number, number>, candidates: Candidate[], supply:
       const count = held.get(input.itemId);
       if (count !== undefined && !stock.counts.has(input.itemId)) {
         stock.counts.set(input.itemId, count);
-        stock.values.set(input.itemId, moneyBackOf(input.itemId, supply, true));
+        stock.values.set(input.itemId, heldValueOf(input.itemId, supply));
       }
     }
   }
