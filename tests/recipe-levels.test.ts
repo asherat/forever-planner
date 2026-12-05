@@ -30,7 +30,7 @@ const FILES: GameRecipeFiles = {
 
 const RECIPES: Recipe[] = [recipe(100, 5000), recipe(101, 7189, 7192), recipe(102, 5002), recipe(103, 5003), recipe(104, 5004)];
 
-const CRAFTING_ITEMS: Window["FOREVER_CRAFTING_ITEMS"] = { 5000: { name: "Bolt", quality: "COMMON", icon: null }, 7189: { name: "Goblin Rocket Boots", quality: "RARE", icon: null }, 5002: { name: "Copper Tube", quality: "COMMON", icon: null }, 5003: { name: "Flare", quality: "COMMON", icon: null } };
+const CRAFTING_ITEMS: Window["FOREVER_CRAFTING_ITEMS"] = { 5000: { name: "Bolt", quality: "COMMON", icon: null }, 7189: { name: "Goblin Rocket Boots", quality: "RARE", icon: null }, 5002: { name: "Copper Tube", quality: "COMMON", icon: null }, 5003: { name: "Flare", quality: "COMMON", icon: null }, 16072: { name: "Expert Cookbook", quality: "COMMON", icon: null, teachesRank: [185, 3] }, 16083: { name: "Expert Fishing - The Bass and You", quality: "COMMON", icon: null, teachesRank: [356, 3] } };
 
 const WOWHEAD: WowheadRecipes = {
   ranks: { Engineering: { Apprentice: 10 } },
@@ -68,6 +68,10 @@ test("a recipe without a pattern or fee that Wowhead says comes from elsewhere i
 
 test("a recipe whose product isn't a known item is named after its spell", function aRecipeNamedAfterItsSpell() {
   assert.deepEqual(recipeData(RECIPES, CRAFTING_ITEMS, FILES, WOWHEAD).names, { 104: "Goblin Mining Charge" });
+});
+
+test("a crafting item that teaches a planned profession's rank is that rank's book", function rankBooks() {
+  assert.deepEqual(recipeData(RECIPES, CRAFTING_ITEMS, FILES, WOWHEAD).rankBooks, { Cooking: { Expert: 16072 } });
 });
 
 test("too many recipes that disagree with the game files on yellow or grey mean Wowhead's data is out of date", function tooManyMismatches() {

@@ -437,7 +437,7 @@ function finishGuide(planning: GuidePlanning, from: number, to: number): Guide {
   for (const lesson of guide.lessons) {
     guide.total += lesson.cost;
   }
-  guide.total += rankFeesFor(planning.basis.pricing.profession, from, to);
+  guide.total += rankFeesFor(planning.basis.pricing.profession, from, to, planning.supply);
   guide.materials = sumMaterials(guide.steps, guidePricing(planning.basis.pricing, from, planning.supply));
   return guide;
 }

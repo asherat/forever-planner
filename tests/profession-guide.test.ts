@@ -33,6 +33,7 @@ import type { Character, PlanPath, SavedGuide } from "../web/src/types.ts";
 const LINEN = 2589;
 const WOOL = 2592;
 const PATTERN = 9000;
+const RANK_BOOK = 9001;
 const BOLT = 2996;
 const COPPER_ROD = 6218;
 const SILVER_ROD = 6339;
@@ -606,6 +607,20 @@ test("counts trainer fees: each new trainer recipe, and each rank trained during
   assert.deepEqual(stages[0].requirements, []);
   assert.deepEqual(stages[0].steps[0].learn.map(function rowOf(row) { return [row.range, row.cost, row.done]; }), [["at 70", 25, false]]);
   assert.equal(stages[0].steps[0].learn[0].learnable, "learnable from 1");
+});
+
+test("a rank learned from a book costs the book, and its stage says to learn it from its skill, with no level", function countsRankBook() {
+  const character = setUp(Object.assign({}, LINEN_FROM_70_TO_80, {
+    prices: { [LINEN]: auction(10), [RANK_BOOK]: auction(300) },
+    trainingCosts: { recipes: { 1: 25 }, ranks: { Tailoring: { Journeyman: 500 } }, rankBooks: { Tailoring: { Journeyman: RANK_BOOK } } }
+  }));
+  window.FOREVER_CRAFTING_ITEMS[RANK_BOOK] = { name: "Journeyman Sewing", quality: "COMMON", icon: 8, vendorPrice: 0 };
+  const guide = buildGuide("Tailoring", 70, 80, { knownRecipeIds: [], canCraft: ANYONE, ownedTools: [] }, currentSupply());
+  assert.equal(guide.total, 10 * 10 + 25 + 500 + 300);
+  const stages = stageRows(savedPlan(guide), null, character);
+  assert.equal(stages[1].training, "First learn Journeyman (from skill 50)");
+  assert.deepEqual(stages[1].requirements.map(function rowOf(row) { return [row.key, row.cost]; }), [["training", 800]]);
+  assert.equal(stages[1].cost, 5 * 10 + 800);
 });
 
 test("numbers the checklist on from one stage to the next", function numbersChecklistOn() {

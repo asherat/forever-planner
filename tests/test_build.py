@@ -295,3 +295,28 @@ class TeachingItemsTest(unittest.TestCase):
         self.assertEqual(build.chosen_teaching_item([7678, 18160], 18160, {7678, 18160}), 18160)
         self.assertEqual(build.chosen_teaching_item([10313, 254683], 7088, {254683}), 254683)
         self.assertEqual(build.chosen_teaching_item([238782, 250400], None, set()), 238782)
+
+
+WAGO_RANK_BOOK_TABLES = {
+    "SpellEffect": [
+        {"SpellID": "19886", "Effect": "36", "EffectTriggerSpell": "3413"},
+        {"SpellID": "3413", "Effect": "118", "EffectMiscValue_0": "185", "EffectBasePointsF": "3"},
+        {"SpellID": "19887", "Effect": "36", "EffectTriggerSpell": "18260"},
+        {"SpellID": "18260", "Effect": "118", "EffectMiscValue_0": "185", "EffectBasePointsF": "4"},
+        {"SpellID": "7193", "Effect": "36", "EffectTriggerSpell": "2671"},
+    ],
+    "ItemEffect": [{"ID": "7", "SpellID": "19886"}, {"ID": "8", "SpellID": "7193"}, {"ID": "9", "SpellID": "19887"}],
+    "ItemXItemEffect": [
+        {"ItemEffectID": "7", "ItemID": "250000"},
+        {"ItemEffectID": "7", "ItemID": "16072"},
+        {"ItemEffectID": "9", "ItemID": "16073"},
+        {"ItemEffectID": "8", "ItemID": "5577"},
+    ],
+    "ItemSparse": [{"ID": "16072"}, {"ID": "250000"}, {"ID": "5577"}],
+}
+
+
+class RankBookTest(unittest.TestCase):
+    @mock.patch.object(build, "wago_table", side_effect=WAGO_RANK_BOOK_TABLES.get)
+    def test_finds_the_book_in_the_game_files_that_teaches_each_profession_rank(self, wago_table):
+        self.assertEqual(build.rank_books(), {16072: [185, 3]})
