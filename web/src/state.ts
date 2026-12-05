@@ -3,7 +3,7 @@ import type { AddonCharacter } from "./addon.ts";
 import type { Inventory } from "./crafting-plan.ts";
 import type { QuestieDetails } from "./questie.ts";
 import type { DisenchantTable, TsmPrices } from "./tsm.ts";
-import type { Character, FolderCheck, PairedUpgradeOptions, Settings, Snapshot, UpgradeOptions } from "./types.ts";
+import type { Character, FolderCheck, PairedUpgradeOptions, PriceScope, Settings, Snapshot, UpgradeOptions } from "./types.ts";
 
 export const STORAGE_KEYS = {
   settings: "foreverPlanner.settings",
@@ -125,6 +125,14 @@ export function selectedPlayer(): Player | null {
     return null;
   }
   return { character: character, snapshot: state.snapshots[character.slug] };
+}
+
+export function selectedPlayerScope(): PriceScope {
+  const player = selectedPlayer();
+  if (player !== null) {
+    return { ruleset: player.snapshot.ruleset, faction: player.snapshot.faction as string };
+  }
+  return { ruleset: "", faction: "" };
 }
 
 export function listedCharacters(): Character[] {

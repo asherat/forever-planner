@@ -1,8 +1,9 @@
-const HANDLE_DATABASE_NAME = "foreverPlannerFiles";
-const HANDLE_STORE_NAME = "handles";
+export const HANDLE_DATABASE_NAME = "foreverPlannerFiles";
+export const HANDLE_DATABASE_VERSION = 1;
+export const HANDLE_STORE_NAME = "handles";
 const FOREVER_FOLDER_NAME = "_forever_";
 
-const WOW_FOLDER_KEY = "wowFolder";
+export const WOW_FOLDER_KEY = "wowFolder";
 
 interface PermissionHandle {
   queryPermission(options: { mode: string }): Promise<string>;
@@ -20,7 +21,7 @@ export interface AccountFile extends FileContents {
 
 function openHandleDatabase(): Promise<IDBDatabase> {
   return new Promise(function executeOpen(resolve, reject) {
-    const request = indexedDB.open(HANDLE_DATABASE_NAME, 1);
+    const request = indexedDB.open(HANDLE_DATABASE_NAME, HANDLE_DATABASE_VERSION);
     request.onupgradeneeded = function createStore() {
       request.result.createObjectStore(HANDLE_STORE_NAME);
     };
