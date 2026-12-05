@@ -32,6 +32,8 @@ WAGO_THROTTLE_SECONDS = 1
 CONTINENT_MAP_TYPE = "2"
 ZONE_MAP_TYPES = {"3", "4"}
 LEARN_SPELL_TRIGGER = "6"
+LEARN_SPELL_EFFECT = "36"
+SKILL_RANK_EFFECT = "118"
 TEACHING_ITEM_PREFIXES = ["Pattern: ", "Plans: ", "Formula: ", "Recipe: ", "Schematic: ", "Design: ", "Manual: "]
 
 EQUIPPABLE_ITEM_CLASSES = {"Armor", "Weapon"}
@@ -563,6 +565,19 @@ def teaching_items_by_spell():
         if spell is not None:
             items.setdefault(spell, []).append(int(row["ItemID"]))
     return items
+
+
+def rank_book_item_ids():
+    rank_spells = set()
+    taught = {}
+    for row in wago_table("SpellEffect"):
+        if row["Effect"] == SKILL_RANK_EFFECT:
+            rank_spells.add(row["SpellID"])
+        if row["Effect"] == LEARN_SPELL_EFFECT:
+            taught.setdefault(row["SpellID"], set()).add(row["EffectTriggerSpell"])
+    book_spells = set(spell for spell, learned in taught.items() if learned & rank_spells)
+    book_effects = set(row["ID"] for row in wago_table("ItemEffect") if row["SpellID"] in book_spells)
+    return set(int(row["ItemID"]) for row in wago_table("ItemXItemEffect") if row["ItemEffectID"] in book_effects)
 
 
 def chosen_teaching_item(item_ids, named_item_id, items_in_game_files):
@@ -1118,7 +1133,7 @@ def main():
         ("maps.js", "FOREVER_MAPS", build_maps()),
         ("reputations.js", "FOREVER_REPUTATIONS", reputation_names()),
         ("recipes.js", "FOREVER_RECIPES", recipes),
-        ("crafting-items.js", "FOREVER_CRAFTING_ITEMS", build_crafting_items(recipes, tool_item_ids(tools))),
+        ("crafting-items.js", "FOREVER_CRAFTING_ITEMS", build_crafting_items(recipes, tool_item_ids(tools) | rank_book_item_ids())),
         ("tools.js", "FOREVER_TOOLS", tools),
         ("quests.js", "FOREVER_ELITE_QUEST_IDS", elite_quest_ids(quests)),
     ]

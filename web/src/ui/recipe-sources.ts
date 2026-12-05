@@ -1,7 +1,7 @@
 import { toRaw } from "vue";
 import "../legacy.ts";
 import { craftingItem } from "../crafting-plan.ts";
-import { isTaughtByTrainer, patternOf, rankTrainerIds } from "../profession-recipes.ts";
+import { isTaughtByTrainer, patternOf, rankBookOf, rankTrainerIds } from "../profession-recipes.ts";
 import { ownFactionLetter } from "./price-scope.ts";
 import type { Recipe } from "../crafting-plan.ts";
 import { placeForSource } from "./map-popover.ts";
@@ -101,7 +101,11 @@ export function recipeSource(recipe: Recipe, namesThePattern: boolean): RecipeSo
   if (namesThePattern) {
     label = craftingItem(pattern).name;
   }
-  const sources = teachingSources(pattern).filter(hasKnownPlace);
+  return teachingItemSource(pattern, label);
+}
+
+function teachingItemSource(itemId: number, label: string): RecipeSourceView {
+  const sources = teachingSources(itemId).filter(hasKnownPlace);
   if (sources.length === 0) {
     return { text: labelled(label, "source unknown, check the auction house"), lines: [] };
   }
@@ -111,6 +115,13 @@ export function recipeSource(recipe: Recipe, namesThePattern: boolean): RecipeSo
       return sourceLine(label, source, index);
     })
   };
+}
+
+function bookSource(itemId: number): RecipeSourceView {
+  if (!window.FOREVER_CRAFTING_ITEMS[itemId]) {
+    return { text: "Learned from a book, not from a trainer", lines: [] };
+  }
+  return teachingItemSource(itemId, craftingItem(itemId).name);
 }
 
 function ownFactionTrainers(npcIds: number[]): Trainer[] {
@@ -157,6 +168,10 @@ function trainerLine(trainer: Trainer, index: number): RecipeSourceLine {
 }
 
 export function trainerSource(profession: string, rankName: string): RecipeSourceView {
+  const book = rankBookOf(profession, rankName);
+  if (book !== null) {
+    return bookSource(book);
+  }
   const npcIds = rankTrainerIds(profession, rankName);
   if (npcIds.length === 0) {
     return { text: "Any " + profession + " trainer", lines: [] };

@@ -165,6 +165,19 @@ test("a recipe with a trainer fee is learned from a trainer, even when a pattern
   window.FOREVER_TRAINING_COSTS = undefined;
 });
 
+test("a rank learned from a book names the book and who sells it, or only says it's a book when the item isn't known", function rankBook() {
+  const state = setUp();
+  window.FOREVER_TRAINING_COSTS = { recipes: {}, ranks: {}, rankTrainers: { Cooking: { Expert: [1] } }, rankBooks: { Cooking: { Expert: 16072, Artisan: 16073 } } };
+  window.FOREVER_CRAFTING_ITEMS[16072] = { name: "Expert Cookbook", quality: "COMMON", icon: 9, vendorPrice: 10000 };
+  state.questie = questieFromToc([
+    tocLine("Item-16072-14", encodeBase64([55])),
+    tocLine("Npc-55-S", encodeBase64({ 1: "Wulan", 9: 17, 13: "H" })),
+    tocLine("Npc-55-7", encodeBase64({ 17: [[26, 69]] }))
+  ], [16072]);
+  assert.deepEqual(prefixes(trainerSource("Cooking", "Expert")), ["Expert Cookbook: sold by Wulan in The Barrens (26.0, 69.0)"]);
+  assert.deepEqual(trainerSource("Cooking", "Artisan"), { text: "Learned from a book, not from a trainer", lines: [] });
+});
+
 test("a rank Wowhead names no trainers for sends you to any trainer of the profession", function anyTrainer() {
   setUpTrainers();
   assert.deepEqual(trainerSource("Leatherworking", "Journeyman"), { text: "Any Leatherworking trainer", lines: [] });

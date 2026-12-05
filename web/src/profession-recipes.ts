@@ -90,6 +90,7 @@ export interface TrainingCosts {
   recipes: Record<string, number>;
   ranks: Record<string, Record<string, number>>;
   rankTrainers?: Record<string, Record<string, number[]>>;
+  rankBooks?: Record<string, Record<string, number>>;
   notFromTrainers?: number[];
 }
 
@@ -103,7 +104,7 @@ function trainerFee(recipeId: number): number {
   return trainingCosts().recipes[recipeId] || 0;
 }
 
-export function rankTrainingCost(profession: string, rankName: string): number {
+function rankTrainingCost(profession: string, rankName: string): number {
   return (trainingCosts().ranks[profession] || {})[rankName] || 0;
 }
 
@@ -111,15 +112,35 @@ export function rankTrainerIds(profession: string, rankName: string): number[] {
   return ((trainingCosts().rankTrainers || {})[profession] || {})[rankName] || [];
 }
 
+export function rankBookOf(profession: string, rankName: string): number | null {
+  return ((trainingCosts().rankBooks || {})[profession] || {})[rankName] || null;
+}
+
+function rankBookPrice(profession: string, rankName: string, supply: Supply): number {
+  const book = rankBookOf(profession, rankName);
+  if (book === null) {
+    return 0;
+  }
+  const offer = buyOneOffer(book, supply);
+  if (offer === null) {
+    return 0;
+  }
+  return offer.price;
+}
+
+export function rankCost(profession: string, rankName: string, supply: Supply): number {
+  return rankTrainingCost(profession, rankName) + rankBookPrice(profession, rankName, supply);
+}
+
 export function needsRankTraining(rank: SkillRank, planFrom: number): boolean {
   return rank !== SKILL_RANKS[0] && planFrom <= rank.from;
 }
 
-export function rankFeesFor(profession: string, from: number, to: number): number {
+export function rankFeesFor(profession: string, from: number, to: number, supply: Supply): number {
   let total = 0;
   for (const rank of SKILL_RANKS) {
     if (needsRankTraining(rank, from) && rank.from < to) {
-      total += rankTrainingCost(profession, rank.name);
+      total += rankCost(profession, rank.name, supply);
     }
   }
   return total;

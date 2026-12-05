@@ -295,3 +295,20 @@ class TeachingItemsTest(unittest.TestCase):
         self.assertEqual(build.chosen_teaching_item([7678, 18160], 18160, {7678, 18160}), 18160)
         self.assertEqual(build.chosen_teaching_item([10313, 254683], 7088, {254683}), 254683)
         self.assertEqual(build.chosen_teaching_item([238782, 250400], None, set()), 238782)
+
+
+WAGO_RANK_BOOK_TABLES = {
+    "SpellEffect": [
+        {"SpellID": "19886", "Effect": "36", "EffectTriggerSpell": "3413"},
+        {"SpellID": "3413", "Effect": "118", "EffectTriggerSpell": "0"},
+        {"SpellID": "7193", "Effect": "36", "EffectTriggerSpell": "2671"},
+    ],
+    "ItemEffect": [{"ID": "7", "SpellID": "19886"}, {"ID": "8", "SpellID": "7193"}],
+    "ItemXItemEffect": [{"ItemEffectID": "7", "ItemID": "16072"}, {"ItemEffectID": "8", "ItemID": "5577"}],
+}
+
+
+class RankBookTest(unittest.TestCase):
+    @mock.patch.object(build, "wago_table", side_effect=WAGO_RANK_BOOK_TABLES.get)
+    def test_finds_the_books_that_teach_a_profession_rank_but_not_patterns(self, wago_table):
+        self.assertEqual(build.rank_book_item_ids(), {16072})

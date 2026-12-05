@@ -25,7 +25,16 @@ const FILES: GameRecipeFiles = {
     { ID: "105", Spell: "1005", SkillLine: "333", TrivialSkillLineRankLow: "0", TrivialSkillLineRankHigh: "0", AcquireMethod: "0" }
   ],
   items: [{ ID: "7192", RequiredSkillRank: "130" }],
-  spellNames: [{ ID: "1004", Name_lang: "Goblin Mining Charge" }]
+  spellNames: [{ ID: "1004", Name_lang: "Goblin Mining Charge" }],
+  spellEffects: [
+    { SpellID: "19886", Effect: "36", EffectTriggerSpell: "3413" },
+    { SpellID: "3413", Effect: "118", EffectMiscValue_0: "185", EffectBasePointsF: "3" },
+    { SpellID: "19889", Effect: "36", EffectTriggerSpell: "7732" },
+    { SpellID: "7732", Effect: "118", EffectMiscValue_0: "356", EffectBasePointsF: "3" },
+    { SpellID: "7193", Effect: "36", EffectTriggerSpell: "1001" }
+  ],
+  itemEffects: [{ ID: "50", SpellID: "19886" }, { ID: "51", SpellID: "19889" }, { ID: "52", SpellID: "7193" }],
+  itemEffectLinks: [{ ItemEffectID: "50", ItemID: "16072" }, { ItemEffectID: "51", ItemID: "16083" }, { ItemEffectID: "52", ItemID: "7192" }]
 };
 
 const RECIPES: Recipe[] = [recipe(100, 5000), recipe(101, 7189, 7192), recipe(102, 5002), recipe(103, 5003), recipe(104, 5004)];
@@ -68,6 +77,10 @@ test("a recipe without a pattern or fee that Wowhead says comes from elsewhere i
 
 test("a recipe whose product isn't a known item is named after its spell", function aRecipeNamedAfterItsSpell() {
   assert.deepEqual(recipeData(RECIPES, CRAFTING_ITEMS, FILES, WOWHEAD).names, { 104: "Goblin Mining Charge" });
+});
+
+test("a book whose use teaches a profession's rank is that rank's book; other professions and patterns aren't", function rankBooks() {
+  assert.deepEqual(recipeData(RECIPES, CRAFTING_ITEMS, FILES, WOWHEAD).rankBooks, { Cooking: { Expert: 16072 } });
 });
 
 test("too many recipes that disagree with the game files on yellow or grey mean Wowhead's data is out of date", function tooManyMismatches() {

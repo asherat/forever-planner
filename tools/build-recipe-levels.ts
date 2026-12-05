@@ -22,6 +22,9 @@ export interface GameRecipeFiles {
   abilities: WagoRow[];
   items: WagoRow[];
   spellNames: WagoRow[];
+  spellEffects: WagoRow[];
+  itemEffects: WagoRow[];
+  itemEffectLinks: WagoRow[];
 }
 
 interface ColorCheck {
@@ -35,6 +38,7 @@ interface RecipeData {
   names: Record<string, string>;
   recipeCosts: Record<string, number>;
   notFromTrainers: number[];
+  rankBooks: Record<string, Record<string, number>>;
   check: ColorCheck;
 }
 
@@ -46,6 +50,9 @@ const TRAINING_FILE = "training-costs.js";
 const MAXIMUM_MISMATCH_SHARE = 0.05;
 const LEARNED_WITH_PROFESSION = "1";
 const TRAINER_SOURCE = 6;
+const LEARN_SPELL_EFFECT = "36";
+const SKILL_RANK_EFFECT = "118";
+const RANK_NAMES = ["Apprentice", "Journeyman", "Expert", "Artisan"];
 export const PROFESSIONS: Record<string, number> = {
   Alchemy: 171,
   Blacksmithing: 164,
@@ -155,6 +162,51 @@ function recipesNotFromTrainers(recipes: Recipe[], abilities: WagoRow[], wowhead
   });
 }
 
+function professionRanksBySpell(spellEffects: WagoRow[]): Map<string, [string, string]> {
+  const professions = new Map<string, string>();
+  for (const name of Object.keys(PROFESSIONS)) {
+    professions.set(String(PROFESSIONS[name]), name);
+  }
+  const ranks = new Map<string, [string, string]>();
+  for (const effect of spellEffects) {
+    const profession = professions.get(effect.EffectMiscValue_0);
+    const rankName = RANK_NAMES[Number(effect.EffectBasePointsF) - 1];
+    if (effect.Effect === SKILL_RANK_EFFECT && profession !== undefined && rankName !== undefined) {
+      ranks.set(effect.SpellID, [profession, rankName]);
+    }
+  }
+  return ranks;
+}
+
+function taughtSpells(spellEffects: WagoRow[]): Map<string, string[]> {
+  const taught = new Map<string, string[]>();
+  for (const effect of spellEffects) {
+    if (effect.Effect === LEARN_SPELL_EFFECT) {
+      taught.set(effect.SpellID, (taught.get(effect.SpellID) || []).concat([effect.EffectTriggerSpell]));
+    }
+  }
+  return taught;
+}
+
+function rankBooks(files: GameRecipeFiles): Record<string, Record<string, number>> {
+  const ranks = professionRanksBySpell(files.spellEffects);
+  const taught = taughtSpells(files.spellEffects);
+  const useSpells = new Map<string, string>();
+  for (const itemEffect of files.itemEffects) {
+    useSpells.set(itemEffect.ID, itemEffect.SpellID);
+  }
+  const books: Record<string, Record<string, number>> = {};
+  for (const link of files.itemEffectLinks) {
+    for (const spell of taught.get(useSpells.get(link.ItemEffectID) || "") || []) {
+      const rank = ranks.get(spell);
+      if (rank !== undefined) {
+        books[rank[0]] = Object.assign(books[rank[0]] || {}, { [rank[1]]: Number(link.ItemID) });
+      }
+    }
+  }
+  return books;
+}
+
 function colorCheck(abilities: WagoRow[], wowhead: WowheadRecipes): ColorCheck {
   const check = { compared: 0, mismatched: 0, withoutLearnLevel: 0 };
   for (const ability of abilities) {
@@ -188,13 +240,21 @@ export function recipeData(recipes: Recipe[], craftingItems: Window["FOREVER_CRA
     names: unnamedRecipeNames(recipes, craftingItems, files.spellNames, abilities),
     recipeCosts: recipeCosts,
     notFromTrainers: recipesNotFromTrainers(recipes, abilities, wowhead, recipeCosts),
+    rankBooks: rankBooks(files),
     check: colorCheck(abilities, wowhead)
   };
 }
 
 export async function gameRecipeFiles(): Promise<GameRecipeFiles> {
   const build = await latestBuild();
-  return { abilities: await wagoTable("SkillLineAbility", build), items: await wagoTable("ItemSparse", build), spellNames: await wagoTable("SpellName", build) };
+  return {
+    abilities: await wagoTable("SkillLineAbility", build),
+    items: await wagoTable("ItemSparse", build),
+    spellNames: await wagoTable("SpellName", build),
+    spellEffects: await wagoTable("SpellEffect", build),
+    itemEffects: await wagoTable("ItemEffect", build),
+    itemEffectLinks: await wagoTable("ItemXItemEffect", build)
+  };
 }
 
 export function reportCheck(check: ColorCheck): void {
@@ -205,8 +265,8 @@ export function reportCheck(check: ColorCheck): void {
 export function writeRecipeData(data: RecipeData, wowhead: WowheadRecipes): void {
   writePublicData(OUTPUT_FILE, { FOREVER_RECIPE_LEVELS: data.levels, FOREVER_RECIPE_NAMES: data.names });
   console.error("Wrote " + Object.keys(data.levels).length + " recipes to web/public/data/" + OUTPUT_FILE);
-  writePublicData(TRAINING_FILE, { FOREVER_TRAINING_COSTS: { recipes: data.recipeCosts, ranks: wowhead.ranks, rankTrainers: wowhead.rankTrainers, notFromTrainers: data.notFromTrainers } });
-  console.error("Wrote trainer fees for " + Object.keys(data.recipeCosts).length + " recipes, the ranks and their trainers of " + Object.keys(wowhead.ranks).length + " professions, and " + data.notFromTrainers.length + " recipes no trainer teaches, to web/public/data/" + TRAINING_FILE);
+  writePublicData(TRAINING_FILE, { FOREVER_TRAINING_COSTS: { recipes: data.recipeCosts, ranks: wowhead.ranks, rankTrainers: wowhead.rankTrainers, rankBooks: data.rankBooks, notFromTrainers: data.notFromTrainers } });
+  console.error("Wrote trainer fees for " + Object.keys(data.recipeCosts).length + " recipes, the ranks, trainers and books of " + Object.keys(wowhead.ranks).length + " professions, and " + data.notFromTrainers.length + " recipes no trainer teaches, to web/public/data/" + TRAINING_FILE);
 }
 
 async function main(): Promise<void> {

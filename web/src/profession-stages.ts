@@ -3,7 +3,7 @@ import type { Offer, Plan, ShoppingLine, Supply, TakingLine } from "./crafting-p
 import type { SavedGuide } from "./types.ts";
 import { moneyBackOf } from "./money-back.ts";
 import type { MoneyBack } from "./money-back.ts";
-import { SKILL_RANKS, needsRankTraining, rankTrainingCost, skillRankAt } from "./profession-recipes.ts";
+import { SKILL_RANKS, needsRankTraining, rankCost, skillRankAt } from "./profession-recipes.ts";
 import type { SkillRank } from "./profession-recipes.ts";
 import type { Guide, GuideLesson, GuideStep } from "./profession-guide.ts";
 import { planStepMaterials, stepCraftCheck } from "./profession-step-materials.ts";
@@ -21,6 +21,7 @@ export interface PlannedStage {
   steps: PlannedStep[];
   lessons: PlannedLesson[];
   cost: number;
+  trainingCost: number;
   moneyBack: number;
   salesBack: number;
   runningTotal: number;
@@ -157,7 +158,7 @@ export function remainingNetCost(saved: SavedGuide, context: CrafterContext, sup
   }
   for (const rank of SKILL_RANKS) {
     if (rank.to > fromSkill && rank.from < guide.to && needsRankTraining(rank, fromSkill)) {
-      total += rankTrainingCost(guide.profession, rank.name);
+      total += rankCost(guide.profession, rank.name, supply);
     }
   }
   return total;
@@ -206,6 +207,7 @@ function pricedLesson(lesson: GuideLesson, supply: Supply): PlannedLesson {
 
 interface StageMoney {
   cost: number;
+  trainingCost: number;
   moneyBack: number;
   runningTotal: number;
 }
@@ -224,12 +226,11 @@ function lessonsInRank(lessons: GuideLesson[], rank: SkillRank, supply: Supply):
   });
 }
 
-function stageCost(guide: Guide, rank: SkillRank, stageSteps: PlannedStep[], lessons: PlannedLesson[]): number {
-  let cost = stageSteps.reduce(addStepCost, 0) + lessons.reduce(addLessonCost, 0);
-  if (needsRankTraining(rank, guide.from)) {
-    cost += rankTrainingCost(guide.profession, rank.name);
+function trainingCost(guide: Guide, rank: SkillRank, supply: Supply): number {
+  if (!needsRankTraining(rank, guide.from)) {
+    return 0;
   }
-  return cost;
+  return rankCost(guide.profession, rank.name, supply);
 }
 
 function stagePlans(stageSteps: PlannedStep[]): Plan[] {
@@ -248,6 +249,7 @@ function plannedStage(rank: SkillRank, stageSteps: PlannedStep[], lessons: Plann
     steps: mergeSameCraftSteps(stageSteps),
     lessons: lessons,
     cost: money.cost,
+    trainingCost: money.trainingCost,
     moneyBack: money.moneyBack,
     salesBack: stageSteps.reduce(addStepSalesBack, 0),
     runningTotal: money.runningTotal,
@@ -269,10 +271,11 @@ export function planStages(saved: SavedGuide, context: CrafterContext, supply: S
     if (stageSteps.length === 0 && lessons.length === 0) {
       continue;
     }
-    const cost = stageCost(guide, rank, stageSteps, lessons);
+    const training = trainingCost(guide, rank, supply);
+    const cost = stageSteps.reduce(addStepCost, 0) + lessons.reduce(addLessonCost, 0) + training;
     const moneyBack = stageSteps.reduce(addStepMoneyBack, 0);
     runningTotal += cost - moneyBack;
-    stages.push(plannedStage(rank, stageSteps, lessons, { cost: cost, moneyBack: moneyBack, runningTotal: runningTotal }, context.name));
+    stages.push(plannedStage(rank, stageSteps, lessons, { cost: cost, trainingCost: training, moneyBack: moneyBack, runningTotal: runningTotal }, context.name));
   }
   return stages;
 }
