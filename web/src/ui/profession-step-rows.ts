@@ -174,12 +174,17 @@ export interface StepRow {
   prep: PrepRow[];
   bar: SkillBar;
   done: boolean;
-  firstCrafts: ChecklistLine[];
+  firstCrafts: FirstCraftRow[];
   keep: string;
   uses: string;
   moneyBack: StepMoneyBackView | null;
   cooldown: string;
   recipe: Tooltip;
+  materialTree: MaterialTreeRow[];
+}
+
+export interface FirstCraftRow {
+  line: ChecklistLine;
   materialTree: MaterialTreeRow[];
 }
 
@@ -540,10 +545,13 @@ function partCooldownText(part: StepPart): string {
   return cooldownText(part.cooldowns);
 }
 
-function firstCraftLines(saved: SavedGuide, rankName: string, planned: PlannedStep): ChecklistLine[] {
-  return planned.firstCrafts.map(function lineOf(craft: CraftRun) {
+function firstCraftRows(saved: SavedGuide, rankName: string, planned: PlannedStep, context: CrafterContext): FirstCraftRow[] {
+  return planned.firstCrafts.map(function rowOf(craft: CraftRun) {
     const note = [craftsNote(craft.crafts, craft.made), "no skill"].filter(Boolean).join(", ");
-    return taskLine(saved, taskKey(rankName, ["first", planned.index, craft.itemId]), "First craft", note, [{ key: "first|" + craft.itemId, itemId: craft.itemId, quantity: craft.crafts + "×", detail: "" }]);
+    return {
+      line: taskLine(saved, taskKey(rankName, ["first", planned.index, craft.itemId]), "First craft", note, [{ key: "first|" + craft.itemId, itemId: craft.itemId, quantity: craft.crafts + "×", detail: "" }]),
+      materialTree: materialTreeRows(prepMaterials(planned, craft.itemId), context, saved.guide.profession, "first:" + craft.itemId + ":")
+    };
   });
 }
 
@@ -595,7 +603,7 @@ export function stepRow(saved: SavedGuide, rankName: string, planned: PlannedSte
     }),
     bar: skillBar(recipeLevels(step.recipeId), planned.from, step.to, step.color, stepName(step.recipeId, step.itemId), chanceBonus),
     done: planned.done,
-    firstCrafts: firstCraftLines(saved, rankName, planned),
+    firstCrafts: firstCraftRows(saved, rankName, planned, context),
     keep: keptText(part),
     uses: usedText(part),
     moneyBack: moneyBackView(planned.moneyBack, step.cost),
@@ -607,6 +615,13 @@ export function stepRow(saved: SavedGuide, rankName: string, planned: PlannedSte
 
 function isCraftingItem(lesson: GuideLesson): boolean {
   return lesson.itemId !== null && Boolean(window.FOREVER_CRAFTING_ITEMS[lesson.itemId]);
+}
+
+export function lessonItemId(lesson: GuideLesson): number | null {
+  if (isCraftingItem(lesson)) {
+    return lesson.itemId;
+  }
+  return null;
 }
 
 function isNotCraftingItem(lesson: GuideLesson): boolean {

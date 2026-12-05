@@ -17,6 +17,8 @@
 - Each step says what to craft and about how many times, since yellow and green recipes don't always give a point. Hover its net for the cost and money back, and its colour bar for the recipe's skill ranges.
 - Materials your characters already have are used first, and the plan says who has them. Untick an alt in the side list to keep its materials out of this plan.
 - In a step's materials, click another way to get one (auction house, vendor or crafting it) to use it for the whole plan.
+- Parts you craft for a step come before it, each with its own materials. In the step, › next to a part shows them too.
+- Patterns, vendors and trainers link to Wowhead.
 - **Skip this pattern** makes the plan again without it, and says first what that costs.
 - Buy lists can be copied for TSM, Auctionator or as plain text.
 

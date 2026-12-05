@@ -7,6 +7,7 @@ import MoneyAmount from "./MoneyAmount.vue";
 import ProfessionGuideChecklistGroup from "./ProfessionGuideChecklistGroup.vue";
 import ProfessionGuideChecklistLine from "./ProfessionGuideChecklistLine.vue";
 import ProfessionGuideLearnStep from "./ProfessionGuideLearnStep.vue";
+import ProfessionGuideMaterialTree from "./ProfessionGuideMaterialTree.vue";
 import ProfessionGuidePrepStep from "./ProfessionGuidePrepStep.vue";
 import ProfessionGuideStep from "./ProfessionGuideStep.vue";
 import RecipeSourceLines from "./RecipeSourceLines.vue";
@@ -65,7 +66,7 @@ function patternSkipped(recipeId: number): void {
     <ol class="crafting-list guide-steps">
       <template v-for="row in stage.steps" :key="row.key">
         <ProfessionGuideLearnStep v-for="learn in row.learn" :key="learn.key" :learn="learn" @toggle="taskToggled(learn.tickKey)" />
-        <ProfessionGuideChecklistLine v-for="line in row.firstCrafts" :key="line.key" :line="line" class="panel guide-first-craft" @toggle="taskToggled(line.key)" />
+        <ProfessionGuideChecklistLine v-for="craft in row.firstCrafts" :key="craft.line.key" :line="craft.line" class="panel guide-first-craft" @toggle="taskToggled(craft.line.key)"><ProfessionGuideMaterialTree :rows="craft.materialTree" class="guide-first-craft-tree" /></ProfessionGuideChecklistLine>
         <ProfessionGuidePrepStep v-for="prep in row.prep" :key="prep.key" :prep="prep" @toggle="prepToggled(prep.tick)" />
         <ProfessionGuideStep :step="row.step" :from="row.from" :crafts-text="row.craftsText" :crafts-hint="row.craftsHint" :bar="row.bar" :done="row.done" :keep="row.keep" :uses="row.uses" :money-back="row.moneyBack" :cooldown="row.cooldown" :recipe="row.recipe" :material-tree="row.materialTree" @toggle="stepToggled(row.indexes)" />
       </template>

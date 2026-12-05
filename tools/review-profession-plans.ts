@@ -244,7 +244,8 @@ function sayStep(row: StepRow, context: ReviewContext): void {
     sayTree(prep.materialTree, 0, context);
   }
   for (const first of row.firstCrafts) {
-    say("    " + lineText(first));
+    say("    " + lineText(first.line));
+    sayTree(first.materialTree, 0, context);
   }
   let text = "    " + row.from + " → " + row.step.to + "  " + row.craftsText + " " + stepLabel(row) + "  cost " + money(row.step.cost);
   if (row.moneyBack) {

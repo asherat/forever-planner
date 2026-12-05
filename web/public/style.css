@@ -2172,7 +2172,7 @@ legend {
   margin-left: auto;
 }
 
-.guide-check-done .guide-check-main {
+.guide-check-done .guide-check-main, .guide-check-done .guide-first-craft-tree {
   opacity: 0.55;
 }
 
@@ -2204,6 +2204,11 @@ legend {
 
 .guide-first-craft {
   padding: 8px 14px;
+}
+
+.guide-first-craft-tree {
+  flex-basis: 100%;
+  padding-left: 26px;
 }
 
 .guide-steps {
