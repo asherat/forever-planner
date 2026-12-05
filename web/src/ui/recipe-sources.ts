@@ -1,21 +1,19 @@
 import { toRaw } from "vue";
 import "../legacy.ts";
 import { craftingItem } from "../crafting-plan.ts";
-import { isTaughtByTrainer, patternOf } from "../profession-recipes.ts";
+import { isTaughtByTrainer, patternOf, rankTrainerIds } from "../profession-recipes.ts";
 import { ownFactionLetter } from "./price-scope.ts";
 import type { Recipe } from "../crafting-plan.ts";
 import { placeForSource } from "./map-popover.ts";
 import { WOWHEAD_URL } from "../prices.ts";
 import { state } from "../state.ts";
-import { trainersTitled } from "../questie.ts";
+import { trainersById } from "../questie.ts";
 import type { Trainer } from "../questie.ts";
 import type { ItemSource } from "../types.ts";
 import { mapTargetAttributes } from "./map-target.ts";
 import type { MapAttributes } from "./map-target.ts";
 
 const RECIPE_SOURCES_SHOWN = 2;
-const TRAINER_NOUNS: Record<string, string> = { Alchemy: "Alchemist", Blacksmithing: "Blacksmith", Enchanting: "Enchanter", Engineering: "Engineer", Leatherworking: "Leatherworker", Tailoring: "Tailor" };
-const RANKS_WITH_OWN_TRAINERS = ["Expert", "Artisan"];
 
 function teachingSources(itemId: number): ItemSource[] {
   if (state.questie === null || !state.questie.items[itemId]) {
@@ -115,26 +113,39 @@ export function recipeSource(recipe: Recipe, namesThePattern: boolean): RecipeSo
   };
 }
 
-function trainerTitle(profession: string, rankName: string): string | null {
-  const noun = TRAINER_NOUNS[profession];
-  if (!noun || RANKS_WITH_OWN_TRAINERS.indexOf(rankName) === -1) {
-    return null;
-  }
-  return rankName + " " + noun;
-}
-
-function ownFactionTrainers(title: string): Trainer[] {
+function ownFactionTrainers(npcIds: number[]): Trainer[] {
   if (state.questie === null) {
     return [];
   }
   const letter = ownFactionLetter();
-  return trainersTitled(toRaw(state.questie), title).filter(function isFriendly(trainer) {
-    return trainer.friendlyTo === "" || trainer.friendlyTo.indexOf(letter) !== -1;
-  });
+  const ownSide: Trainer[] = [];
+  const bothSides: Trainer[] = [];
+  for (const trainer of trainersById(toRaw(state.questie), npcIds)) {
+    if (trainer.friendlyTo === letter) {
+      ownSide.push(trainer);
+    } else if (trainer.friendlyTo === "" || trainer.friendlyTo.indexOf(letter) !== -1) {
+      bothSides.push(trainer);
+    }
+  }
+  return ownSide.concat(bothSides);
 }
 
-function trainerLine(title: string, trainer: Trainer, index: number): RecipeSourceLine {
-  const line: RecipeSourceLine = { key: index, prefix: title + ": ", npcUrl: WOWHEAD_URL + "npc=" + trainer.npcId, npcName: trainer.name, suffix: " in " + trainer.zone, coordinates: "", mapAttributes: {}, classes: "recipe-source-line" };
+function titlePrefix(title: string): string {
+  if (title === "") {
+    return "";
+  }
+  return title + ": ";
+}
+
+function inZone(zone: string): string {
+  if (zone === "") {
+    return "";
+  }
+  return " in " + zone;
+}
+
+function trainerLine(trainer: Trainer, index: number): RecipeSourceLine {
+  const line: RecipeSourceLine = { key: index, prefix: titlePrefix(trainer.title), npcUrl: WOWHEAD_URL + "npc=" + trainer.npcId, npcName: trainer.name, suffix: inZone(trainer.zone), coordinates: "", mapAttributes: {}, classes: "recipe-source-line" };
   if (trainer.x !== null && trainer.y !== null) {
     line.coordinates = " (" + trainer.x.toFixed(1) + ", " + trainer.y.toFixed(1) + ")";
   }
@@ -146,18 +157,13 @@ function trainerLine(title: string, trainer: Trainer, index: number): RecipeSour
 }
 
 export function trainerSource(profession: string, rankName: string): RecipeSourceView {
-  const title = trainerTitle(profession, rankName);
-  if (title === null) {
+  const npcIds = rankTrainerIds(profession, rankName);
+  if (npcIds.length === 0) {
     return { text: "Any " + profession + " trainer", lines: [] };
   }
-  const trainers = ownFactionTrainers(title);
+  const trainers = ownFactionTrainers(npcIds);
   if (trainers.length === 0) {
-    return { text: "An " + title, lines: [] };
+    return { text: "A trainer who teaches " + rankName + " " + profession, lines: [] };
   }
-  return {
-    text: "",
-    lines: trainers.slice(0, RECIPE_SOURCES_SHOWN).map(function lineFor(trainer, index) {
-      return trainerLine(title, trainer, index);
-    })
-  };
+  return { text: "", lines: trainers.slice(0, RECIPE_SOURCES_SHOWN).map(trainerLine) };
 }

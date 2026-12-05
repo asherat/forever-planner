@@ -14,6 +14,7 @@ export interface WowheadRecipe {
 
 export interface WowheadRecipes {
   ranks: Record<string, Record<string, number>>;
+  rankTrainers: Record<string, Record<string, number[]>>;
   recipes: Record<string, WowheadRecipe>;
 }
 
@@ -201,11 +202,11 @@ export function reportCheck(check: ColorCheck): void {
   console.error(check.withoutLearnLevel + " recipes have no learn level on Wowhead; they start at yellow");
 }
 
-export function writeRecipeData(data: RecipeData, ranks: WowheadRecipes["ranks"]): void {
+export function writeRecipeData(data: RecipeData, wowhead: WowheadRecipes): void {
   writePublicData(OUTPUT_FILE, { FOREVER_RECIPE_LEVELS: data.levels, FOREVER_RECIPE_NAMES: data.names });
   console.error("Wrote " + Object.keys(data.levels).length + " recipes to web/public/data/" + OUTPUT_FILE);
-  writePublicData(TRAINING_FILE, { FOREVER_TRAINING_COSTS: { recipes: data.recipeCosts, ranks: ranks, notFromTrainers: data.notFromTrainers } });
-  console.error("Wrote trainer fees for " + Object.keys(data.recipeCosts).length + " recipes and the ranks of " + Object.keys(ranks).length + " professions, and " + data.notFromTrainers.length + " recipes no trainer teaches, to web/public/data/" + TRAINING_FILE);
+  writePublicData(TRAINING_FILE, { FOREVER_TRAINING_COSTS: { recipes: data.recipeCosts, ranks: wowhead.ranks, rankTrainers: wowhead.rankTrainers, notFromTrainers: data.notFromTrainers } });
+  console.error("Wrote trainer fees for " + Object.keys(data.recipeCosts).length + " recipes, the ranks and their trainers of " + Object.keys(wowhead.ranks).length + " professions, and " + data.notFromTrainers.length + " recipes no trainer teaches, to web/public/data/" + TRAINING_FILE);
 }
 
 async function main(): Promise<void> {
@@ -215,7 +216,7 @@ async function main(): Promise<void> {
   if (hasTooManyMismatches(data.check)) {
     console.log("::warning title=Wowhead recipe data is out of date::" + data.check.mismatched + " of " + data.check.compared + " recipes differ from the game files in yellow or grey. Run node tools/read-wowhead-recipes.ts by hand.");
   }
-  writeRecipeData(data, wowhead.ranks);
+  writeRecipeData(data, wowhead);
 }
 
 if (import.meta.main) {
