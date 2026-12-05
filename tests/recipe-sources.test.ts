@@ -200,7 +200,7 @@ function setUpTrainers(): PlannerState {
   return state;
 }
 
-test("a rank names the trainers Wowhead says teach it, whatever their title, your own side's first, two at most", function rankTrainers() {
+test("a rank names the trainers Wowhead says teach it, whatever their title, only your own side's when it has any", function rankTrainers() {
   setUpTrainers();
   assert.deepEqual(trainerSource("Leatherworking", "Expert"), {
     text: "",
@@ -214,26 +214,26 @@ test("a rank names the trainers Wowhead says teach it, whatever their title, you
         coordinates: " (13.0, 43.0)",
         mapAttributes: { "data-map-zone": "The Barrens", "data-map-x": "13", "data-map-y": "43", "data-map-caption": "Drakk Stonehand" },
         classes: "recipe-source-line has-map"
-      },
-      {
-        key: 1,
-        prefix: "",
-        npcUrl: "https://www.wowhead.com/forever/npc=3",
-        npcName: "Wandering Tanner",
-        suffix: " in Tanaris",
-        coordinates: "",
-        mapAttributes: { "data-map-zone": "Tanaris", "data-map-caption": "Wandering Tanner" },
-        classes: "recipe-source-line has-map"
       }
     ]
   });
 });
 
-test("an Alliance character sees the Alliance trainers first, never one whose title only names the rank", function allianceTrainers() {
+test("an Alliance character sees only the Alliance trainers, never one whose title only names the rank", function allianceTrainers() {
   const state = setUpTrainers();
   state.snapshots["test-hero"].faction = "Alliance";
   const names = trainerSource("Leatherworking", "Expert").lines.map(function nameOf(line) { return line.npcName; });
-  assert.deepEqual(names, ["Telonis", "Wandering Tanner"]);
+  assert.deepEqual(names, ["Telonis"]);
+});
+
+test("a rank with no trainer on your side names neutral ones, two at most", function neutralTrainers() {
+  const state = setUpTrainers();
+  window.FOREVER_TRAINING_COSTS = { recipes: {}, ranks: {}, rankTrainers: { Leatherworking: { Expert: [2, 3, 4, 8] } } };
+  const names = trainerSource("Leatherworking", "Expert").lines.map(function nameOf(line) { return line.npcName; });
+  assert.deepEqual(names, ["Wandering Tanner", "Late Tanner"]);
+  state.snapshots["test-hero"].faction = "Alliance";
+  const allianceNames = trainerSource("Leatherworking", "Expert").lines.map(function nameOf(line) { return line.npcName; });
+  assert.deepEqual(allianceNames, ["Telonis"]);
 });
 
 test("with none of the rank's trainers on your side or known to Questie, the rank is named instead", function rankOnly() {
